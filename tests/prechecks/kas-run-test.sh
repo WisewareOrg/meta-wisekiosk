@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test for tools/kas-run.sh: the build place and the keys directory.
 #
-#   tools/kas-run-test.sh
+#   tests/prechecks/kas-run-test.sh
 #
 # Runs the SHIPPED script (or the one named by KAS_RUN_UNDER_TEST) from scratch checkouts against a real
 # `labgrid-coordinator` on a scratch port, started once at the top with the place `build`, through the real
@@ -64,7 +64,7 @@ if [ "$(id -u)" -eq 0 ]; then
     exit 1
 fi
 
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=$(cd "$(dirname "$0")/../.." && pwd)
 shipped=${KAS_RUN_UNDER_TEST:-$root/tools/kas-run.sh}
 scratch=$(mktemp -d)
 finish() {
