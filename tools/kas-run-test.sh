@@ -8,8 +8,9 @@
 # and ends and sleeps, and a stub `uv` that runs a stub `labgrid-client`: a small file-backed
 # coordinator with one place, `build`, a reservation queue ordered by priority then age, and the
 # reserve, wait, acquire, release and cancel-reservation commands. The real build-input writers are
-# replaced by stubs; nothing touches the host's hashserv directory, Docker, a coordinator or a real
-# build.
+# replaced by stubs; nothing touches the host's hashserv directory, Docker or a real build. The last
+# case runs the script through the real `uv run labgrid-client` against a real `labgrid-coordinator` on a
+# scratch port, and fails the run if that coordinator does not start.
 #
 # Cases are judged by the order of begin and end lines in one log, never by elapsed time. They are:
 # two builds never overlap and a build says it is taking the build place; a build reserves `build` with
@@ -39,6 +40,8 @@
 #   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
 #   * drop the `BENCH_HOLDS_BUILD` test from the reserve block's condition: "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring"
 #   * add `|| true` to the `lg -p build acquire` line: "a failing acquire cancels the reservation, releases nothing …"
+#   * delete the `lg -p build acquire` line: "the real coordinator shows the place acquired while the build runs"
+#   * read `uv run --frozen` for `--locked`: the run stops at "never saw 'begin A'" (the uv stub takes only the shipped form)
 #   * make the reserve block run for every verb: "interactive shell does not wait"
 #   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
 #   * delete `mkdir -p local/keys`: "a keyed call makes local/keys"
@@ -62,6 +65,7 @@ finish() {
     local rc=$? f
     jobs -p | xargs -r kill 2>/dev/null
     pkill -f "$scratch/bin/" 2>/dev/null
+    [ -z "${coordinator:-}" ] || kill "$coordinator" 2>/dev/null
     if [ "$rc" -eq 0 ]; then
         rm -rf "$scratch"
         return
@@ -73,6 +77,8 @@ finish() {
 }
 trap finish EXIT
 
+real_uv=$(asdf which uv 2>/dev/null || command -v uv)
+export UV_CACHE_DIR=${UV_CACHE_DIR:-$("$real_uv" cache dir)}
 unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY BENCH_HOLDS_BUILD COORD_DOWN COORD_FAIL
 export HOME=$scratch/home
 hs=$HOME/.local/share/bitbake-hashserv
@@ -101,8 +107,8 @@ STUB
 # `uv run … labgrid-client ARGS` runs the stub coordinator client below
 cat > "$scratch/bin/uv" <<'STUB'
 #!/bin/bash
-while [ $# -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
-shift
+[ "$1 $2 $3 $4" = "run --locked --quiet labgrid-client" ] || { echo "uv stub: unexpected arguments: $*" >&2; exit 2; }
+shift 4
 exec "$(dirname "$0")/labgrid-client" "$@"
 STUB
 
@@ -427,6 +433,42 @@ reported_and_status_kept() { # the command $1 fails after a build that exits 5: 
 check "a failing release is reported and the build's status kept" reported_and_status_kept release "release the build place"
 check "a failing cancel is reported and the build's status kept" reported_and_status_kept cancel-reservation "cancel reservation"
 rm -rf "$COORD/alloc" "$COORD/queue"/*
+
+# 15. the shipped script against labgrid itself: the real `uv run --locked labgrid-client` and a real
+# `labgrid-coordinator` on a scratch port, with only kas-container stubbed. The coordinator not starting
+# fails the run.
+port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+export LG_COORDINATOR=127.0.0.1:$port
+export UV_PROJECT_ENVIRONMENT=$root/.venv
+mkdir -p "$scratch/real/tools" "$scratch/realbin" "$scratch/coordinator-state"
+cp "$scratch/two/tools/"* "$scratch/real/tools/"
+cp "$root/pyproject.toml" "$root/uv.lock" "$scratch/real/"
+ln -s "$real_uv" "$scratch/realbin/uv"
+(cd "$scratch/coordinator-state" && exec "$real_uv" run --project "$scratch/real" --locked --quiet labgrid-coordinator \
+    -l "$LG_COORDINATOR" > "$scratch/coordinator.out" 2>&1) &
+coordinator=$!
+lgc() { (cd "$scratch/real" && PATH="$scratch/realbin:$PATH" uv run --locked --quiet labgrid-client "$@"); }
+for _ in $(seq 1 200); do lgc places > /dev/null 2>&1 && break; sleep 0.1; done
+if ! lgc places > /dev/null 2>&1; then
+    echo "FAIL  the labgrid coordinator did not start on $LG_COORDINATOR"
+    sed 's/^/      coordinator: /' "$scratch/coordinator.out"
+    exit 1
+fi
+lgc -p build create > /dev/null
+: > "$log"
+rm -f "$release"
+(cd "$scratch/real" && PATH="$scratch/realbin:$PATH" RELEASE="$release" TAG=R tools/kas-run.sh build r.yaml > "$scratch/15.out" 2>&1) &
+await "begin R"
+real_place_acquired() { lgc -p build show | grep -qE "^ *acquired: [^N ]"; }
+check "the real coordinator shows the place acquired while the build runs" real_place_acquired
+touch "$release"
+wait "$!" 2>/dev/null
+for _ in $(seq 1 100); do has "end R" && break; sleep 0.1; done
+real_place_clean() {
+    has "end R" && lgc -p build show | grep -qE "^ *acquired: None" && [ -z "$(lgc reservations)" ]
+}
+check "the real coordinator shows the place released and no reservation after the build" real_place_clean
+kill "$coordinator" 2>/dev/null
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]
