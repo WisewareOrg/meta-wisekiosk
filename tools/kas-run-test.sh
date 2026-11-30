@@ -1,51 +1,54 @@
 #!/usr/bin/env bash
-# Self-test for tools/kas-run.sh: the build lock and the keys directory.
+# Self-test for tools/kas-run.sh: the build place and the keys directory.
 #
 #   tools/kas-run-test.sh
 #
 # Runs the SHIPPED script (or the one named by KAS_RUN_UNDER_TEST) from scratch checkouts, with
-# HOME in a scratch directory and a stub `kas-container` first on PATH that records when it begins
-# and ends and sleeps. The real build-input writers are replaced by stubs; nothing touches the
-# host's hashserv directory, Docker or a real build.
+# HOME in a scratch directory, a stub `kas-container` first on PATH that records when it begins
+# and ends and sleeps, and a stub `uv` that runs a stub `labgrid-client`: a small file-backed
+# coordinator with one place, `build`, a reservation queue ordered by priority then age, and the
+# reserve, wait, acquire, release and cancel-reservation commands. The real build-input writers are
+# replaced by stubs; nothing touches the host's hashserv directory, Docker, a coordinator or a real
+# build.
 #
 # Cases are judged by the order of begin and end lines in one log, never by elapsed time. They are:
-# two builds never overlap; a waiter names the holder; a killed holder frees the lock; the exit status
-# is kas-container's; only `shell` with at most one more argument does not take it, and
-# `shell f -c x`, `shell f --command=x` and `shell f -kc x` do; a lock that cannot be opened stops the
-# call before the container, with the script's own message naming its path; a refused call does not
-# wait; two waiters both name the holder and both run after it; a waiter interrupted while it waits never
-# builds; a keyed call makes local/keys as the caller, with the mount still read-only, and an unkeyed call
-# makes nothing; a failed mkdir of local/keys stops before the container and names the path.
+# two builds never overlap and the waiter says it is waiting; a build reserves `build` with
+# BENCH_PRIORITY, 0 when unset, and a higher priority runs before a lower one that asked earlier;
+# a build killed with its process group releases the place and cancels its reservation; the exit
+# status is kas-container's and the place is released and the reservation cancelled whatever it
+# is; only `shell` with at most one more argument does not reserve, and `shell f -c x`,
+# `shell f --command=x` and `shell f -kc x` do; an unreachable coordinator stops the call before the
+# container, with the script's own message; a refused call does not wait; two waiters both wait and
+# both run after the holder; a waiter interrupted while it waits never builds and leaves no
+# reservation; a keyed call makes local/keys as the caller, with the mount still read-only, and an
+# unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names the path.
 #
 # On a failure the scratch directory is kept and named, each failed check prints what it ran and the log,
 # and every call's output is printed.
 #
 # TO WATCH THIS FAIL -- before trusting a green run, run it against a scratch copy of the script,
 # one seed each, with KAS_RUN_UNDER_TEST=<copy>:
-#   * delete the `flock -n 9 || …` line in the lock block: "builds never overlap" and "two waiters both name
-#     the holder and both run after it"
-#   * drop `$(cat "$lock")` from the waiting message: "the waiter names the holder's pid and checkout"
-#   * start `setsid sleep 30 &` after the lock is taken, so a process outside the caller's group keeps the
-#     descriptor: the run stops at "never saw 'begin A'" (case 1's leaked holder outlasts it; case 2 owns the
-#     killed holder)
-#   * replace `exec kas-container …` with the same call followed by `|| true`: "the exit status is
-#     kas-container's" and "the waiter's exit status is kas-container's"
-#   * replace the lock's `|| { echo …; exit 1; }` with `|| true`: "an unopenable lock stops the call …"
-#   * add `trap '' TERM` at the top: "a waiter interrupted while it waits never builds"
-#   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x takes the lock"
-#   * make the lock block run for every verb: "interactive shell does not wait"
-#   * move the lock block above the --runtime-args refusal: "refusal does not wait"
+#   * delete the `lg wait` line: "builds never overlap" and "two waiters both wait and both run after the holder"
+#   * drop "waiting for the build place" from the message: "the waiter says it is waiting"
+#   * replace `--prio "${BENCH_PRIORITY:-0}"` with `--prio 0`: "the reservation carries BENCH_PRIORITY"
+#   * delete the `lg cancel-reservation` line in cleanup: the run stops at "never saw 'begin A'" (the place stays allocated)
+#   * delete the `lg -p build release` line in cleanup: the run stops at "never saw 'begin A'" (the place stays acquired)
+#   * replace the final `"${cmd[@]}"` with `exec "${cmd[@]}"`: the run hangs at its first second build (the place is never released)
+#   * replace the reserve's `|| { echo …; exit 1; }` with `|| true`: "an unreachable coordinator stops the call …"
+#   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
+#   * make the reserve block run for every verb: "interactive shell does not wait"
+#   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
 #   * delete `mkdir -p local/keys`: "a keyed call makes local/keys"
 #   * move that mkdir out of the PIPELINE_KEYS_DIR block: "a call without PIPELINE_KEYS_DIR makes no local/"
 #   * drop `:ro` from the keys mount: "the keys mount stays read-only"
 #   * replace the mkdir's error with `|| true`: "a failed mkdir of local/keys stops before the container"
 #
 # Exit: 0 every case passed; 1 a case failed, the script or stub never started, or it was run as root,
-# where the unwritable directories cases 5 and 11 make do not deny a write.
+# where the unwritable directory case 11 makes does not deny a write.
 set -u
 
 if [ "$(id -u)" -eq 0 ]; then
-    echo "kas-run-test: cannot seed an unwritable directory as root (cases 5 and 11); run it as a normal user"
+    echo "kas-run-test: cannot seed an unwritable directory as root (case 11); run it as a normal user"
     exit 1
 fi
 
@@ -66,12 +69,15 @@ finish() {
 }
 trap finish EXIT
 
-unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV
+unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY COORD_DOWN
 export HOME=$scratch/home
 hs=$HOME/.local/share/bitbake-hashserv
 mkdir -p "$hs" "$scratch/bin"
 log=$scratch/log
 export LOG=$log
+export COORD=$scratch/coord
+export LG_LOG=$scratch/lg.log
+mkdir -p "$COORD/queue"
 
 cat > "$scratch/bin/kas-container" <<'STUB'
 #!/bin/bash
@@ -87,7 +93,52 @@ fi
 echo "end ${TAG:-?}" >> "$LOG"
 exit "${EXITS:-0}"
 STUB
-chmod +x "$scratch/bin/kas-container"
+
+# `uv run … labgrid-client ARGS` runs the stub coordinator client below
+cat > "$scratch/bin/uv" <<'STUB'
+#!/bin/bash
+while [ $# -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
+shift
+exec "$(dirname "$0")/labgrid-client" "$@"
+STUB
+
+# One place, `build`: reservations queue by priority then age; the place is allocated to one at a time
+# until its reservation is cancelled, as labgrid's coordinator does.
+cat > "$scratch/bin/labgrid-client" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$LG_LOG"
+[ "${1:-}" = -p ] && shift 2
+cmd=$1
+shift
+case $cmd in
+reserve)
+    [ -z "${COORD_DOWN:-}" ] || { echo "labgrid-client: coordinator unreachable" >&2; exit 1; }
+    while [ "$1" != --prio ]; do shift; done
+    token="$(date +%s%N)-$$"
+    echo "$2 $token" > "$COORD/queue/$token"
+    echo "export LG_TOKEN=$token"
+    ;;
+wait)
+    [ -e "$COORD/queue/$1" ] || exit 1
+    while :; do
+        [ "$(cat "$COORD/alloc/token" 2>/dev/null)" = "$1" ] && exit 0
+        best=$(cat "$COORD"/queue/* 2>/dev/null | sort -k1,1nr -k2,2 | head -1 | cut -d' ' -f2)
+        if [ "$best" = "$1" ] && mkdir "$COORD/alloc" 2>/dev/null; then
+            echo "$1" > "$COORD/alloc/token"
+            exit 0
+        fi
+        sleep 0.1
+    done
+    ;;
+cancel-reservation)
+    [ -e "$COORD/queue/$1" ] || exit 1
+    rm -f "$COORD/queue/$1"
+    [ "$(cat "$COORD/alloc/token" 2>/dev/null)" = "$1" ] && rm -rf "$COORD/alloc"
+    exit 0
+    ;;
+esac
+STUB
+chmod +x "$scratch/bin/kas-container" "$scratch/bin/uv" "$scratch/bin/labgrid-client"
 export PATH=$scratch/bin:$PATH
 
 for c in one two; do
@@ -109,6 +160,7 @@ check() { # name, then the command that must succeed
         echo "FAIL  $name"
         echo "      ran: $*"
         sed 's/^/      log: /' "$log"
+        sed 's/^/      lg: /' "$LG_LOG"
         fails=$((fails + 1))
     fi
 }
@@ -136,8 +188,16 @@ await() { # a line in the log, or a failure of the whole test if it never comes
     echo "FAIL  never saw '$1' in the log: the script did not start or the stub did not run"
     exit 1
 }
+await_waiting() { # the output file $1 says its build is waiting for the place
+    local _
+    for _ in $(seq 1 100); do grep -q "waiting for the build place" "$1" 2>/dev/null && return 0; sleep 0.1; done
+    return 1
+}
+coord_idle() { # no reservation and no allocation left behind
+    [ -z "$(ls "$COORD/queue")" ] && [ ! -e "$COORD/alloc" ]
+}
 release="$scratch/release"
-hold() { # start a build in checkout one that holds the lock until $release exists
+hold() { # start a build in checkout one that holds the place until $release exists
     rm -f "$release"
     (cd "$scratch/one" && RELEASE="$release" TAG=A tools/kas-run.sh build a.yaml > "$scratch/hold.out" 2>&1) &
     await "begin A"
@@ -147,48 +207,56 @@ let_go() { # release the holder and wait for everything started
     wait
 }
 
-# 1. two builds never overlap, and the waiter names the holder
+# 1. two builds never overlap, the waiter says it is waiting, and nothing is left behind
 : > "$log"
 rm -f "$release"
 (cd "$scratch/one" && RELEASE="$release" TAG=A tools/kas-run.sh build a.yaml > "$scratch/a.out" 2>&1) &
 await "begin A"
 (cd "$scratch/two" && TAG=B tools/kas-run.sh build b.yaml > "$scratch/b.out" 2>&1) &
-for _ in $(seq 1 100); do grep -q waiting "$scratch/b.out" 2>/dev/null && break; sleep 0.1; done
+await_waiting "$scratch/b.out"
 let_go
 check "builds never overlap" log_is "begin A end A begin B end B "
-check "the waiter names the holder's pid and checkout" \
-    grep -q "waiting for another kas build on this host: [0-9]* $scratch/one" "$scratch/b.out"
+check "the waiter says it is waiting" grep -q "waiting for the build place" "$scratch/b.out"
+check "the place and the queue are empty after two builds" coord_idle
 
-# 2. a killed holder frees the lock: its own process group, killed whole, as every process that
-# inherited the descriptor holds the lock
+# 2. a killed holder, its own process group killed whole, releases the place and cancels its reservation
 : > "$log"
+: > "$LG_LOG"
 rm -f "$release"
 (cd "$scratch/one" && RELEASE="$release" TAG=A exec setsid tools/kas-run.sh build a.yaml > "$scratch/2a.out" 2>&1) &
 holder=$!
 await "begin A"
-(sleep 1; kill -9 -- "-$holder" 2>/dev/null || kill -9 "$holder") &
-(cd "$scratch/two" && TAG=B timeout 15 tools/kas-run.sh build b.yaml > "$scratch/2b.out" 2>&1)
-check "a killed holder frees the lock" has "end B"
+(cd "$scratch/two" && TAG=B timeout 15 tools/kas-run.sh build b.yaml > "$scratch/2b.out" 2>&1) &
+await_waiting "$scratch/2b.out"
+kill -TERM -- "-$holder" 2>/dev/null || kill -TERM "$holder"
 wait 2>/dev/null
+killed_holder_cleans_up() {
+    has "end B" && not has "end A" && grep -qx -- "-p build release" "$LG_LOG" && coord_idle
+}
+check "a killed holder releases and cancels, and the waiter then builds" killed_holder_cleans_up
 
-# 3. the exit status is kas-container's
+# 3. the exit status is kas-container's, and a failed build releases the place and cancels its reservation
+: > "$LG_LOG"
 (cd "$scratch/one" && EXITS=7 tools/kas-run.sh build a.yaml > "$scratch/3.out" 2>&1)
 status=$?
 check "the exit status is kas-container's" test "$status" -eq 7
+failed_build_cleans_up() { grep -qx -- "-p build release" "$LG_LOG" && grep -q '^cancel-reservation ' "$LG_LOG" && coord_idle; }
+check "a failed build releases and cancels" failed_build_cleans_up
 
-# 4. an interactive shell does not take the lock; shell given a command, in any spelling, does
+# 4. an interactive shell does not reserve; shell given a command, in any spelling, does
 : > "$log"
+: > "$LG_LOG"
 hold
+: > "$LG_LOG"
 (cd "$scratch/two" && TAG=S tools/kas-run.sh shell s.yaml > "$scratch/4.out" 2>&1)
-ran_beside_holder() { has "end S" && not has "end A"; }
+ran_beside_holder() { has "end S" && not has "end A" && [ ! -s "$LG_LOG" ]; }
 check "interactive shell does not wait" ran_beside_holder
 let_go
 shell_waits() { # the shell call with these arguments waits for the holder
     : > "$log"
     hold
     (cd "$scratch/two" && TAG=C timeout 30 tools/kas-run.sh shell s.yaml "$@" > "$scratch/c.out" 2>&1) &
-    local _
-    for _ in $(seq 1 100); do grep -q "waiting for another kas build" "$scratch/c.out" 2>/dev/null && break; sleep 0.1; done
+    await_waiting "$scratch/c.out"
     ! has "begin C"
     held=$?
     let_go
@@ -196,32 +264,31 @@ shell_waits() { # the shell call with these arguments waits for the holder
 }
 for words in "-c|bitbake x" "--command=bitbake x" "-kc|bitbake x"; do
     IFS='|' read -r -a args <<< "$words"
-    check "shell <config> ${args[0]} takes the lock" shell_waits "${args[@]}"
+    check "shell <config> ${args[0]} reserves" shell_waits "${args[@]}"
 done
 
-# 5. a lock that cannot be opened stops the call before the container, with the script's own message
+# 5. an unreachable coordinator stops the call before the container, with the script's own message
 : > "$log"
-rm -f "$hs/kas-build.lock"
-chmod 555 "$hs"
-(cd "$scratch/one" && TAG=L tools/kas-run.sh build a.yaml > "$scratch/5.out" 2>&1)
+(cd "$scratch/one" && COORD_DOWN=1 TAG=L tools/kas-run.sh build a.yaml > "$scratch/5.out" 2>&1)
 rc=$?
-chmod 755 "$hs"
-stops_naming_the_path() {
-    [ "$rc" -eq 1 ] && grep -qF "tools/kas-run.sh: cannot open the build lock $hs/kas-build.lock" "$scratch/5.out" \
-        && not has "begin L"
+stops_naming_the_place() {
+    [ "$rc" -eq 1 ] && grep -qF "tools/kas-run.sh: cannot reserve the build place" "$scratch/5.out" && not has "begin L"
 }
-check "an unopenable lock stops the call before the container, and the script's message names the path" \
-    stops_naming_the_path
+check "an unreachable coordinator stops the call before the container, and the script's message says so" \
+    stops_naming_the_place
 
-# 6. a refused call does not wait for a held lock
+# 6. a refused call does not wait for the place
 : > "$log"
 hold
+: > "$LG_LOG"
 (cd "$scratch/two" && tools/kas-run.sh build x.yaml --runtime-args y > "$scratch/6.out" 2>&1)
 rc=$?
 ! has "end A"
 refused_early=$?
+no_coordinator_call=1
+[ -s "$LG_LOG" ] || no_coordinator_call=0
 let_go
-refused_at_once() { [ "$rc" -eq 2 ] && [ "$refused_early" -eq 0 ]; }
+refused_at_once() { [ "$rc" -eq 2 ] && [ "$refused_early" -eq 0 ] && [ "$no_coordinator_call" -eq 0 ]; }
 check "a refusal does not wait" refused_at_once
 
 # 7. the waiter's exit status is kas-container's too
@@ -232,35 +299,33 @@ sleep 1
 let_go
 check "the waiter's exit status is kas-container's" test "$(cat "$scratch/rc7")" -eq 9
 
-# 8. two waiters both name the holder, and both run after it
+# 8. two waiters both wait, and both run after the holder
 : > "$log"
 mkdir -p "$scratch/three/tools"
 cp "$scratch/two/tools/"* "$scratch/three/tools/"
 hold
 (cd "$scratch/two" && HOLD=1 TAG=B timeout 30 tools/kas-run.sh build b.yaml > "$scratch/w2.out" 2>&1) &
 (cd "$scratch/three" && HOLD=1 TAG=C timeout 30 tools/kas-run.sh build c.yaml > "$scratch/w3.out" 2>&1) &
-for _ in $(seq 1 100); do
-    [ "$(grep -l "waiting for another kas build" "$scratch/w2.out" "$scratch/w3.out" 2>/dev/null | wc -l)" -eq 2 ] && break
-    sleep 0.1
-done
+await_waiting "$scratch/w2.out"
+await_waiting "$scratch/w3.out"
 let_go
-n=$(grep -l "waiting for another kas build on this host: [0-9]* $scratch/one" "$scratch/w2.out" "$scratch/w3.out" | wc -l)
 both_wait_and_run() {
-    [ "$n" -eq 2 ] && { log_is "begin A end A begin B end B begin C end C " || log_is "begin A end A begin C end C begin B end B "; }
+    log_is "begin A end A begin B end B begin C end C " || log_is "begin A end A begin C end C begin B end B "
 }
-check "two waiters both name the holder and both run after it" both_wait_and_run
+check "two waiters both wait and both run after the holder" both_wait_and_run
 
-# 9. a waiter interrupted while it waits never runs kas-container (TERM: a caller without job control
-# ignores INT)
+# 9. a waiter interrupted while it waits never runs kas-container and leaves no reservation (TERM: a
+# caller without job control ignores INT)
 : > "$log"
 hold
 (cd "$scratch/two" && TAG=B exec tools/kas-run.sh build b.yaml > "$scratch/9.out" 2>&1) &
 waiter=$!
-for _ in $(seq 1 100); do grep -q "waiting for another kas build" "$scratch/9.out" 2>/dev/null && break; sleep 0.1; done
-grep -q "waiting for another kas build" "$scratch/9.out"
+await_waiting "$scratch/9.out"
 was_waiting=$?
 kill -TERM "$waiter" 2>/dev/null
 for _ in $(seq 1 50); do kill -0 "$waiter" 2>/dev/null || break; sleep 0.1; done
+only_the_holder_queued() { [ "$(find "$COORD/queue" -type f | wc -l)" -eq 1 ]; }
+check "an interrupted waiter's reservation is cancelled" only_the_holder_queued
 let_go
 interrupted_never_built() { [ "$was_waiting" -eq 0 ] && not has "begin B"; }
 check "a waiter interrupted while it waits never builds" interrupted_never_built
@@ -281,7 +346,8 @@ rm -f "$log.local"
 (cd "$scratch/five" && tools/kas-run.sh build n.yaml > "$scratch/10n.out" 2>&1)
 check "a call without PIPELINE_KEYS_DIR makes no local/" grep -qx "local=no keys_owner=none" "$log.local"
 
-# 11. a failed mkdir of local/keys stops before the container starts, and the error names the path
+# 11. a failed mkdir of local/keys stops before the container starts, the error names the path, and the
+# place is released
 mkdir -p "$scratch/six/tools" "$scratch/six/local"
 cp "$scratch/two/tools/"* "$scratch/six/tools/"
 chmod 555 "$scratch/six/local"
@@ -289,8 +355,22 @@ rm -f "$log.local"
 out=$(cd "$scratch/six" && PIPELINE_KEYS_DIR="$scratch/keys-src" tools/kas-run.sh build k.yaml 2>&1)
 rc=$?
 chmod 755 "$scratch/six/local"
-stopped_early() { [ "$rc" -ne 0 ] && [ ! -e "$log.local" ] && printf '%s' "$out" | grep -q "$scratch/six/local/keys"; }
-check "a failed mkdir of local/keys stops before the container and names the path" stopped_early
+stopped_early() { [ "$rc" -ne 0 ] && [ ! -e "$log.local" ] && printf '%s' "$out" | grep -q "$scratch/six/local/keys" && coord_idle; }
+check "a failed mkdir of local/keys stops before the container, names the path and frees the place" stopped_early
+
+# 12. a build reserves with BENCH_PRIORITY, 0 when unset, and a higher priority runs before a lower one
+# that asked earlier
+: > "$log"
+: > "$LG_LOG"
+hold
+(cd "$scratch/two" && BENCH_PRIORITY=-1 TAG=B timeout 30 tools/kas-run.sh build b.yaml > "$scratch/12b.out" 2>&1) &
+await_waiting "$scratch/12b.out"
+(cd "$scratch/three" && TAG=C timeout 30 tools/kas-run.sh build c.yaml > "$scratch/12c.out" 2>&1) &
+await_waiting "$scratch/12c.out"
+let_go
+check "the reservation carries BENCH_PRIORITY" grep -qx "reserve --shell --prio -1 name=build" "$LG_LOG"
+check "the reservation's priority is 0 when BENCH_PRIORITY is unset" grep -qx "reserve --shell --prio 0 name=build" "$LG_LOG"
+check "a higher priority runs before a lower one that asked earlier" log_is "begin A end A begin C end C begin B end B "
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]

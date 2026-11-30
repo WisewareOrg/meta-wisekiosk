@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the build-input writers, then execs kas-container with the given args.
+# Runs the build-input writers, then kas-container with the given args.
 set -euo pipefail
 
 usage() {
@@ -9,16 +9,18 @@ Usage: tools/kas-run.sh [--help] <kas-container args...>
 Mounts $HOME/.local/share/bitbake-hashserv read-only at /hashserv; refuses to
 run if that directory is missing.
 
-Takes an exclusive lock on $HOME/.local/share/bitbake-hashserv/kas-build.lock
-for as long as kas-container runs, so one kas build at a time runs on this
-host; a second waits and says which build (the pid and checkout in the lock
-file) holds it. Only an interactive shell (`shell` with at most one more
-argument, as `just shell` makes it) does not take it; a shell given more
-arguments takes the lock for as long as it is open. The lock is held by
-kas-container and its docker client, not by the container they start: with
-both killed, the lock is free while that container may still be building.
+Reserves the labgrid place `build` on the host's coordinator (LG_COORDINATOR, else
+labgrid's default address) with priority $BENCH_PRIORITY (0 when unset; higher runs
+first), waits for it and holds it for as long as kas-container runs, so one kas build
+at a time runs on this host. The place is released and the reservation cancelled
+however the build ends, short of SIGKILL, which leaves the place held until
+`labgrid-client -p build release` and `labgrid-client cancel-reservation <token>`.
+Only an interactive shell (`shell` with at most one more argument, as `just shell`
+makes it) does not take it; a shell given more arguments holds it for as long as it is
+open.
 
 Environment:
+  BENCH_PRIORITY      the reservation's priority, a number; 0 when unset
   PIPELINE_KEYS_DIR   mounted read-only at /work/local/keys; no whitespace. This script
                       makes the checkout's local/keys first, as the calling user, so Docker
                       does not make it root's
@@ -30,7 +32,7 @@ Environment:
 Refuses --runtime-args and --docker-args in <kas-container args...>.
 
 Exits with kas-container's status, a failing writer's status, 1 if the
-bitbake-hashserv data directory is missing, the lock cannot be opened or
+bitbake-hashserv data directory is missing, the build place cannot be reserved or
 local/keys cannot be made, or 2 on bad usage.
 EOF
 }
@@ -70,11 +72,31 @@ if [ ! -d "$HASHSERV_DIR" ]; then
     exit 1
 fi
 
+token=""
 if [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; then
-    lock="$HASHSERV_DIR/kas-build.lock"
-    exec 9>>"$lock" || { echo "tools/kas-run.sh: cannot open the build lock $lock" >&2; exit 1; }
-    flock -n 9 || { echo "kas-run: waiting for another kas build on this host: $(cat "$lock")" >&2; flock 9; }
-    printf '%s %s\n' "$$" "$PWD" > "$lock"
+    lg() { uv run --locked --quiet labgrid-client "$@"; }
+    held=""
+    waiter=""
+    cleanup() {
+        [ -z "$waiter" ] || kill "$waiter" 2>/dev/null || true
+        if [ -n "$held" ]; then
+            lg -p build release || echo "tools/kas-run.sh: cannot release the build place" >&2
+        fi
+        if [ -n "$token" ]; then
+            lg cancel-reservation "$token" || echo "tools/kas-run.sh: cannot cancel reservation $token" >&2
+        fi
+    }
+    trap cleanup EXIT
+    out=$(lg reserve --shell --prio "${BENCH_PRIORITY:-0}" name=build) \
+        || { echo "tools/kas-run.sh: cannot reserve the build place on the labgrid coordinator" >&2; exit 1; }
+    token=${out#export LG_TOKEN=}
+    echo "kas-run: waiting for the build place on this host" >&2
+    lg wait "$token" >&2 &
+    waiter=$!
+    wait "$waiter"
+    waiter=""
+    lg -p build acquire >&2
+    held=1
 fi
 
 py="${py:-python3}"
@@ -98,4 +120,6 @@ if [ -n "${KAS_RUN_ENV:-}" ]; then
     done
 fi
 
-exec kas-container ${runtime:+--runtime-args "$runtime"} "$@"
+cmd=(kas-container ${runtime:+--runtime-args "$runtime"} "$@")
+[ -n "$token" ] || exec "${cmd[@]}"
+"${cmd[@]}"

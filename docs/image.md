@@ -195,10 +195,13 @@ to parse, and on a tree that has built before it builds against the previous run
 reproducibility gate then refuses.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
-compiling starts. Builds on one host take turns: a second `tools/kas-run.sh` call, other than an
-interactive `just shell`, waits and says which build holds the host. The turn is held by
-`kas-container` and its docker client, not by the build container, so killing both frees it while
-that container may still be building.
+compiling starts. Builds on one host take turns, in priority order: a `tools/kas-run.sh` call, other than an
+interactive `just shell`, reserves labgrid's place `build` on the host's coordinator
+(`LG_COORDINATOR`, else labgrid's default address) with priority `BENCH_PRIORITY` (0 when unset, and
+higher runs first), says it is waiting while another build holds the place, and releases the place and
+cancels the reservation when `kas-container` ends. The place is held by `kas-run.sh`, not by the build
+container, so killing `kas-run.sh` with SIGKILL leaves it held until `labgrid-client -p build release`
+and `labgrid-client cancel-reservation <token>`.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `kiosk-zero-w.yaml`, so builders that share an sstate

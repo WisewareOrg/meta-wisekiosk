@@ -1018,7 +1018,7 @@ else
     printf '%s\n' "$out23" | sed 's/^/        /'
 fi
 
-# --- 24. tools/kas-run.sh passes its self-test (the build lock and the keys directory) ---
+# --- 24. tools/kas-run.sh passes its self-test (the build place and the keys directory) ---
 # What it proves and how is the header of tools/kas-run-test.sh.
 kastest24="tools/kas-run-test.sh"
 if [ ! -f "$kastest24" ]; then
