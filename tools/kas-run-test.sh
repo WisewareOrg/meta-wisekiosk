@@ -148,7 +148,10 @@ shift
 case $cmd in
 reserve)
     [ -z "${COORD_DOWN:-}" ] || { echo "labgrid-client: coordinator unreachable" >&2; exit 1; }
-    while [ "$1" != --prio ]; do shift; done
+    while [ "$1" != --prio ]; do
+        [ $# -gt 0 ] || { echo "labgrid-client: reserve without --prio" >&2; exit 2; }
+        shift
+    done
     token="$(date +%s%N)-$$"
     echo "$2 $token" > "$COORD/queue/$token"
     echo "export LG_TOKEN=$token"
@@ -463,7 +466,7 @@ check "a failing release is reported and the build's status kept" reported_and_s
 check "a failing cancel is reported and the build's status kept" reported_and_status_kept cancel-reservation "cancel reservation"
 rm -rf "$COORD/alloc" "$COORD/queue"/*
 
-# 16. SIGTERM to the script alone stops the container through the engine, by the name the script gave it,
+# 15. SIGTERM to the script alone stops the container through the engine, by the name the script gave it,
 # and the place is released only after the container has ended; a caller that does not hold the place
 # names no container and stops nothing; a failing stop changes neither the exit status nor the release
 : > "$log"
@@ -494,7 +497,7 @@ rc=$?
 check "a failing engine stop changes neither the exit status nor the release" \
     test "$rc" -eq 5 -a "$(grep -cx -- '-p build release' "$LG_LOG")" -eq 1
 
-# 15. the shipped script against labgrid itself: the real `uv run --locked labgrid-client` and a real
+# 16. the shipped script against labgrid itself: the real `uv run --locked labgrid-client` and a real
 # `labgrid-coordinator` on a scratch port, with only kas-container stubbed. The coordinator not starting
 # fails the run.
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
@@ -519,7 +522,7 @@ lgc -p build create > /dev/null
 rm -f "$release"
 (cd "$scratch/real" && PATH="$scratch/realbin:$PATH" RELEASE="$release" TAG=R tools/kas-run.sh build r.yaml > "$scratch/15.out" 2>&1) &
 await "begin R"
-real_place_acquired() { lgc -p build show | grep -qE "^ *acquired: [^N ]"; }
+real_place_acquired() { lgc -p build show | grep -E "^ *acquired: " | grep -qv "None"; }
 check "the real coordinator shows the place acquired while the build runs" real_place_acquired
 touch "$release"
 wait "$!" 2>/dev/null
