@@ -39,7 +39,9 @@
 #   * replace the reserve's `|| { echo …; exit 1; }` with `|| true`: "an unreachable coordinator stops the call …"
 #   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
 #   * drop the `BENCH_HOLDS_BUILD` test from the reserve block's condition: "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring"
-#   * add `|| true` to the `lg -p build acquire` line: "a failing acquire cancels the reservation, releases nothing …"
+#   * add `|| true` to the `lg -p build acquire` line: "a failing acquire cancels the reservation, releases the place it may hold and builds nothing"
+#   * kill only the script: delete the `kill "$child"` in cleanup: "SIGTERM to the script alone stops its build …"
+#   * send `lg wait` to `>&2`: "a waiting build's output does not carry the coordinator's poll lines"
 #   * delete the `lg -p build acquire` line: "the real coordinator shows the place acquired while the build runs"
 #   * read `uv run --frozen` for `--locked`: the run stops at "never saw 'begin A'" (the uv stub takes only the shipped form)
 #   * make the reserve block run for every verb: "interactive shell does not wait"
@@ -133,6 +135,7 @@ wait)
     for _ in $(seq 1 600); do
         [ -e "$COORD/queue/$1" ] || { echo "Reservation $1 does not exist" >&2; exit 1; }
         [ "$(cat "$COORD/alloc/token" 2>/dev/null)" = "$1" ] && exit 0
+        echo "state: waiting"
         best=$(cat "$COORD"/queue/* 2>/dev/null | sort -k1,1nr -k2,2 | head -1 | cut -d' ' -f2)
         if [ "$best" = "$1" ] && mkdir "$COORD/alloc" 2>/dev/null; then
             echo "$1" > "$COORD/alloc/token"
@@ -242,6 +245,7 @@ await_waiting "$scratch/b.out"
 let_go
 check "builds never overlap" log_is "begin A end A begin B end B "
 check "a build says it is taking the build place" grep -q "taking the build place" "$scratch/b.out"
+check "a waiting build's output does not carry the coordinator's poll lines" not grep -q "state: waiting" "$scratch/b.out"
 check "the place and the queue are empty after two builds" coord_idle
 
 # 2. a killed holder, its own process group killed whole, releases the place and cancels its reservation
@@ -423,7 +427,7 @@ fails_before_building() { # the command $1 fails: nonzero, no build, a cancel, a
         && [ "$(lg_calls '^-p build release')" -eq "$2" ] && coord_idle
 }
 check "a failing wait cancels the reservation and builds nothing" fails_before_building wait 0
-check "a failing acquire cancels the reservation, releases nothing and builds nothing" fails_before_building acquire 0
+check "a failing acquire cancels the reservation, releases the place it may hold and builds nothing" fails_before_building acquire 1
 reported_and_status_kept() { # the command $1 fails after a build that exits 5: reported, status 5
     : > "$log"
     (cd "$scratch/one" && COORD_FAIL=$1 EXITS=5 TAG=F tools/kas-run.sh build f.yaml > "$scratch/14.out" 2>&1)
@@ -433,6 +437,21 @@ reported_and_status_kept() { # the command $1 fails after a build that exits 5: 
 check "a failing release is reported and the build's status kept" reported_and_status_kept release "release the build place"
 check "a failing cancel is reported and the build's status kept" reported_and_status_kept cancel-reservation "cancel reservation"
 rm -rf "$COORD/alloc" "$COORD/queue"/*
+
+# 16. SIGTERM to the script alone stops the build, and the place is released only after it has ended
+: > "$log"
+: > "$LG_LOG"
+rm -f "$release"
+(cd "$scratch/one" && RELEASE="$release" TAG=T exec tools/kas-run.sh build t.yaml > "$scratch/16.out" 2>&1) &
+termed=$!
+await "begin T"
+kill -TERM "$termed"
+wait "$termed" 2>/dev/null
+touch "$release"
+sleep 1
+termed_script_stops_the_build() { not has "end T" && grep -qx -- "-p build release" "$LG_LOG" && coord_idle; }
+check "SIGTERM to the script alone stops its build, releases the place and cancels" termed_script_stops_the_build
+rm -f "$release"
 
 # 15. the shipped script against labgrid itself: the real `uv run --locked labgrid-client` and a real
 # `labgrid-coordinator` on a scratch port, with only kas-container stubbed. The coordinator not starting

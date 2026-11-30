@@ -79,9 +79,12 @@ token=""
 if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; }; then
     lg() { uv run --locked --quiet labgrid-client "$@"; }
     held=""
-    waiter=""
+    child=""
     cleanup() {
-        [ -z "$waiter" ] || kill "$waiter" 2>/dev/null || true
+        if [ -n "$child" ]; then
+            kill "$child" 2>/dev/null || true
+            wait "$child" 2>/dev/null || true
+        fi
         if [ -n "$held" ]; then
             lg -p build release || echo "tools/kas-run.sh: cannot release the build place" >&2
         fi
@@ -91,15 +94,15 @@ if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 
     }
     trap cleanup EXIT
     out=$(lg reserve --shell --prio "${BENCH_PRIORITY:-0}" name=build) \
-        || { echo "tools/kas-run.sh: cannot reserve the build place on the labgrid coordinator" >&2; exit 1; }
+        || { echo "tools/kas-run.sh: cannot reserve the build place: is uv on PATH and the labgrid coordinator reachable?" >&2; exit 1; }
     token=${out#export LG_TOKEN=}
     echo "kas-run: taking the build place (priority ${BENCH_PRIORITY:-0})" >&2
-    lg wait "$token" >&2 &
-    waiter=$!
-    wait "$waiter"
-    waiter=""
-    lg -p build acquire >&2
+    lg wait "$token" > /dev/null &
+    child=$!
+    wait "$child"
+    child=""
     held=1
+    lg -p build acquire >&2
 fi
 
 py="${py:-python3}"
@@ -125,4 +128,6 @@ fi
 
 cmd=(kas-container ${runtime:+--runtime-args "$runtime"} "$@")
 [ -n "$token" ] || exec "${cmd[@]}"
-"${cmd[@]}"
+"${cmd[@]}" <&0 &
+child=$!
+wait "$child"
