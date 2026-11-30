@@ -18,8 +18,9 @@
 # status is kas-container's and the place is released and the reservation cancelled whatever it
 # is; only `shell` with at most one more argument does not reserve, and `shell f -c x`,
 # `shell f --command=x` and `shell f -kc x` do; an unreachable coordinator stops the call before the
-# container, with the script's own message; a caller with BENCH_HOLDS_BUILD=1 reserves nothing and builds beside a holder; a refused call does not wait; two waiters both wait and
-# both run after the holder; a waiter interrupted while it waits never builds and leaves no
+# container, with the script's own message; a caller with BENCH_HOLDS_BUILD=1 reserves nothing and
+# builds beside a holder; a refused call does not wait; two waiters both wait and both run after the
+# holder; a waiter interrupted while it waits never builds and leaves no
 # reservation; a keyed call makes local/keys as the caller, with the mount still read-only, and an
 # unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names the path.
 #
