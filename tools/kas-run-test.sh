@@ -38,6 +38,7 @@
 #   * replace the reserve's `|| { echo …; exit 1; }` with `|| true`: "an unreachable coordinator stops the call …"
 #   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
 #   * drop the `BENCH_HOLDS_BUILD` test from the reserve block's condition: "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring"
+#   * add `|| true` to the `lg -p build acquire` line: "a failing acquire cancels the reservation, releases nothing …"
 #   * make the reserve block run for every verb: "interactive shell does not wait"
 #   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
 #   * delete `mkdir -p local/keys`: "a keyed call makes local/keys"
@@ -72,7 +73,7 @@ finish() {
 }
 trap finish EXIT
 
-unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY BENCH_HOLDS_BUILD COORD_DOWN
+unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY BENCH_HOLDS_BUILD COORD_DOWN COORD_FAIL
 export HOME=$scratch/home
 hs=$HOME/.local/share/bitbake-hashserv
 mkdir -p "$hs" "$scratch/bin"
@@ -113,6 +114,7 @@ echo "$*" >> "$LG_LOG"
 [ "${1:-}" = -p ] && shift 2
 cmd=$1
 shift
+[ "$cmd" != "${COORD_FAIL:-}" ] || { echo "labgrid-client: $cmd failed" >&2; exit 1; }
 case $cmd in
 reserve)
     [ -z "${COORD_DOWN:-}" ] || { echo "labgrid-client: coordinator unreachable" >&2; exit 1; }
@@ -139,6 +141,11 @@ cancel-reservation)
     rm -f "$COORD/queue/$1"
     [ "$(cat "$COORD/alloc/token" 2>/dev/null)" = "$1" ] && rm -rf "$COORD/alloc"
     exit 0
+    ;;
+acquire | release) ;;
+*)
+    echo "labgrid-client: unexpected command $cmd" >&2
+    exit 2
     ;;
 esac
 STUB
@@ -396,6 +403,30 @@ hold
 ran_beside_holder_without_coordinator() { has "end H" && not has "end A" && [ ! -s "$LG_LOG" ]; }
 check "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring" ran_beside_holder_without_coordinator
 let_go
+
+# 14. a failing coordinator command ends the call without a build when it fails before the build, with the
+# reservation cancelled and the place released only if it was acquired; a failing release or cancel is
+# reported and does not change the build's status
+lg_calls() { grep -c "$1" "$LG_LOG"; }
+fails_before_building() { # the command $1 fails: nonzero, no build, a cancel, and $2 releases
+    : > "$log"
+    : > "$LG_LOG"
+    (cd "$scratch/one" && COORD_FAIL=$1 TAG=F tools/kas-run.sh build f.yaml > "$scratch/14.out" 2>&1)
+    local rc=$?
+    [ "$rc" -ne 0 ] && not has "begin F" && [ "$(lg_calls '^cancel-reservation ')" -eq 1 ] \
+        && [ "$(lg_calls '^-p build release')" -eq "$2" ] && coord_idle
+}
+check "a failing wait cancels the reservation and builds nothing" fails_before_building wait 0
+check "a failing acquire cancels the reservation, releases nothing and builds nothing" fails_before_building acquire 0
+reported_and_status_kept() { # the command $1 fails after a build that exits 5: reported, status 5
+    : > "$log"
+    (cd "$scratch/one" && COORD_FAIL=$1 EXITS=5 TAG=F tools/kas-run.sh build f.yaml > "$scratch/14.out" 2>&1)
+    local rc=$?
+    [ "$rc" -eq 5 ] && grep -qF "tools/kas-run.sh: cannot $2" "$scratch/14.out"
+}
+check "a failing release is reported and the build's status kept" reported_and_status_kept release "release the build place"
+check "a failing cancel is reported and the build's status kept" reported_and_status_kept cancel-reservation "cancel reservation"
+rm -rf "$COORD/alloc" "$COORD/queue"/*
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]
