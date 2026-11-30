@@ -111,8 +111,8 @@ The board comes from labgrid's own env file, pointed at with `LG_ENV` — a targ
 `NetworkService` resource carrying the board's address, an `SSHDriver` — kept untracked under
 `local/`, since this repository is public and the address is site-specific.
 
-On the bench host, `bench run`'s environment file sets `LG_ENV` and, for this layer,
-`PIPELINE_KEYS_DIR`.
+On the bench host, `bench run` points `LG_ENV` at the board's own env file, and its environment file
+carries `PIPELINE_KEYS_DIR` for this layer.
 
 The power-cut tests also need an `ExternalPowerDriver` in that file, whose commands run
 `uv run --locked --env-file <file> kasa --host <plug> on` and `off` from the checkout, with the
