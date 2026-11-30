@@ -468,10 +468,11 @@ rm -rf "$COORD/alloc" "$COORD/queue"/*
 # names no container and stops nothing; a failing stop changes neither the exit status nor the release
 : > "$log"
 : > "$LG_LOG"
-rm -f "$release" "$log.engine" "$log.alive" "$log.args"
+rm -f "$release" "$log.engine" "$log.alive" "$log.args" "$COORD"/container-*
 (cd "$scratch/one" && RELEASE="$release" TAG=T exec tools/kas-run.sh build t.yaml > "$scratch/16.out" 2>&1) &
 termed=$!
 await "begin T"
+for _ in $(seq 1 100); do compgen -G "$COORD/container-*" > /dev/null && break; sleep 0.1; done
 kill -TERM "$termed"
 wait "$termed" 2>/dev/null
 sleep 1
