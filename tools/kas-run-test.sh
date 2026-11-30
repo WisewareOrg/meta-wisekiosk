@@ -22,7 +22,7 @@
 # waiters both wait and both run after the holder; a waiter interrupted while it waits never builds and
 # leaves no reservation; a keyed call makes local/keys as the caller, with the mount still read-only, and
 # an unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names the
-# path; reservations carry BENCH_PRIORITY, 0 when unset, and a higher priority runs first; a coordinator
+# path; reservations carry BENCH_PRIORITY, 0 when unset; a coordinator
 # command that fails ends the call cleanly; SIGTERM to the script alone stops the container by name before
 # the place is released; the place is acquired while the build runs and clean afterwards.
 #
@@ -266,10 +266,11 @@ let_go() { # release the holder and wait for everything started
     wait
 }
 
-# 1. three builds take turns in priority order, never overlapping: a holder, a waiter at BENCH_PRIORITY=-1
-# and, asking later, a waiter at the default priority, which runs first. Each says it is taking the place;
-# the coordinator holds the priorities the script sent; a waiter's exit status is kas-container's; nothing
-# is left behind. Each handover costs the coordinator several seconds, so this one run carries them all.
+# 1. three builds take turns, never overlapping: a holder, a waiter at BENCH_PRIORITY=-1 and, asking
+# later, a waiter at the default priority. Each says it is taking the place; the reservations carry the
+# priorities the script sends, which the coordinator holds; a waiter's exit status is kas-container's;
+# nothing is left behind. Which waiter goes first is labgrid's scheduling. Each handover costs the
+# coordinator several seconds, so this one run carries them all.
 : > "$log"
 : > "$LG_LOG"
 rm -f "$release"
@@ -281,8 +282,11 @@ await_waiting "$scratch/b.out"
 await_waiting "$scratch/c.out"
 reservations=$(lgc reservations)
 let_go
-check "builds never overlap, and the higher priority runs before the lower one that asked earlier" \
-    log_is "begin A end A begin C end C begin B end B "
+never_overlap() { # each build ends before the next begins, and the holder came first
+    [ "$(wc -l < "$log")" -eq 6 ] && [ "$(sed -n 1p "$log")" = "begin A" ] \
+        && [ "$(awk 'NR % 2 == 1 { sub(/^begin /, ""); b = $0 } NR % 2 == 0 { sub(/^end /, ""); if ($0 != b) bad++ } END { print bad + 0 }' "$log")" -eq 0 ]
+}
+check "builds never overlap" never_overlap
 check "a build says it is taking the build place" grep -q "taking the build place" "$scratch/b.out"
 check "a waiting build's output does not carry the coordinator's poll lines" not grep -q "state: waiting" "$scratch/b.out"
 check "the reservation carries BENCH_PRIORITY" grep -qx "reserve --shell --prio -1 name=build" "$LG_LOG"

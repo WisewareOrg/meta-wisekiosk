@@ -1023,7 +1023,7 @@ fi
 kastest24="tools/kas-run-test.sh"
 if [ ! -f "$kastest24" ]; then
     bad "guard 24: $kastest24 missing -- tools/kas-run.sh goes untested"
-elif out24=$(timeout 240 bash "$kastest24" 2>&1); then
+elif out24=$(timeout 120 bash "$kastest24" 2>&1); then
     ok "tools/kas-run.sh passes its self-test ($(printf '%s\n' "$out24" | tail -n1))"
 else
     bad "tools/kas-run.sh FAILS its self-test:"
