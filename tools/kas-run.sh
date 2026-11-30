@@ -135,6 +135,10 @@ fi
 
 cmd=(kas-container ${runtime:+--runtime-args "$runtime"} "$@")
 [ -n "$token" ] || exec "${cmd[@]}"
+# <&0: a background job of a non-interactive shell otherwise reads /dev/null
 "${cmd[@]}" <&0 &
 child=$!
-wait "$child"
+status=0
+wait "$child" || status=$?
+child=""
+[ "$status" -eq 0 ] || exit "$status"
