@@ -180,8 +180,8 @@ before() { # line $1 comes before line $2 in the log
     [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
 await() { # a line in the log, or a failure of the whole test if it never comes
-    local n
-    for n in $(seq 1 150); do
+    local _
+    for _ in $(seq 1 150); do
         has "$1" && return 0
         sleep 0.1
     done
