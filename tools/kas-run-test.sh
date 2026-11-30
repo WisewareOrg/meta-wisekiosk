@@ -18,7 +18,7 @@
 # status is kas-container's and the place is released and the reservation cancelled whatever it
 # is; only `shell` with at most one more argument does not reserve, and `shell f -c x`,
 # `shell f --command=x` and `shell f -kc x` do; an unreachable coordinator stops the call before the
-# container, with the script's own message; a refused call does not wait; two waiters both wait and
+# container, with the script's own message; a caller with BENCH_HOLDS_BUILD=1 reserves nothing and builds beside a holder; a refused call does not wait; two waiters both wait and
 # both run after the holder; a waiter interrupted while it waits never builds and leaves no
 # reservation; a keyed call makes local/keys as the caller, with the mount still read-only, and an
 # unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names the path.
@@ -36,6 +36,7 @@
 #   * replace the final `"${cmd[@]}"` with `exec "${cmd[@]}"`: the run hangs at its first second build (the place is never released)
 #   * replace the reserve's `|| { echo …; exit 1; }` with `|| true`: "an unreachable coordinator stops the call …"
 #   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
+#   * drop the `BENCH_HOLDS_BUILD` test from the reserve block's condition: "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring"
 #   * make the reserve block run for every verb: "interactive shell does not wait"
 #   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
 #   * delete `mkdir -p local/keys`: "a keyed call makes local/keys"
@@ -70,7 +71,7 @@ finish() {
 }
 trap finish EXIT
 
-unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY COORD_DOWN
+unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY BENCH_HOLDS_BUILD COORD_DOWN
 export HOME=$scratch/home
 hs=$HOME/.local/share/bitbake-hashserv
 mkdir -p "$hs" "$scratch/bin"
@@ -384,6 +385,16 @@ check "the reservation's priority is 0 when BENCH_PRIORITY is unset" grep -qx "r
 check "a higher priority runs before a lower one that asked earlier" log_is "begin A end A begin C end C begin B end B "
 
 check "no stub waiter outlives the run" no_waiter_left
+
+# 13. a caller that already holds the place (BENCH_HOLDS_BUILD=1) neither reserves nor acquires, and runs
+# beside a holder
+: > "$log"
+hold
+: > "$LG_LOG"
+(cd "$scratch/two" && BENCH_HOLDS_BUILD=1 TAG=H tools/kas-run.sh build h.yaml > "$scratch/13.out" 2>&1)
+ran_beside_holder_without_coordinator() { has "end H" && not has "end A" && [ ! -s "$LG_LOG" ]; }
+check "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring" ran_beside_holder_without_coordinator
+let_go
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]

@@ -17,9 +17,12 @@ however the build ends, short of SIGKILL, which leaves the place held until
 `labgrid-client -p build release` and `labgrid-client cancel-reservation <token>`.
 Only an interactive shell (`shell` with at most one more argument, as `just shell`
 makes it) does not take it; a shell given more arguments holds it for as long as it is
-open.
+open. With BENCH_HOLDS_BUILD=1 the caller already holds the place, and no
+reservation is made.
 
 Environment:
+  BENCH_HOLDS_BUILD   1 when the caller holds the build place; this script then
+                      reserves and acquires nothing
   BENCH_PRIORITY      the reservation's priority, a number; 0 when unset
   PIPELINE_KEYS_DIR   mounted read-only at /work/local/keys; no whitespace. This script
                       makes the checkout's local/keys first, as the calling user, so Docker
@@ -73,7 +76,7 @@ if [ ! -d "$HASHSERV_DIR" ]; then
 fi
 
 token=""
-if [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; then
+if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; }; then
     lg() { uv run --locked --quiet labgrid-client "$@"; }
     held=""
     waiter=""
