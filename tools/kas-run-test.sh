@@ -12,7 +12,7 @@
 # build.
 #
 # Cases are judged by the order of begin and end lines in one log, never by elapsed time. They are:
-# two builds never overlap and the waiter says it is waiting; a build reserves `build` with
+# two builds never overlap and a build says it is taking the build place; a build reserves `build` with
 # BENCH_PRIORITY, 0 when unset, and a higher priority runs before a lower one that asked earlier;
 # a build killed with its process group releases the place and cancels its reservation; the exit
 # status is kas-container's and the place is released and the reservation cancelled whatever it
@@ -29,7 +29,7 @@
 # TO WATCH THIS FAIL -- before trusting a green run, run it against a scratch copy of the script,
 # one seed each, with KAS_RUN_UNDER_TEST=<copy>:
 #   * delete the `lg wait` line: "builds never overlap" and "two waiters both wait and both run after the holder"
-#   * drop "waiting for the build place" from the message: "the waiter says it is waiting"
+#   * drop "taking the build place" from the message: "a build says it is taking the build place"
 #   * replace `--prio "${BENCH_PRIORITY:-0}"` with `--prio 0`: "the reservation carries BENCH_PRIORITY"
 #   * delete the `lg cancel-reservation` line in cleanup: the run stops at "never saw 'begin A'" (the place stays allocated)
 #   * delete the `lg -p build release` line in cleanup: the run stops at "never saw 'begin A'" (the place stays acquired)
@@ -190,7 +190,7 @@ await() { # a line in the log, or a failure of the whole test if it never comes
 }
 await_waiting() { # the output file $1 says its build is waiting for the place
     local _
-    for _ in $(seq 1 100); do grep -q "waiting for the build place" "$1" 2>/dev/null && return 0; sleep 0.1; done
+    for _ in $(seq 1 100); do grep -q "taking the build place" "$1" 2>/dev/null && return 0; sleep 0.1; done
     return 1
 }
 coord_idle() { # no reservation and no allocation left behind
@@ -207,7 +207,7 @@ let_go() { # release the holder and wait for everything started
     wait
 }
 
-# 1. two builds never overlap, the waiter says it is waiting, and nothing is left behind
+# 1. two builds never overlap, a build says it is taking the build place, and nothing is left behind
 : > "$log"
 rm -f "$release"
 (cd "$scratch/one" && RELEASE="$release" TAG=A tools/kas-run.sh build a.yaml > "$scratch/a.out" 2>&1) &
@@ -216,7 +216,7 @@ await "begin A"
 await_waiting "$scratch/b.out"
 let_go
 check "builds never overlap" log_is "begin A end A begin B end B "
-check "the waiter says it is waiting" grep -q "waiting for the build place" "$scratch/b.out"
+check "a build says it is taking the build place" grep -q "taking the build place" "$scratch/b.out"
 check "the place and the queue are empty after two builds" coord_idle
 
 # 2. a killed holder, its own process group killed whole, releases the place and cancels its reservation

@@ -90,7 +90,7 @@ if [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; then
     out=$(lg reserve --shell --prio "${BENCH_PRIORITY:-0}" name=build) \
         || { echo "tools/kas-run.sh: cannot reserve the build place on the labgrid coordinator" >&2; exit 1; }
     token=${out#export LG_TOKEN=}
-    echo "kas-run: waiting for the build place on this host" >&2
+    echo "kas-run: taking the build place (priority ${BENCH_PRIORITY:-0})" >&2
     lg wait "$token" >&2 &
     waiter=$!
     wait "$waiter"
