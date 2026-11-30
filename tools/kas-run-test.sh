@@ -58,6 +58,7 @@ scratch=$(mktemp -d)
 finish() {
     local rc=$? f
     jobs -p | xargs -r kill 2>/dev/null
+    pkill -f "$scratch/bin/" 2>/dev/null
     if [ "$rc" -eq 0 ]; then
         rm -rf "$scratch"
         return
@@ -119,8 +120,8 @@ reserve)
     echo "export LG_TOKEN=$token"
     ;;
 wait)
-    [ -e "$COORD/queue/$1" ] || exit 1
-    while :; do
+    for _ in $(seq 1 600); do
+        [ -e "$COORD/queue/$1" ] || { echo "Reservation $1 does not exist" >&2; exit 1; }
         [ "$(cat "$COORD/alloc/token" 2>/dev/null)" = "$1" ] && exit 0
         best=$(cat "$COORD"/queue/* 2>/dev/null | sort -k1,1nr -k2,2 | head -1 | cut -d' ' -f2)
         if [ "$best" = "$1" ] && mkdir "$COORD/alloc" 2>/dev/null; then
@@ -129,6 +130,7 @@ wait)
         fi
         sleep 0.1
     done
+    exit 1
     ;;
 cancel-reservation)
     [ -e "$COORD/queue/$1" ] || exit 1
@@ -191,6 +193,14 @@ await() { # a line in the log, or a failure of the whole test if it never comes
 await_waiting() { # the output file $1 says its build is waiting for the place
     local _
     for _ in $(seq 1 100); do grep -q "taking the build place" "$1" 2>/dev/null && return 0; sleep 0.1; done
+    return 1
+}
+no_waiter_left() { # no stub `wait` of this run is still polling
+    local _
+    for _ in $(seq 1 30); do
+        pgrep -f "$scratch/bin/labgrid-client wait" > /dev/null || return 0
+        sleep 0.1
+    done
     return 1
 }
 coord_idle() { # no reservation and no allocation left behind
@@ -329,6 +339,7 @@ check "an interrupted waiter's reservation is cancelled" only_the_holder_queued
 let_go
 interrupted_never_built() { [ "$was_waiting" -eq 0 ] && not has "begin B"; }
 check "a waiter interrupted while it waits never builds" interrupted_never_built
+check "no stub waiter outlives its case" no_waiter_left
 
 # 10. a keyed call makes local/keys, as the caller, before the container starts, and the keys mount stays
 # read-only; a call without PIPELINE_KEYS_DIR makes nothing
@@ -371,6 +382,8 @@ let_go
 check "the reservation carries BENCH_PRIORITY" grep -qx "reserve --shell --prio -1 name=build" "$LG_LOG"
 check "the reservation's priority is 0 when BENCH_PRIORITY is unset" grep -qx "reserve --shell --prio 0 name=build" "$LG_LOG"
 check "a higher priority runs before a lower one that asked earlier" log_is "begin A end A begin C end C begin B end B "
+
+check "no stub waiter outlives the run" no_waiter_left
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]
