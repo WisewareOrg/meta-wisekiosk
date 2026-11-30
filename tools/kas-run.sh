@@ -13,7 +13,9 @@ Reserves the labgrid place `build` on the host's coordinator (LG_COORDINATOR, el
 labgrid's default address) with priority $BENCH_PRIORITY (0 when unset; higher runs
 first), waits for it and holds it for as long as kas-container runs, so one kas build
 at a time runs on this host. The place is released and the reservation cancelled
-however the build ends, short of SIGKILL, which leaves the place held until
+however the build ends: a signal to this script first stops the container it named
+kas-run-<pid> through $KAS_CONTAINER_ENGINE (docker), and a signal before the container
+exists stops nothing. SIGKILL cannot be handled and leaves the place held until
 `labgrid-client -p build release` and `labgrid-client cancel-reservation <token>`.
 Only an interactive shell (`shell` with at most one more argument, as `just shell`
 makes it) does not take it; a shell given more arguments holds it for as long as it is
@@ -21,6 +23,7 @@ open. With BENCH_HOLDS_BUILD=1 the caller already holds the place, and no
 reservation is made.
 
 Environment:
+  KAS_CONTAINER_ENGINE  the container engine that stops the container; docker when unset
   BENCH_HOLDS_BUILD   1 when the caller holds the build place; this script then
                       reserves and acquires nothing
   BENCH_PRIORITY      the reservation's priority, a number; 0 when unset
@@ -81,6 +84,7 @@ if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 
     held=""
     child=""
     cleanup() {
+        "${KAS_CONTAINER_ENGINE:-docker}" stop "kas-run-$$" > /dev/null 2>&1 || true
         if [ -n "$child" ]; then
             kill "$child" 2>/dev/null || true
             wait "$child" 2>/dev/null || true
@@ -114,6 +118,9 @@ runtime="-v $HASHSERV_DIR:/hashserv:ro"
 if [ -n "${PIPELINE_KEYS_DIR:-}" ]; then
     mkdir -p local/keys || { echo "tools/kas-run.sh: cannot make $PWD/local/keys" >&2; exit 1; }
     runtime="$runtime -v $PIPELINE_KEYS_DIR:/work/local/keys:ro"
+fi
+if [ -n "$token" ]; then
+    runtime="$runtime --name kas-run-$$"
 fi
 if [ -n "${KAS_RUN_TMP_DIR:-}" ]; then
     runtime="$runtime -v $KAS_RUN_TMP_DIR:$KAS_RUN_TMP_DIR"

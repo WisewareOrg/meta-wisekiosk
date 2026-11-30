@@ -40,7 +40,10 @@
 #   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
 #   * drop the `BENCH_HOLDS_BUILD` test from the reserve block's condition: "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring"
 #   * add `|| true` to the `lg -p build acquire` line: "a failing acquire cancels the reservation, releases the place it may hold and builds nothing"
-#   * kill only the script: delete the `kill "$child"` in cleanup: "SIGTERM to the script alone stops its build …"
+#   * delete the `stop "kas-run-$$"` line in cleanup: "SIGTERM to the script alone stops the container by its name …"
+#   * drop ` --name kas-run-$$` from the runtime args: the same case
+#   * drop the `|| true` after the engine stop: "a failing engine stop changes neither the exit status nor the release"
+#   * add the name for every caller (`if true`): "a caller that does not hold the place names no container …"
 #   * send `lg wait` to `>&2`: "a waiting build's output does not carry the coordinator's poll lines"
 #   * delete the `lg -p build acquire` line: "the real coordinator shows the place acquired while the build runs"
 #   * read `uv run --frozen` for `--locked`: the run stops at "never saw 'begin A'" (the uv stub takes only the shipped form)
@@ -81,7 +84,7 @@ trap finish EXIT
 
 real_uv=$(asdf which uv 2>/dev/null || command -v uv)
 export UV_CACHE_DIR=${UV_CACHE_DIR:-$("$real_uv" cache dir)}
-unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY BENCH_HOLDS_BUILD COORD_DOWN COORD_FAIL
+unset PIPELINE_KEYS_DIR KAS_RUN_TMP_DIR KAS_RUN_ENV BENCH_PRIORITY BENCH_HOLDS_BUILD COORD_DOWN COORD_FAIL ENGINE_FAIL KAS_CONTAINER_ENGINE
 export HOME=$scratch/home
 hs=$HOME/.local/share/bitbake-hashserv
 mkdir -p "$hs" "$scratch/bin"
@@ -92,18 +95,37 @@ export LG_LOG=$scratch/lg.log
 mkdir -p "$COORD/queue"
 
 cat > "$scratch/bin/kas-container" <<'STUB'
-#!/bin/bash
+#!/bin/sh
+# sh around a stand-in container, as the real kas-container is sh around docker: the container is a
+# child that outlives a signal to this script and ends only when the stub engine stops it
 echo "begin ${TAG:-?}" >> "$LOG"
 echo "local=$([ -d local ] && echo yes || echo no) keys_owner=$(stat -c %u local/keys 2>/dev/null || echo none)" >> "$LOG.local"
 echo "$*" >> "$LOG.args"
-# held until the test releases it, or for HOLD seconds
-if [ -n "${RELEASE:-}" ]; then
-    for _ in $(seq 1 600); do [ -e "$RELEASE" ] && break; sleep 0.1; done
-else
-    sleep "${HOLD:-0}"
-fi
-echo "end ${TAG:-?}" >> "$LOG"
-exit "${EXITS:-0}"
+(
+    # held until the test releases it, or for HOLD seconds
+    if [ -n "${RELEASE:-}" ]; then
+        for _ in $(seq 1 600); do [ -e "$RELEASE" ] && break; sleep 0.1; done
+    else
+        sleep "${HOLD:-0}"
+    fi
+    echo "end ${TAG:-?}" >> "$LOG"
+    exit "${EXITS:-0}"
+) &
+container=$!
+echo "$container" > "$LOG.container"
+name=$(echo "$*" | sed -n 's/.*--name \([^ ]*\).*/\1/p')
+[ -z "$name" ] || echo "$container" > "$COORD/container-$name"
+wait "$container"
+exit $?
+STUB
+
+# `docker stop NAME` ends the stand-in container of that name, as the engine does
+cat > "$scratch/bin/docker" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$LOG.engine"
+[ -z "${ENGINE_FAIL:-}" ] || { echo "docker: stop failed" >&2; exit 1; }
+[ "$1" = stop ] && [ -f "$COORD/container-$2" ] && kill "$(cat "$COORD/container-$2")" 2>/dev/null
+exit 0
 STUB
 
 # `uv run … labgrid-client ARGS` runs the stub coordinator client below
@@ -151,14 +173,17 @@ cancel-reservation)
     [ "$(cat "$COORD/alloc/token" 2>/dev/null)" = "$1" ] && rm -rf "$COORD/alloc"
     exit 0
     ;;
-acquire | release) ;;
+acquire) ;;
+release)
+    kill -0 "$(cat "$LOG.container" 2>/dev/null)" 2>/dev/null && echo "released while the container ran" >> "$LOG.alive"
+    ;;
 *)
     echo "labgrid-client: unexpected command $cmd" >&2
     exit 2
     ;;
 esac
 STUB
-chmod +x "$scratch/bin/kas-container" "$scratch/bin/uv" "$scratch/bin/labgrid-client"
+chmod +x "$scratch/bin/kas-container" "$scratch/bin/docker" "$scratch/bin/uv" "$scratch/bin/labgrid-client"
 export PATH=$scratch/bin:$PATH
 
 for c in one two; do
@@ -438,20 +463,35 @@ check "a failing release is reported and the build's status kept" reported_and_s
 check "a failing cancel is reported and the build's status kept" reported_and_status_kept cancel-reservation "cancel reservation"
 rm -rf "$COORD/alloc" "$COORD/queue"/*
 
-# 16. SIGTERM to the script alone stops the build, and the place is released only after it has ended
+# 16. SIGTERM to the script alone stops the container through the engine, by the name the script gave it,
+# and the place is released only after the container has ended; a caller that does not hold the place
+# names no container and stops nothing; a failing stop changes neither the exit status nor the release
 : > "$log"
 : > "$LG_LOG"
-rm -f "$release"
+rm -f "$release" "$log.engine" "$log.alive" "$log.args"
 (cd "$scratch/one" && RELEASE="$release" TAG=T exec tools/kas-run.sh build t.yaml > "$scratch/16.out" 2>&1) &
 termed=$!
 await "begin T"
 kill -TERM "$termed"
 wait "$termed" 2>/dev/null
-touch "$release"
 sleep 1
-termed_script_stops_the_build() { not has "end T" && grep -qx -- "-p build release" "$LG_LOG" && coord_idle; }
-check "SIGTERM to the script alone stops its build, releases the place and cancels" termed_script_stops_the_build
-rm -f "$release"
+cname=$(sed -n 's/.*--name \([^ ]*\).*/\1/p' "$log.args")
+termed_script_stops_the_container() {
+    [ -n "$cname" ] && grep -qx "stop $cname" "$log.engine" && not has "end T" && [ ! -e "$log.alive" ] \
+        && grep -qx -- "-p build release" "$LG_LOG" && coord_idle
+}
+check "SIGTERM to the script alone stops the container by its name, then releases the place" termed_script_stops_the_container
+rm -f "$release" "$log.engine" "$log.args"
+(cd "$scratch/one" && BENCH_HOLDS_BUILD=1 tools/kas-run.sh build n.yaml > "$scratch/16n.out" 2>&1)
+(cd "$scratch/one" && tools/kas-run.sh shell s.yaml > "$scratch/16s.out" 2>&1)
+check "a caller that does not hold the place names no container and stops nothing" \
+    not grep -q -e "--name" "$log.args"
+check "a caller that does not hold the place runs no engine stop" test ! -e "$log.engine"
+: > "$LG_LOG"
+(cd "$scratch/one" && ENGINE_FAIL=1 EXITS=5 TAG=T tools/kas-run.sh build t.yaml > "$scratch/16f.out" 2>&1)
+rc=$?
+check "a failing engine stop changes neither the exit status nor the release" \
+    test "$rc" -eq 5 -a "$(grep -cx -- '-p build release' "$LG_LOG")" -eq 1
 
 # 15. the shipped script against labgrid itself: the real `uv run --locked labgrid-client` and a real
 # `labgrid-coordinator` on a scratch port, with only kas-container stubbed. The coordinator not starting
