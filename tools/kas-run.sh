@@ -10,7 +10,7 @@ Mounts $HOME/.local/share/bitbake-hashserv read-only at /hashserv; refuses to
 run if that directory is missing.
 
 Reserves the labgrid place `build` on the host's coordinator (LG_COORDINATOR, else
-labgrid's default address; the caller's LG_ENV is not passed on) with priority $BENCH_PRIORITY (0 when unset; higher runs
+labgrid's default address) with priority $BENCH_PRIORITY (0 when unset; higher runs
 first), waits for it and holds it for as long as kas-container runs, so one kas build
 at a time runs on this host. The place is released and the reservation cancelled
 however the build ends: a signal to this script first stops the container it named
@@ -80,7 +80,7 @@ fi
 
 token=""
 if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; }; then
-    lg() { env -u LG_ENV uv run --locked --quiet labgrid-client "$@"; }
+    lg() { uv run --locked --quiet labgrid-client "$@"; }
     held=""
     child=""
     cleanup() {
