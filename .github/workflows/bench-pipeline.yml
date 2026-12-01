@@ -1,5 +1,6 @@
-# On a pull request, posts a passing `bench-pipeline` check run as the WiseBench App;
-# `bench run` posts the real result on the merge-group commit under the same name.
+# On a pull request, posts a passing `bench-pipeline (raspberrypi0-wifi)` check run as the WiseBench
+# App; `bench run` posts the real result on the merge-group commit under the same name, which is
+# bench.toml's `check` suffixed with the board's machine.
 name: bench-pipeline
 on:
   pull_request:
@@ -19,7 +20,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           gh api "repos/${{ github.repository }}/check-runs" \
-            -f name='bench-pipeline' \
+            -f name='bench-pipeline (raspberrypi0-wifi)' \
             -f head_sha='${{ github.event.pull_request.head.sha }}' \
             -f status='completed' \
             -f conclusion='success' \
