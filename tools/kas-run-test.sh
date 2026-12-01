@@ -24,7 +24,7 @@
 # an unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names the
 # path; reservations carry BENCH_PRIORITY, 0 when unset; a coordinator
 # command that fails ends the call cleanly; SIGTERM to the script alone stops the container by name before
-# the place is released; the place is acquired while the build runs and clean afterwards.
+# the place is released; the place is acquired while the build runs and clean afterwards; a caller's LG_ENV does not reach the place calls.
 #
 # On a failure the scratch directory is kept and named, each failed check prints what it ran and the log,
 # and every call's output is printed.
@@ -48,6 +48,7 @@
 #   * send `lg wait` to `>&2`: "a waiting build's output does not carry the coordinator's poll lines"
 #   * delete the `lg -p build acquire` line: "shell <config> -c reserves" and "the place is acquired while the build runs"
 #   * read `uv run --frozen` for `--locked`: the uv wrapper refuses it and the run stops at "never saw 'begin A'"
+#   * drop `env -u LG_ENV` from `lg()`: "a caller's LG_ENV does not reach the place calls"
 #   * make the reserve block run for every verb: "interactive shell does not wait"
 #   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
 #   * delete `mkdir -p local/keys`: "a keyed call makes local/keys"
@@ -491,6 +492,20 @@ place_acquired() { lgc -p build show | grep -E "^ *acquired: " | grep -qv "None"
 check "the place is acquired while the build runs" place_acquired
 let_go
 check "the place is released and no reservation is left after the build" coord_idle
+
+# 17. the caller's LG_ENV, a board's env file with no RemotePlace, does not reach the place calls
+cat > "$scratch/board-env.yaml" <<'ENV'
+targets:
+  main:
+    resources:
+      RawSerialPort:
+        port: /dev/null
+ENV
+: > "$log"
+(cd "$scratch/one" && LG_ENV="$scratch/board-env.yaml" TAG=E tools/kas-run.sh build e.yaml > "$scratch/17.out" 2>&1)
+rc=$?
+builds_despite_lg_env() { [ "$rc" -eq 0 ] && has "end E" && coord_idle; }
+check "a caller's LG_ENV does not reach the place calls" builds_despite_lg_env
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]
