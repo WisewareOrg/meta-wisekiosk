@@ -10,14 +10,13 @@ Mounts $HOME/.local/share/bitbake-hashserv read-only at /hashserv; refuses to
 run if that directory is missing.
 
 Reserves the labgrid place `build` on the host's coordinator (LG_COORDINATOR, else
-labgrid's default address; the caller's LG_ENV is not passed on) with priority
-$BENCH_PRIORITY (0 when unset; higher runs first), waits for it and holds it for as long
-as kas-container runs, so one kas build at a time runs on this host. The place is
-released and the reservation cancelled however the build ends: a signal to this script
-first stops the container it named kas-run-<pid> through $KAS_CONTAINER_ENGINE (docker),
-and a signal before the container exists stops nothing. SIGKILL cannot be handled and
-leaves the place held until `labgrid-client -p build release` and
-`labgrid-client cancel-reservation <token>`.
+labgrid's default address; the caller's LG_ENV is not passed on) with priority $BENCH_PRIORITY (0 when unset; higher runs
+first), waits for it and holds it for as long as kas-container runs, so one kas build
+at a time runs on this host. The place is released and the reservation cancelled
+however the build ends: a signal to this script first stops the container it named
+kas-run-<pid> through $KAS_CONTAINER_ENGINE (docker), and a signal before the container
+exists stops nothing. SIGKILL cannot be handled and leaves the place held until
+`labgrid-client -p build release` and `labgrid-client cancel-reservation <token>`.
 Only an interactive shell (`shell` with at most one more argument, as `just shell`
 makes it) does not take it; a shell given more arguments holds it for as long as it is
 open. With BENCH_HOLDS_BUILD=1 the caller already holds the place, and no
