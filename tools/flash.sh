@@ -119,7 +119,7 @@ if command -v bmaptool &> /dev/null; then
     fi
 else
     echo "bmaptool not found, falling back to dd (slower)..."
-    bzcat "$IMAGE" | "${SUDO[@]}" dd of="$DEVICE" bs=4M status=progress conv=fsync,sparse
+    bzcat "$IMAGE" | "${SUDO[@]}" dd of="$DEVICE" bs=4M status=progress conv=fsync
 fi
 sync
 # The kernel re-reads the partition table so the new partitions exist as device nodes.
