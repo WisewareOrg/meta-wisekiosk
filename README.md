@@ -176,7 +176,7 @@ just flash /dev/sdX                 # a new card (docs/device.md)
 just provision-fresh-card /dev/sdX  # its site configuration, before first boot
 export KIOSK_HOST=root@<addr>       # the board the next recipes reach (docs/device.md)
 just kiosk-ota                      # an update to a running board (docs/updates.md)
-just kiosk-reboot
+tools/kiosk-ssh.sh $KIOSK_HOST 'systemctl reboot'
 ```
 
 `just` alone lists every recipe beside what it does.

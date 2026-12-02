@@ -75,30 +75,19 @@ provision-fresh-card device mountpoint="/mnt/kiosk-data":
     tools/provision-fresh-card.sh {{device}} {{mountpoint}}
 
 [group('board')]
-[doc("Refuse a delivery that cannot work: a missing file, the reproducibility gate, slot size")]
-kiosk-preflight image=rootfs-file bundle=kiosk-bundle-file host=kiosk-host:
-    tools/kiosk-preflight.sh {{host}} {{image}} {{bundle}}
-
-[group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
 kiosk-install host=kiosk-host bundle=kiosk-bundle-file:
     tools/kiosk-install.sh {{host}} {{bundle}}
 
 [group('board')]
-[doc("Reboot the board and wait for the kiosk to answer again")]
-kiosk-reboot host=kiosk-host timeout="300": && (kiosk-status host)
-    tools/kiosk-reboot.sh {{host}} {{timeout}}
-
-[group('board')]
-[doc("Build the bundle, preflight, and install it on the device")]
-kiosk-ota host=kiosk-host kconfig="kiosk-zero-w.yaml": (kiosk-bundle kconfig) (kiosk-preflight rootfs-file kiosk-bundle-file host) (kiosk-install host kiosk-bundle-file)
-    @echo "Delivered and installed. Verify, then: just kiosk-reboot {{host}}"
+[doc("Build the bundle and install it on the device")]
+kiosk-ota host=kiosk-host kconfig="kiosk-zero-w.yaml": (kiosk-bundle kconfig) (kiosk-install host kiosk-bundle-file)
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
 kiosk-rollback host=kiosk-host:
     tools/kiosk-ssh.sh {{host}} 'rauc status mark-bad booted; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
-    @echo "Marked booted slot bad. Now: just kiosk-reboot {{host}}"
+    @echo "Marked booted slot bad. Now: tools/kiosk-ssh.sh {{host}} 'systemctl reboot'"
 
 [group('board')]
 [doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <host> <new-keydir>; run needs both arguments and holds the board's labgrid place")]

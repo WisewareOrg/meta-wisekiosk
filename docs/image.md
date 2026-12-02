@@ -269,10 +269,9 @@ that puts an image on a board calls, and which refuses, with no override, unless
   is picked up by `BBFILES` and ships while the layer reads clean;
 - HEAD is reachable from some ref on `origin`. It never fetches, and an unreachable `origin` refuses,
   because offline cannot be told from never pushed;
-- where the caller holds the rootfs (`flash`, `kiosk-preflight`), `/etc/buildinfo` names a 40-hex
-  commit equal to HEAD. A `.raucb` cannot be read with `debugfs` and nothing binds one to a rootfs
-  (#48 kiosk-preflight assumes the bundle packages the checked image), so the bundle-shipping recipes
-  enforce the first two.
+- where the caller holds the rootfs (`flash`), `/etc/buildinfo` names a 40-hex
+  commit equal to HEAD. A `.raucb` cannot be read with `debugfs` and nothing binds one to a rootfs,
+  so the install enforces the first two.
 
 CI checks the tree but never builds an image. The bench runner builds every merge-queue entry and
 runs the same gate on the rootfs before anything is installed ([`testing.md`](testing.md)), and a

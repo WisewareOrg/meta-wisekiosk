@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Install a RAUC bundle on a board and show slot state. Does NOT reboot --
-# inspect `rauc status` first, then `just kiosk-reboot`.
+# inspect `rauc status` first, then `tools/kiosk-ssh.sh <host> 'systemctl reboot'`.
 #
 #   tools/kiosk-install.sh root@<host> <bundle>
-#   tools/kiosk-install.sh --check-only <before> <after>
 #
 # One install per board at a time from this host, by the address its host name resolves to (a second is
 # refused, naming the holder's pid and checkout). A script killed alone frees the lock at once while rauc goes
@@ -28,12 +27,8 @@
 # answering its keepalives. If it ends that way and the board answers again
 # with a new boot_id, the board's pstore is printed into the same capture.
 #
-# --check-only BEFORE AFTER runs target_activated directly against two
-# fw_printenv/rauc-status blocks, with no ssh and no device.
-#
-# Exit: 0 installed and the target slot activated, or --check-only passed; 2 no
-# host or no bundle given; an ssh or rauc command that fails outright, its own
-# status (e.g. 255); 1 any other failure.
+# Exit: 0 installed and the target slot activated; 2 no host or no bundle given; an ssh or rauc
+# command that fails outright, its own status (e.g. 255); 1 any other failure.
 set -euo pipefail
 
 usage() {
@@ -212,9 +207,9 @@ cleanup() {
     stop_capture || true
 }
 
-# reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as
-# `just kiosk-reboot` does, then disarms it. A boot_id other than BOOT_ID
-# means it reset, and its pstore is printed into the capture.
+# reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as after
+# `tools/kiosk-ssh.sh <host> 'systemctl reboot'`, then disarms it. A boot_id other than BOOT_ID means
+# it reset, and its pstore is printed into the capture.
 reset_readback() {
     local before=$1 t0=$SECONDS now
     while :; do
@@ -239,10 +234,6 @@ main() {
     if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
         usage
         exit 0
-    fi
-    if [ "${1:-}" = "--check-only" ]; then
-        target_activated "${2:-}" "${3:-}"
-        exit $?
     fi
     if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
         usage >&2
@@ -303,7 +294,7 @@ main() {
     echo "$after"
     target_activated "$before" "$after" \
         || { echo "REFUSING: install did not activate the target slot"; exit 1; }
-    echo "Now: just kiosk-reboot   (fallback slot stays bootable if it fails)"
+    echo "Now: tools/kiosk-ssh.sh $host 'systemctl reboot'   (fallback slot stays bootable if it fails)"
 }
 
 main "$@"

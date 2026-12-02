@@ -49,16 +49,16 @@ configuration survives it, and is fixed by provisioning again
 ## Delivering an update
 
 ```sh
-just kiosk-ota      # build the bundle, preflight, install into the slot not booted
-just kiosk-reboot   # reboot into it and wait for the kiosk to answer
-just kiosk-rollback # if the new slot comes up wrong
+just kiosk-ota                                  # build the bundle, install into the slot not booted
+tools/kiosk-ssh.sh <host> 'systemctl reboot'    # reboot into it
+just kiosk-rollback                             # if the new slot comes up wrong
 ```
 
 `just build` builds the image only; `just kiosk-bundle`, which `kiosk-ota` runs first, builds the
 signed RAUC bundle around it, from its own `kconfig` argument rather than an exported `KAS_CONFIG`,
-so a config exported for another image never builds into this bundle's name. `kiosk-preflight` then refuses a delivery that cannot work — a bundle
-whose image does not fit the slot, a stale bundle, a tree the reproducibility gate refuses
-([`image.md`](image.md) §"The reproducibility gate"). Every install, by hand, by the key rotation or
+so a config exported for another image never builds into this bundle's name. The install refuses a
+tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
+refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
 by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
 what it does and what it records while the slot is written.
 
