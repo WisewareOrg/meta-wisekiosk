@@ -8,6 +8,8 @@
 #   place_unlock                 stop the wait, release the place, cancel the reservation
 #   place_of_host <name> <host>  print the one place whose resource has <host>'s address
 #
+# PLACE_LOCK_TOKEN is non-empty while a reservation is held; a caller may test it.
+#
 # The helper sets no trap: the caller's one EXIT trap calls place_unlock after its own cleanup.
 # SIGKILL cannot be handled and leaves the place held until `labgrid-client -p <place> release`
 # and `labgrid-client cancel-reservation <token>`.
@@ -72,8 +74,12 @@ place_of_host() {
         /^  [a-z]/ { inm = 0 }
         inm && rpath != "" && $1 == rpath { print cur }
     ' <<< "$places")
+    if [ -z "$rpath" ]; then
+        echo "$name: no NetworkService in \`labgrid-client -v resources\` has address $addr" >&2
+        return 1
+    fi
     if [ -z "$place" ] || [ "$(wc -l <<< "$place")" -ne 1 ]; then
-        echo "$name: $host does not match exactly one labgrid place" >&2
+        echo "$name: no single place matches $rpath" >&2
         return 1
     fi
     echo "$place"
