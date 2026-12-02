@@ -48,8 +48,7 @@
       "Bash(just --list)",
       "Bash(just find:*)",
       "Bash(tools/scrub-identity.py --check)",
-      "Bash(python3 tools/doc-links.py)",
-      "Bash(python3 tools/doc-image.py check)"
+      "Bash(python3 tools/doc-links.py)"
     ]
   }
 }

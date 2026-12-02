@@ -44,8 +44,7 @@ one-install-path test), [`tools/doc-links.py`](tools/doc-links.py), the identity
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
 scan of the history. Any of them runs by hand with the command the workflow gives. The `lint`
 workflow runs shellcheck over every tracked shell script and actionlint over the workflows, and
-`codeql` analyses the tooling. `python3 tools/doc-image.py check` needs a populated `build/` and is
-local-only: CI never builds.
+`codeql` analyses the tooling.
 
 `tools/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
 configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
@@ -116,11 +115,10 @@ relative links resolve from the citing file's own directory, and a leading `/` f
   in the doc text or in the document that owns it. A sub-justfile has one header line listing the
   variables it reads. `help` stays ungrouped at the top of the list and `default` is `[private]`.
 - **Groups** are build, clean, check, audit, deploy, provision, ota, device and rotate. `device` holds
-  the looks at a board and the boot-profile launcher; `ota` holds whatever changes a board's slots.
+  the looks at a board; `ota` holds whatever changes a board's slots.
 - **A recipe that reaches a board takes `host=kiosk-host`**, in the `root@<addr>` ssh-target form
   that [`docs/device.md`](docs/device.md) §"Reaching a board" owns. `rotate-run` and `rotate-verify`
   keep `host` required: a default would let `KIOSK_HOST` pick the board for a keyring change.
-  `tcp-state`'s `kiosk-addr` is exempt, because it reads this host's sockets.
 - **Nothing in a recipe or a tool opens a connection to a board except
   [`tools/kiosk-ssh.sh`](tools/kiosk-ssh.sh)**, which holds the one host-key policy and keepalive. A
   recipe reaches a board through that helper or through a `tools/` script that uses it. The one

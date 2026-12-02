@@ -49,8 +49,7 @@ it to `/data`, and each update copies it into the slot it writes ([`updates.md`]
 re-provisioned without it comes back with a new one.
 
 Losing `/data` is a re-provisioning, not a restore: `tools/provision.sh` writes the site
-configuration again from `secrets.yaml`. `just kiosk-backup` pulls a board's `/data` into the
-gitignored `local/` for anything else worth keeping.
+configuration again from `secrets.yaml`.
 
 ## Boot
 
