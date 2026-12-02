@@ -15,12 +15,16 @@ hash, an optional `KIOSK_URL`, the hostname, the nameservers and the machine-id.
 [`tools/provision.sh`](../tools/provision.sh) reads that file and writes the board's `/data/config`:
 
 ```sh
-just flash /dev/sdX                 # write the card image; refuses a wrong keyring or a dirty tree
+just flash /dev/sdX                 # write the card image and read it back; refuses a wrong keyring or a dirty tree
 just provision-fresh-card /dev/sdX  # mount partition 4, write the site configuration, unmount
 ```
 
 `just flash` and `provision-fresh-card` refuse any device whose sysfs `removable` is not 1, with no
 override, so a built-in card slot that reports 0 cannot be written; use a USB card reader.
+
+`just flash` writes with one privileged call (one `sudo` prompt) and reads the card back past the page
+cache, comparing it byte for byte with the decompressed image over its whole length; it ends by
+saying the card matches, or exits nonzero.
 
 A fresh card is provisioned before its first boot, because the WiFi credentials are the way in.
 `/data` is the card's fourth partition, and nothing on the card says so. `tools/provision.sh`

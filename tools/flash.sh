@@ -6,8 +6,9 @@
 # Checks, in order: the device is a block device and sysfs reports it removable (no override); the
 # image exists; the .ext4 and the .wic.bz2 come from one build (their timestamps match); the keyring
 # baked into the .ext4 has the fleet cert's fingerprint; the reproducibility gate on the .ext4. It
-# then asks before it writes with bmaptool, or bzcat and dd without it, and re-reads the partition
-# table. A wrong keyring cannot be repaired over the air, so every check fails closed.
+# then asks, and makes one privileged call that writes the image with dd, re-reads the partition
+# table and compares the card with the image over the image's whole length. A wrong keyring cannot
+# be repaired over the air, so every check fails closed.
 #
 # Exit: 0 flashed; 2 an argument missing; 1 any refusal or failure.
 set -euo pipefail
@@ -109,20 +110,26 @@ if [[ ! ${REPLY:-} =~ ^[Yy]$ ]]; then
     echo "Aborted."
     exit 1
 fi
-if command -v bmaptool &> /dev/null; then
-    BMAP="${IMAGE%.bz2}.bmap"
-    if [ -f "$BMAP" ]; then
-        "${SUDO[@]}" bmaptool copy --bmap "$BMAP" "$IMAGE" "$DEVICE"
-    else
-        echo "Warning: bmap file not found, bmaptool will be slower"
-        "${SUDO[@]}" bmaptool copy "$IMAGE" "$DEVICE"
-    fi
-else
-    echo "bmaptool not found, falling back to dd (slower)..."
-    bzcat "$IMAGE" | "${SUDO[@]}" dd of="$DEVICE" bs=4M status=progress conv=fsync
-fi
+# The one privileged call: write, flush, re-read the partition table, then read the card back past
+# the page cache and compare it with the decompressed image.
+WRITE_AND_VERIFY=$(cat <<'EOF'
+set -euo pipefail
+image=$1 dev=$2
+len=$(bzcat "$image" | wc -c)
+bzcat "$image" | dd of="$dev" bs=4M status=progress conv=fsync
 sync
-# The kernel re-reads the partition table so the new partitions exist as device nodes.
-"${SUDO[@]}" blockdev --rereadpt "$DEVICE" || echo "Warning: could not re-read the partition table -- replug the card before provisioning"
+blockdev --flushbufs "$dev" || echo "Warning: could not flush the device buffers" >&2
+blockdev --rereadpt "$dev" || echo "Warning: could not re-read the partition table -- replug the card before provisioning" >&2
+echo "Verifying $len bytes read back from $dev..."
+blocks=$(( (len + 4194303) / 4194304 ))
+if cmp -n "$len" <(bzcat "$image") <(dd if="$dev" iflag=direct bs=4M count="$blocks" status=none); then
+    echo "The card matches the image."
+else
+    echo "Error: the card does not match the image." >&2
+    exit 1
+fi
+EOF
+)
+"${SUDO[@]}" bash -c "$WRITE_AND_VERIFY" flash "$IMAGE" "$DEVICE"
 udevadm settle 2>/dev/null || true
 echo "Done. Safe to eject $DEVICE."
