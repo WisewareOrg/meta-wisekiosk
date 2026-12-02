@@ -18,9 +18,5 @@ def test_only_the_install_tool_runs_rauc_install() -> None:
         check=False,
     )
     assert run.returncode <= 1, f"git grep failed ({run.returncode}): {run.stderr}"
-    hits = [
-        line
-        for line in run.stdout.splitlines()
-        if not line.split(":", 2)[2].lstrip().startswith("#")
-    ]
+    hits = [line for line in run.stdout.splitlines() if not line.split(":", 2)[2].lstrip().startswith("#")]
     assert not hits, "an install outside tools/kiosk-install.sh:\n" + "\n".join(hits)
