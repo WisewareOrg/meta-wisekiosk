@@ -43,8 +43,13 @@ decoder and the app build-input writer, plus the one-install-path test; the pyte
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
 scan of the history. Any of them runs by hand with the command the workflow gives. The `lint`
-workflow runs shellcheck over every tracked shell script and actionlint over the workflows, and
-`codeql` analyses the tooling.
+workflow runs shellcheck over every tracked shell script, actionlint over the workflows, and ruff
+(check and format), interrogate at 100 % and pydoclint over the tests' Python (`tests/*.py` and every
+`test_*.py` beside its unit) — the pins and settings for those four tools are in `pyproject.toml` — and
+`codeql` analyses the tooling. The prechecks also hold the one-line `git grep` rows that keep
+`secrets.yaml` untracked and no site value a build input, the kas files parsing, no `;` glued to a
+function name in a `*_COMMAND`, and the reproducibility gate and the identity scan wired into the
+scripts and hooks that must run them.
 
 `.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
 configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
