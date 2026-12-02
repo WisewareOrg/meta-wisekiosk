@@ -60,19 +60,14 @@ kiosk-bundle kconfig="kiosk-zero-w.yaml":
     tools/kas-run.sh shell {{kconfig}} -c "bitbake update-bundle"
 
 [group('card')]
-[doc("Provision a reachable device's /data from secrets.yaml")]
-provision-device host=kiosk-host:
-    tools/provision.sh device {{host}}
-
-[group('card')]
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
 flash device:
     tools/flash.sh "{{device}}" "{{wic-file}}" "{{rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('card')]
 [doc("Mount a fresh card's /data (partition 4), provision it from secrets.yaml, unmount")]
-provision-fresh-card device mountpoint="/mnt/kiosk-data":
-    tools/provision-fresh-card.sh {{device}} {{mountpoint}}
+provision-fresh-card device:
+    tools/provision.sh {{device}}
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]

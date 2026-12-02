@@ -1,17 +1,46 @@
 #!/usr/bin/env bash
-# Write per-site configuration to a device's /data. The image carries none of it.
+# Write per-site configuration to a fresh card's /data, the card's fourth partition. The image carries
+# none of it.
 #
-#   tools/provision.sh device root@<host>     -- a running, reachable device
-#   tools/provision.sh card   /mnt/data       -- a mounted /data partition
-#   tools/provision.sh stage  <outdir>        -- the output alone, no card or ssh
+#   tools/provision.sh <device>      -- e.g. /dev/sdX or /dev/mmcblkN
 #
-# Values come from secrets.yaml and are never echoed. Use `card` mode before first boot and
-# `device` mode for a unit that is already reachable.
+# Refuses a device whose sysfs `removable` is not 1. Mounts partition 4 (a bare 4 for /dev/sdX; mmcblk
+# and nvme interpose a `p`) on a temporary directory, writes the configuration, checks the modes and
+# owners, and unmounts on every exit path. mount, umount and the writes run under sudo, or `sudo -A`
+# when SUDO_ASKPASS is set; secrets.yaml is read as the invoking user. Values come from secrets.yaml
+# and are never echoed.
+#
+# Exit: 0 provisioned and unmounted; 2 no device given; 1 any refusal or failure.
 set -euo pipefail
 
-MODE=${1:?usage: provision.sh device <ssh-target> | card <mounted-/data> | stage <outdir>}
-DEST=${2:?usage: provision.sh device <ssh-target> | card <mounted-/data> | stage <outdir>}
+usage() {
+    echo "usage: provision.sh <device>" >&2
+    exit 2
+}
+
+[ "$#" -eq 1 ] || usage
+DEVICE=$1
 SEC=${KIOSK_SECRETS:-$HOME/.config/wisekiosk/secrets.yaml}
+
+if [ -n "${SUDO_ASKPASS:-}" ]; then SUDO=(sudo -A); else SUDO=(sudo); fi
+
+if [ ! -b "$DEVICE" ]; then
+    echo "Error: Device not found or not a block device: $DEVICE"
+    exit 1
+fi
+if [ "$(cat "/sys/block/$(basename "$(readlink -f "$DEVICE")")/removable" 2>/dev/null)" != 1 ]; then
+    echo "Error: $DEVICE is not a removable device (sysfs removable is not 1) -- refusing to write to it." >&2
+    echo "Use a USB card reader; a built-in slot that reports removable=0 cannot be provisioned." >&2
+    exit 1
+fi
+case "$DEVICE" in
+    *mmcblk*|*nvme*) PART="${DEVICE}p4" ;;
+    *)               PART="${DEVICE}4"  ;;
+esac
+if [ ! -b "$PART" ]; then
+    echo "Error: $PART is not a block device -- flash the card first, and check the device name"
+    exit 1
+fi
 
 # The kiosk-recover recipe's files/ copy is installed as /data/RECOVER.sh.
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -43,7 +72,22 @@ if [ "${#MID}" -ne 32 ] || [ -n "$(printf '%s' "$MID" | tr -d '0-9a-f')" ]; then
     echo "KIOSK_MACHINE_ID must be 32 lowercase hex characters"; exit 1
 fi
 
-STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
+STAGE=$(mktemp -d)
+MNT=$(mktemp -d)
+mounted=0
+cleanup() {
+    if [ "$mounted" -eq 1 ]; then
+        if "${SUDO[@]}" umount "$MNT"; then
+            mounted=0
+        else
+            echo "WARNING: $MNT is still mounted"
+        fi
+    fi
+    [ "$mounted" -eq 1 ] || rmdir "$MNT"
+    rm -rf "$STAGE"
+}
+trap cleanup EXIT
+
 mkdir -p "$STAGE/config" "$STAGE/etc"
 chmod 0755 "$STAGE/config" "$STAGE/etc"
 umask 077
@@ -70,70 +114,45 @@ printf '%s\n' "$HOST" > "$STAGE/config/hostname"
 : > "$STAGE/config/resolv.conf"
 for ns in $NS; do printf 'nameserver %s\n' "$ns" >> "$STAGE/config/resolv.conf"; done
 printf '%s\n' "$MID" > "$STAGE/etc/machine-id"
-install -m 0755 "$RECOVER_SRC" "$STAGE/RECOVER.sh"
 
-case "$MODE" in
-  card)
-    [ -d "$DEST" ] || { echo "$DEST is not a directory -- mount the /data partition first"; exit 1; }
-    mkdir -p "$DEST/config" "$DEST/etc"
-    cp "$STAGE/config/"* "$DEST/config/"
-    cp "$STAGE/etc/machine-id" "$DEST/etc/machine-id"
-    cp "$STAGE/RECOVER.sh" "$DEST/RECOVER.sh"
-    chown -R 0:0 "$DEST/config" "$DEST/etc" 2>/dev/null || echo "note: run as root to own the files correctly"
-    chown 0:0 "$DEST/RECOVER.sh" 2>/dev/null || true
-    chmod 0600 "$DEST/config/wpa_supplicant.conf"
-    chmod 0755 "$DEST/RECOVER.sh"
+"${SUDO[@]}" mount "$PART" "$MNT" || { echo "could not mount $PART"; exit 1; }
+mounted=1
 
-    #   mode        wpa_supplicant.conf must be 0600; fires when $DEST is the vfat boot partition,
-    #               which accepts a chmod and ignores it
-    #   ownership   files must be owned 0:0; the chown above only notes a failure
-    bad=0
-    say() { printf 'VERIFY FAIL  %s\n' "$*" >&2; bad=1; }
+"${SUDO[@]}" install -d -o 0 -g 0 -m 0755 "$MNT/config" "$MNT/etc"
+for f in "$STAGE/config/"*; do
+    mode=0644
+    [ "$(basename "$f")" = wpa_supplicant.conf ] && mode=0600
+    "${SUDO[@]}" install -o 0 -g 0 -m "$mode" "$f" "$MNT/config/"
+done
+"${SUDO[@]}" install -o 0 -g 0 -m 0644 "$STAGE/etc/machine-id" "$MNT/etc/machine-id"
+"${SUDO[@]}" install -o 0 -g 0 -m 0755 "$RECOVER_SRC" "$MNT/RECOVER.sh"
 
-    mode=$(stat -c %a "$DEST/config/wpa_supplicant.conf")
-    [ "$mode" = "600" ] || say "wpa_supplicant.conf is mode $mode, must be 600"
+#   mode        wpa_supplicant.conf must be 0600; fires when the partition is the vfat boot
+#               partition, which accepts a chmod and ignores it
+#   ownership   files must be owned 0:0
+bad=0
+say() { printf 'VERIFY FAIL  %s\n' "$*" >&2; bad=1; }
 
-    for f in "$DEST/config/"* "$DEST/etc/machine-id"; do
-        own=$(stat -c %u:%g "$f")
-        [ "$own" = "0:0" ] || say "$f is owned by $own, must be 0:0 -- re-run as root"
-    done
+mode=$(stat -c %a "$MNT/config/wpa_supplicant.conf")
+[ "$mode" = "600" ] || say "wpa_supplicant.conf is mode $mode, must be 600"
 
-    # Checked apart from the loop above so a missing RECOVER.sh reports VERIFY FAIL instead of a stat error.
-    if [ -f "$DEST/RECOVER.sh" ]; then
-        own=$(stat -c %u:%g "$DEST/RECOVER.sh")
-        [ "$own" = "0:0" ] || say "$DEST/RECOVER.sh is owned by $own, must be 0:0 -- re-run as root"
-    else
-        say "RECOVER.sh not delivered to $DEST -- recovery script missing"
-    fi
+for f in "$MNT/config/"* "$MNT/etc/machine-id"; do
+    own=$(stat -c %u:%g "$f")
+    [ "$own" = "0:0" ] || say "$f is owned by $own, must be 0:0"
+done
 
-    if [ "$bad" -ne 0 ]; then
-        echo "NOT provisioned -- do not boot this card" >&2
-        exit 1
-    fi
+# Checked apart from the loop above so a missing RECOVER.sh reports VERIFY FAIL instead of a stat error.
+if [ -f "$MNT/RECOVER.sh" ]; then
+    own=$(stat -c %u:%g "$MNT/RECOVER.sh")
+    [ "$own" = "0:0" ] || say "$MNT/RECOVER.sh is owned by $own, must be 0:0"
+else
+    say "RECOVER.sh not delivered to $PART -- recovery script missing"
+fi
 
-    sync
-    echo "provisioned $DEST"
-    ;;
-  stage)
-    # Needs no card, ssh or root; skips the card branch's chown/mode enforcement.
-    mkdir -p "$DEST/config" "$DEST/etc"
-    cp "$STAGE/config/"* "$DEST/config/"
-    cp "$STAGE/etc/machine-id" "$DEST/etc/machine-id"
-    cp "$STAGE/RECOVER.sh" "$DEST/RECOVER.sh"
-    echo "staged $DEST"
-    ;;
-  device)
-    # --owner/--group stop tar preserving this host's uid/gid. The archive names STAGE's children,
-    # not `.`, so /data keeps its own mode. rc is captured per remote step to name the failing one.
-    rc=0
-    tar -C "$STAGE" --owner=root --group=root --numeric-owner -cf - config etc RECOVER.sh | "$REPO/tools/kiosk-ssh.sh" "$DEST" \
-        'mkdir -p /data/config /data/etc && tar -C /data -xf - && chown -R 0:0 /data/config /data/etc && chmod 0600 /data/config/wpa_supplicant.conf && sync' || rc=$?
-    [ "$rc" -eq 0 ] || { echo "could not write /data on $DEST (tar|ssh rc=$rc) -- nothing was provisioned" >&2; exit 1; }
+if [ "$bad" -ne 0 ]; then
+    echo "NOT provisioned -- do not boot this card" >&2
+    exit 1
+fi
 
-    rc=0
-    "$REPO/tools/kiosk-ssh.sh" "$DEST" 'ls -l /data/config /data/etc/machine-id /data/RECOVER.sh' || rc=$?
-    [ "$rc" -eq 0 ] || { echo "wrote /data on $DEST but could not read it back (ssh rc=$rc) -- check it by hand" >&2; exit 1; }
-    echo "provisioned $DEST"
-    ;;
-  *) echo "unknown mode $MODE"; exit 1 ;;
-esac
+sync
+echo "provisioned $PART"
