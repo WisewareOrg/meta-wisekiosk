@@ -370,7 +370,7 @@ def select_groups(changed):
 
         # Gates, builds, hooks, workflows and their self-tests.
         if norm == "Justfile" or norm.startswith(
-            ("tools/", "justfiles/", ".github/", ".claude/", ".githooks/")
+            ("tools/", ".github/", ".claude/", ".githooks/")
         ):
             needed.add("Tooling, guards & CI")
 

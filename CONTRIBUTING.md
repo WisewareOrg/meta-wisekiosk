@@ -109,13 +109,13 @@ relative links resolve from the citing file's own directory, and a leading `/` f
 
 - **A recipe is its attributes and a few plain lines.** Every listed recipe carries `[group()]`, then
   `[doc()]`, and a body that is a call to one tool or a short sequence of `just` and tool calls. No
-  `if`, `case`, loop, `trap`, heredoc or `ssh` goes in a justfile: anything of that kind is a
+  `if`, `case`, loop, `trap`, heredoc or `ssh` goes in the Justfile: anything of that kind is a
   `tools/<recipe>.sh` that the recipe calls in one line.
-- **A justfile carries no comments.** `[doc()]` is the documentation, and a fact a reader needs goes
-  in the doc text or in the document that owns it. A sub-justfile has one header line listing the
-  variables it reads. `help` stays ungrouped at the top of the list and `default` is `[private]`.
-- **Groups** are build, clean, check, audit, deploy, provision, ota, device and rotate. `device` holds
-  the looks at a board; `ota` holds whatever changes a board's slots.
+- **The Justfile carries no comments.** `[doc()]` is the documentation, and a fact a reader needs goes
+  in the doc text or in the document that owns it. `help` stays ungrouped at the top of the list
+  and `default` is `[private]`.
+- **Groups** are setup, build, card, board, look and audit. `card` holds what writes a card; `board`
+  holds whatever changes a running board; `look` holds the reads that leave it as they found it.
 - **A recipe that reaches a board takes `host=kiosk-host`**, in the `root@<addr>` ssh-target form
   that [`docs/device.md`](docs/device.md) §"Reaching a board" owns. `rotate-run` and `rotate-verify`
   keep `host` required: a default would let `KIOSK_HOST` pick the board for a keyring change.

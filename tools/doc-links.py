@@ -45,9 +45,9 @@ HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*#*$')
 ORDINAL = re.compile(r'\b(?:open )?item\s+#?\d+\b|\bdecision\s+\d+\b|\bfault\s+#?\d+\b'
                      r'|\bstep[s]?\s+\d+(?:\s*[-–]\s*\d+)?\b', re.I)
 
-# A repo-relative path with an extension under docs/, tools/ or justfiles/.
+# A repo-relative path with an extension under docs/ or tools/.
 # Glob and placeholder characters are matched here and rejected below.
-_CITED_PATH = r'(?:docs|tools|justfiles)/[A-Za-z0-9_./+*?<>{}%-]*\.[A-Za-z0-9]+'
+_CITED_PATH = r'(?:docs|tools)/[A-Za-z0-9_./+*?<>{}%-]*\.[A-Za-z0-9]+'
 _PLACEHOLDER = set('*?<>{}%')
 
 # Only a path in CITATION FORM is a reference to this tree: one that opens a line

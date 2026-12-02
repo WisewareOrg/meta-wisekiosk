@@ -207,4 +207,4 @@ earlier, and the build signs with a key the boards do not trust:
 and `600`, so the rotation build can sign with the old key while baking the new keyring. The
 tools are `tools/rauc-keygen.sh`, `tools/rauc-rotate-build.sh`, `tools/rauc-rotate.sh`,
 `tools/rauc-rotate-verify.sh` and `tools/rauc-provision-ssh.sh`, wrapped by
-[`justfiles/rotate.just`](../justfiles/rotate.just).
+[`Justfile`](../Justfile).

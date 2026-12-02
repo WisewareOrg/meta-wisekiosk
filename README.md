@@ -150,7 +150,7 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── conf/layer.conf
 │   ├── classes/
 │   └── recipes-*/
-├── Justfile, justfiles/           build, OTA and device commands
+├── Justfile                       build, card, board and audit commands
 ├── tools/                         provisioning, bundle delivery, device debugging, doc gate,
 │                                  the identity scan, the build-commit writer and
 │                                  reproducibility gate
