@@ -1,6 +1,6 @@
 name: lint
 
-# Static analysis of the shell scripts and the workflow files.
+# Static analysis of the shell scripts, the workflow files and the tests' Python.
 on:
   pull_request:
   merge_group:
@@ -55,3 +55,47 @@ jobs:
       - name: Run actionlint
         # actionlint runs shellcheck over each workflow's run: blocks.
         run: actionlint -color
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+
+      - name: Install the pinned dev environment
+        run: uv sync --locked
+
+      # The list is written once and tested non-empty: an empty list has judged nothing.
+      - name: List the test files
+        run: |
+          set -euo pipefail
+          git ls-files -- 'tests/*.py' ':(glob)**/test_*.py' | sort -u > "$RUNNER_TEMP/py-files"
+          test -s "$RUNNER_TEMP/py-files"
+          cat "$RUNNER_TEMP/py-files"
+
+      - name: ruff check
+        if: ${{ !cancelled() }}
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/py-files"
+          uv run --locked ruff check --no-cache -- "${files[@]}"
+
+      - name: ruff format
+        if: ${{ !cancelled() }}
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/py-files"
+          uv run --locked ruff format --check --no-cache -- "${files[@]}"
+
+      - name: interrogate
+        if: ${{ !cancelled() }}
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/py-files"
+          uv run --locked interrogate -v -- "${files[@]}"
+
+      - name: pydoclint
+        if: ${{ !cancelled() }}
+        run: |
+          mapfile -t files < "$RUNNER_TEMP/py-files"
+          uv run --locked pydoclint -- "${files[@]}"

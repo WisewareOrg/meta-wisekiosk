@@ -47,6 +47,9 @@ max-doc-length = 120
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+[tool.interrogate]
+fail-under = 100
+
 [tool.pydoclint]
 style = "google"
 arg-type-hints-in-signature = true
