@@ -299,7 +299,11 @@ class TestAppDeps:
             (self.root / "lock.json").write_bytes(lock_body)
         origin = self.root / ("origin" if origin_reachable else "no-such-origin")
         gitconfig = self.root / "gitconfig"
-        gitconfig.write_text(f'[url "file://{origin}/"]\n\tinsteadOf = {GITHUB_ORG_URL}\n')
+        gitconfig.write_text(
+            f'[url "file://{origin}/"]\n\tinsteadOf = {GITHUB_ORG_URL}\n'
+            f'[url "file://{self.root}/no-such-protocol/"]\n'
+            "\tinsteadOf = http://github.com/\n\tinsteadOf = git://github.com/\n"
+            "\tinsteadOf = ssh://git@github.com/\n")
         env = {
             **os.environ,
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
@@ -402,15 +406,6 @@ class TestAppDeps:
 
         self.assert_succeeded(result)
         assert result.go_list is not None, "the https clone did not happen, so go list never ran"
-
-    def test_a_clone_url_with_no_dot_git_suffix_still_clones(self):
-        """A clone URL without `.git` is cloned as written."""
-        self.write_src_inc_for(f"git://github.com/example-org/{REPO_NAME};protocol=https")
-
-        result = self.run()
-
-        self.assert_succeeded(result)
-        assert result.go_list is not None, "the clone did not happen, so go list never ran"
 
     def test_the_toolchain_is_resolved_inside_the_apps_own_module(self):
         """`go env GOROOT` runs in the clone's backend directory, where go.mod names the toolchain."""
@@ -700,9 +695,9 @@ class TestAppDeps:
         self.assert_succeeded(result)
         assert (self.pkg / SHRINKWRAP).read_bytes() == LOCKFILE, "the shrinkwrap was not written"
 
-    def test_the_dot_git_suffix_of_the_clone_url_is_dropped_from_the_raw_url(self):
-        """A clone URL ending `.git` yields a raw URL without it."""
-        self.write_src_inc_for(f"git://github.com/example-org/{REPO_NAME}.git;protocol=https")
+    def test_a_clone_url_without_a_dot_git_suffix_gives_the_same_raw_url(self):
+        """A clone URL written without `.git` yields the same raw URL as one with it."""
+        self.write_src_inc_for(f"git://github.com/example-org/{REPO_NAME};protocol=https")
 
         result = self.run()
 
