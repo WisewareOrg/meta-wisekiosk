@@ -4,8 +4,7 @@ The rules an AI agent works under in this repository, and only those no other do
 the repository is, and the index of its documents, is the [README](README.md). The conventions and
 gates are [`CONTRIBUTING.md`](CONTRIBUTING.md), injected at session start by
 [`.claude/settings.json`](.claude/settings.json) up to its review checklist, which
-`.claude/hooks/review-diff.py` puts in front of the model before each commit. The global agent rules
-still apply.
+reviewers walk. The global agent rules still apply.
 
 - **All work happens in the one main checkout.** The build keys, the cache directories and the
   bench libraries are wired only there, so no worktree and no second clone.

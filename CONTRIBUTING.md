@@ -148,10 +148,7 @@ which is why the CVE and currency tools ship with self-tests in
 ## Review checklist
 
 Each question is an obligation on the author that leaves no artifact, so no check decides it — the
-reviewer is the mechanism. `.claude/hooks/review-diff.py` selects the groups below from the paths a
-commit records and puts those questions in front of the model before the commit lands; the group
-names there and the `**Group**` headings here are one taxonomy authored in two files, and a rename in
-either place would silently select nothing.
+reviewer is the mechanism.
 
 **Cite a question by number *and* name** — `question 8, *One-way lock*`. A bare number resolves
 silently to whatever occupies it after a renumber.
