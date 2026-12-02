@@ -46,10 +46,12 @@ scan of the history. Any of them runs by hand with the command the workflow give
 workflow runs shellcheck over every tracked shell script, actionlint over the workflows, and ruff
 (check and format), interrogate and pydoclint over the tests' Python (`tests/*.py` and every
 `test_*.py` beside its unit) — the pins and settings for those four tools are in `pyproject.toml` — and
-`codeql` analyses the tooling. The prechecks also hold the one-line `git grep` rows that keep
-`secrets.yaml` untracked and no site value a build input, the kas files parsing, no `;` glued to a
-function name in a `*_COMMAND`, and the reproducibility gate and the identity scan wired into the
-scripts and hooks that must run them.
+`codeql` analyses the tooling. The prechecks also hold the rows that keep `secrets.yaml` untracked and no site value
+a build input ([`test_site_values.py`](tests/prechecks/test_site_values.py)), the kas files parsing and
+no `;` glued to a function name in a `*_COMMAND`
+([`test_build_inputs.py`](tests/prechecks/test_build_inputs.py)), and the reproducibility gate and the
+identity scan wired into the scripts and hooks that must run them
+([`test_gate_wiring.py`](tests/prechecks/test_gate_wiring.py)).
 
 `.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
 configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
