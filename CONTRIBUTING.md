@@ -37,9 +37,9 @@ just install-hooks  # once per clone: point core.hooksPath at .githooks
 
 The pre-commit hook runs the identity scan, [`.githooks/scrub-identity.py`](.githooks/scrub-identity.py)
 `--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
-failure shows on its own: `pytest tests/prechecks tests/applications/screenshot/test_decoder.py
-meta-wisekiosk/recipes-wisekiosk/wisekiosk/test_app_deps.py` (the self-tests of the CVE and host-side
-tools, the screenshot decoder, the app build-input writer, plus the one-install-path test), lychee over every tracked Markdown file, the identity scan, wise-ci's
+failure shows on its own: the prechecks (the self-tests of the CVE and host-side tools, the screenshot
+decoder and the app build-input writer, plus the one-install-path test; the pytest command is the
+`Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
 scan of the history. Any of them runs by hand with the command the workflow gives. The `lint`

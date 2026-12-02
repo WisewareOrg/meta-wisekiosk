@@ -156,8 +156,8 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │                                  rotation, the board lock, the CVE tools and the
 │                                  reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
-├── tests/                         the bench runner's suites; tests/prechecks/ needs no board and is
-│                                  what CI runs
+├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;
+│                                  CI's prechecks step runs it with two more self-tests
 └── sources/                       gitignored; everything kas fetches lands here
 ```
 
