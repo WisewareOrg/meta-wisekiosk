@@ -12,7 +12,7 @@ rootfs-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/" + imag
 
 kiosk-host := env('KIOSK_HOST', '')
 
-fleet-key := "kiosk-2026"
+fleet-key := "kiosk-2027"
 
 keys-root := justfile_directory() / "local/keys"
 

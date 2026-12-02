@@ -90,7 +90,7 @@ local_conf_header:
     # The signing key and the baked keyring (docs/updates.md §"The signing key"). The key name is one
     # of the two sites a rotation edits by hand; a rotation build overrides these from a fragment named
     # zz-rauc-rotation, which kas emits last.
-    AUTONOMOS_RAUC_KEY_DIR = "${TOPDIR}/../local/keys/kiosk-2026"
+    AUTONOMOS_RAUC_KEY_DIR = "${TOPDIR}/../local/keys/kiosk-2027"
     AUTONOMOS_RAUC_KEY_FILE = "signing.key.pem"
     AUTONOMOS_RAUC_CERT_FILE = "signing.cert.pem"
     AUTONOMOS_RAUC_KEYRING_FILE = "signing.cert.pem"
