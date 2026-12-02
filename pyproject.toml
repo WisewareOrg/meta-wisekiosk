@@ -1,7 +1,7 @@
 [project]
 name = "meta-wisekiosk"
 version = "0.1.0"
-description = "Python tooling pinned for this repository's guards and CVE/currency scripts"
+description = "Python tooling pinned for this repository's tests and CVE/currency scripts"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
