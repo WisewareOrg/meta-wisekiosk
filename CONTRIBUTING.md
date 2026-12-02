@@ -38,7 +38,7 @@ just install-hooks  # once per clone: point core.hooksPath at .githooks
 The pre-commit hook runs the identity scan, [`tools/scrub-identity.py`](tools/scrub-identity.py)
 `--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: `pytest tests/prechecks tests/applications/screenshot/test_decoder.py` (the
-self-tests of the device guard, the CVE and host-side tools, the screenshot decoder, plus the
+self-tests of the CVE and host-side tools, the screenshot decoder, plus the
 one-install-path test), [`tools/doc-links.py`](tools/doc-links.py), the identity scan, wise-ci's
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
@@ -148,7 +148,7 @@ CI, not only a local run, and walk the checklist below against the diff.
 **A gate is not verified until you have watched it fail.** Seed the defect *and* the
 spelled-differently-but-valid variant, confirm the seed landed, and re-run the finding's own
 reproduction against the fix. A check that looks identical passing and failing has measured nothing —
-which is why `.claude/hooks/guard.sh` and the CVE and currency tools ship with self-tests in
+which is why the CVE and currency tools ship with self-tests in
 [`tests/prechecks/`](tests/prechecks/), which CI runs.
 
 ## Review checklist

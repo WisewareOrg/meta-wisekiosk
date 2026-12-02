@@ -3,8 +3,7 @@
 
 Not a permission gate: injects a reminder into the acting model's context (main
 loop or subagent) when a generated artifact or a design surface is touched.
-Ordinary recipes, tooling and prose are silent. Always exits 0; blocking belongs
-to `.claude/hooks/guard.sh`.
+Ordinary recipes, tooling and prose are silent. Always exits 0.
 """
 import json
 import os

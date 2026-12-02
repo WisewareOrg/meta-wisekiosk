@@ -19,20 +19,12 @@
             "type": "command",
             "if": "Bash(git *)",
             "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/review-diff.py\""
-          },
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.sh\""
           }
         ]
       },
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.sh\""
-          },
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-design-surfaces.py\""
@@ -57,8 +49,7 @@
       "Bash(just find:*)",
       "Bash(tools/scrub-identity.py --check)",
       "Bash(python3 tools/doc-links.py)",
-      "Bash(python3 tools/doc-image.py check)",
-      "Bash(bash tests/prechecks/guard-test.sh)"
+      "Bash(python3 tools/doc-image.py check)"
     ]
   }
 }

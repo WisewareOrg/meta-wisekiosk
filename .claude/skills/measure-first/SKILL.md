@@ -121,8 +121,8 @@ usually a different **mechanism**, not a different constant.
 
 - **One driver of the board at a time.** Two sessions driving one board clobber each other's probes
   and restarts. Drive it from one session; write probes and parsers, and analyse, off the board.
-- **`2>/dev/null` on an ssh to a board is blocked** by `.claude/hooks/guard.sh`. A suppressed probe
-  cannot tell a broken check from a broken board.
+- **Never `2>/dev/null` an ssh to a board.** A suppressed probe cannot tell a broken check from a
+  broken board.
 - **A connection costs the board CPU.** Batch reads through
   [`tools/kiosk-ssh.sh`](../../../tools/kiosk-ssh.sh), and keep connections out of a window being measured
   ([`kiosk-bootprof`](../../../meta-wisekiosk/recipes-core/kiosk-bootprof/README.md)).
