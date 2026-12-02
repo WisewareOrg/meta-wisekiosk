@@ -39,7 +39,7 @@ The pre-commit hook runs the identity scan, [`.githooks/scrub-identity.py`](.git
 `--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: `pytest tests/prechecks tests/applications/screenshot/test_decoder.py` (the
 self-tests of the CVE and host-side tools, the screenshot decoder, plus the
-one-install-path test), [`tools/doc-links.py`](tools/doc-links.py), the identity scan, wise-ci's
+one-install-path test), lychee over every tracked Markdown file, the identity scan, wise-ci's
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
 scan of the history. Any of them runs by hand with the command the workflow gives. The `lint`
@@ -93,13 +93,11 @@ and a docstring that gives usage, knobs and the exit contract are documentation,
 
 **Cite a section by name, never by line number.** A section reference is a Markdown link to the
 file, then `§`, then the heading in double quotes — as [`docs/image.md`](docs/image.md) §"Building" is
-cited above. [`tools/doc-links.py`](tools/doc-links.py) gates that form against the real headings,
-and it cannot see a line number rot. Show the form by citing a real section, as here: the checker
-reads Markdown link syntax anywhere on a line, backticks included, so an invented filename written
-as an illustration is a broken link like any other. The same rule holds for anything
-renumberable — write `issue #46 build stamp`, number *and* name, because a renumber rewrites links
-and leaves prose untouched. Ordinal references in prose ("step 3") are reported as warnings for exactly
-this reason.
+cited above. CI's lychee step checks the link and its `#fragment`, offline; the `§"Heading"` after
+the link and a bare path in prose go unchecked, so the reviewer checks that a cited heading exists
+(checklist question 15). The same rule holds for anything renumberable — write
+`issue #46 build stamp`, number *and* name, because a renumber rewrites links and leaves prose
+untouched.
 
 **Links are hub-and-spoke.** A new document gets a row in [`README.md`](README.md) §"Documentation";
 relative links resolve from the citing file's own directory, and a leading `/` fails. Never anchor a
@@ -209,9 +207,8 @@ silently to whatever occupies it after a renumber.
 
 **Docs**
 
-15. **Cross-references resolve.** Does `python3 tools/doc-links.py` pass — relative links from the citing file's own
-    directory, GFM anchors on real headings, section references by name, no anchored directory link,
-    no address?
+15. **Cross-references resolve.** Does CI's lychee step pass, and does every `§"Heading"` citation name
+    a real heading, by name and not by line number, with no anchored directory link?
 16. **One home.** Is each fact stated in the document that owns it, and cited rather than restated
     everywhere else? Strip the citation out of the sentence: if what remains still asserts what the
     cited document asserts, it restates rather than cites.

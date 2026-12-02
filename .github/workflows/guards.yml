@@ -1,6 +1,6 @@
 name: guards
 
-# The prechecks, Markdown cross-references, the identity scan, requirements, ADRs and a gitleaks scan.
+# The prechecks, Markdown links, the identity scan, requirements, ADRs and a gitleaks scan.
 on:
   pull_request:
   merge_group:
@@ -38,10 +38,14 @@ jobs:
         timeout-minutes: 15
         run: uv run --locked pytest tests/prechecks tests/applications/screenshot/test_decoder.py
 
-      # !cancelled(): runs even when an earlier step failed.
-      - name: Check Markdown cross-references
+      # !cancelled(): runs even when an earlier step failed. The file list is materialised and
+      # tested non-empty first: an empty listing has judged nothing and must not read as a clean scan.
+      - name: Check Markdown links
         if: ${{ !cancelled() }}
-        run: python3 tools/doc-links.py
+        run: |
+          git ls-files '*.md' > "$RUNNER_TEMP/tracked-md"
+          test -s "$RUNNER_TEMP/tracked-md"
+          docker run --rm -i -v "$PWD:/repo:ro" -w /repo lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d --offline --no-progress --include-fragments --files-from - < "$RUNNER_TEMP/tracked-md"
 
       # The known-value half of the identity scan reads gitignored local/device-identity.md,
       # which a clone lacks, so --allow-partial.
