@@ -152,12 +152,12 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── classes/
 │   └── recipes-*/
 ├── Justfile                       build, card, board and audit commands
-├── tools/                         provisioning, bundle delivery, device debugging, doc gate,
-│                                  the identity scan, the build-commit writer and
+├── tools/                         flashing and provisioning a card, bundle delivery, key
+│                                  rotation, the board lock, the CVE tools and the
 │                                  reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the bench runner's suites; tests/prechecks/ needs no board and is
-│                                  what CI runs besides the doc and identity tools
+│                                  what CI runs
 └── sources/                       gitignored; everything kas fetches lands here
 ```
 
