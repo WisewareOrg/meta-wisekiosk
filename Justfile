@@ -67,7 +67,7 @@ flash device:
 [group('card')]
 [doc("Mount a fresh card's /data (partition 4), provision it from secrets.yaml, unmount")]
 provision-fresh-card device:
-    tools/provision.sh {{device}}
+    tools/provision.sh "{{device}}"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
