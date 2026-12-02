@@ -110,26 +110,25 @@ if [[ ! ${REPLY:-} =~ ^[Yy]$ ]]; then
     echo "Aborted."
     exit 1
 fi
-# The one privileged call: write, flush, re-read the partition table, then read the card back past
-# the page cache and compare it with the decompressed image.
-WRITE_AND_VERIFY=$(cat <<'EOF'
-set -euo pipefail
-image=$1 dev=$2
-len=$(bzcat "$image" | wc -c)
-bzcat "$image" | dd of="$dev" bs=4M status=progress conv=fsync
-sync
-blockdev --flushbufs "$dev" || echo "Warning: could not flush the device buffers" >&2
-blockdev --rereadpt "$dev" || echo "Warning: could not re-read the partition table -- replug the card before provisioning" >&2
-echo "Verifying $len bytes read back from $dev..."
-blocks=$(( (len + 4194303) / 4194304 ))
-if cmp -n "$len" <(bzcat "$image") <(dd if="$dev" iflag=direct bs=4M count="$blocks" status=none); then
-    echo "The card matches the image."
-else
-    echo "Error: the card does not match the image." >&2
-    exit 1
-fi
-EOF
-)
-"${SUDO[@]}" bash -c "$WRITE_AND_VERIFY" flash "$IMAGE" "$DEVICE"
+# The one privileged call runs this function as root: write, flush, re-read the partition table,
+# then read the card back past the page cache and compare it with the decompressed image.
+write_and_verify() {
+    set -euo pipefail
+    local image=$1 dev=$2 len blocks
+    len=$(bzcat "$image" | wc -c)
+    bzcat "$image" | dd of="$dev" bs=4M status=progress conv=fsync
+    sync
+    blockdev --flushbufs "$dev" || echo "Warning: could not flush the device buffers" >&2
+    blockdev --rereadpt "$dev" || echo "Warning: could not re-read the partition table -- replug the card before provisioning" >&2
+    echo "Verifying $len bytes read back from $dev..."
+    blocks=$(( (len + 4194303) / 4194304 ))
+    if cmp -n "$len" <(bzcat "$image") <(dd if="$dev" iflag=direct bs=4M count="$blocks" status=none); then
+        echo "The card matches the image."
+    else
+        echo "Error: the card does not match the image." >&2
+        exit 1
+    fi
+}
+"${SUDO[@]}" bash -c "$(declare -f write_and_verify); write_and_verify \"\$@\"" flash "$IMAGE" "$DEVICE"
 udevadm settle 2>/dev/null || true
 echo "Done. Safe to eject $DEVICE."
