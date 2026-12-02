@@ -19,6 +19,8 @@
 # address in `labgrid-client -v resources`, and needs a reachable labgrid coordinator (LG_COORDINATOR,
 # else labgrid's default address), `uv` on PATH and BENCH_PRIORITY (0 when unset). The place is
 # released however the run ends except SIGKILL, whose recovery is in tools/place-lock.sh's header.
+# A killed run stops the install it started and releases the place, which can leave the board
+# mid-install; running `rotate run` again resumes.
 #
 # Exit: 0 done; 2 bad usage; 1 any refusal or failure.
 set -euo pipefail
@@ -68,6 +70,21 @@ cmd_keygen() {
     echo "  sha256 fingerprint: $fp"
 }
 
+    # $1 out-file  $2 signing-key filename  $3 signing-cert filename; the baked keyring is always the
+    # new cert. kas applies local_conf_header blocks in key order, so zz- sorts this one last.
+    gen_override() {
+        cat > "$1" <<YAML
+header:
+  version: 20
+local_conf_header:
+  zz-rauc-rotation: |
+    AUTONOMOS_RAUC_KEY_DIR = "\${TOPDIR}/rotation/keydir"
+    AUTONOMOS_RAUC_KEY_FILE = "$2"
+    AUTONOMOS_RAUC_CERT_FILE = "$3"
+    AUTONOMOS_RAUC_KEYRING_FILE = "signing.cert.pem"
+YAML
+    }
+
 cmd_build() {
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
     local new_keydir=$1 kconfig=${2:-kiosk-zero-w.yaml}
@@ -101,21 +118,6 @@ cmd_build() {
     install -m600 "$old_key"  "$stage/old.key.pem"
     install -m644 "$old_cert" "$stage/old.cert.pem"
 
-    # $1 out-file  $2 signing-key filename  $3 signing-cert filename; the baked keyring is always the
-    # new cert. kas applies local_conf_header blocks in key order, so zz- sorts this one last.
-    gen_override() {
-        cat > "$1" <<YAML
-header:
-  version: 20
-local_conf_header:
-  zz-rauc-rotation: |
-    AUTONOMOS_RAUC_KEY_DIR = "\${TOPDIR}/rotation/keydir"
-    AUTONOMOS_RAUC_KEY_FILE = "$2"
-    AUTONOMOS_RAUC_CERT_FILE = "$3"
-    AUTONOMOS_RAUC_KEYRING_FILE = "signing.cert.pem"
-YAML
-    }
-
     echo "== build A: end-state bundle (new keyring, NEW-signed)"
     gen_override "$out/override-endstate.yaml" signing.key.pem signing.cert.pem
     tools/kas-run.sh shell "$kconfig:$out/override-endstate.yaml" -c "bitbake update-bundle"
@@ -147,11 +149,75 @@ YAML
     echo "next: just rotate run root@<host> $new_keydir"
 }
 
+ssh=tools/kiosk-ssh.sh
+install_child=""
+
+# keyring_of <host>: print "<fingerprint> <certificate count>" of the keyring baked into the booted slot.
+keyring_of() {
+    local pem fp count
+    pem=$("$ssh" "$1" 'cat /etc/rauc/keyring.pem') || return 1
+    fp=$(fingerprint <<< "$pem") || return 1
+    count=$(grep -c "BEGIN CERTIFICATE" <<< "$pem" || true)
+    echo "$fp $count"
+}
+
+boot_slot() { "$ssh" "$1" 'rauc status --output-format=shell' | sed -n "s/^RAUC_SYSTEM_BOOTED_BOOTNAME='\(.*\)'/\1/p"; }
+
+pin_clock() { "$ssh" "$1" "date -u -s '$(date -u '+%Y-%m-%d %H:%M:%S')'" >/dev/null; }
+
+reboot_and_wait() {
+    local host=$1 boot_id='cat /proc/sys/kernel/random/boot_id' before now t0
+    before=$("$ssh" "$host" "$boot_id" 2>/dev/null) || before=
+    t0=$(date +%s)
+    "$ssh" "$host" 'systemctl reboot' >/dev/null 2>&1 || true
+    while :; do
+        now=$("$ssh" "$host" "$boot_id" 2>/dev/null) || now=
+        [ -n "$now" ] && [ "$now" != "$before" ] && break
+        if [ $(($(date +%s) - t0)) -gt 300 ]; then
+            echo "!! $host did not come back in 300s" >&2
+            exit 1
+        fi
+        sleep 5
+    done
+    echo "back after $(($(date +%s) - t0))s"
+}
+
+# install_bundle <host> <bundle>: the install runs in the background so the EXIT trap can stop it
+# before the place is released.
+install_bundle() {
+    local rc=0
+    tools/kiosk-install.sh "$1" "$2" &
+    install_child=$!
+    wait "$install_child" || rc=$?
+    install_child=""
+    return "$rc"
+}
+
+# require_new_keyring <host> <new-fingerprint>
+require_new_keyring() {
+    local kr fp count
+    kr=$(keyring_of "$1") || exit 1
+    fp=${kr% *} count=${kr#* }
+    if [ "$fp" != "$2" ] || [ "$count" != 1 ]; then
+        echo "!! the keyring on $1 is $fp with $count certificate(s); want exactly $2." >&2
+        echo "!! recover with: just kiosk-rollback $1, then tools/kiosk-ssh.sh $1 'systemctl reboot'" >&2
+        exit 1
+    fi
+}
+
+cleanup() {
+    if [ -n "$install_child" ]; then
+        kill "$install_child" 2>/dev/null || true
+        wait "$install_child" 2>/dev/null || true
+    fi
+    place_unlock
+}
+
 cmd_run() {
     [ "$#" -eq 2 ] || usage
     local host=$1 new_keydir=$2
     local transition=build/rotation/transition.raucb end_state=build/rotation/new-signed.raucb
-    local ssh=tools/kiosk-ssh.sh new_fp cur_fp slot0 slot1 slot2 preslot place keyring_pem keyring_fp keyring_count
+    local new_fp kr cur_fp slot0 slot1 slot2 preslot place
 
     test -f "$new_keydir/signing.cert.pem" || { echo "no signing.cert.pem in $new_keydir" >&2; exit 1; }
     test -f "$transition" || { echo "missing $transition -- run: just rotate build <new-keydir>" >&2; exit 1; }
@@ -159,82 +225,50 @@ cmd_run() {
     new_fp=$(fingerprint < "$new_keydir/signing.cert.pem")
 
     place=$(place_of_host tools/rotate.sh "$host") || exit 1
-    trap place_unlock EXIT
+    trap cleanup EXIT
     place_lock tools/rotate.sh "$place"
-
-    read_keyring() {
-        keyring_pem=$("$ssh" "$host" 'cat /etc/rauc/keyring.pem')
-        keyring_fp=$(fingerprint <<< "$keyring_pem")
-        keyring_count=$(grep -c "BEGIN CERTIFICATE" <<< "$keyring_pem" || true)
-    }
-    boot_slot() { "$ssh" "$host" 'rauc status --output-format=shell' | sed -n "s/^RAUC_SYSTEM_BOOTED_BOOTNAME='\(.*\)'/\1/p"; }
-    pin_clock() { "$ssh" "$host" "date -u -s '$(date -u '+%Y-%m-%d %H:%M:%S')'" >/dev/null; }
-    reboot_and_wait() {
-        local boot_id='cat /proc/sys/kernel/random/boot_id' before now t0
-        before=$("$ssh" "$host" "$boot_id" 2>/dev/null) || before=
-        t0=$(date +%s)
-        "$ssh" "$host" 'systemctl reboot' >/dev/null 2>&1 || true
-        while :; do
-            now=$("$ssh" "$host" "$boot_id" 2>/dev/null) || now=
-            [ -n "$now" ] && [ "$now" != "$before" ] && break
-            if [ $(($(date +%s) - t0)) -gt 300 ]; then
-                echo "!! $host did not come back in 300s" >&2
-                exit 1
-            fi
-            sleep 5
-        done
-        echo "back after $(($(date +%s) - t0))s"
-    }
-    require_new_keyring() {
-        read_keyring
-        if [ "$keyring_fp" != "$new_fp" ] || [ "$keyring_count" != 1 ]; then
-            echo "!! the keyring on $host is $keyring_fp with $keyring_count certificate(s); want exactly $new_fp." >&2
-            echo "!! recover with: just kiosk-rollback $host, then tools/kiosk-ssh.sh $host 'systemctl reboot'" >&2
-            exit 1
-        fi
-    }
 
     "$ssh" "$host" true 2>/dev/null || { echo "cannot reach $host through tools/kiosk-ssh.sh" >&2; exit 1; }
 
-    read_keyring
-    cur_fp=$keyring_fp
-    slot0=$(boot_slot)
+    kr=$(keyring_of "$host")
+    cur_fp=${kr% *}
+    slot0=$(boot_slot "$host")
     echo "device $host: booted slot ${slot0:-?}, trusts $cur_fp"
     echo "target new fp    : $new_fp"
 
     if [ "$cur_fp" = "$new_fp" ]; then
-        require_new_keyring
+        require_new_keyring "$host" "$new_fp"
         echo "device already trusts the new key on the booted slot; skipping phase 1"
     else
         echo "=== phase 1: transition bundle (new keyring, OLD-signed) -> inactive slot"
-        pin_clock
-        tools/kiosk-install.sh "$host" "$transition"
-        reboot_and_wait
-        slot1=$(boot_slot)
+        pin_clock "$host"
+        install_bundle "$host" "$transition"
+        reboot_and_wait "$host"
+        slot1=$(boot_slot "$host")
         if [ -z "$slot1" ] || [ "$slot1" = "$slot0" ]; then
             echo "!! transition slot did not boot: device is back on slot ${slot0:-?} (still trusts the old key)." >&2
             echo "!! U-Boot rolled back on its own; the device is safe and bootable. Investigate the" >&2
             echo "!! transition bundle -- do NOT force the failed slot." >&2
             exit 1
         fi
-        require_new_keyring
-        echo "phase 1 OK: slot ${slot0:-?} -> $slot1, device now trusts the new key ($keyring_fp)"
+        require_new_keyring "$host" "$new_fp"
+        echo "phase 1 OK: slot ${slot0:-?} -> $slot1, device now trusts the new key ($new_fp)"
     fi
 
     echo "=== phase 2: end-state bundle (new keyring, NEW-signed) -> the other slot"
-    preslot=$(boot_slot)
-    pin_clock
-    tools/kiosk-install.sh "$host" "$end_state"
-    reboot_and_wait
-    slot2=$(boot_slot)
+    preslot=$(boot_slot "$host")
+    pin_clock "$host"
+    install_bundle "$host" "$end_state"
+    reboot_and_wait "$host"
+    slot2=$(boot_slot "$host")
     if [ -z "$slot2" ] || [ "$slot2" = "$preslot" ]; then
         echo "!! end-state slot did not boot: device rolled back to slot ${preslot:-?} (trusts the new key)." >&2
         echo "!! the device is safe, but the SECOND slot was never confirmed on the new key -- do NOT" >&2
         echo "!! retire the old key yet. Investigate the end-state bundle and re-run 'just rotate run'." >&2
         exit 1
     fi
-    require_new_keyring
-    echo "rotation complete on $host: booted slot $slot2, both slots trust the new key ($keyring_fp)"
+    require_new_keyring "$host" "$new_fp"
+    echo "rotation complete on $host: booted slot $slot2, both slots trust the new key ($new_fp)"
     echo "the old key is now retired on this device."
 }
 
