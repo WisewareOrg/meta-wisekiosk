@@ -28,7 +28,7 @@ ROOT = TOOLS.parent
 # The pin and the git URL: one file, shared with wisekiosk-frontend_git.bb and wisekiosk-backend_git.bb.
 SRC_INC = ROOT / "meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-src.inc"
 
-# Written at build entry (Justfile, right after tools/write-build-rev.sh); gitignored.
+# Written at build entry (Justfile, right after meta-wisekiosk/classes/write-build-rev.sh); gitignored.
 INC_PATH = ROOT / "meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-backend-go-mods.inc"
 
 # The one binary the module closure builds; `go list -deps` on this import path surfaces every module it needs.

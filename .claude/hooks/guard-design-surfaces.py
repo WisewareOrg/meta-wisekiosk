@@ -30,7 +30,7 @@ def relative(path: str) -> str:
 GENERATED = [
     (r"^build/|/build/", "just build (bitbake writes this tree)"),
     (r"^sources/|/sources/", "kas, from the commit pinned in includes/base.yaml"),
-    (r"meta-wisekiosk/conf/build-rev\.inc$", "tools/write-build-rev.sh, before every build"),
+    (r"meta-wisekiosk/conf/build-rev\.inc$", "meta-wisekiosk/classes/write-build-rev.sh, before every build"),
 ]
 
 # Gitignored operator state.

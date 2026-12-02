@@ -251,7 +251,7 @@ only docs or tooling would replay the previous build's stamp.
 `do_image[vardeps]`: a moved HEAD gives `do_image` a new signature, so `do_image`,
 `do_image_ext4` and `do_image_complete` regenerate while `do_rootfs`, where the hours are, stays
 cached. The commit is resolved on the host by
-[`tools/write-build-rev.sh`](../tools/write-build-rev.sh), which `tools/kas-run.sh` runs
+[`meta-wisekiosk/classes/write-build-rev.sh`](../meta-wisekiosk/classes/write-build-rev.sh), which `tools/kas-run.sh` runs
 before its `kas-container` call, and read as a plain
 assignment from the gitignored `meta-wisekiosk/conf/build-rev.inc`. Nothing is computed at parse
 time, so every parse in every context reads the same bytes, and a build with no stamp fails the parse

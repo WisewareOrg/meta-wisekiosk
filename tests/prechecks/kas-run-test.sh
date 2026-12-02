@@ -154,13 +154,13 @@ chmod +x "$scratch/bin/kas-container" "$scratch/bin/docker" "$scratch/bin/uv"
 export PATH=$scratch/bin:$PATH
 
 mkcheckout() { # a scratch checkout of the script, its stubbed writers and the project the script runs uv in
-    mkdir -p "$scratch/$1/tools"
+    mkdir -p "$scratch/$1/tools" "$scratch/$1/meta-wisekiosk/classes"
     cp "$shipped" "$scratch/$1/tools/kas-run.sh"
     cp "$(dirname "$shipped")/place-lock.sh" "$scratch/$1/tools/place-lock.sh"
-    printf '#!/bin/sh\nexit 0\n' > "$scratch/$1/tools/write-build-rev.sh"
+    printf '#!/bin/sh\nexit 0\n' > "$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
     : > "$scratch/$1/tools/go-mods.py"
     : > "$scratch/$1/tools/app-lockfile.py"
-    chmod +x "$scratch/$1/tools/"*.sh
+    chmod +x "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
     cp "$root/pyproject.toml" "$root/uv.lock" "$scratch/$1/"
 }
 for c in one two three four five six; do

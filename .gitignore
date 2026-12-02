@@ -13,7 +13,7 @@ scratchpad/
 # Written by the WiseBenchManager runner: report.jsonl and run.json per run.
 records/
 
-# Written by tools/write-build-rev.sh before every build.
+# Written by meta-wisekiosk/classes/write-build-rev.sh before every build.
 meta-wisekiosk/conf/build-rev.inc
 
 # Written by tools/go-mods.py before every build.

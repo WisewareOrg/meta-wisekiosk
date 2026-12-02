@@ -96,7 +96,7 @@ if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 
 fi
 
 py="${py:-python3}"
-tools/write-build-rev.sh
+meta-wisekiosk/classes/write-build-rev.sh
 "$py" tools/go-mods.py
 "$py" tools/app-lockfile.py
 
