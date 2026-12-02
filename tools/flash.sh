@@ -3,11 +3,11 @@
 #
 #   tools/flash.sh <device> <wic.bz2> <rootfs.ext4> <fleet-cert>
 #
-# Checks, in order: the device is a block device; the image exists; the .ext4 and the .wic.bz2 come
-# from one build (their timestamps match); the keyring baked into the .ext4 has the fleet cert's
-# fingerprint; the reproducibility gate on the .ext4. It then asks before it writes with bmaptool,
-# or bzcat and dd without it, and re-reads the partition table. A wrong keyring cannot be repaired
-# over the air, so every check fails closed.
+# Checks, in order: the device is a block device and sysfs reports it removable (no override); the
+# image exists; the .ext4 and the .wic.bz2 come from one build (their timestamps match); the keyring
+# baked into the .ext4 has the fleet cert's fingerprint; the reproducibility gate on the .ext4. It
+# then asks before it writes with bmaptool, or bzcat and dd without it, and re-reads the partition
+# table. A wrong keyring cannot be repaired over the air, so every check fails closed.
 #
 # Exit: 0 flashed; 2 an argument missing; 1 any refusal or failure.
 set -euo pipefail
@@ -27,6 +27,11 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [ -n "${SUDO_ASKPASS:-}" ]; then SUDO=(sudo -A); else SUDO=(sudo); fi
 if [ ! -b "$DEVICE" ]; then
     echo "Error: Device not found or not a block device: $DEVICE"
+    exit 1
+fi
+if [ "$(cat "/sys/block/$(basename "$(readlink -f "$DEVICE")")/removable" 2>/dev/null)" != 1 ]; then
+    echo "Error: $DEVICE is not a removable device (sysfs removable is not 1) -- refusing to write to it." >&2
+    echo "Use a USB card reader; a built-in slot that reports removable=0 cannot be flashed." >&2
     exit 1
 fi
 if [ ! -f "$IMAGE" ]; then

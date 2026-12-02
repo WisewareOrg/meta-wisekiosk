@@ -20,6 +20,9 @@ just provision-fresh-card /dev/sdX  # mount partition 4, write the site configur
 just provision-device               # the same, over ssh, for a board already reachable
 ```
 
+`just flash` and `provision-fresh-card` refuse any device whose sysfs `removable` is not 1, with no
+override, so a built-in card slot that reports 0 cannot be written; use a USB card reader.
+
 A fresh card is provisioned before its first boot, because the WiFi credentials are the way in.
 `/data` is the card's fourth partition, and nothing on the card says so. `provision-fresh-card`
 derives it; provisioning a mounted partition by hand (`tools/provision.sh card <mountpoint>`) means
