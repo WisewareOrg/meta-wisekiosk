@@ -19,8 +19,8 @@
 # address in `labgrid-client -v resources`, and needs a reachable labgrid coordinator (LG_COORDINATOR,
 # else labgrid's default address), `uv` on PATH and BENCH_PRIORITY (0 when unset). The place is
 # released however the run ends except SIGKILL, whose recovery is in tools/place-lock.sh's header.
-# A killed run stops the install it started and releases the place, which can leave the board
-# mid-install; running `rotate run` again resumes.
+# A run stopped by a signal (INT, TERM) stops the install it started and releases the place, which
+# can leave the board mid-install; running `rotate run` again resumes.
 #
 # Exit: 0 done; 2 bad usage; 1 any refusal or failure.
 set -euo pipefail
@@ -70,10 +70,10 @@ cmd_keygen() {
     echo "  sha256 fingerprint: $fp"
 }
 
-    # $1 out-file  $2 signing-key filename  $3 signing-cert filename; the baked keyring is always the
-    # new cert. kas applies local_conf_header blocks in key order, so zz- sorts this one last.
-    gen_override() {
-        cat > "$1" <<YAML
+# $1 out-file  $2 signing-key filename  $3 signing-cert filename; the baked keyring is always the
+# new cert. kas applies local_conf_header blocks in key order, so zz- sorts this one last.
+gen_override() {
+    cat > "$1" <<YAML
 header:
   version: 20
 local_conf_header:
@@ -83,7 +83,7 @@ local_conf_header:
     AUTONOMOS_RAUC_CERT_FILE = "$3"
     AUTONOMOS_RAUC_KEYRING_FILE = "signing.cert.pem"
 YAML
-    }
+}
 
 cmd_build() {
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
