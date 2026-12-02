@@ -97,8 +97,7 @@ fi
 
 py="${py:-python3}"
 meta-wisekiosk/classes/write-build-rev.sh
-"$py" tools/go-mods.py
-"$py" tools/app-lockfile.py
+"$py" meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py
 
 runtime="-v $HASHSERV_DIR:/hashserv:ro"
 if [ -n "${PIPELINE_KEYS_DIR:-}" ]; then

@@ -8,13 +8,13 @@ require wisekiosk-backend-go-mods.inc
 ERROR_QA:remove = "version-going-backwards"
 WARN_QA:append = " version-going-backwards"
 
-# Fatal when the gitignored wisekiosk-backend-go-mods.inc, written by tools/go-mods.py, is
+# Fatal when the gitignored wisekiosk-backend-go-mods.inc, written by app-deps.py, is
 # missing or stale for this SRCREV.
 python () {
     if d.getVar('WISEKIOSK_GOMODS_SRCREV') != d.getVar('SRCREV'):
         bb.fatal("wisekiosk-backend-go-mods.inc is missing or stale for this "
                  "SRCREV: run `just build`, or any other entry point that "
-                 "runs tools/go-mods.py, before bitbake.")
+                 "runs app-deps.py, before bitbake.")
 }
 
 # scarthgap unpacks file:// SRC_URI into WORKDIR; go.bbclass redirects only the git entry.

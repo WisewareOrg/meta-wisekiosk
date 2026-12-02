@@ -158,8 +158,8 @@ mkcheckout() { # a scratch checkout of the script, its stubbed writers and the p
     cp "$shipped" "$scratch/$1/tools/kas-run.sh"
     cp "$(dirname "$shipped")/place-lock.sh" "$scratch/$1/tools/place-lock.sh"
     printf '#!/bin/sh\nexit 0\n' > "$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
-    : > "$scratch/$1/tools/go-mods.py"
-    : > "$scratch/$1/tools/app-lockfile.py"
+    mkdir -p "$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
+    : > "$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
     chmod +x "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
     cp "$root/pyproject.toml" "$root/uv.lock" "$scratch/$1/"
 }
