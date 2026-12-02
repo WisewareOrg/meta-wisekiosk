@@ -23,5 +23,5 @@ if [ -n "$global_dir" ]; then
     fi
 fi
 
-"$py" tools/scrub-identity.py --check || rc=1
+"$py" .githooks/scrub-identity.py --check || rc=1
 exit $rc

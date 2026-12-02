@@ -2,7 +2,6 @@
 """Pre-publish identity scan: keep the site out of a PUBLIC repository.
 
     scrub-identity.py --check [root]    exit 1 if any identifier is present
-    scrub-identity.py --apply [root]    rewrite tracked files, print what changed
 
 `--check --allow-partial` downgrades a missing map from a failure to a reported
 degradation, for the one caller that cannot have the map: CI, which clones
@@ -84,7 +83,7 @@ PATTERNS = [
 ]
 
 # This file contains every pattern it searches for, so it is excluded from its own scan.
-SELF = 'tools/scrub-identity.py'
+SELF = '.githooks/scrub-identity.py'
 
 
 def partial_rc(allow_partial):
@@ -146,12 +145,11 @@ def _map_rows(path):
 
 
 def load_map(root):
-    """[(key, real, placeholder)] for the scanned rows, or None if no map."""
+    """[(key, real)] for the scanned rows, or None if no map."""
     path = map_path(root)
     if not path.exists():
         return None
-    return [(key, real, '<' + key.upper().replace('.', '_') + '>')
-            for key, real in _map_rows(path)]
+    return list(_map_rows(path))
 
 
 def tracked(root):
@@ -173,8 +171,8 @@ def main():
     allow_partial = '--allow-partial' in sys.argv[1:]
 
     mode = argv[0] if argv else '--check'
-    if mode not in ('--check', '--apply'):
-        print(f'usage: {SELF} [--check|--apply] [--allow-partial] [root]', file=sys.stderr)
+    if mode != '--check':
+        print(f'usage: {SELF} [--check] [--allow-partial] [root]', file=sys.stderr)
         return 2
 
     root = repo_root(argv[1] if len(argv) > 1 else None)
@@ -186,11 +184,10 @@ def main():
         print(f'{SELF}: no {MAP_REL} reachable from {root} -- the KNOWN half '
               '(hostname, SSID, PSK hash) is INERT for this run.', file=sys.stderr)
 
-    findings, rewritten, scanned = [], [], 0
+    findings, scanned = [], 0
 
     for name, text in tracked(root):
         scanned += 1
-        new = text
 
         if name != SELF:
             for label, pattern, remedy in PATTERNS:
@@ -198,25 +195,14 @@ def main():
                     line = text.count('\n', 0, m.start()) + 1
                     findings.append(f'{name}:{line}  {label} -- {remedy}')
 
-        for _key, real, placeholder in (rows or []):
-            if name == MAP_REL or real not in new:
+        for _key, real in (rows or []):
+            if name == MAP_REL or real not in text:
                 continue
-            findings.append(f'{name}  known identifier ({new.count(real)}x) from {MAP_REL}')
-            new = new.replace(real, placeholder)
-
-        if mode == '--apply' and new != text:
-            (root / name).write_text(new, encoding='utf-8')
-            rewritten.append(name)
+            findings.append(f'{name}  known identifier ({text.count(real)}x) from {MAP_REL}')
 
     half = 'PATTERN + KNOWN' if rows else 'PATTERN only'
     print(f'{len(PATTERNS)} patterns, {len(rows or [])} known values, '
           f'{scanned} tracked files scanned ({half})')
-
-    if mode == '--apply':
-        print(f'{len(rewritten)} file(s) rewritten')
-        for f in rewritten:
-            print(f'  {f}')
-        return 0
 
     if findings:
         print(f'\nIDENTITY IN A TRACKED FILE ({len(findings)}) -- do not publish:')

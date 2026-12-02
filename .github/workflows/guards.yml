@@ -47,7 +47,7 @@ jobs:
       # which a clone lacks, so --allow-partial.
       - name: Scan for device identity
         if: ${{ !cancelled() }}
-        run: python3 tools/scrub-identity.py --check --allow-partial
+        run: python3 .githooks/scrub-identity.py --check --allow-partial
 
       - name: Scan the history for secrets
         if: ${{ !cancelled() }}

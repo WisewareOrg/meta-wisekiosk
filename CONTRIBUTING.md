@@ -35,7 +35,7 @@ just                # the recipe roster, each beside what it does
 just install-hooks  # once per clone: point core.hooksPath at .githooks
 ```
 
-The pre-commit hook runs the identity scan, [`tools/scrub-identity.py`](tools/scrub-identity.py)
+The pre-commit hook runs the identity scan, [`.githooks/scrub-identity.py`](.githooks/scrub-identity.py)
 `--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: `pytest tests/prechecks tests/applications/screenshot/test_decoder.py` (the
 self-tests of the CVE and host-side tools, the screenshot decoder, plus the
@@ -46,7 +46,7 @@ scan of the history. Any of them runs by hand with the command the workflow give
 workflow runs shellcheck over every tracked shell script and actionlint over the workflows, and
 `codeql` analyses the tooling.
 
-`tools/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
+`.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
 configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
 gitignored and therefore absent in CI — so a run there reports PARTIAL, never "clean". A hostname or
 an SSID has no recognisable shape; only the map can catch one, and only where the map exists.
