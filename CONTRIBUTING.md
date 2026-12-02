@@ -10,7 +10,7 @@ pull-request titles, each with the gate that enforces it — is WisewareOrg's
 belongs in a tracked file — not in a doc, not in a test fixture, not in a comment. None of it is
 credential-shaped, so no secret scanner stops it, and together it fingerprints one network. The real
 values live in gitignored `local/device-identity.md` and in `~/.config/wisekiosk/secrets.yaml`; the
-tree names no board by address, and finds one at use time with `just find <cidr>`.
+tree names no board by address, and finds one at use time with the [find-board](.claude/skills/find-board/SKILL.md) skill.
 
 ## Before you change anything
 

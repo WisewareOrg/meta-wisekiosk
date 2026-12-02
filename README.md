@@ -97,6 +97,7 @@ This is the only index of the repository's documents.
 | [`docs/decisions/README.md`](docs/decisions/README.md) | Which choices took a trade study, what was rejected, and why |
 | [`tests/replay/README.md`](tests/replay/README.md) | What a replay set holds, and how one is re-recorded |
 | [`.claude/skills/measure-first/SKILL.md`](.claude/skills/measure-first/SKILL.md) | How a question about the board is measured and tested |
+| [`.claude/skills/find-board/SKILL.md`](.claude/skills/find-board/SKILL.md) | How a board's address is found when it is not known |
 
 Each module of the layer has a README: what it puts on the image, how it fits, and its knobs.
 

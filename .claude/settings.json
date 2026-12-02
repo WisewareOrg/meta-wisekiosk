@@ -46,7 +46,6 @@
   "permissions": {
     "allow": [
       "Bash(just --list)",
-      "Bash(just find:*)",
       "Bash(tools/scrub-identity.py --check)",
       "Bash(python3 tools/doc-links.py)"
     ]

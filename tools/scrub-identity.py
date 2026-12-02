@@ -60,7 +60,7 @@ PATTERNS = [
         re.compile(r'(?<![0-9.])(?:192\.168\.\d{1,3}\.\d{1,3}'
                    r'|10\.\d{1,3}\.\d{1,3}\.\d{1,3}'
                    r'|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![0-9.])'),
-        'device addresses live in KIOSK_HOST or a local .env; `just find <cidr>` discovers one',
+        'device addresses live in KIOSK_HOST or a local .env; the find-board skill (.claude/skills/find-board) discovers one',
     ),
     (
         'filled-in site value',

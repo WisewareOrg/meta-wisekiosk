@@ -138,7 +138,7 @@ core below it, at a tenth of peak CPU.
 Every recipe that talks to a board takes its default from the `kiosk-host` variable in the
 [`Justfile`](../Justfile), so `export KIOSK_HOST=root@<addr>` points all of them at one board, and
 an explicit `host` argument wins over it. There is no default in the tree, because an address is
-site-specific; `just find <cidr>` learns a board's address on the LAN.
+site-specific; the [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
 
 ## Getting in
 
