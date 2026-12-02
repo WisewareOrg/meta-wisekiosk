@@ -120,7 +120,7 @@ cp "$TOP/fresh/signing.key.pem" "$TOP/fresh/signing.cert.pem" "$TOP/old/"
 out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build "$TOP/old" 2>&1)
 rc=$?
 expect "build refuses the same directory for the old and the new key" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *"are the same directory"* || $out == *"same directory"* ]] && echo 0 || echo 1)" \
+    "$([ "$rc" -eq 1 ] && [[ $out == *"same directory"* ]] && echo 0 || echo 1)" \
     "rc=$rc: $out"
 
 # build past the key checks: the old and the new key differ, so it reaches the debugfs check

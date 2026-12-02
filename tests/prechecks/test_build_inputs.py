@@ -8,7 +8,7 @@ KAS_FILES = ("kiosk-zero-w.yaml", "includes/*.yaml")
 COMMAND_SCOPE = ("meta-wisekiosk", "kiosk-zero-w.yaml", "includes", "patches", ":!*.md")
 GLUED_SEMICOLON = (
     r"^[+]?[[:space:]]*[A-Z][A-Z0-9_]*_(PRE|POST)[A-Z_]*COMMANDS?([:_][A-Za-z0-9._:+-]+)?"
-    r"[[:space:]]*[?:+.]*=.*[A-Za-z0-9_}\"'];"
+    r"[[:space:]]*[?:+.]*=.*[A-Za-z0-9_}" + "\"'" + r"];"
 )
 
 

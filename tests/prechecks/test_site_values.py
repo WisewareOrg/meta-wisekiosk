@@ -46,7 +46,7 @@ class TestSiteValues:
             hit: a `path:line:text` grep hit.
 
         Returns:
-            True when the text is a comment or begins with `-`.
+            True when the text is a comment, or a deleted line of a `.patch` file.
         """
-        text = hit.split(":", 2)[2]
-        return text.lstrip().startswith("#") or text.startswith("-")
+        path, _, text = hit.split(":", 2)
+        return text.lstrip().startswith("#") or (path.endswith(".patch") and text.startswith("-"))
