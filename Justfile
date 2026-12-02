@@ -1,5 +1,7 @@
 set dotenv-load := true
 
+export PATH := justfile_directory() / ".venv/bin" + ":" + env("PATH")
+
 export py := if path_exists(justfile_directory() / ".venv/bin/python3") == "true" { justfile_directory() / ".venv/bin/python3" } else { "python3" }
 
 machine := env('MACHINE', 'raspberrypi0-wifi')

@@ -241,10 +241,9 @@ main() {
     fi
     [ -f "$2" ] || { echo "no bundle at $2"; exit 1; }
     host=$1
-    local root gate bundle
+    local root bundle
     bundle=$(readlink -f "$2")
     root=$(cd "$(dirname "$0")/.." && pwd)
-    gate="$root/tools/reproducibility-gate.sh"
     cd "$root"
 
     # The lock is the board's address, at a fixed path; the holder writes its pid and checkout into it.
@@ -258,7 +257,7 @@ main() {
     fi
     printf '%s %s\n' "$$" "$PWD" > "$lock"
 
-    "$gate" --tree || exit 1
+    "$root/tools/reproducibility-gate.sh" --tree || exit 1
     echo "== before"
     local before
     before=$("${ssh[@]}" "$host" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
