@@ -67,9 +67,10 @@ Every install the target suite makes goes through [`tools/kiosk-install.sh`](../
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the host's server fails to fetch the bundle.
 
-`bench run` also reads `[github]` — the GitHub App that posts the `bench-pipeline` check run, and the
-path to its private key on the bench host — and `[run]`, naming the systemd unit it disables on the
-bench's own failure.
+`bench run` also reads `[github]` — the GitHub App that posts the check run, its name `check` (posted
+suffixed with the board's machine, as `bench-pipeline (raspberrypi0-wifi)`), and the path to its
+private key on the bench host — and `[run]`, naming the systemd unit it disables on the bench's own
+failure.
 
 `--skip-build` runs the `precondition` hook and the target suite only — no `build`, no `bundle`, no
 host suite, and `bench_candidate` stays `None` — so it tests a running board without a build and
