@@ -421,6 +421,7 @@ class TestAppDeps:
     def test_the_resolve_may_switch_toolchains(self):
         """The resolve runs with GOTOOLCHAIN=auto so the Go named by go.mod can be fetched."""
         result = self.run()
+        assert result.go_resolve is not None, "go env GOROOT never ran"
 
         assert result.go_resolve["env"]["GOTOOLCHAIN"] == "auto", (
             f"resolve ran with GOTOOLCHAIN={result.go_resolve['env']['GOTOOLCHAIN']}")
@@ -428,6 +429,7 @@ class TestAppDeps:
     def test_the_toolchain_download_lands_in_the_host_module_cache_not_the_scratch_one(self):
         """The resolve keeps the host GOMODCACHE, whose toolchain zips the .inc must not capture."""
         result = self.run()
+        assert result.go_resolve is not None, "go env GOROOT never ran"
 
         assert result.go_resolve["env"]["GOMODCACHE"] == HOST_GOMODCACHE, (
             f"resolve used GOMODCACHE={result.go_resolve['env']['GOMODCACHE']}")
@@ -435,6 +437,7 @@ class TestAppDeps:
     def test_go_list_runs_the_binary_the_resolve_selected(self):
         """`go list` is the `go` under the GOROOT the resolve printed, not the one on PATH."""
         result = self.run()
+        assert result.go_list is not None, "go list never ran"
         goroot_go = str(self.root / "goroot" / "bin" / "go")
 
         assert result.go_list["exe"] == goroot_go, (
@@ -443,6 +446,7 @@ class TestAppDeps:
     def test_go_list_never_switches_toolchains_again(self):
         """`go list` runs with GOTOOLCHAIN=local so it cannot download a second toolchain."""
         result = self.run()
+        assert result.go_list is not None, "go list never ran"
 
         assert result.go_list["env"]["GOTOOLCHAIN"] == "local", (
             f"go list ran with GOTOOLCHAIN={result.go_list['env']['GOTOOLCHAIN']}")
@@ -450,6 +454,7 @@ class TestAppDeps:
     def test_go_list_walks_the_codegen_tools_dependencies(self):
         """`go list -deps` is asked about the codegen tool's own import path."""
         result = self.run()
+        assert result.go_list is not None, "go list never ran"
 
         assert CODEGEN_TOOL in result.go_list["argv"], (
             f"go list was run as {result.go_list['argv']}")
@@ -457,6 +462,7 @@ class TestAppDeps:
     def test_go_list_gets_scratch_caches_under_one_temp_root(self):
         """GOMODCACHE and GOCACHE are scratch directories, siblings, never the host's."""
         result = self.run()
+        assert result.go_list is not None, "go list never ran"
         env = result.go_list["env"]
 
         assert env["GOMODCACHE"] != HOST_GOMODCACHE, "go list used the host GOMODCACHE"
