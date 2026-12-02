@@ -127,9 +127,6 @@ done
 "${SUDO[@]}" install -o 0 -g 0 -m 0644 "$STAGE/etc/machine-id" "$MNT/etc/machine-id"
 "${SUDO[@]}" install -o 0 -g 0 -m 0755 "$RECOVER_SRC" "$MNT/RECOVER.sh"
 
-#   mode        wpa_supplicant.conf must be 0600; fires when the partition is the vfat boot
-#               partition, which accepts a chmod and ignores it
-#   ownership   files must be owned 0:0
 bad=0
 say() { printf 'VERIFY FAIL  %s\n' "$*" >&2; bad=1; }
 

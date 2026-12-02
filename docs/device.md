@@ -24,10 +24,9 @@ override, so a built-in card slot that reports 0 cannot be written; use a USB ca
 
 A fresh card is provisioned before its first boot, because the WiFi credentials are the way in.
 `/data` is the card's fourth partition, and nothing on the card says so. `tools/provision.sh`
-derives it from the device, so the rootfs or the FAT boot partition is never picked by hand, which
+derives it from the device, so the rootfs or the boot partition is never picked by hand, which
 would leave a board that boots with no network and no way in but a USB keyboard. After writing, it
-refuses the card unless `wpa_supplicant.conf` is `0600` and every file is owned by root, which FAT
-cannot hold.
+refuses the card unless `wpa_supplicant.conf` is `0600` and every file is owned by root.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) applies the
 hostname, keeps the machine-id on `/data`, and seeds the app's configuration,
