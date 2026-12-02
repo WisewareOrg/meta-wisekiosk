@@ -95,9 +95,8 @@ if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 
     place_lock tools/kas-run.sh build
 fi
 
-py="${py:-python3}"
 meta-wisekiosk/classes/write-build-rev.sh
-"$py" meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py
+python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py
 
 runtime="-v $HASHSERV_DIR:/hashserv:ro"
 if [ -n "${PIPELINE_KEYS_DIR:-}" ]; then

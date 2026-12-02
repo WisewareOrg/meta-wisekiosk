@@ -125,7 +125,8 @@ relative links resolve from the citing file's own directory, and a leading `/` f
 - **Nothing in a recipe or a tool opens a connection to a board except
   [`tools/kiosk-ssh.sh`](tools/kiosk-ssh.sh)**, which holds the one host-key policy and keepalive. A
   recipe reaches a board through that helper or through a `tools/` script that uses it.
-- **Python tools run through `{{py}}`.**
+- **The Justfile puts `.venv/bin` first on `PATH`**, so a recipe runs `python3` and every tool the
+  dev environment pins from the repository's venv.
 - **Names are kebab-case and say what the operator gets.** Families share a prefix: `kiosk-` for one
   board's state, plus `cve-`. A new wrapped tool takes the recipe's name. Existing names
   stand, because tests and docs call them.

@@ -2,8 +2,6 @@ set dotenv-load := true
 
 export PATH := justfile_directory() / ".venv/bin" + ":" + env("PATH")
 
-export py := if path_exists(justfile_directory() / ".venv/bin/python3") == "true" { justfile_directory() / ".venv/bin/python3" } else { "python3" }
-
 machine := env('MACHINE', 'raspberrypi0-wifi')
 
 config := env('KAS_CONFIG', 'kiosk-zero-w.yaml')
@@ -100,50 +98,50 @@ kiosk-status host=kiosk-host:
 [group('look')]
 [doc("Read the panel's buffer into a PNG, and fail if it is blank")]
 screenshot host=kiosk-host out="":
-    {{py}} meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{host}} {{out}}
+    python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{host}} {{out}}
 
 [group('audit')]
 [doc("Report the CVE findings from the last audit build (skips if unbuilt); --layer/--exclude/--min-cvss narrow the detail")]
 cve *args:
-    {{py}} tools/cve-report.py check {{args}}
+    python3 tools/cve-report.py check {{args}}
 
 [group('audit')]
 [doc("Report the SBOM the last build emitted (skips if unbuilt)")]
 sbom:
-    {{py}} tools/sbom-report.py check
+    python3 tools/sbom-report.py check
 
 [group('audit')]
 [doc("Second-source findings the CVE manifest does not carry (skips if unbuilt)")]
 cve-scan:
-    {{py}} tools/cve-scan.py check
+    python3 tools/cve-scan.py check
 
 [group('audit')]
 [doc("Report what changed in the CVE picture since the previous audit build (skips if <2)")]
 cve-delta:
-    {{py}} tools/cve-delta.py check
+    python3 tools/cve-delta.py check
 
 [group('audit')]
 [doc("Re-judge the kernel's CVE findings against the sources this config compiles (skips if unbuilt)")]
 kernel-cve *args:
-    {{py}} tools/kernel-cve.py check {{args}}
+    python3 tools/kernel-cve.py check {{args}}
 
 [group('audit')]
 [doc("Report which pinned upstream repos have fallen behind their branch head (needs network)")]
 currency:
-    {{py}} tools/layer-currency.py check
+    python3 tools/layer-currency.py check
 
 [group('audit')]
 [doc("Report where a PREFERRED_VERSION selects an older recipe than the pinned layer already ships (offline)")]
 preferred-version:
-    {{py}} tools/preferred-version.py check
+    python3 tools/preferred-version.py check
 
 [group('audit')]
 [doc("Report which unpatched CVEs bumping one pin would plausibly close (offline; --fetch to update sources/)")]
 gap repo *args:
-    {{py}} tools/layer-currency.py gap {{repo}} {{args}}
+    python3 tools/layer-currency.py gap {{repo}} {{args}}
 
 [group('audit')]
 [doc("Build with cve-check inherited: CVE manifest beside the image, snapshot in ~/.cache/wisekiosk")]
 cve-build:
     tools/kas-run.sh build {{config}}:includes/cve-audit.yaml
-    {{py}} tools/cve-delta.py snapshot
+    python3 tools/cve-delta.py snapshot
