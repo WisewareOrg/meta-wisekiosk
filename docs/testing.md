@@ -4,9 +4,9 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test (the device and rotation refusals, `place_of_host` and the app build-input writer among them) and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
-| Host (`tests/host_suite`) | Both checks pass before any install: the rootfs is attributable to a clean, pushed commit, and `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship. | After the build, never under `bench test --skip-build`. |
+| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`. Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`, once per queue job. |
 
 ## Running it
@@ -32,9 +32,11 @@ bench run                      # on a timer: the merge queue's head entry, the s
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
   test runs `tools/reproducibility-gate.sh --image` on the rootfs, so a candidate the gate refuses
-  never reaches the board; the other unpacks the rootfs tarball and runs `systemd-analyze verify`
+  never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
-  ship, so a unit that would strand the board never reaches it either.
+  ship, so a unit that would strand the board never reaches it either; a third runs the rootfs's
+  `kiosk-seed-config` and asserts a `config.json` appears, so an install path and a read path that
+  disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
   through `just kiosk-ota` when there is one, and what it found before and after is the `Installed`
