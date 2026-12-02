@@ -24,7 +24,10 @@
 # an unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names the
 # path; reservations carry BENCH_PRIORITY, 0 when unset; a coordinator
 # command that fails ends the call cleanly; SIGTERM to the script alone stops the container by name before
-# the place is released; the place is acquired while the build runs and clean afterwards.
+# the place is released; the place is acquired while the build runs and clean afterwards; place_of_host maps a resolved host
+# to the one place whose NetworkService has its address, and refuses an unresolved host, an address no
+# NetworkService has and an ambiguous match, each with no reservation left (a real `labgrid-exporter` on
+# the scratch coordinator exports the NetworkService).
 #
 # On a failure the scratch directory is kept and named, each failed check prints what it ran and the log,
 # and every call's output is printed.
@@ -48,6 +51,10 @@
 #   * add the name for every caller (`if true`): "a caller that does not hold the place names no container …"
 #   * (helper) send `_place_lg wait` to `>&2`: "a waiting build's output does not carry the coordinator's poll lines"
 #   * (helper) delete the `_place_lg -p "$2" acquire` line: "shell <config> -c reserves" and "the place is acquired while the build runs"
+#   * (helper) read `$resolved` for `$addr` in the awk's `want`: "place_of_host maps a resolved host to its place"
+#   * (helper) delete the `[ -z "$rpath" ]` refusal: "place_of_host refuses an address no NetworkService has"
+#   * (helper) delete the `wc -l` clause of the single-place refusal: "place_of_host refuses an ambiguous match"
+#   * (helper) delete the `[ -z "$addr" ]` refusal: "place_of_host refuses a host that does not resolve"
 #   * read `uv run --frozen` for `--locked`: the uv wrapper refuses it and the run stops at "never saw 'begin A'"
 #   * make the reserve block run for every verb: "interactive shell does not wait"
 #   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
@@ -73,6 +80,7 @@ finish() {
     jobs -p | xargs -r kill 2>/dev/null
     pkill -f "$scratch/bin/" 2>/dev/null
     [ -z "${coordinator:-}" ] || kill "$coordinator" 2>/dev/null
+    [ -z "${exporter:-}" ] || kill "$exporter" 2>/dev/null
     if [ "$rc" -eq 0 ]; then
         rm -rf "$scratch"
         return
@@ -493,6 +501,45 @@ place_acquired() { lgc -p build show | grep -E "^ *acquired: " | grep -qv "None"
 check "the place is acquired while the build runs" place_acquired
 let_go
 check "the place is released and no reservation is left after the build" coord_idle
+
+# 17. place_of_host, against a NetworkService a real exporter offers the coordinator. 127.0.0.1 is the
+# resolved host, reached by the name localhost; 127.0.0.2 resolves but no NetworkService has it; the
+# .invalid name never resolves.
+cat > "$scratch/exporter.yaml" <<'YAML'
+group:
+  NetworkService:
+    address: 127.0.0.1
+    username: root
+YAML
+(cd "$scratch/coordinator-state" && exec "$REAL_UV" run --project "$scratch/one" --locked --quiet labgrid-exporter \
+    -c "$LG_COORDINATOR" -n exp "$scratch/exporter.yaml" > "$scratch/exporter.out" 2>&1) &
+exporter=$!
+disown
+for _ in $(seq 1 100); do lgc -v resources 2> /dev/null | grep -q "'address': '127.0.0.1'" && break; sleep 0.1; done
+if ! lgc -v resources | grep -q "'address': '127.0.0.1'"; then
+    echo "FAIL  the labgrid exporter did not offer its NetworkService"
+    sed 's/^/      exporter: /' "$scratch/exporter.out"
+    exit 1
+fi
+lgc -p lab create > /dev/null
+lgc -p lab add-match exp/group/NetworkService > /dev/null
+place_of_host() { # name, host: the function under test, run as the script that ships it runs it
+    (cd "$scratch/one" && . tools/place-lock.sh && place_of_host "$@")
+}
+place_of_resolved_host() {
+    [ "$(place_of_host rot user@localhost 2> "$scratch/17a.err")" = lab ]
+}
+check "place_of_host maps a resolved host to its place" place_of_resolved_host
+refused_with() { # the host, then the words its message holds; no stdout, nonzero, nothing reserved
+    local out
+    out=$(place_of_host rot "$1" 2> "$scratch/17.err") && return 1
+    [ -z "$out" ] && grep -q -- "$2" "$scratch/17.err" && coord_idle
+}
+check "place_of_host refuses an address no NetworkService has" refused_with 127.0.0.2 "has address 127.0.0.2"
+check "place_of_host refuses a host that does not resolve" refused_with no-such-host.invalid "cannot resolve"
+lgc -p lab2 create > /dev/null
+lgc -p lab2 add-match exp/group/NetworkService > /dev/null
+check "place_of_host refuses an ambiguous match" refused_with 127.0.0.1 "no single place matches"
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]

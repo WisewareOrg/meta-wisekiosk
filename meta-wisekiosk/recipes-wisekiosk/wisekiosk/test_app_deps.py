@@ -43,6 +43,34 @@ HOST_GOCACHE = "/nonexistent/host/go-build"
 PINNED_GO_MOD = "module example.com/pinned\n\ngo 1.27\n"
 TIP_GO_MOD = "module example.com/tip\n\ngo 1.27\n"
 
+# What every Go call must see however the host is set: app-deps.py's GO_ENV, which keeps the module closure
+# the same on every host.
+GO_PINS = {
+    "GOPROXY": "https://proxy.golang.org",
+    "GOSUMDB": "sum.golang.org",
+    "GOFLAGS": "-modcacherw",
+    "GOENV": "off",
+    "GOWORK": "off",
+    "GOOS": "linux",
+    "GOARCH": "amd64",
+    "GOPRIVATE": "",
+    "GONOPROXY": "",
+    "GONOSUMDB": "",
+}
+# A host that disagrees with every pin.
+HOST_GO_ENV = {
+    "GOPROXY": "https://host.invalid/proxy",
+    "GOSUMDB": "off",
+    "GOFLAGS": "-mod=mod",
+    "GOENV": "/host/go.env",
+    "GOWORK": "/host/go.work",
+    "GOOS": "darwin",
+    "GOARCH": "arm64",
+    "GOPRIVATE": "host.invalid",
+    "GONOPROXY": "host.invalid",
+    "GONOSUMDB": "host.invalid",
+}
+
 GO_INC = "wisekiosk-backend-go-mods.inc"
 SHRINKWRAP = "wisekiosk-frontend/npm-shrinkwrap.json"
 STAMP = "wisekiosk-frontend/npm-shrinkwrap.json.srcrev"
@@ -114,7 +142,9 @@ def go_mod():
         return None
 
 
-seen_env = {{k: os.environ.get(k) for k in ("GOTOOLCHAIN", "GOMODCACHE", "GOCACHE")}}
+GO_VARIABLES = ("GOTOOLCHAIN", "GOMODCACHE", "GOCACHE", "GOPROXY", "GOSUMDB", "GOFLAGS", "GOENV", "GOWORK",
+                "GOOS", "GOARCH", "GOPRIVATE", "GONOPROXY", "GONOSUMDB")
+seen_env = {{k: os.environ.get(k) for k in GO_VARIABLES}}
 if argv == ["env", "GOROOT"]:
     record({{"tool": "go", "op": "env", "exe": sys.argv[0], "cwd": os.getcwd(),
             "go_mod": go_mod(), "env": seen_env}})
@@ -331,6 +361,8 @@ class TestAppDeps:
         self.pkg = self.root / "wisekiosk"
         self.elsewhere = self.root / "elsewhere"
         self.log = self.root / "log.jsonl"
+        self.tmpdir = self.root / "tmp"
+        self.tmpdir.mkdir(parents=True)
         goroot_bin = self.root / "goroot" / "bin"
         for directory in (self.bin, goroot_bin, self.stub, self.pkg, self.elsewhere):
             directory.mkdir(parents=True)
@@ -398,6 +430,8 @@ class TestAppDeps:
         fail_replace: str | None = None,
         origin_reachable: bool = True,
         lock_body: bytes | None = None,
+        args: tuple[str, ...] = (),
+        extra_env: dict[str, str] | None = None,
     ) -> Result:
         """Run the sandbox copy of app-deps.py from another directory.
 
@@ -407,6 +441,8 @@ class TestAppDeps:
             fail_replace: a file name `os.replace` fails on.
             origin_reachable: whether the redirected clone URL resolves.
             lock_body: the lockfile body the stand-in urlopen serves.
+            args: command-line arguments for app-deps.py.
+            extra_env: variables the host sets on top of the sandbox's.
 
         Returns:
             The outcome and what the stand-ins recorded.
@@ -438,6 +474,9 @@ class TestAppDeps:
             "FAKE_LOCK_BODY": str(self.root / "lock.json"),
             "GOMODCACHE": HOST_GOMODCACHE,
             "GOCACHE": HOST_GOCACHE,
+            "TMPDIR": str(self.tmpdir),
+            **HOST_GO_ENV,
+            **(extra_env or {}),
         }
         for name, value in (("FAKE_HTTP_STATUS", http_status), ("FAKE_FAIL_REPLACE", fail_replace)):
             if value:
@@ -446,7 +485,11 @@ class TestAppDeps:
                 env.pop(name, None)
 
         proc = subprocess.run(
-            [sys.executable, str(self.pkg / "app-deps.py")], cwd=self.elsewhere, env=env, capture_output=True, text=True
+            [sys.executable, str(self.pkg / "app-deps.py"), *args],
+            cwd=self.elsewhere,
+            env=env,
+            capture_output=True,
+            text=True,
         )
 
         events = []
@@ -509,6 +552,23 @@ class TestAppDeps:
         """Fail if a shrinkwrap or its stamp exists beside the script."""
         assert not (self.pkg / SHRINKWRAP).exists(), "a refused npm part must write no shrinkwrap"
         assert not (self.pkg / STAMP).exists(), "a refused npm part must write no stamp"
+
+    # ---- arguments -----------------------------------------------------------------------------
+
+    @pytest.mark.parametrize("args", [("stray",), ("--help",), ("a", "b")], ids=["word", "flag", "two-words"])
+    def test_any_argument_is_refused_before_anything_runs(self, args: tuple[str, ...]) -> None:
+        """app-deps.py takes no arguments: it exits nonzero, says why, and touches nothing.
+
+        Args:
+            args: the command-line arguments.
+        """
+        result = self.run(args=args)
+
+        assert result.rc != 0, "an argument should fail the run"
+        assert result.err.strip() != "", "the refusal printed nothing to say why"
+        assert result.events == [], f"a refused run still called a tool: {result.events}"
+        assert not (self.pkg / GO_INC).exists(), "a refused run wrote the .inc"
+        assert not (self.pkg / SHRINKWRAP).exists(), "a refused run wrote the shrinkwrap"
 
     # ---- paths: inputs and outputs are the script's siblings -----------------------------------
 
@@ -615,6 +675,58 @@ class TestAppDeps:
         assert Path(env["GOCACHE"]).parent == Path(env["GOMODCACHE"]).parent, (
             f"the caches are not under one root: {env['GOCACHE']}, {env['GOMODCACHE']}"
         )
+
+    def test_the_resolve_runs_with_the_pinned_go_environment_whatever_the_host_sets(self):
+        """Every pin except the toolchain reaches the resolve, so a host's Go settings cannot move the closure."""
+        result = self.run()
+        assert result.go_resolve is not None, "go env GOROOT never ran"
+        seen = {name: result.go_resolve["env"][name] for name in GO_PINS}
+
+        assert seen == GO_PINS, f"the resolve saw {seen}, expected {GO_PINS}"
+
+    def test_go_list_runs_with_the_pinned_go_environment_whatever_the_host_sets(self):
+        """Every pin reaches `go list`, so a host's Go settings cannot move the module closure."""
+        result = self.run()
+        assert result.go_list is not None, "go list never ran"
+        seen = {name: result.go_list["env"][name] for name in GO_PINS}
+
+        assert seen == GO_PINS, f"go list saw {seen}, expected {GO_PINS}"
+
+    def test_a_host_git_dir_does_not_redirect_the_clone(self):
+        """A hook run exports GIT_DIR and GIT_INDEX_FILE; the clone ignores them and the decoy stays empty."""
+        decoy = self.root / "decoy"
+        decoy.mkdir()
+        host_git = {"GIT_DIR": str(decoy), "GIT_INDEX_FILE": str(decoy / "index"), "GIT_WORK_TREE": str(decoy)}
+
+        result = self.run(extra_env=host_git)
+
+        self.assert_succeeded(result)
+        assert result.go_list is not None, "go list never ran"
+        assert result.go_list["go_mod"] == PINNED_GO_MOD, "the clone was not checked out at the pinned commit"
+        assert list(decoy.iterdir()) == [], f"git wrote into the host's GIT_DIR: {list(decoy.iterdir())}"
+
+    # ---- the Go part: the scratch workdir ------------------------------------------------------
+
+    def test_the_scratch_workdir_is_removed_after_a_successful_run(self):
+        """The clone and the scratch module caches do not outlive the run."""
+        result = self.run()
+
+        self.assert_succeeded(result)
+        assert list(self.tmpdir.iterdir()) == [], f"left in TMPDIR: {list(self.tmpdir.iterdir())}"
+
+    def test_the_scratch_workdir_is_removed_after_a_refusal(self):
+        """A refused closure leaves no clone and no module cache behind."""
+        result = self.run(scenario_of("", {}))
+
+        self.assert_go_refused_without_output(result)
+        assert list(self.tmpdir.iterdir()) == [], f"left in TMPDIR: {list(self.tmpdir.iterdir())}"
+
+    def test_the_scratch_workdir_is_removed_after_a_failed_clone(self):
+        """A clone that fails after the workdir exists still removes it."""
+        result = self.run(origin_reachable=False)
+
+        self.assert_go_refused_without_output(result)
+        assert list(self.tmpdir.iterdir()) == [], f"left in TMPDIR: {list(self.tmpdir.iterdir())}"
 
     # ---- the Go part: the rendered .inc --------------------------------------------------------
 
