@@ -24,8 +24,8 @@ tests = [
 ]
 
 [tool.uv.sources]
-check-adrs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-adrs", rev = "3d37aa562029fe677d714fb060927830ead90fb5" }
-check-reqs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-reqs", rev = "3d37aa562029fe677d714fb060927830ead90fb5" }
+check-adrs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-adrs", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
+check-reqs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-reqs", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
 
 [tool.pytest.ini_options]
