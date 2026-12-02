@@ -29,12 +29,13 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.10"
 
       - name: Install the pinned dev environment
         run: uv sync --locked
 
       - name: Run the prechecks
+        timeout-minutes: 15
         run: uv run --locked pytest tests/prechecks tests/applications/screenshot/test_decoder.py
 
       # !cancelled(): runs even when an earlier step failed.
@@ -48,14 +49,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/scrub-identity.py --check --allow-partial
 
-      - name: Check the requirements tree
-        if: ${{ !cancelled() }}
-        run: uv run --locked check-reqs --root docs/requirements
-
-      - name: Check the ADRs
-        if: ${{ !cancelled() }}
-        run: uv run --locked check-adrs
-
       - name: Scan the history for secrets
         if: ${{ !cancelled() }}
         run: gitleaks detect --config .gitleaks.toml --no-banner --redact --exit-code 1
+
+      - uses: WisewareOrg/wise-ci/check-reqs@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+        if: ${{ !cancelled() }}
+        with:
+          root: docs/requirements
+
+      - uses: WisewareOrg/wise-ci/check-adrs@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+        if: ${{ !cancelled() }}
