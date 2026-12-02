@@ -30,23 +30,24 @@
 # and every call's output is printed.
 #
 # TO WATCH THIS FAIL -- before trusting a green run, run it against a scratch copy of the script,
-# one seed each, with KAS_RUN_UNDER_TEST=<copy>:
-#   * delete the `lg wait` line: "builds never overlap …"
-#   * drop "taking the build place" from the message: "a build says it is taking the build place"
-#   * replace `--prio "${BENCH_PRIORITY:-0}"` with `--prio 0`: "the reservation carries BENCH_PRIORITY"
-#   * delete the `lg cancel-reservation` line in cleanup: the run stops at "never saw 'begin A'" (the place stays allocated)
-#   * delete the `lg -p build release` line in cleanup: the same (the place stays acquired)
+# one seed each, with KAS_RUN_UNDER_TEST=<copy>; the copy sits beside a copy of tools/place-lock.sh,
+# and the seeds marked (helper) are made in that copy:
+#   * (helper) delete the `_place_lg wait` line: "builds never overlap …"
+#   * (helper) drop "taking the $2 place" from the message: "a build says it is taking the build place"
+#   * (helper) replace `--prio "${BENCH_PRIORITY:-0}"` with `--prio 0`: "the reservation carries BENCH_PRIORITY"
+#   * (helper) delete the `_place_lg cancel-reservation` line in place_unlock: the run stops at "never saw 'begin A'" (the place stays allocated)
+#   * (helper) delete the `_place_lg -p "$_place_of" release` line in place_unlock: the same (the place stays acquired)
 #   * replace the background `"${cmd[@]}" <&0 &` with `exec "${cmd[@]}"`: "builds never overlap …"
-#   * replace the reserve's `|| { echo …; exit 1; }` with `|| true`: "an unreachable coordinator stops the call …"
+#   * (helper) replace the reserve's `|| { echo …; exit 1; }` with `|| true`: "an unreachable coordinator stops the call …"
 #   * read the shell case as `shell` with none of -c, --cmd or --command: "shell <config> --command=bitbake x reserves"
 #   * drop the `BENCH_HOLDS_BUILD` test from the reserve block's condition: "BENCH_HOLDS_BUILD=1 builds without reserving or acquiring"
-#   * add `|| true` to the `lg -p build acquire` line: "a failing acquire cancels the reservation, releases the place it may hold and builds nothing"
+#   * (helper) add `|| true` to the `_place_lg -p "$2" acquire` line: "a failing acquire cancels the reservation, releases the place it may hold and builds nothing"
 #   * delete the `stop "kas-run-$$"` line in cleanup: "SIGTERM to the script alone stops the container by its name …"
 #   * drop ` --name kas-run-$$` from the runtime args: the same case
 #   * drop the `|| true` after the engine stop: "a failing engine stop changes neither the exit status nor the release"
 #   * add the name for every caller (`if true`): "a caller that does not hold the place names no container …"
-#   * send `lg wait` to `>&2`: "a waiting build's output does not carry the coordinator's poll lines"
-#   * delete the `lg -p build acquire` line: "shell <config> -c reserves" and "the place is acquired while the build runs"
+#   * (helper) send `_place_lg wait` to `>&2`: "a waiting build's output does not carry the coordinator's poll lines"
+#   * (helper) delete the `_place_lg -p "$2" acquire` line: "shell <config> -c reserves" and "the place is acquired while the build runs"
 #   * read `uv run --frozen` for `--locked`: the uv wrapper refuses it and the run stops at "never saw 'begin A'"
 #   * make the reserve block run for every verb: "interactive shell does not wait"
 #   * move the reserve block above the --runtime-args refusal: "a refusal does not wait"
@@ -155,6 +156,7 @@ export PATH=$scratch/bin:$PATH
 mkcheckout() { # a scratch checkout of the script, its stubbed writers and the project the script runs uv in
     mkdir -p "$scratch/$1/tools"
     cp "$shipped" "$scratch/$1/tools/kas-run.sh"
+    cp "$(dirname "$shipped")/place-lock.sh" "$scratch/$1/tools/place-lock.sh"
     printf '#!/bin/sh\nexit 0\n' > "$scratch/$1/tools/write-build-rev.sh"
     : > "$scratch/$1/tools/go-mods.py"
     : > "$scratch/$1/tools/app-lockfile.py"

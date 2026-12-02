@@ -52,7 +52,7 @@ class RefusedOffers(NamedTuple):
         )
         work = ContainerDir(cleanup, "refused-updates")
         subprocess.run(
-            [str(ContainerDir.REPO / "tools" / "rauc-keygen.sh"), str(work.path / "foreign-key"), _FOREIGN_KEY_CN],
+            [str(ContainerDir.REPO / "tools" / "rotate.sh"), "keygen", str(work.path / "foreign-key"), _FOREIGN_KEY_CN],
             check=True,
         )
         work.run_script("refused_bundles.sh", board_compatible)

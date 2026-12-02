@@ -117,16 +117,14 @@ relative links resolve from the citing file's own directory, and a leading `/` f
 - **Groups** are setup, build, card, board, look and audit. `card` holds what writes a card; `board`
   holds whatever changes a running board; `look` holds the reads that leave it as they found it.
 - **A recipe that reaches a board takes `host=kiosk-host`**, in the `root@<addr>` ssh-target form
-  that [`docs/device.md`](docs/device.md) §"Reaching a board" owns. `rotate-run` and `rotate-verify`
-  keep `host` required: a default would let `KIOSK_HOST` pick the board for a keyring change.
+  that [`docs/device.md`](docs/device.md) §"Reaching a board" owns. `rotate run` keeps `host`
+  required: a default would let `KIOSK_HOST` pick the board for a keyring change.
 - **Nothing in a recipe or a tool opens a connection to a board except
   [`tools/kiosk-ssh.sh`](tools/kiosk-ssh.sh)**, which holds the one host-key policy and keepalive. A
-  recipe reaches a board through that helper or through a `tools/` script that uses it. The one
-  exception is the interactive first contact in `tools/rauc-provision-ssh.sh`, which may ask for a
-  password.
+  recipe reaches a board through that helper or through a `tools/` script that uses it.
 - **Python tools run through `{{py}}`.**
 - **Names are kebab-case and say what the operator gets.** Families share a prefix: `kiosk-` for one
-  board's state, plus `rotate-` and `cve-`. A new wrapped tool takes the recipe's name. Existing names
+  board's state, plus `cve-`. A new wrapped tool takes the recipe's name. Existing names
   stand, because tests and docs call them.
 
 ## Tickets, branches and pull requests

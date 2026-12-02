@@ -146,7 +146,7 @@ every copy ends updates for every board, leaving a card flash as the only way ba
 
 A clone without the key cannot build: recipe parsing stops on the missing `signing.cert.pem` rather
 than falling back to another key and producing an image the boards reject. Before a first build the
-key is restored from the backup, or, for a new fleet, made with `just rotate-keygen <name>`.
+key is restored from the backup, or, for a new fleet, made with `just rotate keygen local/keys/<name>`.
 A fresh key buys no access to boards that trust another; that takes a rotation, below. The bench
 host's checkout holds no key of its own: its environment file names `PIPELINE_KEYS_DIR`, which
 [`tools/kas-run.sh`](../tools/kas-run.sh) mounts read-only over `local/keys`.
@@ -171,40 +171,37 @@ therefore moves the keyring in two bundles, in a fixed order:
   the slot that trusts the new key, it brings the other slot onto it.
 
 Each phase installs to the slot not booted and reboots into it, like any update, and the other slot
-keeps trusting a key it can verify, so a failed phase falls back. `tools/rauc-rotate.sh` checks after
-each reboot that the board switched slots and that the booted keyring is the new certificate, and
-stops with recovery guidance if either fails.
+keeps trusting a key it can verify, so a failed phase falls back. `tools/rotate.sh run` checks after
+each reboot that the board switched slots and that the booted keyring is exactly the new certificate
+(its fingerprint, and one certificate), and stops with recovery guidance if either fails. Because
+the keyring is one self-signed certificate, a match already means old-signed bundles are refused.
 
-1. **Make the new key** — `just rotate-keygen <name>`, named for its year (`kiosk-2027`; the
-   certificate's CN drops the prefix). The name is given explicitly: `rotate-keygen` will not
-   overwrite an existing pair, and `rotate-build` will not rotate a key to itself.
-2. **Build the two bundles** — `just rotate-build <name>` writes `transition.raucb` and
+`rotate run` holds the board's labgrid place for the whole run, found by matching the board's
+address in `labgrid-client -v resources`, so it needs a reachable labgrid coordinator
+(`LG_COORDINATOR`), `uv` on PATH and `BENCH_PRIORITY` (0 when unset); the place is released however
+the run ends except SIGKILL, whose recovery is in `tools/rotate.sh`'s header.
+
+1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-2027`;
+   the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
+   `rotate build` will not rotate a key to itself.
+2. **Build the two bundles** — `just rotate build local/keys/<name>` writes `transition.raucb` and
    `new-signed.raucb` under the gitignored `build/rotation/`, and checks with `debugfs` that the
-   keyring baked into the rootfs is the new certificate. Each install passes the reproducibility
-   gate, so the tree is committed and pushed before this step, which takes two full builds.
-3. **Give the host ssh key access** — `just rotate-provision-ssh root@<host>`, once per board that
-   lacks it.
-4. **Rotate one board and prove it** — `just rotate-run root@<host> <name>`, then
-   `just rotate-verify root@<host> <name> --empirical build/rotation/transition.raucb build/rotation/new-signed.raucb`,
-   which shows an old-signed bundle refused and a new-signed one accepted.
-5. **Rotate every other board** the same way, by `just rotate-run`. Flashing a card with the new
-   keyring is the fallback, never a step ahead of the first board's proof.
+   keyring baked into the rootfs is the new certificate; it fails when `debugfs` or the rootfs is
+   missing. Each install passes the reproducibility gate, so the tree is committed and pushed before
+   this step, which takes two full builds.
+3. **Rotate one board and prove it** — `just rotate run root@<addr> local/keys/<name>`. The board's
+   host and the new key directory are both required, so no default can choose the board.
+4. **Rotate every other board** the same way. Flashing a card with the new keyring is the fallback,
+   never a step ahead of the first board's proof.
 
-`just rotate-verify` without `--empirical` compares the board's keyring fingerprint with the new
-certificate; because the keyring is one self-signed certificate, a match already means old-signed
-bundles are refused. `--empirical` proves it through `rauc info` on the board, at the cost of two
-bundle transfers.
-
-Once every board is rotated and verified, two sites that name the key by hand change together —
+Once every board is rotated, two sites that name the key by hand change together —
 earlier, and the build signs with a key the boards do not trust:
 
 | Site | What to change |
 |---|---|
-| `Justfile` — `fleet-key` | The key name: the `flash` keyring check and the rotation recipes' old-key default. |
+| `Justfile` — `fleet-key` | The key name: the `flash` keyring check and the `rotate` recipe's old-key default. |
 | `kiosk-zero-w.yaml` — `AUTONOMOS_RAUC_KEY_DIR` | The same name; BitBake cannot read a `just` variable. |
 
-`build/rotation/keydir` is scratch: `tools/rauc-rotate-build.sh` copies both keys there, mode `700`
-and `600`, so the rotation build can sign with the old key while baking the new keyring. The
-tools are `tools/rauc-keygen.sh`, `tools/rauc-rotate-build.sh`, `tools/rauc-rotate.sh`,
-`tools/rauc-rotate-verify.sh` and `tools/rauc-provision-ssh.sh`, wrapped by
-[`Justfile`](../Justfile).
+`build/rotation/keydir` is scratch: `rotate build` copies both keys there, mode `700` and `600`, so
+the rotation build can sign with the old key while baking the new keyring. The tool is
+[`tools/rotate.sh`](../tools/rotate.sh), wrapped by the `rotate` recipe in [`Justfile`](../Justfile).

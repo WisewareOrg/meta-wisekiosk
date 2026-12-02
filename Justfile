@@ -101,29 +101,10 @@ kiosk-rollback host=kiosk-host:
     @echo "Marked booted slot bad. Now: just kiosk-reboot {{host}}"
 
 [group('board')]
-[doc("Generate a new RAUC signing key (gitignored, never committed)")]
-rotate-keygen name=fleet-key:
-    tools/rauc-keygen.sh "{{keys-root}}/{{name}}"
-
-[group('board')]
-[doc("Install this host's SSH pubkey on a device")]
-rotate-provision-ssh host=kiosk-host:
-    tools/rauc-provision-ssh.sh "{{host}}"
-
-[group('board')]
-[doc("Build the transition and end-state bundles for a rotation; OLD_KEYDIR is the fleet-key directory")]
-rotate-build name=fleet-key:
-    OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" tools/rauc-rotate-build.sh "{{keys-root}}/{{name}}" {{config}}
-
-[group('board')]
-[doc("Rotate the signing key on one device (transition then end-state)")]
-rotate-run host name=fleet-key *flags:
-    tools/rauc-rotate.sh "{{host}}" "{{keys-root}}/{{name}}" {{flags}}
-
-[group('board')]
-[doc("Verify a device trusts the new key (--empirical for the bundle test)")]
-rotate-verify host name=fleet-key *flags:
-    tools/rauc-rotate-verify.sh "{{host}}" "{{keys-root}}/{{name}}/signing.cert.pem" {{flags}}
+[doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <host> <new-keydir>; run needs both arguments and holds the board's labgrid place")]
+[positional-arguments]
+rotate *args:
+    OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.sh "$@"
 
 [group('look')]
 [doc("Show whether the kiosk service is active, the booted slot and the boot-order counters")]
