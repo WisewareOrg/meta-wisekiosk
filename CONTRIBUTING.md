@@ -95,7 +95,7 @@ and a docstring that gives usage, knobs and the exit contract are documentation,
 file, then `§`, then the heading in double quotes — as [`docs/image.md`](docs/image.md) §"Building" is
 cited above. CI's lychee step checks the link and its `#fragment`, offline; the `§"Heading"` after
 the link and a bare path in prose go unchecked, so the reviewer checks that a cited heading exists
-(checklist question 15). The same rule holds for anything renumberable — write
+(checklist question 15, *Cross-references resolve*). The same rule holds for anything renumberable — write
 `issue #46 build stamp`, number *and* name, because a renumber rewrites links and leaves prose
 untouched.
 

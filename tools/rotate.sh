@@ -18,8 +18,7 @@
 # run holds the board's labgrid place for the whole run: it finds the place by matching the host's
 # address in `labgrid-client -v resources`, and needs a reachable labgrid coordinator (LG_COORDINATOR,
 # else labgrid's default address), `uv` on PATH and BENCH_PRIORITY (0 when unset). The place is
-# released however the run ends except SIGKILL, which leaves it held until
-# `labgrid-client -p <place> release` and `labgrid-client cancel-reservation <token>`.
+# released however the run ends except SIGKILL, whose recovery is in tools/place-lock.sh's header.
 #
 # Exit: 0 done; 2 bad usage; 1 any refusal or failure.
 set -euo pipefail

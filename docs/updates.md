@@ -179,7 +179,7 @@ the keyring is one self-signed certificate, a match already means old-signed bun
 `rotate run` holds the board's labgrid place for the whole run, found by matching the board's
 address in `labgrid-client -v resources`, so it needs a reachable labgrid coordinator
 (`LG_COORDINATOR`), `uv` on PATH and `BENCH_PRIORITY` (0 when unset); the place is released however
-the run ends except SIGKILL, whose recovery is in `tools/rotate.sh`'s header.
+the run ends except SIGKILL, whose recovery is in `tools/place-lock.sh`'s header.
 
 1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-2027`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and

@@ -88,7 +88,6 @@ serves HTTP and HTTPS only and refuses the `git://` port.
    does not apply fails here, which means upstream touched a patched file.
 3. Regenerate such a patch against the new upstream commit with `git format-patch` into
    `patches/<repo>/`, keeping its header's reason and upstream status.
-4. CI's lychee step checks the links.
 
 A bump of poky to a new release series also moves the hash-equivalence server's own clone (below):
 check it out at the new pin and restart `bitbake-hashserv.service` before building against it.
