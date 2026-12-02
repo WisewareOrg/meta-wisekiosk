@@ -276,6 +276,17 @@ def is_current(srcrev: str, path: Path = SHRINKWRAP_PATH) -> bool:
             and stamp.read_text().strip() == srcrev)
 
 
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Write `data` to `path` through a sibling temp file and an atomic replace."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_bytes(data)
+    try:
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def write_shrinkwrap(content: bytes, srcrev: str, path: Path = SHRINKWRAP_PATH) -> int:
     """Validate `content` is JSON and write it verbatim to `path` (atomically),
     refusing (no write, no stamp) on invalid JSON. The old stamp is removed
@@ -285,22 +296,16 @@ def write_shrinkwrap(content: bytes, srcrev: str, path: Path = SHRINKWRAP_PATH) 
     except json.JSONDecodeError as exc:
         return refuse(f"fetched content is not valid JSON: {exc}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_bytes(content)
     stamp = stamp_path_for(path)
     stamp.unlink(missing_ok=True)
-    try:
-        os.replace(tmp, path)
-    except OSError:
-        tmp.unlink(missing_ok=True)
-        raise
+    _write_atomic(path, content)
     stamp.write_text(srcrev)
     return 0
 
 
-def run_go_part(url: str, srcrev: str) -> None:
+def run_go_part(url: str, srcrev: str) -> int:
     if current_srcrev(INC_PATH) == srcrev:
-        return
+        return 0
 
     try:
         cache_dir = fetch_cache(url, srcrev)
@@ -309,13 +314,8 @@ def run_go_part(url: str, srcrev: str) -> None:
         _cleanup_workdirs()
 
     INC_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = INC_PATH.with_suffix(INC_PATH.suffix + ".tmp")
-    tmp.write_text(rendered)
-    try:
-        os.replace(tmp, INC_PATH)
-    except OSError:
-        tmp.unlink(missing_ok=True)
-        raise
+    _write_atomic(INC_PATH, rendered.encode())
+    return 0
 
 
 def run_npm_part(url: str, srcrev: str) -> int:
@@ -332,8 +332,7 @@ def main() -> int:
         return 2
 
     url, srcrev = _src_inc_fields()
-    run_go_part(url, srcrev)
-    return run_npm_part(url, srcrev)
+    return run_go_part(url, srcrev) or run_npm_part(url, srcrev)
 
 
 if __name__ == "__main__":
