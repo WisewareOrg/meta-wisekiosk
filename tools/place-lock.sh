@@ -28,7 +28,7 @@ place_lock() {
     out=$(_place_lg reserve --shell --prio "${BENCH_PRIORITY:-0}" "name=$2") \
         || { echo "$1: cannot reserve the $2 place: is uv on PATH and the labgrid coordinator reachable?" >&2; exit 1; }
     PLACE_LOCK_TOKEN=${out#export LG_TOKEN=}
-    echo "$(basename "$1" .sh): taking the $2 place (priority ${BENCH_PRIORITY:-0})" >&2
+    echo "$1: taking the $2 place (priority ${BENCH_PRIORITY:-0})" >&2
     _place_lg wait "$PLACE_LOCK_TOKEN" > /dev/null &
     _place_waiter=$!
     wait "$_place_waiter"
