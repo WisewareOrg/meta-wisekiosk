@@ -181,7 +181,7 @@ address in `labgrid-client -v resources`, so it needs a reachable labgrid coordi
 (`LG_COORDINATOR`), `uv` on PATH and `BENCH_PRIORITY` (0 when unset); the place is released however
 the run ends except SIGKILL, whose recovery is in `tools/place-lock.sh`'s header.
 
-1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-2027`;
+1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
    `rotate build` will not rotate a key to itself.
 2. **Build the two bundles** — `just rotate build local/keys/<name>` writes `transition.raucb` and
