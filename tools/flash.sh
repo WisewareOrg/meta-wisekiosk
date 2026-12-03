@@ -119,7 +119,7 @@ write_and_verify() {
     bzcat "$image" | dd of="$dev" bs=4M status=progress conv=fsync
     sync
     blockdev --flushbufs "$dev" || echo "Warning: could not flush the device buffers" >&2
-    blockdev --rereadpt "$dev" || echo "Warning: could not re-read the partition table -- replug the card before provisioning" >&2
+    blockdev --rereadpt "$dev" || echo "Warning: could not re-read the partition table -- replug the card to see its partitions" >&2
     echo "Verifying $len bytes read back from $dev..."
     blocks=$(( (len + 4194303) / 4194304 ))
     if cmp -n "$len" <(bzcat "$image") <(dd if="$dev" iflag=direct bs=4M count="$blocks" status=none); then

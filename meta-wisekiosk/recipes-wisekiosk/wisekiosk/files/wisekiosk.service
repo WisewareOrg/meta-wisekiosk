@@ -12,6 +12,8 @@ Type=simple
 # uid/gid 10001, created by this package.
 User=kiosk
 Group=kiosk
+# The + runs it with full privileges: /data/config is root-owned, the server runs as kiosk.
+ExecStartPre=+/usr/bin/kiosk-seed-config
 ExecStart=/usr/bin/wisekiosk -static-root /srv/kiosk
 Restart=always
 RestartSec=1

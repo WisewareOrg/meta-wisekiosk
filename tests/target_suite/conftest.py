@@ -15,7 +15,7 @@ from record import Record
 from refused_offers import RefusedOffers
 
 _HASHED_PATHS = (
-    "/data/config/kiosk.conf",
+    "/boot/config/kiosk.conf",
     "/boot/config.txt",
     "/boot/cmdline.txt",
 )

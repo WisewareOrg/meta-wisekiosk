@@ -1,7 +1,7 @@
 #!/bin/sh
 # kiosk-recover -- reverse kiosk-hardware's boot trims for a debugging session, then reboot.
 # Idempotent. Touches neither /boot, sshd, networkd nor wpa_supplicant. Runs only by hand.
-# tools/provision.sh places it on /data as RECOVER.sh.
+# The image ships it as /usr/sbin/kiosk-recover.
 #
 # Usage: kiosk-recover [--dry-run]   # --dry-run prints changes, touches nothing
 
@@ -42,7 +42,7 @@ fi
 
 # --- 3. restore the resolv.conf symlink -----------------------------------
 # The tmpfiles entry is 'L', not 'L+': it does not recreate the link once /etc/resolv.conf exists.
-WANT=/data/config/resolv.conf
+WANT=/boot/config/resolv.conf
 CUR=$(readlink /etc/resolv.conf 2>/dev/null || true)
 if [ "$CUR" = "$WANT" ]; then
     log "resolv.conf already -> $WANT"

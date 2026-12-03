@@ -23,7 +23,7 @@ flowchart LR
 | 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt` | the card flash only |
 | 2, slot A | a complete rootfs | the card flash, then updates |
 | 3, slot B | a complete rootfs, empty until the first update | updates |
-| 4, `/data` | site configuration, the app's configuration, RAUC's status and indexes, the journal, the saved clock | the card flash (empty), then provisioning and the running system |
+| 4, `/data` | the app's configuration, RAUC's status and indexes, the journal, the saved clock | the card flash (empty), then the running system |
 
 RAUC's slot table, compatible string and keyring path are in
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md); the rootfs is sized to its
@@ -42,9 +42,9 @@ reached only over WiFi. `kiosk-netcheck` never marks a slot bad itself, and lets
 good when no good fallback is known.
 
 `just kiosk-rollback` marks the booted slot bad by hand, and the next reboot takes the other one. A
-rollback undoes a bad rootfs only: `/data` is the same on both slots, so a fault in the site
-configuration survives it, and is fixed by provisioning again
-([`device.md`](device.md) §"Provisioning").
+rollback undoes a bad rootfs only: `/data` and the boot partition are the same on both slots, so a
+fault in the site configuration survives it, and is fixed by editing the card's `/boot/config` files
+([`device.md`](device.md) §"Configuring a card").
 
 ## Delivering an update
 

@@ -6,51 +6,48 @@ console. Everything the board runs, and the order it boots in, is shaped by thre
 reached only over WiFi, a broken image needs hands on the unit to recover, and its one core is busy
 through the whole of boot.
 
-## Provisioning
+## Configuring a card
 
-The image carries no site configuration. Every site value lives outside this repository, in
-`~/.config/wisekiosk/secrets.yaml` (`$KIOSK_SECRETS` overrides the path), copied from the tracked
-[`secrets.yaml.tmpl`](../secrets.yaml.tmpl), which keeps every value empty: the WiFi SSID and PSK
-hash, an optional `KIOSK_URL`, the hostname, the nameservers and the machine-id.
-[`tools/provision.sh`](../tools/provision.sh) reads that file and writes the board's `/data/config`:
+The image carries no site configuration. A card's per-board configuration is four plain text files in
+`/boot/config` on its FAT boot partition: `wpa_supplicant.conf` (the WiFi SSID and passphrase, each in
+plain quotes), `hostname`, `resolv.conf` and `kiosk.conf`. `just flash` writes them as templates that
+hold `CHANGE_ME` where a site value goes, so a card is configured, or a wrong WiFi password fixed, by
+plugging it into any machine and editing a text file: no wipe, no reflash, no `sudo`. Every site value
+lives outside this repository, on the card.
 
 ```sh
-just flash /dev/sdX                 # write the card image and read it back; refuses a wrong keyring or a dirty tree
-just provision-fresh-card /dev/sdX  # mount partition 4, write the site configuration, unmount
+just flash /dev/sdX   # write the card image and read it back; refuses a wrong keyring or a dirty tree
 ```
 
-`just flash` and `provision-fresh-card` refuse any device whose sysfs `removable` is not 1, with no
-override, so a built-in card slot that reports 0 cannot be written; use a USB card reader.
+`just flash` refuses any device whose sysfs `removable` is not 1, with no override, so a built-in card
+slot that reports 0 cannot be written; use a USB card reader. It writes with one privileged call (one
+`sudo` prompt) and reads the card back past the page cache, comparing it byte for byte with the
+decompressed image over its whole length; it ends by saying the card matches, or exits nonzero.
 
-`just flash` writes with one privileged call (one `sudo` prompt) and reads the card back past the page
-cache, comparing it byte for byte with the decompressed image over its whole length; it ends by
-saying the card matches, or exits nonzero.
+At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) refuses a card
+whose four files are missing, empty, or still hold `CHANGE_ME` on a line that is not a comment, and
+says which in the journal; `wpa_supplicant` and the browser require it, so neither starts on such a
+card. Otherwise it applies the hostname from `/boot/config/hostname`. `wpa_supplicant`, the browser and
+the resolver read their files in `/boot/config` directly. `/boot` is mounted for root only. An update
+writes the root filesystem slots and `uboot.env`, never the boot partition's files, so `/boot/config`
+survives updates; a board already running an older image moves its files there by hand, over ssh,
+before it takes the update that reads them.
 
-A fresh card is provisioned before its first boot, because the WiFi credentials are the way in.
-`/data` is the card's fourth partition, and nothing on the card says so. `tools/provision.sh`
-derives it from the device, so the rootfs or the boot partition is never picked by hand, which
-would leave a board that boots with no network and no way in but a USB keyboard. After writing, it
-refuses the card unless `wpa_supplicant.conf` is `0600` and every file is owned by root.
+`KIOSK_URL` is optional: the template's line holds `CHANGE_ME`, and the card's owner either sets it
+to another origin, which stays supported for debugging, or deletes the line, and the browser shows the
+board's own app ([`display.md`](display.md) §"The launcher").
 
-At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) applies the
-hostname, keeps the machine-id on `/data`, and seeds the app's configuration,
-`/data/config/config.json`, from the image's example when there is none. Once seeded the operator
-owns that file, and no update overwrites it. `wpa_supplicant`, the browser and the resolver read their
-files in `/data/config` directly.
-
-`KIOSK_URL` is optional. Unset, provisioning writes no `KIOSK_URL` line and the browser shows the
-board's own app ([`display.md`](display.md) §"The launcher"); set, it points the browser at another
-origin, which stays supported for debugging. A board provisioned with a remote value moves to the
-local app when that line is removed from `/data/config/kiosk.conf`.
+The app's configuration, `/data/config/config.json`, is seeded from the image's example by the
+backend's unit when there is none ([`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md));
+once seeded the operator owns that file, and no update overwrites it.
 
 The machine-id is 32 lowercase hex characters and unique to each board: systemd derives the
-network's DHCP identifier from it, so two boards sharing one collide on the LAN. Provisioning writes
-it to `/data`, and each update copies it into the slot it writes ([`updates.md`](updates.md)
-§"What a new slot carries"). A machine-id not recorded in `secrets.yaml` is generated, and a board
-re-provisioned without it comes back with a new one.
+network's DHCP identifier from it, so two boards sharing one collide on the LAN. `kiosk-provision` copies
+the board's own to `/data/etc/machine-id` when `/data` has none, and each update copies it into the
+slot it writes ([`updates.md`](updates.md) §"What a new slot carries").
 
-Losing `/data` is a re-provisioning, not a restore: `tools/provision.sh` writes the site
-configuration again from `secrets.yaml`.
+Losing `/data` costs the app's configuration and the saved state, not the site configuration, which is
+on the boot partition.
 
 ## Boot
 
@@ -62,7 +59,7 @@ rules a kiosk with no login session, no resolver daemon and no add-on hardware d
 [`recipes-core/udev`](../meta-wisekiosk/recipes-core/udev/README.md) removes the add-on-hardware rule
 file, and
 [`classes`](../meta-wisekiosk/classes/README.md) replaces the resolver daemon with a static
-`/etc/resolv.conf` pointing into `/data/config`. `kiosk-zero-w.yaml` removes from the image what
+`/etc/resolv.conf` pointing into `/boot/config`. `kiosk-zero-w.yaml` removes from the image what
 this board has no use for — Bluetooth, audio, touchscreen, the serial console, the syslog daemons
 journald already covers, the hardware database, every locale but one and every time zone but the
 Americas — and keeps keyboard and USB host support for the recovery console.
@@ -153,13 +150,11 @@ With the network gone, a USB keyboard reaches a login on `tty2` ([`display.md`](
 §"Consoles").
 
 For a debugging session, [`kiosk-recover`](../meta-wisekiosk/recipes-core/kiosk-recover/README.md)
-undoes `kiosk-hardware`'s boot trims and reboots. It lives on
-`/data` as `/data/RECOVER.sh`, placed by provisioning, so it survives updates; a card flash
-recreates `/data` empty, and provisioning places it again:
+undoes `kiosk-hardware`'s boot trims and reboots. The image ships it as `/usr/sbin/kiosk-recover`:
 
 ```sh
-/data/RECOVER.sh --dry-run   # list exactly what would change; touch nothing
-/data/RECOVER.sh             # apply and reboot
+kiosk-recover --dry-run   # list exactly what would change; touch nothing
+kiosk-recover             # apply and reboot
 ```
 
 A slot that gives no shell is an A/B fallback ([`updates.md`](updates.md) §"Falling back").

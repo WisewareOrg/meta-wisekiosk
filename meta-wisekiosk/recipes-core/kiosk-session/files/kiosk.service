@@ -1,8 +1,9 @@
 [Unit]
 Description=Kiosk browser: WPE WebKit on DRM, no display server
-After=network-online.target data.mount
+After=network-online.target data.mount kiosk-provision.service
 Wants=network-online.target
-Requires=data.mount
+Requires=data.mount kiosk-provision.service
+RequiresMountsFor=/boot
 # No start limit, so Restart= never ends in a failed state.
 StartLimitIntervalSec=0
 
@@ -13,7 +14,7 @@ Type=simple
 Environment=KIOSK_URL=http://localhost:8080
 # An unopenable display aborts the browser with the reason.
 Environment=WPE_PLATFORM=drm
-EnvironmentFile=-/data/config/kiosk.conf
+EnvironmentFile=-/boot/config/kiosk.conf
 ExecStart=/usr/bin/kiosk-browser $KIOSK_URL
 # The launcher exits 0 when another console is brought forward; Restart=always still restarts it.
 Restart=always

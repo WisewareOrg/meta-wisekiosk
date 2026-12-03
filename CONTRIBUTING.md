@@ -9,7 +9,7 @@ pull-request titles, each with the gate that enforces it — is WisewareOrg's
 **This repository is public.** No device address, hostname, SSID, PSK hash, MAC, serial or machine-id
 belongs in a tracked file — not in a doc, not in a test fixture, not in a comment. None of it is
 credential-shaped, so no secret scanner stops it, and together it fingerprints one network. The real
-values live in gitignored `local/device-identity.md` and in `~/.config/wisekiosk/secrets.yaml`; the
+values live in gitignored `local/device-identity.md` and on the card's boot partition; the
 tree names no board by address, and finds one at use time with the [find-board](.claude/skills/find-board/SKILL.md) skill.
 
 ## Before you change anything
@@ -190,8 +190,8 @@ silently to whatever occupies it after a renumber.
 8. **One-way lock.** Is the keyring and `compatible` consequence understood
    ([`docs/updates.md`](docs/updates.md) §"The one-way lock"), and does a key change follow the
    order in [`docs/updates.md`](docs/updates.md) §"Rotating the signing key"?
-9. **No secret as a build input.** Does any value `secrets.yaml` holds
-   ([`docs/device.md`](docs/device.md) §"Provisioning") become something bitbake reads? That makes one
+9. **No secret as a build input.** Does any value a card's `/boot/config` holds
+   ([`docs/device.md`](docs/device.md) §"Configuring a card") become something bitbake reads? That makes one
    image per site, with that site's wireless credentials inside every update bundle.
 10. **No identity in the tree.** Does any tracked file gain a value the public-repository rule at the
     top of this file names? Fixtures included: a test that needs an address uses a documentation

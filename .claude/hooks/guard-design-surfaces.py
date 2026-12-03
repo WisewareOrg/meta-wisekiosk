@@ -39,7 +39,6 @@ LOCAL = r"^local/|/local/"
 # Decision surfaces.
 DESIGN_RAUC = [
     r"includes/rauc\.yaml$",
-    r"secrets\.yaml\.tmpl$",
     r"rauc.*\.bb(append|class)?$",
 ]
 DESIGN = [

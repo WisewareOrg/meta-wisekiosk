@@ -1,50 +1,46 @@
 #!/bin/sh
-# Apply the per-device configuration that cannot be read from /data in place,
-# and report provisioning state.
+# The board's one setup step, run at boot after /boot is mounted.
 #
-# wpa_supplicant, kiosk.service and /etc/resolv.conf read /data/config directly. This script
-# handles what they cannot:
-#   hostname   -- set into the kernel from /data/config/hostname
+# The card's owner edits wpa_supplicant.conf, hostname, resolv.conf and kiosk.conf in /boot/config;
+# wpa_supplicant, kiosk.service and /etc/resolv.conf read them there. This script:
+#   check      -- refuses (exit 1) when a file is missing or empty, or still holds CHANGE_ME on a
+#                 line that is not a comment. wpa_supplicant.service and kiosk.service Require this
+#                 unit, so a card whose files were never edited starts neither.
+#   hostname   -- set into the kernel and /etc/hostname from /boot/config/hostname.
 #   machine-id -- journald reads it before /data is mounted, so the RAUC slot-post-install hook
-#                 writes it into the rootfs; this script only seeds /data/etc/machine-id from
-#                 the rootfs on a device that has none.
-#   config.json -- kiosk-seed-config seeds /data/config/config.json from the image default, only
-#                 when none exists.
-#
-# It never fails the boot; an unprovisioned device is reported in the journal.
+#                 writes it into the rootfs; this script only seeds /data/etc/machine-id from the
+#                 rootfs on a device that has none.
 
 set -u
-CFG=/data/config
+CFG=/boot/config
 log() { echo "kiosk-provision: $*"; }
 
-missing=0
-for f in wpa_supplicant.conf kiosk.conf resolv.conf; do
-    if [ -s "$CFG/$f" ]; then
-        log "ok      $CFG/$f"
-    else
-        log "MISSING $CFG/$f"
-        missing=$((missing + 1))
+refused=0
+for f in wpa_supplicant.conf hostname resolv.conf kiosk.conf; do
+    if [ ! -s "$CFG/$f" ]; then
+        log "$CFG/$f is missing or empty"
+        refused=$((refused + 1))
+    elif grep -v '^[[:space:]]*#' "$CFG/$f" | grep -q CHANGE_ME; then
+        log "$CFG/$f still holds CHANGE_ME"
+        refused=$((refused + 1))
     fi
 done
-[ "$missing" -gt 0 ] && log "UNPROVISIONED: $missing file(s) absent -- expect no network and no kiosk"
-
-if [ -s "$CFG/hostname" ]; then
-    h=$(head -n 1 "$CFG/hostname" | tr -d '[:space:]')
-    if [ -n "$h" ]; then
-        printf '%s\n' "$h" > /etc/hostname
-        hostname "$h" 2>/dev/null
-        log "hostname $h"
-    fi
+if [ "$refused" -gt 0 ]; then
+    log "$refused file(s) not configured: edit them in /boot/config on the card"
+    exit 1
 fi
+
+h=$(head -n 1 "$CFG/hostname" | tr -d '[:space:]')
+printf '%s\n' "$h" > /etc/hostname
+hostname "$h" 2>/dev/null
+log "hostname $h"
 
 # Seed /data with this rootfs's machine-id if it has one and /data does not, so
 # the RAUC hook has something to carry forward on the next update.
-if [ ! -s /data/etc/machine-id ] && [ -s /etc/machine-id ]; then
+if grep -q ' /data ' /proc/mounts && [ ! -s /data/etc/machine-id ] && [ -s /etc/machine-id ]; then
     mkdir -p /data/etc
     cp /etc/machine-id /data/etc/machine-id
     log "seeded /data/etc/machine-id"
 fi
-
-kiosk-seed-config
 
 exit 0

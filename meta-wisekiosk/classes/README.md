@@ -3,9 +3,9 @@
 Two bbclasses, both enabled from `kiosk-zero-w.yaml`.
 
 - `kiosk-static-resolv.bbclass` (`INHERIT`): a rootfs postprocess, `kiosk_set_static_resolv`, replaces
-  `/etc/resolv.conf` with a symlink to `/data/config/resolv.conf` and so keeps systemd-resolved
-  unneeded (kiosk-hardware masks it). The nameserver is site configuration that provisioning writes to
-  `/data/config`; the image bakes none. On an unprovisioned device the symlink dangles and DNS fails;
+  `/etc/resolv.conf` with a symlink to `/boot/config/resolv.conf` and so keeps systemd-resolved
+  unneeded (kiosk-hardware masks it). The nameserver is site configuration the card's owner edits in
+  `/boot/config`; the image bakes none. On a card without the file the symlink dangles and DNS fails;
   timesyncd is the only consumer.
 - `kiosk-buildinfo-cachesafe.bbclass` (`IMAGE_CLASSES`): requires `KIOSK_BUILDINFO_REV` (from
   `conf/build-rev.inc`, written by `write-build-rev.sh` beside it), fails the parse when it is unset, and adds

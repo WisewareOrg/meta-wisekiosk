@@ -66,7 +66,7 @@ PATTERNS = [
         # An empty pair and a `${VAR}` reference do not match.
         re.compile(r'\b(?:WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID'
                    r'|KIOSK_NAMESERVER|MIRROR_HOST)\s*\??=\s*"(?!\s*\$\{)[^"\s][^"]*"'),
-        'site configuration belongs in ~/.config/wisekiosk/secrets.yaml, never in the tree',
+        'site configuration belongs in /boot/config on the card, never in the tree',
     ),
     (
         'board serial',

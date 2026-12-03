@@ -1,6 +1,6 @@
 #!/bin/sh
 # Seed /data/config/config.json from the image's shipped default when none exists. Called by
-# kiosk-provision.
+# wisekiosk.service.
 #
 # ROOT relocates every path, for tests; a real boot leaves it empty. It never fails: an existing
 # config.json, even an empty one, is left unchanged, and a missing image default is not an error.

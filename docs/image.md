@@ -61,8 +61,7 @@ what a config change produced.
 
 **kas merges `local_conf_header` by block name, and the top-level file wins.** A block named the
 same as one in another file of the chain is discarded with no warning, and its variables never reach
-BitBake. Every block name is unique across the chain, and a site's `secrets.yaml` is held to the same
-rule.
+BitBake. Every block name is unique across the chain.
 
 ## The pinned repositories
 

@@ -38,7 +38,7 @@ so every frame repaints whole.
 exit, and stops it when its watchdog goes unanswered (`WatchdogSec`, among the module's knobs), so a
 page that hangs is restarted like one that crashed. The page is `KIOSK_URL`, by default the local app on
 `http://localhost:8080`, which `wisekiosk.service` serves from the board itself, so the panel depends
-on no remote origin. A site that sets `KIOSK_URL` in `/data/config/kiosk.conf` points the browser
+on no remote origin. A site that sets `KIOSK_URL` in `/boot/config/kiosk.conf` points the browser
 elsewhere; the same file turns the remote inspector on.
 
 ## The panel
