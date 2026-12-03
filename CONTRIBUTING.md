@@ -9,8 +9,8 @@ pull-request titles, each with the gate that enforces it — is WisewareOrg's
 **This repository is public.** No device address, hostname, SSID, PSK hash, MAC, serial or machine-id
 belongs in a tracked file — not in a doc, not in a test fixture, not in a comment. None of it is
 credential-shaped, so no secret scanner stops it, and together it fingerprints one network. The real
-values live in gitignored `local/device-identity.md` and in `~/.config/wisekiosk/secrets.yaml`; the
-tree names no board by address, and finds one at use time with `just find <cidr>`.
+values live in gitignored `local/device-identity.md` and on the card's boot partition; the
+tree names no board by address, and finds one at use time with the [find-board](.claude/skills/find-board/SKILL.md) skill.
 
 ## Before you change anything
 
@@ -32,27 +32,28 @@ commit, `pyproject.toml` and `uv.lock` — is committed.
 
 ```sh
 just                # the recipe roster, each beside what it does
-just verify         # every documentation check: cross-references + docs-vs-image
-just links          # cross-references only
-just guards         # repository invariants: secrets, identity, syntax, wiring;
-                    # runs the self-tests of the device guard, the CVE tools and the host-side tools too
-just reqs           # the requirements tree, through wise-ci's check-reqs
-just adrs           # docs/decisions/ and every ADR citation, through wise-ci's check-adrs
 just install-hooks  # once per clone: point core.hooksPath at .githooks
-bash .claude/hooks/guard-test.sh   # the device guard's self-test on its own
 ```
 
-The pre-commit hook runs [`tools/ci-guards.sh`](tools/ci-guards.sh),
-[`tools/doc-links.py`](tools/doc-links.py) and [`tools/scrub-identity.py`](tools/scrub-identity.py)
-`--check`. CI runs the same three in its `guards` workflow, so a commit cannot pass locally and fail
-there on them, plus wise-ci's `check-reqs` over the requirements tree
-([`docs/requirements/README.md`](docs/requirements/README.md)) and `check-adrs` over
-[`docs/decisions/`](docs/decisions/README.md) and every ADR citation. The `lint` workflow runs
-shellcheck over every tracked shell script and actionlint over the workflows, and `codeql` analyses
-the tooling. `just image` and `just verify`'s second half need a populated `build/` and are
-local-only: CI never builds.
+The pre-commit hook runs the identity scan, [`.githooks/scrub-identity.py`](.githooks/scrub-identity.py)
+`--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
+failure shows on its own: the prechecks (the self-tests of the CVE and host-side tools, the screenshot
+decoder and the app build-input writer, plus the one-install-path test; the pytest command is the
+`Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
+`check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
+`check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
+scan of the history. Any of them runs by hand with the command the workflow gives. The `lint`
+workflow runs shellcheck over every tracked shell script, actionlint over the workflows, and ruff
+(check and format), interrogate and pydoclint over the tests' Python (`tests/*.py` and every
+`test_*.py` beside its unit) — the pins and settings for those four tools are in `pyproject.toml` — and
+`codeql` analyses the tooling. The prechecks also hold the rows that keep a file named `secrets.yaml` untracked and no site value
+a build input ([`test_site_values.py`](tests/prechecks/test_site_values.py)), the kas files parsing and
+no `;` glued to a function name in a `*_COMMAND`
+([`test_build_inputs.py`](tests/prechecks/test_build_inputs.py)), and the reproducibility gate and the
+identity scan wired into the scripts and hooks that must run them
+([`test_gate_wiring.py`](tests/prechecks/test_gate_wiring.py)).
 
-`tools/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
+`.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
 configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
 gitignored and therefore absent in CI — so a run there reports PARTIAL, never "clean". A hostname or
 an SSID has no recognisable shape; only the map can catch one, and only where the map exists.
@@ -61,7 +62,7 @@ an SSID has no recognisable shape; only the map can catch one, and only where th
 for "nothing found", so the absence of the map is a finding wherever the map could exist. The one
 caller that structurally cannot hold it — CI, which clones without `local/` — passes
 `--allow-partial` and carries the reason in its own step. On a checkout with no map the pre-commit
-hook and `just guards` therefore fail where CI passes: create `local/device-identity.md`, or pass
+hook therefore fails where CI passes: create `local/device-identity.md`, or pass
 `--allow-partial` yourself and know that a hostname or an SSID went unlooked-for.
 
 None of the above builds or boots anything — [`docs/testing.md`](docs/testing.md) covers the tiers
@@ -99,17 +100,38 @@ and a docstring that gives usage, knobs and the exit contract are documentation,
 
 **Cite a section by name, never by line number.** A section reference is a Markdown link to the
 file, then `§`, then the heading in double quotes — as [`docs/image.md`](docs/image.md) §"Building" is
-cited above. [`tools/doc-links.py`](tools/doc-links.py) gates that form against the real headings,
-and it cannot see a line number rot. Show the form by citing a real section, as here: the checker
-reads Markdown link syntax anywhere on a line, backticks included, so an invented filename written
-as an illustration is a broken link like any other. The same rule holds for anything
-renumberable — write `issue #46 build stamp`, number *and* name, because a renumber rewrites links
-and leaves prose untouched. Ordinal references in prose ("step 3") are reported as warnings for exactly
-this reason.
+cited above. CI's lychee step checks the link and its `#fragment`, offline; the `§"Heading"` after
+the link and a bare path in prose go unchecked, so the reviewer checks that a cited heading exists
+(checklist question 15, *Cross-references resolve*). The same rule holds for anything renumberable — write
+`issue #46 build stamp`, number *and* name, because a renumber rewrites links and leaves prose
+untouched.
 
 **Links are hub-and-spoke.** A new document gets a row in [`README.md`](README.md) §"Documentation";
 relative links resolve from the citing file's own directory, and a leading `/` fails. Never anchor a
 *directory* link — anchor its `README.md`.
+
+## Justfile conventions
+
+- **A recipe is its attributes and a few plain lines.** Every listed recipe carries `[group()]`, then
+  `[doc()]`, and a body that is a call to one tool or a short sequence of `just` and tool calls. No
+  `if`, `case`, loop, `trap`, heredoc or `ssh` goes in the Justfile: anything of that kind is a
+  `tools/<recipe>.sh` that the recipe calls in one line.
+- **The Justfile carries no comments.** `[doc()]` is the documentation, and a fact a reader needs goes
+  in the doc text or in the document that owns it. `help` stays ungrouped at the top of the list
+  and `default` is `[private]`.
+- **Groups** are setup, build, card, board, look and audit. `card` holds what writes a card; `board`
+  holds whatever changes a running board; `look` holds the reads that leave it as they found it.
+- **A recipe that reaches a board takes `host=kiosk-host`**, in the `root@<addr>` ssh-target form
+  that [`docs/device.md`](docs/device.md) §"Reaching a board" owns. `rotate run` keeps `host`
+  required: a default would let `KIOSK_HOST` pick the board for a keyring change.
+- **Nothing in a recipe or a tool opens a connection to a board except
+  [`tools/kiosk-ssh.sh`](tools/kiosk-ssh.sh)**, which holds the one host-key policy and keepalive. A
+  recipe reaches a board through that helper or through a `tools/` script that uses it.
+- **The Justfile puts `.venv/bin` first on `PATH`**, so a recipe runs `python3` and every tool the
+  dev environment pins from the repository's venv.
+- **Names are kebab-case and say what the operator gets.** Families share a prefix: `kiosk-` for one
+  board's state, plus `cve-`. A new wrapped tool takes the recipe's name. Existing names
+  stand, because tests and docs call them.
 
 ## Tickets, branches and pull requests
 
@@ -128,20 +150,13 @@ CI, not only a local run, and walk the checklist below against the diff.
 **A gate is not verified until you have watched it fail.** Seed the defect *and* the
 spelled-differently-but-valid variant, confirm the seed landed, and re-run the finding's own
 reproduction against the fix. A check that looks identical passing and failing has measured nothing —
-which is why `.claude/hooks/guard.sh` ships with `guard-test.sh` beside it, why the CVE and currency
-tools ship with [`tools/cve-tools-test.py`](tools/cve-tools-test.py) beside them, and why every guard
-in [`tools/ci-guards.sh`](tools/ci-guards.sh) existence-checks the paths it scans before scanning
-them.
+which is why the CVE and currency tools ship with self-tests in
+[`tests/prechecks/`](tests/prechecks/), which CI runs.
 
 ## Review checklist
 
 Each question is an obligation on the author that leaves no artifact, so no check decides it — the
-reviewer is the mechanism. `.claude/hooks/review-diff.py` selects the groups below from the paths a
-commit records and puts those questions in front of the model before the commit lands; the group
-names there and the `**Group**` headings here are one taxonomy authored in two files, and a rename in
-either place would silently select nothing. [`tools/ci-guards.sh`](tools/ci-guards.sh) holds
-the two sides equal — a name on one side only, or a group carrying no numbered question, fails the
-guards.
+reviewer is the mechanism.
 
 **Cite a question by number *and* name** — `question 8, *One-way lock*`. A bare number resolves
 silently to whatever occupies it after a renumber.
@@ -175,8 +190,8 @@ silently to whatever occupies it after a renumber.
 8. **One-way lock.** Is the keyring and `compatible` consequence understood
    ([`docs/updates.md`](docs/updates.md) §"The one-way lock"), and does a key change follow the
    order in [`docs/updates.md`](docs/updates.md) §"Rotating the signing key"?
-9. **No secret as a build input.** Does any value `secrets.yaml` holds
-   ([`docs/device.md`](docs/device.md) §"Provisioning") become something bitbake reads? That makes one
+9. **No secret as a build input.** Does any value a card's `/boot/config` holds
+   ([`docs/device.md`](docs/device.md) §"Configuring a card") become something bitbake reads? That makes one
    image per site, with that site's wireless credentials inside every update bundle.
 10. **No identity in the tree.** Does any tracked file gain a value the public-repository rule at the
     top of this file names? Fixtures included: a test that needs an address uses a documentation
@@ -197,9 +212,8 @@ silently to whatever occupies it after a renumber.
 
 **Docs**
 
-15. **Cross-references resolve.** Does `just links` pass — relative links from the citing file's own
-    directory, GFM anchors on real headings, section references by name, no anchored directory link,
-    no address?
+15. **Cross-references resolve.** Does CI's lychee step pass, and does every `§"Heading"` citation name
+    a real heading, by name and not by line number, with no anchored directory link?
 16. **One home.** Is each fact stated in the document that owns it, and cited rather than restated
     everywhere else? Strip the citation out of the sentence: if what remains still asserts what the
     cited document asserts, it restates rather than cites.

@@ -61,8 +61,7 @@ what a config change produced.
 
 **kas merges `local_conf_header` by block name, and the top-level file wins.** A block named the
 same as one in another file of the chain is discarded with no warning, and its variables never reach
-BitBake. Every block name is unique across the chain, and a site's `secrets.yaml` is held to the same
-rule.
+BitBake. Every block name is unique across the chain.
 
 ## The pinned repositories
 
@@ -88,7 +87,6 @@ serves HTTP and HTTPS only and refuses the `git://` port.
    does not apply fails here, which means upstream touched a patched file.
 3. Regenerate such a patch against the new upstream commit with `git format-patch` into
    `patches/<repo>/`, keeping its header's reason and upstream status.
-4. Run `just guards`.
 
 A bump of poky to a new release series also moves the hash-equivalence server's own clone (below):
 check it out at the new pin and restart `bitbake-hashserv.service` before building against it.
@@ -130,11 +128,10 @@ Node.js the frontend build runs on is
 
 `kas-container` runs the build in a container, so a working Docker is the first prerequisite. The
 flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. The repository's own
-Python tooling — PyYAML for the guards and the currency reports, and the pinned ruff, interrogate
-and pydoclint for the lint of the tests — installs with `uv sync` into `.venv/` at the repository
-root, pinned in `pyproject.toml` and `uv.lock`. The Justfile and `tools/ci-guards.sh` use that
-`.venv` when it exists, since neither `just` nor a git hook reads a shell startup file; each tool
-refuses rather than skips when its prerequisite is missing.
+Python tooling — PyYAML for the currency reports and pytest for the prechecks — installs with
+`uv sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and `uv.lock`. The Justfile
+and the pre-commit hook use that `.venv` when it exists, since neither `just` nor a git hook reads a
+shell startup file; each tool refuses rather than skips when its prerequisite is missing.
 
 ```sh
 curl -L -o ~/bin/kas-container https://raw.githubusercontent.com/siemens/kas/5.4/kas-container
@@ -252,8 +249,8 @@ only docs or tooling would replay the previous build's stamp.
 `do_image[vardeps]`: a moved HEAD gives `do_image` a new signature, so `do_image`,
 `do_image_ext4` and `do_image_complete` regenerate while `do_rootfs`, where the hours are, stays
 cached. The commit is resolved on the host by
-[`tools/write-build-rev.sh`](../tools/write-build-rev.sh), which `tools/kas-run.sh` and
-`tools/rauc-rotate-build.sh` run before their own `kas-container` call, and read as a plain
+[`meta-wisekiosk/classes/write-build-rev.sh`](../meta-wisekiosk/classes/write-build-rev.sh), which `tools/kas-run.sh` runs
+before its `kas-container` call, and read as a plain
 assignment from the gitignored `meta-wisekiosk/conf/build-rev.inc`. Nothing is computed at parse
 time, so every parse in every context reads the same bytes, and a build with no stamp fails the parse
 with the class's own message. The class is reached through `IMAGE_CLASSES`, a deferred inherit, so
@@ -270,10 +267,9 @@ that puts an image on a board calls, and which refuses, with no override, unless
   is picked up by `BBFILES` and ships while the layer reads clean;
 - HEAD is reachable from some ref on `origin`. It never fetches, and an unreachable `origin` refuses,
   because offline cannot be told from never pushed;
-- where the caller holds the rootfs (`flash`, `kiosk-preflight`), `/etc/buildinfo` names a 40-hex
-  commit equal to HEAD. A `.raucb` cannot be read with `debugfs` and nothing binds one to a rootfs
-  (#48 kiosk-preflight assumes the bundle packages the checked image), so the bundle-shipping recipes
-  enforce the first two.
+- where the caller holds the rootfs (`flash`), `/etc/buildinfo` names a 40-hex
+  commit equal to HEAD. A `.raucb` cannot be read with `debugfs` and nothing binds one to a rootfs,
+  so the install enforces the first two.
 
 CI checks the tree but never builds an image. The bench runner builds every merge-queue entry and
 runs the same gate on the rootfs before anything is installed ([`testing.md`](testing.md)), and a

@@ -11,7 +11,7 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
 
 - The service orders after `network.target` and `data.mount`, wants `data.mount` (with `/data` unmounted
   it still serves and `config.json` returns 404), and restarts forever with back-off from 1 to 10 seconds.
-- Site configuration lives in `/data/config`, never in the image; `kiosk-seed-config` seeds `config.json`
+- The app's configuration lives in `/data/config`, never in the image; `kiosk-seed-config` seeds `config.json`
   from the installed example when `/data` holds none. The backend serves `/srv/kiosk` per request, so a
   file written to `/data` needs no restart.
 - The frontend's generated code is not committed. `do_compile` runs `orval` and `json2ts` against the
@@ -21,7 +21,7 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
   checksummed `SRC_URI` entries in `wisekiosk-backend-go-mods.inc`, unpacked into a `goproxy` tree. The
   frontend's npm closure arrives from `npm-shrinkwrap.json` through the `npmsw` fetcher.
 - Neither `wisekiosk-backend-go-mods.inc` nor `wisekiosk-frontend/npm-shrinkwrap.json` is committed.
-  `tools/go-mods.py` and `tools/app-lockfile.py` write them from the pinned commit at every `just build`
+  `app-deps.py` writes them from the pinned commit at every `just build`
   entry, and each records the commit it was made for (a variable in the `.inc`, a gitignored `.srcrev`
   beside the shrinkwrap). Each recipe fails the parse when its file is missing or stale for `SRCREV`.
 - `nodejs-binary-native` supplies node at build time ([`recipes-devtools/nodejs`](../../recipes-devtools/nodejs/README.md)).
@@ -34,7 +34,7 @@ Part of [the image](../../../docs/image.md).
 
 - **Bumping the pin:** move `SRCREV` in `wisekiosk-src.inc`; nothing else is edited. The first build at a
   new pin needs network to regenerate the go-mods `.inc` and the shrinkwrap; later builds at that pin
-  skip it. `go-mods.py` runs the Go toolchain the app's `go.mod` calls for, which Go downloads when the
+  skip it. `app-deps.py` runs the Go toolchain the app's `go.mod` calls for, which Go downloads when the
   host's is older.
 - **What a bump can break:** a changed `LICENSE` fails `LIC_FILES_CHKSUM` in both recipes, and a removed
   `deploy/config.example.json` fails the frontend's `do_install`; both fail at build time.

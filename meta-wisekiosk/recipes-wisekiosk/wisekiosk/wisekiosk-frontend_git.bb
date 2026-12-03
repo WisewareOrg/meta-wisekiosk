@@ -14,7 +14,7 @@ WARN_QA:append = " version-going-backwards"
 # the app's package.json, where node resolves imports by walking up.
 SRC_URI += "npmsw://${THISDIR}/${BPN}/npm-shrinkwrap.json;dev=1;destsuffix=git/frontend"
 
-# Fatal when the gitignored npm-shrinkwrap.json, written by tools/app-lockfile.py, or its .srcrev
+# Fatal when the gitignored npm-shrinkwrap.json, written by app-deps.py, or its .srcrev
 # stamp is missing or stale for this SRCREV. mark_dependency makes a changed mtime on either file
 # invalidate the cached parse, since neither is `require`d.
 python () {
@@ -28,7 +28,7 @@ python () {
     if not os.path.exists(shrinkwrap) or recorded != d.getVar('SRCREV'):
         bb.fatal("npm-shrinkwrap.json is missing or stale for this SRCREV: "
                  "run `just build`, or any other entry point that runs "
-                 "tools/app-lockfile.py, before bitbake.")
+                 "app-deps.py, before bitbake.")
 }
 
 # Build-host only, no `inherit npm`: npmsw places the closure and the output is the vite bundle.

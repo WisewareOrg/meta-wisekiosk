@@ -38,7 +38,7 @@ so every frame repaints whole.
 exit, and stops it when its watchdog goes unanswered (`WatchdogSec`, among the module's knobs), so a
 page that hangs is restarted like one that crashed. The page is `KIOSK_URL`, by default the local app on
 `http://localhost:8080`, which `wisekiosk.service` serves from the board itself, so the panel depends
-on no remote origin. A site that sets `KIOSK_URL` in `/data/config/kiosk.conf` points the browser
+on no remote origin. A site that sets `KIOSK_URL` in `/boot/config/kiosk.conf` points the browser
 elsewhere; the same file turns the remote inspector on.
 
 ## The panel
@@ -78,7 +78,7 @@ covered.
 The correct picture of a healthy kiosk is often a page nobody is watching, and the board has no
 display server to ask. [`kiosk-drmgrab`](../meta-wisekiosk/recipes-core/kiosk-drmgrab/README.md) on
 the board reads the buffer the panel is scanning out, and
-[`tools/kiosk-screenshot.py`](../tools/kiosk-screenshot.py) (`just screenshot`) runs it over ssh and
+[`kiosk-screenshot.py`](../meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py) (`just screenshot`) runs it over ssh and
 writes an image on the workstation. The engine's remote inspector, when switched on, answers on the
-board's loopback and is reached through an ssh tunnel
-([`.claude/skills/webkit-inspector/SKILL.md`](../.claude/skills/webkit-inspector/SKILL.md)).
+board's loopback, and [`tests/board/app/inspector.py`](../tests/board/app/inspector.py) reaches it
+through a forwarded port.

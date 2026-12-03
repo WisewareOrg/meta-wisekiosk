@@ -1,9 +1,9 @@
 """Diagnostics: one boot profile, captured end to end through labgrid and the host analyzer.
 
-A faithful port of the deleted tools/kiosk-bootprofile.sh, reached through `just bootprofile`
-(justfiles/device.just) rather than ssh by hand. It reports what it measures and gives no
-verdict on it -- meta-wisekiosk/recipes-core/kiosk-bootprof/README.md covers the limits of the
-data and why a connection during the observer window below contaminates the measurement.
+Reached through `bench test HEAD --skip-build -- tests/diagnostics -k boot_profile -rP`. It
+reports what it measures and gives no verdict on it --
+meta-wisekiosk/recipes-core/kiosk-bootprof/README.md covers the limits of the data and why a
+connection during the observer window below contaminates the measurement.
 
 Outside the regression suite: this is a device procedure, not tied to a TST, and its own
 on-board run is its test.

@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Install a RAUC bundle on a board and show slot state. Does NOT reboot --
-# inspect `rauc status` first, then `just kiosk-reboot`.
+# inspect `rauc status` first, then `tools/kiosk-ssh.sh <host> 'systemctl reboot'`.
 #
 #   tools/kiosk-install.sh root@<host> <bundle>
-#   tools/kiosk-install.sh --check-only <before> <after>
 #
 # One install per board at a time from this host, by the address its host name resolves to (a second is
 # refused, naming the holder's pid and checkout). A script killed alone frees the lock at once while rauc goes
@@ -28,12 +27,8 @@
 # answering its keepalives. If it ends that way and the board answers again
 # with a new boot_id, the board's pstore is printed into the same capture.
 #
-# --check-only BEFORE AFTER runs target_activated directly against two
-# fw_printenv/rauc-status blocks, with no ssh and no device.
-#
-# Exit: 0 installed and the target slot activated, or --check-only passed; 2 no
-# host or no bundle given; an ssh or rauc command that fails outright, its own
-# status (e.g. 255); 1 any other failure.
+# Exit: 0 installed and the target slot activated; 2 no host or no bundle given; an ssh or rauc
+# command that fails outright, its own status (e.g. 255); 1 any other failure.
 set -euo pipefail
 
 usage() {
@@ -58,7 +53,7 @@ target_activated() {
 nginx_image="nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3"
 server=
 
-ssh=(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10)
+ssh=("$(cd "$(dirname "$0")" && pwd)/kiosk-ssh.sh")
 host=
 url=
 served=0
@@ -124,7 +119,7 @@ stream() {
     # the lock; the subshell becomes the ssh, so $! is the ssh.
     (
         exec 8>&-
-        exec "${ssh[@]}" -o ServerAliveInterval=2 -o ServerAliveCountMax=3 "$host" "$2" > >(stamp "$1") 2>&1
+        exec "${ssh[@]}" "$host" "$2" > >(stamp "$1") 2>&1
     ) &
     capture_pids+=("$!")
 }
@@ -212,9 +207,9 @@ cleanup() {
     stop_capture || true
 }
 
-# reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as
-# `just kiosk-reboot` does, then disarms it. A boot_id other than BOOT_ID
-# means it reset, and its pstore is printed into the capture.
+# reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as after
+# `tools/kiosk-ssh.sh <host> 'systemctl reboot'`, then disarms it. A boot_id other than BOOT_ID means
+# it reset, and its pstore is printed into the capture.
 reset_readback() {
     local before=$1 t0=$SECONDS now
     while :; do
@@ -240,20 +235,15 @@ main() {
         usage
         exit 0
     fi
-    if [ "${1:-}" = "--check-only" ]; then
-        target_activated "${2:-}" "${3:-}"
-        exit $?
-    fi
     if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
         usage >&2
         exit 2
     fi
     [ -f "$2" ] || { echo "no bundle at $2"; exit 1; }
     host=$1
-    local root gate bundle
+    local root bundle
     bundle=$(readlink -f "$2")
     root=$(cd "$(dirname "$0")/.." && pwd)
-    gate="$root/tools/reproducibility-gate.sh"
     cd "$root"
 
     # The lock is the board's address, at a fixed path; the holder writes its pid and checkout into it.
@@ -267,7 +257,7 @@ main() {
     fi
     printf '%s %s\n' "$$" "$PWD" > "$lock"
 
-    "$gate" --tree || exit 1
+    "$root/tools/reproducibility-gate.sh" --tree || exit 1
     echo "== before"
     local before
     before=$("${ssh[@]}" "$host" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
@@ -290,7 +280,7 @@ main() {
     start_capture
     arm "$root"
     local rc=0
-    "${ssh[@]}" -o ServerAliveInterval=5 -o ServerAliveCountMax=6 "$host" "rauc install $url" || rc=$?
+    "${ssh[@]}" "$host" "rauc install $url" || rc=$?
     stop_capture
     stop_server
     if [ "$rc" -ne 0 ]; then
@@ -303,7 +293,7 @@ main() {
     echo "$after"
     target_activated "$before" "$after" \
         || { echo "REFUSING: install did not activate the target slot"; exit 1; }
-    echo "Now: just kiosk-reboot   (fallback slot stays bootable if it fails)"
+    echo "Now: tools/kiosk-ssh.sh $host 'systemctl reboot'   (fallback slot stays bootable if it fails)"
 }
 
 main "$@"

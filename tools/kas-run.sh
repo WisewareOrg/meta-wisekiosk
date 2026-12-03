@@ -72,16 +72,16 @@ fi
 
 cd "$(dirname "$0")/.."
 
+# shellcheck source=tools/place-lock.sh
+. tools/place-lock.sh
+
 HASHSERV_DIR="$HOME/.local/share/bitbake-hashserv"
 if [ ! -d "$HASHSERV_DIR" ]; then
     echo 'tools/kas-run.sh: bitbake-hashserv data directory missing: see docs/image.md §"Setting up a build host"' >&2
     exit 1
 fi
 
-token=""
 if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 ]; }; then
-    lg() { uv run --locked --quiet labgrid-client "$@"; }
-    held=""
     child=""
     cleanup() {
         "${KAS_CONTAINER_ENGINE:-docker}" stop "kas-run-$$" > /dev/null 2>&1 || true
@@ -89,37 +89,21 @@ if [ "${BENCH_HOLDS_BUILD:-}" != 1 ] && { [ "${1:-}" != shell ] || [ "$#" -gt 2 
             kill "$child" 2>/dev/null || true
             wait "$child" 2>/dev/null || true
         fi
-        if [ -n "$held" ]; then
-            lg -p build release || echo "tools/kas-run.sh: cannot release the build place" >&2
-        fi
-        if [ -n "$token" ]; then
-            lg cancel-reservation "$token" || echo "tools/kas-run.sh: cannot cancel reservation $token" >&2
-        fi
+        place_unlock
     }
     trap cleanup EXIT
-    out=$(lg reserve --shell --prio "${BENCH_PRIORITY:-0}" name=build) \
-        || { echo "tools/kas-run.sh: cannot reserve the build place: is uv on PATH and the labgrid coordinator reachable?" >&2; exit 1; }
-    token=${out#export LG_TOKEN=}
-    echo "kas-run: taking the build place (priority ${BENCH_PRIORITY:-0})" >&2
-    lg wait "$token" > /dev/null &
-    child=$!
-    wait "$child"
-    child=""
-    held=1
-    lg -p build acquire >&2
+    place_lock tools/kas-run.sh build
 fi
 
-py="${py:-python3}"
-tools/write-build-rev.sh
-"$py" tools/go-mods.py
-"$py" tools/app-lockfile.py
+meta-wisekiosk/classes/write-build-rev.sh
+python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py
 
 runtime="-v $HASHSERV_DIR:/hashserv:ro"
 if [ -n "${PIPELINE_KEYS_DIR:-}" ]; then
     mkdir -p local/keys || { echo "tools/kas-run.sh: cannot make $PWD/local/keys" >&2; exit 1; }
     runtime="$runtime -v $PIPELINE_KEYS_DIR:/work/local/keys:ro"
 fi
-if [ -n "$token" ]; then
+if [ -n "$PLACE_LOCK_TOKEN" ]; then
     runtime="$runtime --name kas-run-$$"
 fi
 if [ -n "${KAS_RUN_TMP_DIR:-}" ]; then
@@ -134,7 +118,7 @@ if [ -n "${KAS_RUN_ENV:-}" ]; then
 fi
 
 cmd=(kas-container ${runtime:+--runtime-args "$runtime"} "$@")
-[ -n "$token" ] || exec "${cmd[@]}"
+[ -n "$PLACE_LOCK_TOKEN" ] || exec "${cmd[@]}"
 # <&0: a background job of a non-interactive shell otherwise reads /dev/null
 "${cmd[@]}" <&0 &
 child=$!

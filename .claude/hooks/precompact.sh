@@ -38,7 +38,7 @@ else
     add "NOT A GIT CHECKOUT: $REPO -- nothing here can report what is uncommitted."
 fi
 
-# A running kas container: the build tree must not be edited (guard.sh rule 8).
+# A running kas container: the build tree must not be edited.
 builds=$(timeout 5 docker ps --format '{{.Names}} {{.Status}} {{.Image}}' 2>/dev/null | grep -i kas)
 [ -n "$builds" ] && { add ""; add "BUILD RUNNING (do not edit the build tree):"; add "    $builds"; }
 

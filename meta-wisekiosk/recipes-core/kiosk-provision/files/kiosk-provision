@@ -1,10 +1,11 @@
 #!/bin/sh
-# Apply the per-device configuration that cannot be read from /data in place,
+# Apply the per-device configuration that cannot be read from /boot/config or /data in place,
 # and report provisioning state.
 #
-# wpa_supplicant, kiosk.service and /etc/resolv.conf read /data/config directly. This script
-# handles what they cannot:
-#   hostname   -- set into the kernel from /data/config/hostname
+# wpa_supplicant and kiosk.service read /boot/config directly; /etc/resolv.conf is a copy of
+# /boot/config/resolv.conf that a tmpfiles.d entry makes at boot (kiosk-static-resolv.bbclass).
+# This script handles what they cannot:
+#   hostname   -- set into the kernel from /boot/config/hostname
 #   machine-id -- journald reads it before /data is mounted, so the RAUC slot-post-install hook
 #                 writes it into the rootfs; this script only seeds /data/etc/machine-id from
 #                 the rootfs on a device that has none.
@@ -14,7 +15,7 @@
 # It never fails the boot; an unprovisioned device is reported in the journal.
 
 set -u
-CFG=/data/config
+CFG=/boot/config
 log() { echo "kiosk-provision: $*"; }
 
 missing=0

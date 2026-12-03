@@ -4,9 +4,9 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (`just guards`, CI) | Repository invariants hold: no secret or identity reaches a tracked file, shell and YAML parse, every wiring self-test passes. | Every commit (pre-commit hook), every PR and merge-group commit (CI). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
-| Host (`tests/host_suite`) | Both checks pass before any install: the rootfs is attributable to a clean, pushed commit, and `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship. | After the build, never under `bench test --skip-build`. |
+| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`. Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`, once per queue job. |
 
 ## Running it
@@ -32,9 +32,11 @@ bench run                      # on a timer: the merge queue's head entry, the s
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
   test runs `tools/reproducibility-gate.sh --image` on the rootfs, so a candidate the gate refuses
-  never reaches the board; the other unpacks the rootfs tarball and runs `systemd-analyze verify`
+  never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
-  ship, so a unit that would strand the board never reaches it either.
+  ship, so a unit that would strand the board never reaches it either; a third runs the rootfs's
+  `kiosk-seed-config` and asserts a `config.json` appears, so an install path and a read path that
+  disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
   through `just kiosk-ota` when there is one, and what it found before and after is the `Installed`
@@ -74,7 +76,7 @@ failure.
 
 `--skip-build` runs the `precondition` hook and the target suite only — no `build`, no `bundle`, no
 host suite, and `bench_candidate` stays `None` — so it tests a running board without a build and
-installs nothing. `just bootprofile` runs this way, against `tests/diagnostics` — see
+installs nothing. `bench test HEAD --skip-build -- tests/diagnostics -k boot_profile -rP` runs this way, against `tests/diagnostics` — see
 [the bootprof README](../meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) for what that run
 does. Whether such a run counts as evidence for a review or an investigation is
 [WiseBenchManager's own rule](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md#two-commands),
@@ -104,7 +106,7 @@ runs with `--skip-build` against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
-`test_decoder.py`, on constructed buffers and no board, runs in `just guards` and CI. `bench test
+`test_decoder.py`, on constructed buffers and no board, runs in CI. `bench test
 <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
 `test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
 
@@ -201,7 +203,7 @@ after against it.
 the faults on the whole board, the waits, and the way to a run's fixtures; everything else belongs to
 a part, a subclass of `Part` that `Board.__init__` builds. Their class docstrings say what each one
 holds. A part registers its undos on `board.cleanup` and reaches a sibling only through the board's
-public path (ruff's SLF001 gates that). A part never holds the record: every method returns what it
+public path. A part never holds the record: every method returns what it
 measured, and the test records it. A recorded read returns its raw text, with the parse where a
 record needs it. A named result type exists only where the value is passed whole, carries methods,
 or has neighbouring fields of one type that a reorder could silently swap. `tests/board/` imports
@@ -226,7 +228,3 @@ goes.
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
 `@pytest.mark.soak` is deselected unless the run passes `--soak`.
-
-**The lint gate.** [`tools/ci-guards.sh`](../tools/ci-guards.sh) runs the repo `.venv`'s
-pinned `ruff check` (the select in `pyproject.toml`), `ruff format --check`, `interrogate --fail-under
-100` and `pydoclint` over every tracked `tests/*.py`; a missing tool fails the guard.

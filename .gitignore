@@ -13,13 +13,13 @@ scratchpad/
 # Written by the WiseBenchManager runner: report.jsonl and run.json per run.
 records/
 
-# Written by tools/write-build-rev.sh before every build.
+# Written by meta-wisekiosk/classes/write-build-rev.sh before every build.
 meta-wisekiosk/conf/build-rev.inc
 
-# Written by tools/go-mods.py before every build.
+# Written by meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py before every build.
 meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-backend-go-mods.inc
 
-# Written by tools/app-lockfile.py before every build; the .srcrev stamp records the pinned commit it matches.
+# Written by meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py before every build; the .srcrev stamp records the pinned commit it matches.
 meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-frontend/npm-shrinkwrap.json
 meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-frontend/npm-shrinkwrap.json.srcrev
 

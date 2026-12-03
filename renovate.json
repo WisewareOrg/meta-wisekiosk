@@ -89,6 +89,13 @@
     },
     {
       "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/guards\\.yml$/"],
+      "matchStrings": ["lycheeverse/lychee:(?<currentValue>[0-9.]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "lycheeverse/lychee",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/^tools/kiosk-install\\.sh$/"],
       "matchStrings": ["\"(?<depName>nginx):(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""],
       "autoReplaceStringTemplate": "\"{{depName}}:{{newValue}}@{{newDigest}}\"",

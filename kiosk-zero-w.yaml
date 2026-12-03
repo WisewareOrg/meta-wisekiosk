@@ -57,7 +57,10 @@ local_conf_header:
     # tzdata-americas does not pull tzdata-core, so both are named.
     IMAGE_INSTALL:append = " kiosk-session kiosk-soak kiosk-journal kiosk-timesync-persist kiosk-hardware kiosk-drmgrab kiosk-netcheck zram wpa-supplicant-service ttf-roboto tzdata-core tzdata-americas"
 
-    IMAGE_INSTALL:append = " kiosk-provision"
+    IMAGE_INSTALL:append = " kiosk-provision kiosk-recover"
+
+    # The per-board config templates (rpi-config's do_deploy) land in /boot/config on the card.
+    IMAGE_BOOT_FILES:append = " kiosk-config/wpa_supplicant.conf;config/wpa_supplicant.conf kiosk-config/hostname;config/hostname kiosk-config/resolv.conf;config/resolv.conf kiosk-config/kiosk.conf;config/kiosk.conf"
 
     IMAGE_INSTALL:append = " wisekiosk-backend wisekiosk-frontend"
 
@@ -90,7 +93,7 @@ local_conf_header:
     # The signing key and the baked keyring (docs/updates.md §"The signing key"). The key name is one
     # of the two sites a rotation edits by hand; a rotation build overrides these from a fragment named
     # zz-rauc-rotation, which kas emits last.
-    AUTONOMOS_RAUC_KEY_DIR = "${TOPDIR}/../local/keys/kiosk-2026"
+    AUTONOMOS_RAUC_KEY_DIR = "${TOPDIR}/../local/keys/kiosk-2027"
     AUTONOMOS_RAUC_KEY_FILE = "signing.key.pem"
     AUTONOMOS_RAUC_CERT_FILE = "signing.cert.pem"
     AUTONOMOS_RAUC_KEYRING_FILE = "signing.cert.pem"

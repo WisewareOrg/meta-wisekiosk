@@ -7,8 +7,8 @@ a broken image needs hands on the unit to recover.
 The page is **WiseKiosk** ([`WisewareOrg/WiseKiosk`](https://github.com/WisewareOrg/WiseKiosk)),
 built from source into the image at one pinned commit and served by the board itself, so the panel
 depends on no remote origin. Updates are RAUC A/B over U-Boot, delivered over the LAN. Site
-configuration is never in the image: provisioning writes it to the board's `/data` partition, which
-both slots share.
+configuration is never in the image: it is plain text files in `/boot/config` on the card, which both
+slots share.
 
 Every document in the repository is listed in [Documentation](#documentation) below.
 
@@ -90,15 +90,14 @@ This is the only index of the repository's documents.
 | [`docs/image.md`](docs/image.md) | How the image is built: kas, layers and pins, the build host, the build stamp and the reproducibility gate |
 | [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
 | [`docs/updates.md`](docs/updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation |
-| [`docs/device.md`](docs/device.md) | The board: provisioning and `/data`, boot, network, time, logs, memory, getting in |
+| [`docs/device.md`](docs/device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in |
 | [`docs/security.md`](docs/security.md) | What the image is made of, which packages carry published vulnerabilities, and how far the pins have fallen behind |
 | [`docs/testing.md`](docs/testing.md) | What each testing tier proves, how the bench runner runs it, and how a test is written |
 | [`docs/requirements/README.md`](docs/requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each |
 | [`docs/decisions/README.md`](docs/decisions/README.md) | Which choices took a trade study, what was rejected, and why |
 | [`tests/replay/README.md`](tests/replay/README.md) | What a replay set holds, and how one is re-recorded |
-| [`.claude/skills/kiosk-debug/SKILL.md`](.claude/skills/kiosk-debug/SKILL.md) | Which instrument diagnoses a running kiosk |
 | [`.claude/skills/measure-first/SKILL.md`](.claude/skills/measure-first/SKILL.md) | How a question about the board is measured and tested |
-| [`.claude/skills/webkit-inspector/SKILL.md`](.claude/skills/webkit-inspector/SKILL.md) | How the engine's remote inspector is driven |
+| [`.claude/skills/find-board/SKILL.md`](.claude/skills/find-board/SKILL.md) | How a board's address is found when it is not known |
 
 Each module of the layer has a README: what it puts on the image, how it fits, and its knobs.
 
@@ -117,7 +116,7 @@ Each module of the layer has a README: what it puts on the image, how it fits, a
 | [`recipes-core/kiosk-hardware`](meta-wisekiosk/recipes-core/kiosk-hardware/README.md) | Boot trims, the watchdog, panic and out-of-memory settings |
 | [`recipes-core/kiosk-journal`](meta-wisekiosk/recipes-core/kiosk-journal/README.md) | The persistent journal on `/data` |
 | [`recipes-core/kiosk-netcheck`](meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) | The network check that gates marking a slot good |
-| [`recipes-core/kiosk-provision`](meta-wisekiosk/recipes-core/kiosk-provision/README.md) | Applying the site configuration at boot |
+| [`recipes-core/kiosk-provision`](meta-wisekiosk/recipes-core/kiosk-provision/README.md) | Checking and applying the card's configuration at boot |
 | [`recipes-core/kiosk-recover`](meta-wisekiosk/recipes-core/kiosk-recover/README.md) | The script that reverses the boot trims for debugging |
 | [`recipes-core/kiosk-session`](meta-wisekiosk/recipes-core/kiosk-session/README.md) | The browser launcher and its unit |
 | [`recipes-core/kiosk-soak`](meta-wisekiosk/recipes-core/kiosk-soak/README.md) | The memory and load sampler, and how to read it |
@@ -152,12 +151,13 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── conf/layer.conf
 │   ├── classes/
 │   └── recipes-*/
-├── Justfile, justfiles/           build, OTA and device commands
-├── tools/                         provisioning, bundle delivery, device debugging, doc gate,
-│                                  CI guards, the identity scan, the build-commit writer and
+├── Justfile                       build, card, board and audit commands
+├── tools/                         flashing a card, bundle delivery, key
+│                                  rotation, the board lock, the CVE tools and the
 │                                  reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
-├── tests/                         the bench runner's suites
+├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;
+│                                  CI's prechecks step runs it with two more self-tests
 └── sources/                       gitignored; everything kas fetches lands here
 ```
 
@@ -167,17 +167,14 @@ these files.
 ## Quick start
 
 Set up the build host once — Docker, `kas-container`, the repository's Python tools and the shared
-hash-equivalence server — as [`docs/image.md`](docs/image.md) §"Setting up a build host" says, and
-put the site's values in `~/.config/wisekiosk/secrets.yaml`, copied from
-[`secrets.yaml.tmpl`](secrets.yaml.tmpl) and kept outside this public repository. Then:
+hash-equivalence server — as [`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
 
 ```sh
 just build                          # the image (docs/image.md)
-just flash /dev/sdX                 # a new card (docs/device.md)
-just provision-fresh-card /dev/sdX  # its site configuration, before first boot
+just flash /dev/sdX                 # a new card (docs/device.md); edit its /boot/config files before first boot
 export KIOSK_HOST=root@<addr>       # the board the next recipes reach (docs/device.md)
 just kiosk-ota                      # an update to a running board (docs/updates.md)
-just kiosk-reboot
+tools/kiosk-ssh.sh $KIOSK_HOST 'systemctl reboot'
 ```
 
 `just` alone lists every recipe beside what it does.

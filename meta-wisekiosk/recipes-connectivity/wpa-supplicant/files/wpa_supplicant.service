@@ -1,13 +1,11 @@
 [Unit]
 Description=Bring up wlan0 in client mode using wpa_supplicant
-# Credentials live on /data, not in the image.
-After=data.mount
-Requires=data.mount
-ConditionPathIsMountPoint=/data
+# Credentials live on the card's boot partition, not in the image.
+RequiresMountsFor=/boot
 
 [Service]
 Type=forking
-ExecStart=wpa_supplicant -i wlan0 -B -c /data/config/wpa_supplicant.conf
+ExecStart=wpa_supplicant -i wlan0 -B -c /boot/config/wpa_supplicant.conf
 
 [Install]
 WantedBy=network.target

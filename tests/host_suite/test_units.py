@@ -11,10 +11,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ROOTFS_TARBALL = (
-    "build/tmp-raspberrypi0-wifi/deploy/images/raspberrypi0-wifi/core-image-base-raspberrypi0-wifi.rootfs.tar.bz2"
-)
-
 
 def shipped_units() -> list[str]:
     """List the basenames of every unit/timer file this layer's recipes ship.
@@ -30,21 +26,17 @@ def shipped_units() -> list[str]:
     return names
 
 
-def test_units_verify_and_are_enabled(tmp_path: Path) -> None:
+def test_units_verify_and_are_enabled(rootfs: Path) -> None:
     """Every shipped unit passes `systemd-analyze verify` and reports enabled or static.
 
     Args:
-        tmp_path: where the rootfs tarball is unpacked.
+        rootfs: the unpacked root filesystem of the built image.
     """
-    for tool in ("systemd-analyze", "systemctl", "tar"):
+    for tool in ("systemd-analyze", "systemctl"):
         assert shutil.which(tool) is not None, f"{tool} is not on PATH"
 
     unit_names = shipped_units()
     assert unit_names, "no shipped units found -- the glob in shipped_units() is broken"
-
-    rootfs = tmp_path / "rootfs"
-    rootfs.mkdir()
-    subprocess.run(["tar", "--exclude=./dev", "-xjf", ROOTFS_TARBALL, "-C", str(rootfs)], check=True)
 
     failures = []
     for unit in unit_names:
