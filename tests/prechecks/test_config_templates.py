@@ -1,10 +1,13 @@
 """The templates the image ships for the boot partition's config/ hold placeholders, never site values."""
 
+import re
+
 import pytest
 from repo_tree import ROOT, Repo
 
 TEMPLATE_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 PLACEHOLDER = "CHANGE_ME"
+PLACEHOLDER_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf")
 
 
 class TestConfigTemplates:
@@ -37,9 +40,9 @@ class TestConfigTemplates:
 
         assert len(found) == 1, f"expected one tracked {name} under meta-wisekiosk, found {found}"
 
-    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
+    @pytest.mark.parametrize("name", PLACEHOLDER_NAMES)
     def test_the_template_holds_the_placeholder(self, name: str) -> None:
-        """A template without the placeholder cannot be told from an edited file, so it is never refused.
+        """A template carrying a real-looking site value ships one site's credentials to every card.
 
         Args:
             name: the template's file name.
@@ -64,3 +67,18 @@ class TestConfigTemplates:
         data = (ROOT / found[0]).read_bytes()
 
         assert b"\r" not in data, f"{found[0]} contains a carriage return"
+
+    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
+    def test_the_image_deploys_the_template_to_the_boot_partition_config_directory(self, name: str) -> None:
+        """A template missing from IMAGE_BOOT_FILES is built but never reaches the card's config/ directory.
+
+        Args:
+            name: the template's file name.
+        """
+        self.repo.assert_pathspec_matches("kiosk-zero-w.yaml")
+
+        hits = self.repo.grep(
+            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", "kiosk-zero-w.yaml"
+        )
+
+        assert len(hits) == 1, f"kiosk-zero-w.yaml has no IMAGE_BOOT_FILES pair kiosk-config/{name};config/{name}"

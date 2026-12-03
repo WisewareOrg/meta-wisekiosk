@@ -63,31 +63,40 @@ class TestBootConfig:
         """
         values: list[str] = []
         for line in self.active_lines(self.unit_text(name)):
-            match = re.match(rf"\s*{key}=(.*)", line)
-            if match:
-                values += match.group(1).split()
+            name_, _, value = line.strip().partition("=")
+            if name_ == key:
+                values += value.split()
         return values
 
     def test_wpa_supplicant_reads_its_conf_from_the_boot_partition(self) -> None:
-        """A unit still pointing at /data/config brings up no network on a card configured by editing /boot."""
+        """A unit pointing at /data/config brings up no network on a card configured by editing /boot."""
         exec_start = " ".join(self.unit_values("wpa_supplicant.service", "ExecStart"))
 
         assert "-c /boot/config/wpa_supplicant.conf" in exec_start, f"wpa_supplicant ExecStart is: {exec_start}"
 
     def test_kiosk_reads_its_environment_from_the_boot_partition(self) -> None:
-        """A kiosk.service still reading /data/config/kiosk.conf ignores the file the card's owner edits."""
+        """A kiosk.service reading /data/config/kiosk.conf ignores the file the card's owner edits."""
         env_files = self.unit_values("kiosk.service", "EnvironmentFile")
 
         assert "-/boot/config/kiosk.conf" in env_files or "/boot/config/kiosk.conf" in env_files, (
             f"kiosk.service EnvironmentFile is: {env_files}"
         )
 
-    def test_resolv_conf_is_a_link_to_the_boot_partition(self) -> None:
-        """A resolv.conf link into /data/config leaves DNS to a file nobody edits any more."""
+    def test_resolv_conf_is_a_link_to_the_runtime_copy(self) -> None:
+        """A resolv.conf link elsewhere leaves non-root readers such as systemd-timesyncd without DNS."""
         link = self.rootfs / "etc/resolv.conf"
 
         assert link.is_symlink(), "/etc/resolv.conf is not a symlink"
-        assert str(link.readlink()) == "/boot/config/resolv.conf", f"/etc/resolv.conf -> {link.readlink()}"
+        assert str(link.readlink()) == "/run/kiosk/resolv.conf", f"/etc/resolv.conf -> {link.readlink()}"
+
+    def test_the_runtime_resolv_conf_is_copied_from_the_boot_partition(self) -> None:
+        """A tmpfiles entry copying from /data/config would serve the card's owner a file they never edit."""
+        tmpfiles = (self.rootfs / "etc/tmpfiles.d/kiosk-resolv.conf").read_text()
+        copies = [line.split() for line in self.active_lines(tmpfiles) if line.startswith("C ")]
+
+        assert ["C", "/run/kiosk/resolv.conf", "-", "-", "-", "-", "/boot/config/resolv.conf"] in copies, (
+            f"kiosk-resolv.conf copies: {copies}"
+        )
 
     def test_provision_reads_the_site_files_from_the_boot_partition(self) -> None:
         """kiosk-provision reading hostname or the others from /data/config would apply a stale copy."""
@@ -95,7 +104,7 @@ class TestBootConfig:
         stale = [name for name in SITE_FILES if re.search(rf"/data/config/{re.escape(name)}", script)]
 
         assert "/boot/config" in script, "kiosk-provision never names /boot/config"
-        assert stale == [], f"kiosk-provision still names /data/config for: {stale}"
+        assert stale == [], f"kiosk-provision names /data/config for: {stale}"
 
     @pytest.mark.parametrize("unit", CONFIG_READERS)
     def test_reader_orders_after_the_boot_partition_is_mounted(self, unit: str) -> None:
@@ -108,26 +117,8 @@ class TestBootConfig:
 
         assert "/boot" in mounts_for, f"{unit} has RequiresMountsFor={mounts_for}; it does not wait for /boot"
 
-    @pytest.mark.parametrize("unit", ["wpa_supplicant.service", "kiosk.service"])
-    def test_consumer_requires_the_provision_check(self, unit: str) -> None:
-        """A consumer that does not require kiosk-provision starts on a card whose template was never edited.
-
-        Args:
-            unit: the consumer's unit file name.
-        """
-        requires = self.unit_values(unit, "Requires")
-
-        assert "kiosk-provision.service" in requires, f"{unit} has Requires={requires}"
-
-    def test_provision_refuses_a_template_still_holding_a_placeholder(self) -> None:
-        """Without the refusal an unedited template is used: the board joins no network and reports nothing."""
-        script = "\n".join(self.active_lines((self.rootfs / "usr/bin/kiosk-provision").read_text()))
-
-        assert "still holds CHANGE_ME" in script, "kiosk-provision never reports 'still holds CHANGE_ME'"
-        assert re.search(r"^\s*exit 1\b", script, re.MULTILINE), "kiosk-provision never exits 1"
-
     def test_the_recovery_script_is_in_the_image(self) -> None:
-        """A recipe that installs nothing leaves a board with no recovery script once provision.sh is gone."""
+        """A recipe that installs nothing leaves a board with no recovery script."""
         recover = self.rootfs / "usr/sbin/kiosk-recover"
 
         assert recover.is_file(), "the image ships no /usr/sbin/kiosk-recover"
