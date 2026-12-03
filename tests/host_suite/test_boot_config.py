@@ -9,7 +9,7 @@ from conftest import ROOTFS_TARBALL
 SYSTEM_UNIT_DIRS = ("usr/lib/systemd/system", "lib/systemd/system", "etc/systemd/system")
 CONFIG_READERS = ("wpa_supplicant.service", "kiosk.service", "kiosk-provision.service")
 SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
-DEPLOY_BOOTFILES = Path(ROOTFS_TARBALL).parent / "bootfiles"
+DEPLOY_KIOSK_CONFIG = Path(ROOTFS_TARBALL).parent / "kiosk-config"
 BOOT_OPTIONS = "defaults,fmask=0177,dmask=0077"
 
 
@@ -149,6 +149,6 @@ class TestBootConfig:
         Args:
             name: the template's file name.
         """
-        template = DEPLOY_BOOTFILES / "config" / name
+        template = DEPLOY_KIOSK_CONFIG / name
 
         assert template.is_file(), f"the build deploys no {template}"

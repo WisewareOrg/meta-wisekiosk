@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Self-test for the refusals of tools/flash.sh, tools/provision.sh and tools/rotate.sh that need no
+# Self-test for the refusals of tools/flash.sh and tools/rotate.sh that need no
 # board, card or coordinator.
 #
 #   tests/prechecks/host-refusals-test.sh
 #
-# flash.sh and provision.sh write to a block device and refuse one whose sysfs `removable` is not 1,
+# flash.sh writes to a block device and refuses one whose sysfs `removable` is not 1,
 # with no override. The device here is the first loop device, whose `removable` is 0; it must exist
 # and the run fails if it does not (a skip would read as green). The image arguments name files that
 # do not exist, so a tool that checked them first, or not at all, names the missing image instead of
@@ -18,9 +18,9 @@
 # reaches the next check instead.
 #
 # TO WATCH THIS FAIL -- run it against a scratch copy of the tools, one seed each, with
-# TOOLS_UNDER_TEST=<dir holding flash.sh, provision.sh, rotate.sh and place-lock.sh>:
-#   * flash.sh or provision.sh: delete the removable check: "refuses a device whose sysfs removable is 0"
-#   * flash.sh or provision.sh: `!= 1` to `!= 0` in that check: the same case
+# TOOLS_UNDER_TEST=<dir holding flash.sh, rotate.sh and place-lock.sh>:
+#   * flash.sh: delete the removable check: "refuses a device whose sysfs removable is 0"
+#   * flash.sh: `!= 1` to `!= 0` in that check: the same case
 #   * flash.sh: move the check below the image-exists test: the same case
 #   * rotate.sh: delete the `-e "$key"` overwrite test in cmd_keygen: "keygen refuses to overwrite ..."
 #   * rotate.sh: make the same-directory test always false: "build refuses the same directory ..."
@@ -59,7 +59,7 @@ if [ ! -b "$DEVICE" ] || [ "$(cat "/sys/block/$(basename "$DEVICE")/removable" 2
     exit 1
 fi
 
-# --- flash.sh and provision.sh: a device that is not removable -------------
+# --- flash.sh: a device that is not removable -------------
 refuses_non_removable() { # the tool, then its arguments after the device
     local tool=$1 out rc
     shift
@@ -69,15 +69,10 @@ refuses_non_removable() { # the tool, then its arguments after the device
         "$([ "$rc" -eq 1 ] && [[ $out == *"is not a removable device"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 }
 refuses_non_removable flash.sh "$TOP/no.wic.bz2" "$TOP/no.ext4" "$TOP/no.pem"
-refuses_non_removable provision.sh
 
 out=$(bash "$TOOLS/flash.sh" "$DEVICE" a b 2>&1)
 rc=$?
 expect "flash.sh with three arguments exits 2 with the usage" \
-    "$([ "$rc" -eq 2 ] && [[ $out == *usage* ]] && echo 0 || echo 1)" "rc=$rc: $out"
-out=$(bash "$TOOLS/provision.sh" 2>&1)
-rc=$?
-expect "provision.sh with no device exits 2 with the usage" \
     "$([ "$rc" -eq 2 ] && [[ $out == *usage* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 
 # --- rotate.sh: refusals that need only the host ---------------------------
