@@ -11,6 +11,8 @@ CFG="$ROOT/data/config"
 SRC="$ROOT/usr/share/wisekiosk/config.example.json"
 log() { echo "kiosk-seed-config: $*"; }
 
+[ -n "$ROOT" ] || grep -q ' /data ' /proc/mounts || { log "/data is not mounted; nothing seeded"; exit 0; }
+
 mkdir -p "$CFG"
 
 if [ ! -e "$CFG/config.json" ]; then
