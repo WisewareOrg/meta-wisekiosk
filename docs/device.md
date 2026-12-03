@@ -30,8 +30,11 @@ says which in the journal; `wpa_supplicant` and the browser require it, so neith
 card. Otherwise it applies the hostname from `/boot/config/hostname`. `wpa_supplicant`, the browser and
 the resolver read their files in `/boot/config` directly. `/boot` is mounted for root only. An update
 writes the root filesystem slots and `uboot.env`, never the boot partition's files, so `/boot/config`
-survives updates; a board already running an older image moves its files there by hand, over ssh,
-before it takes the update that reads them.
+survives updates. A board whose running image predates `/boot/config` has its files in
+`/data/config`; it copies the four of them to `/boot/config` over ssh (`tools/kiosk-ssh.sh <host>`,
+`mkdir -p /boot/config && cp /data/config/wpa_supplicant.conf /data/config/hostname
+/data/config/resolv.conf /data/config/kiosk.conf /boot/config/`) before it takes the first update that
+reads them.
 
 `KIOSK_URL` is optional: the template's line holds `CHANGE_ME`, and the card's owner either sets it
 to another origin, which stays supported for debugging, or deletes the line, and the browser shows the

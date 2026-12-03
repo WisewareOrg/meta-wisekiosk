@@ -50,7 +50,8 @@ do_install() {
     cp -R --no-dereference --preserve=mode,timestamps ${S}/frontend/dist/. ${D}/srv/kiosk/
 
     # config.json is a symlink into /data; the backend serves this tree per request through
-    # http.Dir, which follows it. the backend unit runs kiosk-seed-config, which seeds it from the example installed below.
+    # http.Dir, which follows it. The backend unit runs kiosk-seed-config, which seeds it from the
+    # example installed below.
     ln -s /data/config/config.json ${D}/srv/kiosk/config.json
 
     install -D -m 0644 ${S}/deploy/config.example.json ${D}${datadir}/wisekiosk/config.example.json

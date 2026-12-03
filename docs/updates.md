@@ -20,7 +20,7 @@ flowchart LR
 
 | Partition | Holds | Written by |
 |---|---|---|
-| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt` | the card flash only |
+| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the site configuration in `config/` | the card flash; `uboot.env` by updates; `config/` by the card's owner |
 | 2, slot A | a complete rootfs | the card flash, then updates |
 | 3, slot B | a complete rootfs, empty until the first update | updates |
 | 4, `/data` | the app's configuration, RAUC's status and indexes, the journal, the saved clock | the card flash (empty), then the running system |

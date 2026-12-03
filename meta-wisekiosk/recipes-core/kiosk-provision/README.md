@@ -30,6 +30,7 @@ Part of [the device](../../../docs/device.md).
 
 ## Knobs
 
+- `KIOSK_CONFIG_DIR` (default `/boot/config`): the directory checked; set, the script runs the check only.
 - `/boot/config/{wpa_supplicant.conf,kiosk.conf,resolv.conf,hostname}`: the site files, templates
   from [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `ROOT` in `kiosk-seed-config` relocates every path it touches, for tests; a real boot leaves it
