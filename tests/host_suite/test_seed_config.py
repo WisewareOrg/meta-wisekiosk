@@ -1,5 +1,6 @@
 """The installed kiosk-seed-config finds the default config the app's recipe installed."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -10,15 +11,25 @@ class TestSeedConfig:
     """The seed script and the recipe that installs the default are in different files; the image joins them."""
 
     @pytest.fixture(autouse=True)
-    def setup(self, rootfs: Path) -> None:
-        """Keep the unpacked image and name the paths the test measures.
+    def setup(self, rootfs: Path, tmp_path: Path) -> None:
+        """Copy the script and the shipped default into a root of its own and name the paths the test measures.
 
         Args:
-            rootfs: the unpacked root filesystem of the built image.
+            rootfs: the unpacked root filesystem of the built image, read-only.
+            tmp_path: where the test's own root lives.
         """
-        self.rootfs = rootfs
-        self.script = rootfs / "usr/bin/kiosk-seed-config"
-        self.seeded = rootfs / "data/config/config.json"
+        self.rootfs = tmp_path / "root"
+        for relative in ("usr/bin/kiosk-seed-config", "usr/share/wisekiosk"):
+            source = rootfs / relative
+            if source.exists():
+                target = self.rootfs / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if source.is_dir():
+                    shutil.copytree(source, target)
+                else:
+                    shutil.copy2(source, target)
+        self.script = self.rootfs / "usr/bin/kiosk-seed-config"
+        self.seeded = self.rootfs / "data/config/config.json"
 
     def run_seed_script(self) -> subprocess.CompletedProcess:
         """Run the installed script with the image unpacked as its root.
