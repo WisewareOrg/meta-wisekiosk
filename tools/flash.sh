@@ -114,20 +114,22 @@ fi
 # then read the card back past the page cache and compare it with the decompressed image.
 write_and_verify() {
     set -euo pipefail
-    local image=$1 dev=$2 len blocks
+    local image=$1 dev=$2 len status=0
     len=$(bzcat "$image" | wc -c)
     bzcat "$image" | dd of="$dev" bs=4M status=progress conv=fsync
     sync
-    blockdev --flushbufs "$dev" || echo "Warning: could not flush the device buffers" >&2
+    blockdev --flushbufs "$dev" || {
+        echo "Error: the card's cached blocks could not be dropped, so the card cannot be verified." >&2
+        exit 1
+    }
     blockdev --rereadpt "$dev" || echo "Warning: could not re-read the partition table -- replug the card to see its partitions" >&2
     echo "Verifying $len bytes read back from $dev..."
-    blocks=$(( (len + 4194303) / 4194304 ))
-    if cmp -n "$len" <(bzcat "$image") <(dd if="$dev" iflag=direct bs=4M count="$blocks" status=none); then
-        echo "The card matches the image."
-    else
-        echo "Error: the card does not match the image." >&2
-        exit 1
-    fi
+    cmp -n "$len" <(bzcat "$image") "$dev" || status=$?
+    case $status in
+        0) echo "The card matches the image." ;;
+        1) echo "Error: the card differs from the image." >&2; exit 1 ;;
+        *) echo "Error: the card or the image could not be read." >&2; exit 1 ;;
+    esac
 }
 "${SUDO[@]}" bash -c "$(declare -f write_and_verify); write_and_verify \"\$@\"" flash "$IMAGE" "$DEVICE"
 udevadm settle 2>/dev/null || true
