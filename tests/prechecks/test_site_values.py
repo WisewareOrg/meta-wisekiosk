@@ -8,7 +8,7 @@ BUILD_INPUTS = ("kiosk-zero-w.yaml", "meta-wisekiosk", "includes", "patches", ":
 
 
 class TestSiteValues:
-    """The site values live in the gitignored secrets.yaml and nowhere a build reads."""
+    """A tracked or included secrets.yaml would publish site values, so no build input carries one."""
 
     @pytest.fixture(autouse=True)
     def setup(self) -> None:

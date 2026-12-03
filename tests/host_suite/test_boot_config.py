@@ -40,47 +40,33 @@ class TestBootConfig:
                 return path.read_text()
         pytest.fail(f"the image ships no {name} in {SYSTEM_UNIT_DIRS}")
 
-    def active_lines(self, text: str) -> list[str]:
-        """Drop comment lines.
+    def matching_lines(self, text: str, pattern: str) -> list[str]:
+        """Find the lines of a file that match a pattern.
 
         Args:
             text: a file's text.
+            pattern: a regular expression, anchored with ^ and $ by the caller to exclude comments.
 
         Returns:
-            The lines that are not comments.
+            The matching lines.
         """
-        return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
-
-    def unit_values(self, name: str, key: str) -> list[str]:
-        """Collect every whitespace-separated value a unit gives a directive.
-
-        Args:
-            name: the unit's file name.
-            key: the directive, such as `After`.
-
-        Returns:
-            The values, across all of the directive's lines.
-        """
-        values: list[str] = []
-        for line in self.active_lines(self.unit_text(name)):
-            name_, _, value = line.strip().partition("=")
-            if name_ == key:
-                values += value.split()
-        return values
+        return re.findall(pattern, text, re.MULTILINE)
 
     def test_wpa_supplicant_reads_its_conf_from_the_boot_partition(self) -> None:
         """A unit pointing at /data/config brings up no network on a card configured by editing /boot."""
-        exec_start = " ".join(self.unit_values("wpa_supplicant.service", "ExecStart"))
+        unit = self.unit_text("wpa_supplicant.service")
 
-        assert "-c /boot/config/wpa_supplicant.conf" in exec_start, f"wpa_supplicant ExecStart is: {exec_start}"
+        hits = self.matching_lines(unit, r"^ExecStart=.* -c /boot/config/wpa_supplicant\.conf( .*)?$")
+
+        assert len(hits) == 1, "wpa_supplicant.service has no ExecStart= line with -c /boot/config/wpa_supplicant.conf"
 
     def test_kiosk_reads_its_environment_from_the_boot_partition(self) -> None:
         """A kiosk.service reading /data/config/kiosk.conf ignores the file the card's owner edits."""
-        env_files = self.unit_values("kiosk.service", "EnvironmentFile")
+        unit = self.unit_text("kiosk.service")
 
-        assert "-/boot/config/kiosk.conf" in env_files or "/boot/config/kiosk.conf" in env_files, (
-            f"kiosk.service EnvironmentFile is: {env_files}"
-        )
+        hits = self.matching_lines(unit, r"^EnvironmentFile=-/boot/config/kiosk\.conf$")
+
+        assert len(hits) == 1, "kiosk.service has no line EnvironmentFile=-/boot/config/kiosk.conf"
 
     def test_resolv_conf_is_a_link_to_the_runtime_copy(self) -> None:
         """A resolv.conf link elsewhere leaves non-root readers such as systemd-timesyncd without DNS."""
@@ -92,16 +78,16 @@ class TestBootConfig:
     def test_the_runtime_resolv_conf_is_copied_from_the_boot_partition(self) -> None:
         """A tmpfiles entry copying from /data/config would serve the card's owner a file they never edit."""
         tmpfiles = (self.rootfs / "etc/tmpfiles.d/kiosk-resolv.conf").read_text()
-        copies = [line.split() for line in self.active_lines(tmpfiles) if line.startswith("C ")]
 
-        assert ["C", "/run/kiosk/resolv.conf", "-", "-", "-", "-", "/boot/config/resolv.conf"] in copies, (
-            f"kiosk-resolv.conf copies: {copies}"
-        )
+        hits = self.matching_lines(tmpfiles, r"^C /run/kiosk/resolv\.conf - - - - /boot/config/resolv\.conf$")
+
+        assert len(hits) == 1, "kiosk-resolv.conf has no line C /run/kiosk/resolv.conf - - - - /boot/config/resolv.conf"
 
     def test_provision_reads_the_site_files_from_the_boot_partition(self) -> None:
         """kiosk-provision reading hostname or the others from /data/config would apply a stale copy."""
-        script = "\n".join(self.active_lines((self.rootfs / "usr/bin/kiosk-provision").read_text()))
-        stale = [name for name in SITE_FILES if re.search(rf"/data/config/{re.escape(name)}", script)]
+        script = (self.rootfs / "usr/bin/kiosk-provision").read_text()
+
+        stale = self.matching_lines(script, r"/data/config/(?:" + "|".join(map(re.escape, SITE_FILES)) + ")")
 
         assert "/boot/config" in script, "kiosk-provision never names /boot/config"
         assert stale == [], f"kiosk-provision names /data/config for: {stale}"
@@ -113,9 +99,9 @@ class TestBootConfig:
         Args:
             unit: the reader's unit file name.
         """
-        mounts_for = self.unit_values(unit, "RequiresMountsFor")
+        hits = self.matching_lines(self.unit_text(unit), r"^RequiresMountsFor=/boot$")
 
-        assert "/boot" in mounts_for, f"{unit} has RequiresMountsFor={mounts_for}; it does not wait for /boot"
+        assert len(hits) == 1, f"{unit} has no line RequiresMountsFor=/boot; it does not wait for /boot"
 
     def test_the_recovery_script_is_in_the_image(self) -> None:
         """A recipe that installs nothing leaves a board with no recovery script."""
@@ -126,12 +112,10 @@ class TestBootConfig:
     def test_boot_partition_is_mounted_for_root_only(self) -> None:
         """A world-readable /boot exposes the Wi-Fi passphrase in config/wpa_supplicant.conf to every local user."""
         fstab = (self.rootfs / "etc/fstab").read_text()
-        entries = [line.split() for line in self.active_lines(fstab) if len(line.split()) >= 4]
-        boot = [fields for fields in entries if fields[1] == "/boot"]
-        assert len(boot) == 1, f"/etc/fstab has {len(boot)} /boot entries"
 
-        assert boot[0][2] == "vfat", f"/boot is mounted as {boot[0][2]}"
-        assert boot[0][3] == BOOT_OPTIONS, f"/boot options are {boot[0][3]}, expected {BOOT_OPTIONS}"
+        hits = self.matching_lines(fstab, rf"^\S+\s+/boot\s+vfat\s+{re.escape(BOOT_OPTIONS)}\s")
+
+        assert len(hits) == 1, f"/etc/fstab has {len(hits)} /boot vfat entries with options {BOOT_OPTIONS}"
 
     @pytest.mark.parametrize("name", SITE_FILES)
     def test_the_build_deploys_the_template_to_the_boot_partition(self, name: str) -> None:
