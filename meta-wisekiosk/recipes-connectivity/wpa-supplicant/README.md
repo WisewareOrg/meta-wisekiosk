@@ -1,8 +1,7 @@
 # wpa-supplicant
 
 Replaces the Wi-Fi unit with one that reads its configuration from `/boot/config/wpa_supplicant.conf`.
-`files/wpa_supplicant.service` runs `wpa_supplicant -i wlan0 -B` after and requiring `kiosk-provision.service`, which
-refuses a card whose files were never edited, with `/boot` mounted first. `files/robust.conf` is installed as a drop-in that orders the unit
+`files/wpa_supplicant.service` runs `wpa_supplicant -i wlan0 -B` after `/boot` is mounted. `files/robust.conf` is installed as a drop-in that orders the unit
 after `sys-subsystem-net-devices-wlan0.device` and sets `Restart=on-failure`, `RestartSec=5`.
 `wpa-supplicant-service.bbappend` wires both in.
 

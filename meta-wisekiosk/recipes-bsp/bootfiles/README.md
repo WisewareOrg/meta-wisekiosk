@@ -7,7 +7,7 @@ the output up when the display is off or slow to answer at boot.
 The same bbappend deploys the four per-board config templates (`files/kiosk-config/`: `wpa_supplicant.conf`,
 `hostname`, `resolv.conf`, `kiosk.conf`) to `kiosk-config/` in the deploy directory, and `kiosk-zero-w.yaml`
 adds them to `IMAGE_BOOT_FILES`, so they land in `/boot/config` on the card. Each holds `CHANGE_ME`
-where a site value goes.
+where a site value goes, except `kiosk.conf`, which is a comment.
 
 ## How it fits
 

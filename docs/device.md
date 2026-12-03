@@ -24,25 +24,21 @@ slot that reports 0 cannot be written; use a USB card reader. It writes with one
 `sudo` prompt) and reads the card back past the page cache, comparing it byte for byte with the
 decompressed image over its whole length; it ends by saying the card matches, or exits nonzero.
 
-At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) refuses a card
-whose four files are missing, empty, or still hold `CHANGE_ME` on a line that is not a comment, and
-says which in the journal; `wpa_supplicant` and the browser require it, so neither starts on such a
-card. Otherwise it applies the hostname from `/boot/config/hostname`. `wpa_supplicant`, the browser and
-the resolver read their files in `/boot/config` directly. `/boot` is mounted for root only. An update
-writes the root filesystem slots and `uboot.env`, never the boot partition's files, so `/boot/config`
-survives updates. A board whose running image predates `/boot/config` has its files in
-`/data/config`; it copies the four of them to `/boot/config` over ssh (`tools/kiosk-ssh.sh <host>`,
-`mkdir -p /boot/config && cp /data/config/wpa_supplicant.conf /data/config/hostname
-/data/config/resolv.conf /data/config/kiosk.conf /boot/config/`) before it takes the first update that
-reads them.
+At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
+files are missing, applies the hostname from `/boot/config/hostname`, keeps the machine-id on `/data`, and
+seeds the app's configuration, `/data/config/config.json`, from the image's example when there is none.
+Once seeded the operator owns that file, and no update overwrites it. `wpa_supplicant` and the browser
+read their files in `/boot/config` directly, and the resolver a copy of `resolv.conf` made in `/run`; a card whose files were never edited has no
+network. `/boot` is mounted for root only. An update writes the root filesystem slots and `uboot.env`,
+never the boot partition's files, so `/boot/config` survives updates. A board whose running image
+predates `/boot/config` has its files in `/data/config`; it copies the four of them to `/boot/config` over
+ssh (`tools/kiosk-ssh.sh <host>`, `mkdir -p /boot/config && cp /data/config/wpa_supplicant.conf
+/data/config/hostname /data/config/resolv.conf /data/config/kiosk.conf /boot/config/`) before it takes
+the first update that reads them.
 
-`KIOSK_URL` is optional: the template's line holds `CHANGE_ME`, and the card's owner either sets it
-to another origin, which stays supported for debugging, or deletes the line, and the browser shows the
+`KIOSK_URL` is optional: the template's `kiosk.conf` is a comment, and the card's owner sets
+`KIOSK_URL` there to another origin, which stays supported for debugging; without it the browser shows the
 board's own app ([`display.md`](display.md) §"The launcher").
-
-The app's configuration, `/data/config/config.json`, is seeded from the image's example by the
-backend's unit when there is none ([`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md));
-once seeded the operator owns that file, and no update overwrites it.
 
 The machine-id is 32 lowercase hex characters and unique to each board: systemd derives the
 network's DHCP identifier from it, so two boards sharing one collide on the LAN. `kiosk-provision` copies
@@ -62,7 +58,7 @@ rules a kiosk with no login session, no resolver daemon and no add-on hardware d
 [`recipes-core/udev`](../meta-wisekiosk/recipes-core/udev/README.md) removes the add-on-hardware rule
 file, and
 [`classes`](../meta-wisekiosk/classes/README.md) replaces the resolver daemon with a static
-`/etc/resolv.conf` pointing into `/boot/config`. `kiosk-zero-w.yaml` removes from the image what
+`/etc/resolv.conf` pointing at a copy of the card's `/boot/config/resolv.conf` made in `/run` at boot. `kiosk-zero-w.yaml` removes from the image what
 this board has no use for — Bluetooth, audio, touchscreen, the serial console, the syslog daemons
 journald already covers, the hardware database, every locale but one and every time zone but the
 Americas — and keeps keyboard and USB host support for the recovery console.

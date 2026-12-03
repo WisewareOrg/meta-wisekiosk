@@ -3,7 +3,7 @@
 `kiosk-recover_1.0.bb` carries `files/kiosk-recover`, a script that reverses `kiosk-hardware`'s
 boot trims for a debugging session and reboots: it unmasks `systemd-resolved`, `systemd-logind`,
 `systemd-userdbd` (service and socket), deletes the `/dev/null` symlinks in `/etc/udev/rules.d`,
-and restores `/etc/resolv.conf` as a symlink to `/boot/config/resolv.conf`. It is not a boot
+and restores `/etc/resolv.conf` as a symlink to `/run/kiosk/resolv.conf`. It is not a boot
 un-bricker: it runs on a slot that already gives a shell.
 
 ## How it fits

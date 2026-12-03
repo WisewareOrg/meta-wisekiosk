@@ -42,7 +42,7 @@ fi
 
 # --- 3. restore the resolv.conf symlink -----------------------------------
 # The tmpfiles entry is 'L', not 'L+': it does not recreate the link once /etc/resolv.conf exists.
-WANT=/boot/config/resolv.conf
+WANT=/run/kiosk/resolv.conf
 CUR=$(readlink /etc/resolv.conf 2>/dev/null || true)
 if [ "$CUR" = "$WANT" ]; then
     log "resolv.conf already -> $WANT"

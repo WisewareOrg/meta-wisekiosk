@@ -1,5 +1,5 @@
-SUMMARY = "Check and apply the board's configuration from /boot/config at boot"
-DESCRIPTION = "A boot-time oneshot that refuses a card whose /boot/config files are missing or unedited, sets the hostname from /boot/config and keeps the machine-id on /data. The image carries no site configuration."
+SUMMARY = "Apply the site configuration from /boot/config at boot"
+DESCRIPTION = "A boot-time oneshot that sets the hostname from /boot/config, keeps the machine-id on /data and seeds the app's config.json. The image carries no site configuration."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 

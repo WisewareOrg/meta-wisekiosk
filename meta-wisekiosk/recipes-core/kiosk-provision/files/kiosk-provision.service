@@ -1,11 +1,12 @@
 [Unit]
-Description=Check and apply the board's configuration from /boot/config
+Description=Apply per-site configuration from /boot/config
 DefaultDependencies=no
-# Orders after /boot and before the consumers of /boot/config; /data is wanted for the machine-id.
+# Orders after /boot and /data and before the consumers of /boot/config.
 RequiresMountsFor=/boot
 After=data.mount
-Wants=data.mount
+Requires=data.mount
 Before=wpa_supplicant.service systemd-timesyncd.service kiosk.service network-pre.target
+ConditionPathIsMountPoint=/data
 
 [Service]
 Type=oneshot

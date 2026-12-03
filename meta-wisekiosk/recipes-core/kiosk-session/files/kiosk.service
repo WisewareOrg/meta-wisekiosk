@@ -1,8 +1,8 @@
 [Unit]
 Description=Kiosk browser: WPE WebKit on DRM, no display server
-After=network-online.target data.mount kiosk-provision.service
+After=network-online.target data.mount
 Wants=network-online.target
-Requires=data.mount kiosk-provision.service
+Requires=data.mount
 RequiresMountsFor=/boot
 # No start limit, so Restart= never ends in a failed state.
 StartLimitIntervalSec=0
