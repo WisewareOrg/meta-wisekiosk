@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from conftest import ROOTFS_TARBALL
 
-SYSTEM_UNIT_DIRS = ("usr/lib/systemd/system", "lib/systemd/system", "etc/systemd/system")
+SYSTEM_UNIT_DIRS = ("etc/systemd/system", "usr/lib/systemd/system", "lib/systemd/system")
 CONFIG_READERS = ("wpa_supplicant.service", "kiosk.service", "kiosk-provision.service")
 SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 DEPLOY_KIOSK_CONFIG = Path(ROOTFS_TARBALL).parent / "kiosk-config"
@@ -26,7 +26,7 @@ class TestBootConfig:
         self.rootfs = rootfs
 
     def unit_text(self, name: str) -> str:
-        """Read an installed unit.
+        """Read an installed unit from the first directory holding it, in systemd's precedence order.
 
         Args:
             name: the unit's file name.
