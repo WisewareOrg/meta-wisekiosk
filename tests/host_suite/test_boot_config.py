@@ -83,6 +83,14 @@ class TestBootConfig:
 
         assert len(hits) == 1, "kiosk-resolv.conf has no line C /run/kiosk/resolv.conf - - - - /boot/config/resolv.conf"
 
+    def test_the_runtime_resolv_conf_is_readable_by_non_root_readers(self) -> None:
+        """A root-only copy leaves systemd-timesyncd and the backend without DNS config."""
+        tmpfiles = (self.rootfs / "etc/tmpfiles.d/kiosk-resolv.conf").read_text()
+
+        hits = self.matching_lines(tmpfiles, r"^z /run/kiosk/resolv\.conf 0644 root root -$")
+
+        assert len(hits) == 1, "kiosk-resolv.conf has no line z /run/kiosk/resolv.conf 0644 root root -"
+
     def test_provision_reads_the_site_files_from_the_boot_partition(self) -> None:
         """kiosk-provision reading hostname or the others from /data/config would apply a stale copy."""
         script = (self.rootfs / "usr/bin/kiosk-provision").read_text()
