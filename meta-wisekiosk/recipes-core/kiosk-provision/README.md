@@ -16,7 +16,7 @@ It always exits 0.
 
 ## How it fits
 
-- `wpa_supplicant`, `kiosk.service` and `/etc/resolv.conf` read `/boot/config` directly; they need
+- `wpa_supplicant` and `kiosk.service` read `/boot/config` directly and `/etc/resolv.conf` is a boot-time copy of `/boot/config/resolv.conf`; they need
   nothing from this script.
 - The machine-id cannot be applied here: journald reads it before `/data` is mounted. A RAUC
   slot-post-install hook writes it into the new slot from `/data/etc/machine-id`.

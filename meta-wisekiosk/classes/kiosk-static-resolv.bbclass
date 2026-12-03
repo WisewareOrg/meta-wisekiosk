@@ -2,7 +2,8 @@
 # /boot is mounted for root only, so a tmpfiles.d entry copies the card's /boot/config/resolv.conf to
 # /run/kiosk at boot, where the non-root readers (systemd-timesyncd, the backend) can read it.
 # The nameserver is site configuration the card's owner edits, never baked into the image.
-# A dangling symlink on a card without the file means DNS fails; timesyncd is the only consumer.
+# A dangling symlink on a card without the file means DNS fails. The copy is made at boot, so a
+# change to /boot/config/resolv.conf takes effect at the next boot.
 #
 # A rootfs postprocess, not a package: a package installing /etc/resolv.conf conflicts at
 # do_rootfs with the package that already ships it as a symlink.
