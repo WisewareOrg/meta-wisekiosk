@@ -11,7 +11,7 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
 
 - The service orders after `network.target` and `data.mount`, wants `data.mount` (with `/data` unmounted
   it still serves and `config.json` returns 404), and restarts forever with back-off from 1 to 10 seconds.
-- Site configuration lives in `/data/config`, never in the image; `kiosk-seed-config` seeds `config.json`
+- The app's configuration lives in `/data/config`, never in the image; `kiosk-seed-config` seeds `config.json`
   from the installed example when `/data` holds none. The backend serves `/srv/kiosk` per request, so a
   file written to `/data` needs no restart.
 - The frontend's generated code is not committed. `do_compile` runs `orval` and `json2ts` against the
