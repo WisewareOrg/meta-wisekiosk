@@ -26,8 +26,14 @@ This set is recorded while all four configured parks are open.
 ## Re-recording an existing set by hand
 
 There is no recording command in the runner or this layer — mitmproxy's own `mitmdump` is the
-whole tool, the version `mise.toml` pins. Run it as `mise exec -- mitmdump …`, after a one-time
-`mise trust` in the checkout. mitmproxy writes its CA on first start.
+whole tool, the version `mise.toml` pins. After a one-time `mise trust` in the checkout, point it at a
+scratch HAR path:
+
+```sh
+mise exec -- mitmdump --listen-host 127.0.0.1 --listen-port <port> --set hardump=<path>.har
+```
+
+mitmproxy writes its CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first start.
 
 The URLs to record are the ones the instance itself requested in a run of the set's test, served
 and killed alike — after an app change, the failing run. That run's flow file,
