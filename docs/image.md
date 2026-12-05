@@ -185,16 +185,18 @@ container.
 just build    # kas fetches sources/, applies the patches, builds core-image-base and kiosk-bootprof
 ```
 
-`just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh), which writes the build inputs derived
+`just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh) under `bench exec build --`, in the builder's
+tree at the committed `HEAD`; uncommitted edits are never built. `kas-run.sh` writes the build inputs derived
 from the tree — the build stamp below, the Go module list and the shrinkwrap — and then runs
 `kas-container`. Calling `kas-container` directly skips the writers: on a fresh clone BitBake refuses
 to parse, and on a tree that has built before it builds against the previous run's commit, which the
 reproducibility gate then refuses.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
-compiling starts. Builds on one host take turns through labgrid's place `build`, in the
-priority order WiseBenchManager sets with `BENCH_PRIORITY` (and `BENCH_HOLDS_BUILD` when it already
-holds the place); `tools/kas-run.sh --help` gives the behaviour.
+compiling starts. Builds on one host take turns through labgrid's place `build`, which `bench exec build --`
+holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. `just flash` and
+`just kiosk-ota` copy what they need from the builder's `build/` into this checkout's `build/fetched/`
+within that hold, and release it before any board step.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `kiosk-zero-w.yaml`, so builders that share an sstate

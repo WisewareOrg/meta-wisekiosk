@@ -20,6 +20,14 @@ kiosk-bundle-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/up
 
 wic-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
 
+fetched-dir := justfile_directory() / "build/fetched"
+
+fetched-bundle-file := fetched-dir / file_name(kiosk-bundle-file)
+
+fetched-wic-file := fetched-dir / file_name(wic-file)
+
+fetched-rootfs-file := fetched-dir / file_name(rootfs-file)
+
 [private]
 default: help
 
@@ -36,42 +44,44 @@ install-hooks:
 [group('build')]
 [doc("Build the kiosk image using kas-container")]
 build:
-    tools/kas-run.sh build {{config}}
+    uv run --locked bench exec build -- tools/kas-run.sh build {{config}}
 
 [group('build')]
 [doc("Open a shell in the build environment")]
 shell:
-    tools/kas-run.sh shell {{config}}
+    uv run --locked bench exec build -- tools/kas-run.sh shell {{config}}
 
 [group('build')]
 [doc("Clean the build environment")]
 clean:
-    kas-container purge {{config}}
+    uv run --locked bench exec build -- kas-container purge {{config}}
 
 [group('build')]
 [doc("Remove all build artifacts and sources, and start fresh")]
 spotless: clean
-    rm -rf build/
-    rm -rf sources/
+    uv run --locked bench exec build -- rm -rf build/ sources/
 
 [group('build')]
 [doc("Build the RAUC update bundle, which `just build` does not")]
 kiosk-bundle kconfig="kiosk-zero-w.yaml":
-    tools/kas-run.sh shell {{kconfig}} -c "bitbake update-bundle"
+    uv run --locked bench exec build -- tools/kas-run.sh shell {{kconfig}} -c "bitbake update-bundle"
 
 [group('card')]
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
 flash device:
-    tools/flash.sh "{{device}}" "{{wic-file}}" "{{rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
+    uv run --locked bench exec build -- just _fetch-image {{fetched-dir}}
+    tools/flash.sh "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
-kiosk-install host=kiosk-host bundle=kiosk-bundle-file:
+kiosk-install host=kiosk-host bundle=fetched-bundle-file:
     tools/kiosk-install.sh {{host}} {{bundle}}
 
 [group('board')]
 [doc("Build the bundle and install it on the device")]
-kiosk-ota host=kiosk-host kconfig="kiosk-zero-w.yaml": (kiosk-bundle kconfig) (kiosk-install host kiosk-bundle-file)
+kiosk-ota host=kiosk-host kconfig="kiosk-zero-w.yaml":
+    uv run --locked bench exec build -- just _fetch-bundle {{fetched-bundle-file}} {{kconfig}}
+    tools/kiosk-install.sh {{host}} {{fetched-bundle-file}}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
@@ -98,45 +108,59 @@ screenshot host=kiosk-host out="":
 [group('audit')]
 [doc("Report the CVE findings from the last audit build (skips if unbuilt); --layer/--exclude/--min-cvss narrow the detail")]
 cve *args:
-    python3 tools/cve-report.py check {{args}}
+    uv run --locked bench exec build -- python3 tools/cve-report.py check {{args}}
 
 [group('audit')]
 [doc("Report the SBOM the last build emitted (skips if unbuilt)")]
 sbom:
-    python3 tools/sbom-report.py check
+    uv run --locked bench exec build -- python3 tools/sbom-report.py check
 
 [group('audit')]
 [doc("Second-source findings the CVE manifest does not carry (skips if unbuilt)")]
 cve-scan:
-    python3 tools/cve-scan.py check
+    uv run --locked bench exec build -- python3 tools/cve-scan.py check
 
 [group('audit')]
 [doc("Report what changed in the CVE picture since the previous audit build (skips if <2)")]
 cve-delta:
-    python3 tools/cve-delta.py check
+    uv run --locked bench exec build -- python3 tools/cve-delta.py check
 
 [group('audit')]
 [doc("Re-judge the kernel's CVE findings against the sources this config compiles (skips if unbuilt)")]
 kernel-cve *args:
-    python3 tools/kernel-cve.py check {{args}}
+    uv run --locked bench exec build -- python3 tools/kernel-cve.py check {{args}}
 
 [group('audit')]
 [doc("Report which pinned upstream repos have fallen behind their branch head (needs network)")]
 currency:
-    python3 tools/layer-currency.py check
+    uv run --locked bench exec build -- python3 tools/layer-currency.py check
 
 [group('audit')]
 [doc("Report where a PREFERRED_VERSION selects an older recipe than the pinned layer already ships (offline)")]
 preferred-version:
-    python3 tools/preferred-version.py check
+    uv run --locked bench exec build -- python3 tools/preferred-version.py check
 
 [group('audit')]
 [doc("Report which unpatched CVEs bumping one pin would plausibly close (offline; --fetch to update sources/)")]
 gap repo *args:
-    python3 tools/layer-currency.py gap {{repo}} {{args}}
+    uv run --locked bench exec build -- python3 tools/layer-currency.py gap {{repo}} {{args}}
 
 [group('audit')]
 [doc("Build with cve-check inherited: CVE manifest beside the image, snapshot in ~/.cache/wisekiosk")]
 cve-build:
+    uv run --locked bench exec build -- just _cve-build
+
+[private]
+_cve-build:
     tools/kas-run.sh build {{config}}:includes/cve-audit.yaml
     python3 tools/cve-delta.py snapshot
+
+[private]
+_fetch-bundle dest kconfig: (kiosk-bundle kconfig)
+    mkdir -p {{parent_directory(dest)}}
+    cp -L {{kiosk-bundle-file}} {{dest}}
+
+[private]
+_fetch-image dest: build
+    mkdir -p {{dest}}
+    cp -L {{wic-file}} {{rootfs-file}} {{dest}}
