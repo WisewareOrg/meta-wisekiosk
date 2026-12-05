@@ -121,12 +121,19 @@ relative links resolve from the citing file's own directory, and a leading `/` f
   and `default` is `[private]`.
 - **Groups** are setup, build, card, board, look and audit. `card` holds what writes a card; `board`
   holds whatever changes a running board; `look` holds the reads that leave it as they found it.
-- **A recipe that reaches a board takes `host=kiosk-host`**, in the `root@<addr>` ssh-target form
-  that [`docs/device.md`](docs/device.md) §"Reaching a board" owns. `rotate run` keeps `host`
-  required: a default would let `KIOSK_HOST` pick the board for a keyring change.
+- **A recipe that reaches a board takes the board as a required first argument**, after its subcommand for `rotate`, the name of its
+  labgrid place, and runs its tool under `uv run --locked bench exec <board> --`; a recipe called without one is
+  refused, because a default would let the environment pick the board for a keyring change.
+  [`docs/device.md`](docs/device.md) §"Reaching a board" owns the form. A recipe that builds runs
+  under `uv run --locked bench exec build --`, and a path it passes to a tool is absolute.
+- **A recipe never waits for a board while it holds `build`.** A job takes `build` while it holds its
+  board, so the other order deadlocks against a job; a recipe that needs both fetches what it needs
+  from the build inside the `build` hold, releases it, then takes the board.
+- **A recipe or tool runs at the committed `HEAD` of the checkout it is called from**, in the place's
+  tree; uncommitted edits reach neither a build nor a board.
 - **Nothing in a recipe or a tool opens a connection to a board except
-  [`tools/kiosk-ssh.sh`](tools/kiosk-ssh.sh)**, which holds the one host-key policy and keepalive. A
-  recipe reaches a board through that helper or through a `tools/` script that uses it.
+  [`tools/kiosk-ssh.sh`](tools/kiosk-ssh.sh)**, which reaches it through `labgrid-client` on the held
+  place. A recipe reaches a board through that helper or through a `tools/` script that uses it.
 - **The Justfile puts `.venv/bin` first on `PATH`**, so a recipe runs `python3` and every tool the
   dev environment pins from the repository's venv.
 - **Names are kebab-case and say what the operator gets.** Families share a prefix: `kiosk-` for one

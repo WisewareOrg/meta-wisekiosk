@@ -19,14 +19,16 @@ router, not by sweeping the network.
    `b8:27:eb`, `dc:a6:32`, `e4:5f:01`, `28:cd:c1`, `2c:cf:67`. A board newer than this list may carry
    another prefix, so when none matches, read the whole list for a host name or an address that
    appeared when the board was powered on.
-3. **Confirm by logging in.** A prefix says a Raspberry Pi, not which one:
+3. **Register it, then confirm.** A prefix says a Raspberry Pi, not which one. Add the address to the
+   host's labgrid exporter config by hand (the skill does not edit it; where it lives is in
+   [WiseBenchManager's README](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md), "Running it"), then:
 
    ```sh
-   tools/kiosk-ssh.sh root@<addr> true
+   uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> true
    ```
 
    The address is the board only when this succeeds. [`docs/device.md`](../../../docs/device.md)
-   §"Reaching a board" owns the `root@<addr>` form and how a recipe takes it.
+   §"Reaching a board" owns how a recipe reaches a board.
 
-Write the address into the gitignored `local/` or `KIOSK_HOST`, never a tracked file
+Write the address into the gitignored `local/`, never a tracked file
 ([`CONTRIBUTING.md`](../../../CONTRIBUTING.md)).

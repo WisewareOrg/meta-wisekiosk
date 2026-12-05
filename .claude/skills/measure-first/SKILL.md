@@ -28,17 +28,17 @@ outside the driver a board is only inspected, as [`docs/testing.md`](../../../do
 
 | Question | Instrument |
 |---|---|
-| Is it up, which slot is booted? | `just kiosk-status` |
-| Is the panel showing the right thing, right now? | `just screenshot`; its [header](../../../meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py) says how to read it and what it cannot tell |
+| Is it up, which slot is booted? | `just kiosk-status <board>` |
+| Is the panel showing the right thing, right now? | `just screenshot <board>`; its [header](../../../meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py) says how to read it and what it cannot tell |
 | Is the browser fetching the page, and did its scripts run? | A new case under `tests/diagnostics` |
 | The board does not answer and its address is unknown | the [find-board](../find-board/SKILL.md) skill |
 | Is memory flat or climbing over hours? | TST014 in `tests/target_suite/test_memory.py`, with `--soak` for the day-long run |
-| Where is boot time going? | `bench test HEAD --skip-build -- tests/diagnostics -k boot_profile -rP`, which runs [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
+| Where is boot time going? | `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP`, which runs [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
 | Any other number | A new case under `tests/diagnostics` |
 
 Reach for the cheapest instrument that can *fail*: a look costs seconds, a boot profile costs a boot
 of the thing under diagnosis. Read the soak log before rebooting a degraded board, as a reboot
-destroys the only series that could say what was happening: `tools/kiosk-ssh.sh <host> 'kiosk-soak.sh --summary'`,
+destroys the only series that could say what was happening: `uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'kiosk-soak.sh --summary'`,
 read as [the kiosk-soak README](../../../meta-wisekiosk/recipes-core/kiosk-soak/README.md) says.
 
 ## A measurement is a diagnostic test

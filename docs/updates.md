@@ -49,12 +49,12 @@ fault in the site configuration survives it, and is fixed by editing the card's 
 ## Delivering an update
 
 ```sh
-just kiosk-ota                                  # build the bundle, install into the slot not booted
-tools/kiosk-ssh.sh <host> 'systemctl reboot'    # reboot into it
-just kiosk-rollback                             # if the new slot comes up wrong
+just kiosk-ota <board>                                           # build the bundle, install into the slot not booted
+uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'   # reboot into it
+just kiosk-rollback <board>                                      # if the new slot comes up wrong
 ```
 
-`just build` builds the image only; `just kiosk-bundle`, which `kiosk-ota` runs first, builds the
+`just build` builds the image only; `just kiosk-bundle`, whose bundle `kiosk-ota` fetches first, builds the
 signed RAUC bundle around it, from its own `kconfig` argument rather than an exported `KAS_CONFIG`,
 so a config exported for another image never builds into this bundle's name. The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
@@ -78,8 +78,8 @@ What follows from that design (and from `resize=true`, as
 - The installing host needs Docker, a port the board can reach at the address the host's ssh
   session comes from, and memory for one copy of the bundle; NAT or an ssh jump between the two
   breaks the install.
-- One host installs on one board at a time: a second install's set-up would clear the first's crash
-  records, so `tools/kiosk-install.sh` refuses it and names the holder.
+- One install per board at a time: a second install's set-up would clear the first's crash records,
+  and the hold on the board's labgrid place, which `bench exec <board> --` takes, keeps a second one off.
 
 Which board these recipes reach is [`device.md`](device.md) §"Reaching a board".
 
@@ -176,10 +176,9 @@ each reboot that the board switched slots and that the booted keyring is exactly
 (its fingerprint, and one certificate), and stops with recovery guidance if either fails. Because
 the keyring is one self-signed certificate, a match already means old-signed bundles are refused.
 
-`rotate run` holds the board's labgrid place for the whole run, found by matching the board's
-address in `labgrid-client -v resources`, so it needs a reachable labgrid coordinator
-(`LG_COORDINATOR`), `uv` on PATH and `BENCH_PRIORITY` (0 when unset); the place is released however
-the run ends except SIGKILL, whose recovery is in `tools/place-lock.sh`'s header.
+`rotate build` holds the builder's place `build`, and `rotate run` holds the board's place, each for the
+whole step through `bench exec`, so both need a reachable labgrid coordinator and `uv` on PATH; the
+place is released however the step ends.
 
 1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
@@ -189,8 +188,8 @@ the run ends except SIGKILL, whose recovery is in `tools/place-lock.sh`'s header
    keyring baked into the rootfs is the new certificate; it fails when `debugfs` or the rootfs is
    missing. Each install passes the reproducibility gate, so the tree is committed and pushed before
    this step, which takes two full builds.
-3. **Rotate one board and prove it** — `just rotate run root@<addr> local/keys/<name>`. The board's
-   host and the new key directory are both required, so no default can choose the board.
+3. **Rotate one board and prove it** — `just rotate run <board> local/keys/<name>`. The board
+   and the new key directory are both required, so no default can choose the board.
 4. **Rotate every other board** the same way. Flashing a card with the new keyring is the fallback,
    never a step ahead of the first board's proof.
 
