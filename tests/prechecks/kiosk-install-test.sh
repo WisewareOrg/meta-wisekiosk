@@ -84,7 +84,9 @@ cat > "$scratch/bin/ssh" <<'STUB'
 echo "ssh $*" >> "$BANNED"
 exit 255
 STUB
+# shellcheck disable=SC2016 # the stub expands its own arguments
 printf '#!/bin/sh\necho "flock $*" >> "$BANNED"\nexec %s "$@"\n' "${real_flock:-false}" > "$scratch/bin/flock"
+# shellcheck disable=SC2016 # the stub expands its own arguments
 printf '#!/bin/sh\necho "getent $*" >> "$BANNED"\nexec %s "$@"\n' "${real_getent:-false}" > "$scratch/bin/getent"
 cat > "$scratch/bin/docker" <<'STUB'
 #!/bin/bash
