@@ -936,7 +936,7 @@ dev = [
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "tenacity" },
     { name = "websocket-client", specifier = ">=1.9.2" },
-    { name = "wisebench", git = "https://github.com/WisewareOrg/WiseBenchManager?rev=b917a8efc1f0a94f0a6067d0dff6fee4d1726f56" },
+    { name = "wisebench", git = "https://github.com/WisewareOrg/WiseBenchManager?rev=5dee525f07aa620ed0f9f0f9431f17824f163ddc" },
 ]
 
 [[package]]
@@ -1635,8 +1635,8 @@ wheels = [
 
 [[package]]
 name = "wisebench"
-version = "0.7.1.dev62+gb917a8efc"
-source = { git = "https://github.com/WisewareOrg/WiseBenchManager?rev=b917a8efc1f0a94f0a6067d0dff6fee4d1726f56#b917a8efc1f0a94f0a6067d0dff6fee4d1726f56" }
+version = "0.7.1.dev69+g5dee525f0"
+source = { git = "https://github.com/WisewareOrg/WiseBenchManager?rev=5dee525f07aa620ed0f9f0f9431f17824f163ddc#5dee525f07aa620ed0f9f0f9431f17824f163ddc" }
 dependencies = [
     { name = "labgrid" },
     { name = "pygithub" },
