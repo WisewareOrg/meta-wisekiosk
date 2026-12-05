@@ -7,7 +7,7 @@ and the board's pstore read back after it.
 Outside the regression suite: it crashes the board on purpose, so it runs only when asked,
 through the bench driver:
 
-    bench test <ref> -- tests/diagnostics -k install_reset_capture -rP
+    bench test --board <board> <ref> -- tests/diagnostics -k install_reset_capture -rP
 """
 
 import re

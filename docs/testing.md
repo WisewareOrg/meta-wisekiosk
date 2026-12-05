@@ -7,7 +7,7 @@ What proves a change is good enough to ship, at each tier.
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
-| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`. Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`, once per queue job. |
+| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`. Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 
 ## Running it
 
@@ -19,15 +19,14 @@ the booted board. Builds on one host take turns ([`image.md`](image.md) §"Build
 runner never touches the board itself:
 
 ```sh
-bench test <ref>               # by hand: build, run both suites; the target suite installs on the board LG_ENV names
-bench test <ref> --skip-build  # by hand: the target suite only, against the board as it is
-bench run                      # on a timer: the merge queue's head entry, the same path
+bench test --board <board> <ref>               # by hand: build, run both suites; the target suite installs on that board
+bench test --board <board> --skip-build <ref>  # by hand: the target suite only, against the board as it is
+bench run                                      # on a timer: the CI tick, one job per CI board per merge-queue entry
 ```
 
-`--soak` (`bench test <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
+`--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
 
-`bench.toml`'s `[hooks]` carries `precondition`, which installs the packages the test helpers import,
-`build` (`just build`) and `bundle` (`just kiosk-bundle`).
+`bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the key and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
 `[tests]` names the two suites:
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
@@ -69,26 +68,21 @@ Every install the target suite makes goes through [`tools/kiosk-install.sh`](../
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the host's server fails to fetch the bundle.
 
-`bench run` also reads `[github]` — the GitHub App that posts the check run, its name `check` (posted
-suffixed with the board's machine, as `bench-pipeline (raspberrypi0-wifi)`), and the path to its
-private key on the bench host — and `[run]`, naming the systemd unit it disables on the bench's own
-failure.
-
 `--skip-build` runs the `precondition` hook and the target suite only — no `build`, no `bundle`, no
 host suite, and `bench_candidate` stays `None` — so it tests a running board without a build and
-installs nothing. `bench test HEAD --skip-build -- tests/diagnostics -k boot_profile -rP` runs this way, against `tests/diagnostics` — see
+installs nothing. `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP` runs this way, against `tests/diagnostics` — see
 [the bootprof README](../meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) for what that run
 does. Whether such a run counts as evidence for a review or an investigation is
 [WiseBenchManager's own rule](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md#two-commands),
 not this layer's.
 
 Every dedicated test on a board is a pytest case under `tests/`, run through the bench driver as
-`bench test <ref> -- <suite> -k <name>` — never an ad hoc script, loop or ssh one-liner. A test
+`bench test --board <board> <ref> -- <suite> -k <name>` — never an ad hoc script, loop or ssh one-liner. A test
 driven outside the driver carries none of its provenance, and its result is not evidence for a
 review, an investigation or a PR. Outside the bench driver, a board is only inspected: its state is
 read, and nothing on it changes.
 
-`tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test <ref> --
+`tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test --board <board> <ref> --
 tests/diagnostics -k install_reset_capture -rP` installs the candidate, then runs a second `just
 kiosk-ota` and crashes the board once rauc reports writing the slot, and passes only when that
 install's own output carries the reset and the board's pstore read back after it. It crashes the
@@ -107,7 +101,7 @@ runs with `--skip-build` against a running board.
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
 `test_decoder.py`, on constructed buffers and no board, runs in CI. `bench test
-<ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
+--board <board> <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
 `test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
 
 The board comes from labgrid's own env file, pointed at with `LG_ENV` — a target named `main`, a
@@ -123,11 +117,10 @@ plug's login in a `KEY=value` file outside the tree, passed by `--env-file` and 
 The `python-kasa` git pin in `pyproject.toml` is for that plug's login, and `renovate.json` records
 why it is pinned.
 
-The suites run in the runner's own environment. What the test helpers import and that environment
-lacks is in `pyproject.toml`'s `tests` group, locked in `uv.lock`. `bench.toml`'s `precondition` hook
-installs that group into `build/test-packages`, and pytest's `pythonpath` setting makes it
-importable. The directory holds only that group, so it replaces no package of the runner's. `kasa` is
-not imported: labgrid runs it as the plug's command.
+The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
+the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. The host's
+`bench` runs every job; the `bench` this project pins is its recipes' CLI (`bench exec`), not a
+second runner. `kasa` is not imported: labgrid runs it as the plug's command.
 
 A failure of the plug, or a board that answers in the same boot after the cut, ends the session as
 the bench's failure rather than the candidate's, as

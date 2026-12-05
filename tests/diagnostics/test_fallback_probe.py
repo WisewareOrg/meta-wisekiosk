@@ -7,7 +7,7 @@ still leads `BOOT_ORDER`. Both slots stay bootable, so it strands nothing.
 Outside the regression suite: it is a one-off step before any install that is meant to fail, run
 through the bench driver:
 
-    bench test <ref> -- tests/diagnostics -k fallback_probe -rP
+    bench test --board <board> <ref> -- tests/diagnostics -k fallback_probe -rP
 """
 
 import json
