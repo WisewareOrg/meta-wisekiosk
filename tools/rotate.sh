@@ -3,24 +3,22 @@
 #
 #   tools/rotate.sh keygen <outdir> [common-name]
 #   OLD_KEYDIR=<dir> MACHINE=<machine> tools/rotate.sh build <new-keydir> [kas-config]
-#   tools/rotate.sh run <host> <new-keydir>
+#   tools/rotate.sh run <board> <new-keydir>
 #
 # keygen   writes signing.key.pem and signing.cert.pem under <outdir>, refused if it already holds one.
 #          The CN is "WiseKiosk Signing Key <outdir's name without a leading kiosk->" unless given.
-# build    writes build/rotation/new-signed.raucb (new keyring, signed by the new key) and
+# build    holds the builder's place `build`, builds in its tree, and writes build/rotation/new-signed.raucb (new keyring, signed by the new key) and
 #          build/rotation/transition.raucb (the same rootfs, signed by the old key held in OLD_KEYDIR);
 #          kas-config defaults to kiosk-zero-w.yaml. It fails unless the built rootfs bakes the new cert.
 # run      installs the transition bundle on the board's inactive slot and reboots, then the new-signed
 #          bundle on the other slot and reboots. After each phase the board must be on the other slot
-#          and its keyring must be exactly the new certificate. <host> is root@<addr>; a device that
-#          already trusts the new key skips phase 1.
+#          and its keyring must be exactly the new certificate. <board> is the board's place; a device
+#          that already trusts the new key skips phase 1.
 #
-# run holds the board's labgrid place for the whole run: it finds the place by matching the host's
-# address in `labgrid-client -v resources`, and needs a reachable labgrid coordinator (LG_COORDINATOR,
-# else labgrid's default address), `uv` on PATH and BENCH_PRIORITY (0 when unset). The place is
-# released however the run ends except SIGKILL, whose recovery is in tools/place-lock.sh's header.
-# A run stopped by a signal (INT, TERM) stops the install it started and releases the place, which
-# can leave the board mid-install; running `rotate run` again resumes.
+# build and run validate their arguments, then `exec` into `bench exec`, which holds the place for the
+# whole step and runs build-held or run-held there; `uv` must be on PATH. A run stopped by a signal
+# (INT, TERM) stops the install it started and releases the place, which can leave the board
+# mid-install; running `rotate run` again resumes.
 #
 # Exit: 0 done; 2 bad usage; 1 any refusal or failure.
 set -euo pipefail
@@ -28,14 +26,11 @@ set -euo pipefail
 usage() {
     echo "usage: rotate.sh keygen <outdir> [common-name]" >&2
     echo "       rotate.sh build <new-keydir> [kas-config]   (OLD_KEYDIR and MACHINE set)" >&2
-    echo "       rotate.sh run <host> <new-keydir>" >&2
+    echo "       rotate.sh run <board> <new-keydir>" >&2
     exit 2
 }
 
 cd "$(dirname "$0")/.."
-
-# shellcheck source=tools/place-lock.sh
-. tools/place-lock.sh
 
 fingerprint() { openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//'; }
 
@@ -88,14 +83,17 @@ YAML
 cmd_build() {
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
     local new_keydir=$1 kconfig=${2:-kiosk-zero-w.yaml}
+    check_build_inputs "$new_keydir"
+    exec uv run --locked bench exec build -- tools/rotate.sh build-held "$(realpath -- "$new_keydir")" "$kconfig" "$PWD/build/rotation"
+}
+
+check_build_inputs() {
+    local new_keydir=$1
     if [ -z "${OLD_KEYDIR:-}" ] || [ -z "${MACHINE:-}" ]; then
         echo "OLD_KEYDIR and MACHINE must be set -- run 'just rotate build <new-keydir>'" >&2
         exit 1
     fi
     local old_key="$OLD_KEYDIR/signing.key.pem" old_cert="$OLD_KEYDIR/signing.cert.pem"
-    local deploy="build/tmp-$MACHINE/deploy/images/$MACHINE"
-    local bundle_link="$deploy/update-bundle-$MACHINE.raucb"
-    local rootfs="$deploy/core-image-base-$MACHINE.rootfs.ext4"
 
     test -f "$new_keydir/signing.key.pem"  || { echo "no signing.key.pem in $new_keydir" >&2; exit 1; }
     test -f "$new_keydir/signing.cert.pem" || { echo "no signing.cert.pem in $new_keydir" >&2; exit 1; }
@@ -109,6 +107,18 @@ cmd_build() {
         echo "then 'just rotate build <outdir>'." >&2
         exit 1
     fi
+}
+
+# build-held <new-keydir> <kconfig> <out>: runs in the builder's tree under the build hold; <new-keydir> and
+# <out> are absolute, <out> being the caller's build/rotation. The bundles reach <out> only once the baked
+# keyring is verified.
+cmd_build_held() {
+    [ "$#" -eq 3 ] || usage
+    local new_keydir=$1 kconfig=$2 dest=$3
+    local old_key="$OLD_KEYDIR/signing.key.pem" old_cert="$OLD_KEYDIR/signing.cert.pem"
+    local deploy="build/tmp-$MACHINE/deploy/images/$MACHINE"
+    local bundle_link="$deploy/update-bundle-$MACHINE.raucb"
+    local rootfs="$deploy/core-image-base-$MACHINE.rootfs.ext4"
 
     local out=build/rotation stage=build/rotation/keydir
     mkdir -p "$stage"
@@ -142,17 +152,19 @@ cmd_build() {
     fi
     echo "verified: rootfs keyring == new cert ($baked_fp)"
 
+    mkdir -p "$dest"
+    cp -f "$out/new-signed.raucb" "$out/transition.raucb" "$dest/"
     echo
     echo "built:"
-    echo "  $out/new-signed.raucb   (NEW-signed; the end state)"
-    echo "  $out/transition.raucb   (OLD-signed; install first on an old-key device)"
-    echo "next: just rotate run root@<host> $new_keydir"
+    echo "  $dest/new-signed.raucb   (NEW-signed; the end state)"
+    echo "  $dest/transition.raucb   (OLD-signed; install first on an old-key device)"
+    echo "next: just rotate run <board> $new_keydir"
 }
 
 ssh=tools/kiosk-ssh.sh
 install_child=""
 
-# keyring_of <host>: print "<fingerprint> <certificate count>" of the keyring baked into the booted slot.
+# keyring_of <place>: print "<fingerprint> <certificate count>" of the keyring baked into the booted slot.
 keyring_of() {
     local pem fp count
     pem=$("$ssh" "$1" 'cat /etc/rauc/keyring.pem') || return 1
@@ -166,15 +178,15 @@ boot_slot() { "$ssh" "$1" 'rauc status --output-format=shell' | sed -n "s/^RAUC_
 pin_clock() { "$ssh" "$1" "date -u -s '$(date -u '+%Y-%m-%d %H:%M:%S')'" >/dev/null; }
 
 reboot_and_wait() {
-    local host=$1 boot_id='cat /proc/sys/kernel/random/boot_id' before now t0
-    before=$("$ssh" "$host" "$boot_id" 2>/dev/null) || before=
+    local place=$1 boot_id='cat /proc/sys/kernel/random/boot_id' before now t0
+    before=$("$ssh" "$place" "$boot_id" 2>/dev/null) || before=
     t0=$(date +%s)
-    "$ssh" "$host" 'systemctl reboot' >/dev/null 2>&1 || true
+    "$ssh" "$place" 'systemctl reboot' >/dev/null 2>&1 || true
     while :; do
-        now=$("$ssh" "$host" "$boot_id" 2>/dev/null) || now=
+        now=$("$ssh" "$place" "$boot_id" 2>/dev/null) || now=
         [ -n "$now" ] && [ "$now" != "$before" ] && break
         if [ $(($(date +%s) - t0)) -gt 300 ]; then
-            echo "!! $host did not come back in 300s" >&2
+            echo "!! $place did not come back in 300s" >&2
             exit 1
         fi
         sleep 5
@@ -182,8 +194,8 @@ reboot_and_wait() {
     echo "back after $(($(date +%s) - t0))s"
 }
 
-# install_bundle <host> <bundle>: the install runs in the background so the EXIT trap can stop it
-# before the place is released.
+# install_bundle <place> <bundle>: the install runs in the background so the EXIT trap can stop it
+# when the run is interrupted.
 install_bundle() {
     local rc=0
     tools/kiosk-install.sh "$1" "$2" &
@@ -193,7 +205,7 @@ install_bundle() {
     return "$rc"
 }
 
-# require_new_keyring <host> <new-fingerprint>
+# require_new_keyring <place> <new-fingerprint>
 require_new_keyring() {
     local kr fp count
     kr=$(keyring_of "$1") || exit 1
@@ -210,71 +222,78 @@ cleanup() {
         kill "$install_child" 2>/dev/null || true
         wait "$install_child" 2>/dev/null || true
     fi
-    place_unlock
 }
 
 cmd_run() {
     [ "$#" -eq 2 ] || usage
-    local host=$1 new_keydir=$2
-    local transition=build/rotation/transition.raucb end_state=build/rotation/new-signed.raucb
-    local new_fp kr cur_fp slot0 slot1 slot2 preslot place
+    local board=$1 new_keydir=$2
+    local bundles=$PWD/build/rotation
 
     test -f "$new_keydir/signing.cert.pem" || { echo "no signing.cert.pem in $new_keydir" >&2; exit 1; }
-    test -f "$transition" || { echo "missing $transition -- run: just rotate build <new-keydir>" >&2; exit 1; }
-    test -f "$end_state"  || { echo "missing $end_state -- run: just rotate build <new-keydir>" >&2; exit 1; }
+    test -f "$bundles/transition.raucb" || { echo "missing $bundles/transition.raucb -- run: just rotate build <new-keydir>" >&2; exit 1; }
+    test -f "$bundles/new-signed.raucb" || { echo "missing $bundles/new-signed.raucb -- run: just rotate build <new-keydir>" >&2; exit 1; }
+    exec uv run --locked bench exec "$board" -- tools/rotate.sh run-held "$board" "$(realpath -- "$new_keydir")" "$bundles"
+}
+
+# run-held <board> <new-keydir> <bundle-dir>: runs in the board's tree under its hold; the paths are absolute.
+cmd_run_held() {
+    [ "$#" -eq 3 ] || usage
+    local place=$1 new_keydir=$2 bundles=$3
+    local transition=$bundles/transition.raucb end_state=$bundles/new-signed.raucb
+    local new_fp kr cur_fp slot0 slot1 slot2 preslot
+
     new_fp=$(fingerprint < "$new_keydir/signing.cert.pem")
-
-    place=$(place_of_host tools/rotate.sh "$host") || exit 1
     trap cleanup EXIT
-    place_lock tools/rotate.sh "$place"
 
-    "$ssh" "$host" true 2>/dev/null || { echo "cannot reach $host through tools/kiosk-ssh.sh" >&2; exit 1; }
+    "$ssh" "$place" true 2>/dev/null || { echo "cannot reach $place through tools/kiosk-ssh.sh" >&2; exit 1; }
 
-    kr=$(keyring_of "$host")
+    kr=$(keyring_of "$place")
     cur_fp=${kr% *}
-    slot0=$(boot_slot "$host")
-    echo "device $host: booted slot ${slot0:-?}, trusts $cur_fp"
+    slot0=$(boot_slot "$place")
+    echo "device $place: booted slot ${slot0:-?}, trusts $cur_fp"
     echo "target new fp    : $new_fp"
 
     if [ "$cur_fp" = "$new_fp" ]; then
-        require_new_keyring "$host" "$new_fp"
+        require_new_keyring "$place" "$new_fp"
         echo "device already trusts the new key on the booted slot; skipping phase 1"
     else
         echo "=== phase 1: transition bundle (new keyring, OLD-signed) -> inactive slot"
-        pin_clock "$host"
-        install_bundle "$host" "$transition"
-        reboot_and_wait "$host"
-        slot1=$(boot_slot "$host")
+        pin_clock "$place"
+        install_bundle "$place" "$transition"
+        reboot_and_wait "$place"
+        slot1=$(boot_slot "$place")
         if [ -z "$slot1" ] || [ "$slot1" = "$slot0" ]; then
             echo "!! transition slot did not boot: device is back on slot ${slot0:-?} (still trusts the old key)." >&2
             echo "!! U-Boot rolled back on its own; the device is safe and bootable. Investigate the" >&2
             echo "!! transition bundle -- do NOT force the failed slot." >&2
             exit 1
         fi
-        require_new_keyring "$host" "$new_fp"
+        require_new_keyring "$place" "$new_fp"
         echo "phase 1 OK: slot ${slot0:-?} -> $slot1, device now trusts the new key ($new_fp)"
     fi
 
     echo "=== phase 2: end-state bundle (new keyring, NEW-signed) -> the other slot"
-    preslot=$(boot_slot "$host")
-    pin_clock "$host"
-    install_bundle "$host" "$end_state"
-    reboot_and_wait "$host"
-    slot2=$(boot_slot "$host")
+    preslot=$(boot_slot "$place")
+    pin_clock "$place"
+    install_bundle "$place" "$end_state"
+    reboot_and_wait "$place"
+    slot2=$(boot_slot "$place")
     if [ -z "$slot2" ] || [ "$slot2" = "$preslot" ]; then
         echo "!! end-state slot did not boot: device rolled back to slot ${preslot:-?} (trusts the new key)." >&2
         echo "!! the device is safe, but the SECOND slot was never confirmed on the new key -- do NOT" >&2
         echo "!! retire the old key yet. Investigate the end-state bundle and re-run 'just rotate run'." >&2
         exit 1
     fi
-    require_new_keyring "$host" "$new_fp"
-    echo "rotation complete on $host: booted slot $slot2, both slots trust the new key ($new_fp)"
+    require_new_keyring "$place" "$new_fp"
+    echo "rotation complete on $place: booted slot $slot2, both slots trust the new key ($new_fp)"
     echo "the old key is now retired on this device."
 }
 
 case "${1:-}" in
     keygen) shift; cmd_keygen "$@" ;;
     build)  shift; cmd_build "$@" ;;
+    build-held) shift; cmd_build_held "$@" ;;
     run)    shift; cmd_run "$@" ;;
+    run-held) shift; cmd_run_held "$@" ;;
     *)      usage ;;
 esac

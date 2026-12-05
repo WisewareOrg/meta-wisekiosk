@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Install a RAUC bundle on a board and show slot state. Does NOT reboot --
-# inspect `rauc status` first, then `tools/kiosk-ssh.sh <host> 'systemctl reboot'`.
+# inspect `rauc status` first, then `tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
 #
-#   tools/kiosk-install.sh root@<host> <bundle>
+#   tools/kiosk-install.sh <place> <bundle>
 #
-# One install per board at a time from this host, by the address its host name resolves to (a second is
-# refused, naming the holder's pid and checkout). A script killed alone frees the lock at once while rauc goes
-# on installing; a later call is then refused by rauc only, after its arming.
+# Run it under `bench exec <place> --`: the hold on the place is what keeps a second install, or a job,
+# off the board. <bundle> is an absolute path when the caller is not in the tree the script runs in.
 #
 # The board streams BUNDLE: for the length of the install, a pinned nginx container on a port
 # docker chooses serves it, holding only BUNDLE, in memory, and the board runs `rauc install` on
@@ -27,7 +26,7 @@
 # answering its keepalives. If it ends that way and the board answers again
 # with a new boot_id, the board's pstore is printed into the same capture.
 #
-# Exit: 0 installed and the target slot activated; 2 no host or no bundle given; an ssh or rauc
+# Exit: 0 installed and the target slot activated; 2 no place or no bundle given; an ssh or rauc
 # command that fails outright, its own status (e.g. 255); 1 any other failure.
 set -euo pipefail
 
@@ -54,7 +53,7 @@ nginx_image="nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33
 server=
 
 ssh=("$(cd "$(dirname "$0")" && pwd)/kiosk-ssh.sh")
-host=
+place=
 url=
 served=0
 capturing=0
@@ -103,30 +102,18 @@ stamp() {
     line_ts "[$tag] session ended" >&2
 }
 
-# board_address HOST -- the address HOST names (user@ stripped, ssh's HostName, then its first IPv4), or the
-# stripped name when nothing resolves, so two names for one board meet on one install lock.
-board_address() {
-    local name=${1#*@} resolved addr
-    resolved=$(ssh -G "$name" 2>/dev/null | awk '$1 == "hostname" { print $2 }' | head -n 1) || resolved=
-    resolved=${resolved:-$name}
-    addr=$(getent ahostsv4 "$resolved" 2>/dev/null | awk 'NR == 1 { print $1 }') || addr=
-    echo "${addr:-$resolved}"
-}
-
 # stream TAG CMD -- runs CMD on the board in the background, stamped as TAG.
 stream() {
-    # In a subshell that closes the install lock's descriptor first, so neither the ssh nor its stamp process holds
-    # the lock; the subshell becomes the ssh, so $! is the ssh.
+    # The subshell becomes the ssh, so $! is the ssh.
     (
-        exec 8>&-
-        exec "${ssh[@]}" "$host" "$2" > >(stamp "$1") 2>&1
+        exec "${ssh[@]}" "$place" "$2" > >(stamp "$1") 2>&1
     ) &
     capture_pids+=("$!")
 }
 
 # arm ROOT -- arms the recorders, reading the filter beside this script.
 arm() {
-    "${ssh[@]}" "$host" "$arm_cmd" < "$1/tools/kiosk-install-ftrace-filter.txt" 2>&1 | stamp arm || true
+    "${ssh[@]}" "$place" "$arm_cmd" < "$1/tools/kiosk-install-ftrace-filter.txt" 2>&1 | stamp arm || true
 }
 
 start_capture() {
@@ -140,7 +127,7 @@ start_capture() {
 disarm() {
     local cmd='echo 0 > /sys/kernel/debug/pstore/record_ftrace; : > /sys/kernel/tracing/set_ftrace_filter'
     [ -z "$prev_thresh" ] || cmd+="; sysctl -w kernel.watchdog_thresh=$prev_thresh"
-    "${ssh[@]}" "$host" "$cmd" 2>&1 | stamp disarm || true
+    "${ssh[@]}" "$place" "$cmd" 2>&1 | stamp disarm || true
 }
 
 # Stops the capture. Idempotent and failure-tolerant throughout: safe from
@@ -165,7 +152,7 @@ stop_capture() {
 serve() {
     local bundle=$1 addr t0 existing owner name port
     # shellcheck disable=SC2016 # the board's shell expands SSH_CLIENT
-    addr=$("${ssh[@]}" "$host" 'echo "${SSH_CLIENT%% *}"')
+    addr=$("${ssh[@]}" "$place" 'echo "${SSH_CLIENT%% *}"')
     [ -n "$addr" ] || { echo "the board did not report its ssh client address"; return 1; }
     # one listing, so a failed read removes nothing; a server whose owner pid ps cannot see is removed: one
     # left by an install killed before its cleanup ran, or a live install's whose pid this shell cannot see
@@ -208,12 +195,12 @@ cleanup() {
 }
 
 # reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as after
-# `tools/kiosk-ssh.sh <host> 'systemctl reboot'`, then disarms it. A boot_id other than BOOT_ID means
+# `tools/kiosk-ssh.sh <place> 'systemctl reboot'`, then disarms it. A boot_id other than BOOT_ID means
 # it reset, and its pstore is printed into the capture.
 reset_readback() {
     local before=$1 t0=$SECONDS now
     while :; do
-        now=$("${ssh[@]}" "$host" 'cat /proc/sys/kernel/random/boot_id') || now=
+        now=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/random/boot_id') || now=
         [ -n "$now" ] && break
         if (( SECONDS - t0 > 300 )); then
             echo "== board did not answer within 300s -- pstore not read" >&2
@@ -227,7 +214,7 @@ reset_readback() {
         return 0
     fi
     echo "== board reset during install (boot_id $before -> $now); its pstore follows" >&2
-    "${ssh[@]}" "$host" "$pstore_cmd" 2>&1 | stamp pstore || true
+    "${ssh[@]}" "$place" "$pstore_cmd" 2>&1 | stamp pstore || true
 }
 
 main() {
@@ -240,30 +227,19 @@ main() {
         exit 2
     fi
     [ -f "$2" ] || { echo "no bundle at $2"; exit 1; }
-    host=$1
+    place=$1
     local root bundle
     bundle=$(readlink -f "$2")
     root=$(cd "$(dirname "$0")/.." && pwd)
     cd "$root"
 
-    # The lock is the board's address, at a fixed path; the holder writes its pid and checkout into it.
-    local lock holder
-    lock="/tmp/kiosk-install-$(board_address "$host" | tr -c 'A-Za-z0-9._:\n-' _).lock"
-    exec 8>>"$lock"
-    if ! flock -n 8; then
-        read -r holder < "$lock" || holder="unknown holder"
-        echo "another install holds $host (pid and checkout: $holder)"
-        exit 1
-    fi
-    printf '%s %s\n' "$$" "$PWD" > "$lock"
-
     "$root/tools/reproducibility-gate.sh" --tree || exit 1
     echo "== before"
     local before
-    before=$("${ssh[@]}" "$host" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
+    before=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
     echo "$before"
     local dev_epoch host_epoch skew
-    dev_epoch=$("${ssh[@]}" "$host" 'date +%s')
+    dev_epoch=$("${ssh[@]}" "$place" 'date +%s')
     host_epoch=$(date +%s)
     skew=$(( host_epoch - dev_epoch ))
     echo "== clock: device epoch $dev_epoch, host $host_epoch, skew ${skew}s"
@@ -274,13 +250,13 @@ main() {
     trap cleanup EXIT
     serve "$bundle" || exit 1
     local boot_id
-    boot_id=$("${ssh[@]}" "$host" 'cat /proc/sys/kernel/random/boot_id')
-    prev_thresh=$("${ssh[@]}" "$host" 'cat /proc/sys/kernel/watchdog_thresh') || prev_thresh=
+    boot_id=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/random/boot_id')
+    prev_thresh=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/watchdog_thresh') || prev_thresh=
     echo "== installing"
     start_capture
     arm "$root"
     local rc=0
-    "${ssh[@]}" "$host" "rauc install $url" || rc=$?
+    "${ssh[@]}" "$place" "rauc install $url" || rc=$?
     stop_capture
     stop_server
     if [ "$rc" -ne 0 ]; then
@@ -289,11 +265,11 @@ main() {
     fi
     echo "== after"
     local after
-    after=$("${ssh[@]}" "$host" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
+    after=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
     echo "$after"
     target_activated "$before" "$after" \
         || { echo "REFUSING: install did not activate the target slot"; exit 1; }
-    echo "Now: tools/kiosk-ssh.sh $host 'systemctl reboot'   (fallback slot stays bootable if it fails)"
+    echo "Now: tools/kiosk-ssh.sh $place 'systemctl reboot'   (fallback slot stays bootable if it fails)"
 }
 
 main "$@"

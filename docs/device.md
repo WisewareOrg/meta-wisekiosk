@@ -32,7 +32,7 @@ read their files in `/boot/config` directly, and the resolver a copy of `resolv.
 network. `/boot` is mounted for root only. An update writes the root filesystem slots and `uboot.env`,
 never the boot partition's files, so `/boot/config` survives updates. A board whose running image
 predates `/boot/config` has its files in `/data/config`; it copies the four of them to `/boot/config` over
-ssh (`tools/kiosk-ssh.sh <host>`, `mkdir -p /boot/config && cp /data/config/wpa_supplicant.conf
+ssh (`tools/kiosk-ssh.sh <board>`, `mkdir -p /boot/config && cp /data/config/wpa_supplicant.conf
 /data/config/hostname /data/config/resolv.conf /data/config/kiosk.conf /boot/config/`) before it takes
 the first update that reads them.
 
@@ -132,10 +132,13 @@ core below it, at a tenth of peak CPU.
 
 ## Reaching a board
 
-Every recipe that talks to a board takes its default from the `kiosk-host` variable in the
-[`Justfile`](../Justfile), so `export KIOSK_HOST=root@<addr>` points all of them at one board, and
-an explicit `host` argument wins over it. There is no default in the tree, because an address is
-site-specific; the [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
+Every recipe that talks to a board takes the board's name as its first argument, which is the name of
+its labgrid place; there is no default board, and a recipe called without one is refused. A recipe runs
+`bench exec <board> --`, which holds the place and runs the tool in the board's tree at the committed
+`HEAD` of the checkout it was called from: uncommitted edits do not reach a board. A tool reaches the board
+through `labgrid-client` on the held place, so no address is in the tree, and a tool run outside a hold is
+refused by labgrid. A path a recipe passes to a tool is absolute, because a relative one would resolve in
+the board's tree. The [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
 
 ## Getting in
 

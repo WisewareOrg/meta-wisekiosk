@@ -28,5 +28,5 @@ router, not by sweeping the network.
    The address is the board only when this succeeds. [`docs/device.md`](../../../docs/device.md)
    §"Reaching a board" owns the `root@<addr>` form and how a recipe takes it.
 
-Write the address into the gitignored `local/` or `KIOSK_HOST`, never a tracked file
+Write the address into the gitignored `local/`, never a tracked file
 ([`CONTRIBUTING.md`](../../../CONTRIBUTING.md)).

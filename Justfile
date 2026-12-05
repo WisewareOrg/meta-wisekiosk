@@ -10,8 +10,6 @@ image-name := "core-image-base"
 
 rootfs-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/" + image-name + "-" + machine + ".rootfs.ext4"
 
-kiosk-host := env('KIOSK_HOST', '')
-
 fleet-key := "kiosk-2027"
 
 keys-root := justfile_directory() / "local/keys"
@@ -74,36 +72,36 @@ flash device:
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
-kiosk-install host=kiosk-host bundle=fetched-bundle-file:
-    tools/kiosk-install.sh {{host}} {{bundle}}
+kiosk-install board bundle=fetched-bundle-file:
+    uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{absolute_path(bundle)}}
 
 [group('board')]
 [doc("Build the bundle and install it on the device")]
-kiosk-ota host=kiosk-host kconfig="kiosk-zero-w.yaml":
+kiosk-ota board kconfig="kiosk-zero-w.yaml":
     uv run --locked bench exec build -- just _fetch-bundle {{fetched-bundle-file}} {{kconfig}}
-    tools/kiosk-install.sh {{host}} {{fetched-bundle-file}}
+    uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{fetched-bundle-file}}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
-kiosk-rollback host=kiosk-host:
-    tools/kiosk-ssh.sh {{host}} 'rauc status mark-bad booted; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
-    @echo "Marked booted slot bad. Now: tools/kiosk-ssh.sh {{host}} 'systemctl reboot'"
+kiosk-rollback board:
+    uv run --locked bench exec {{board}} -- tools/kiosk-ssh.sh {{board}} 'rauc status mark-bad booted; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
+    @echo "Marked booted slot bad. Now: uv run --locked bench exec {{board}} -- tools/kiosk-ssh.sh {{board}} 'systemctl reboot'"
 
 [group('board')]
-[doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <host> <new-keydir>; run needs both arguments and holds the board's labgrid place")]
+[doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <board> <new-keydir>; run needs both arguments and holds the board's labgrid place")]
 [positional-arguments]
 rotate *args:
     OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.sh "$@"
 
 [group('look')]
 [doc("Show whether the kiosk service is active, the booted slot and the boot-order counters")]
-kiosk-status host=kiosk-host:
-    tools/kiosk-ssh.sh {{host}} 'systemctl is-active kiosk; rauc status; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
+kiosk-status board:
+    uv run --locked bench exec {{board}} -- tools/kiosk-ssh.sh {{board}} 'systemctl is-active kiosk; rauc status; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
 
 [group('look')]
 [doc("Read the panel's buffer into a PNG, and fail if it is blank")]
-screenshot host=kiosk-host out="":
-    python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{host}} {{out}}
+screenshot board out=(justfile_directory() / "local/kiosk-" + datetime("%Y%m%d-%H%M%S") + ".png"):
+    uv run --locked bench exec {{board}} -- python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{board}} {{absolute_path(out)}}
 
 [group('audit')]
 [doc("Report the CVE findings from the last audit build (skips if unbuilt); --layer/--exclude/--min-cvss narrow the detail")]

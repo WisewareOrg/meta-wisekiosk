@@ -33,7 +33,7 @@ def test_install_reset_capture(board: Board) -> None:
     slot_before = board.updates.rauc_status()["booted"]
 
     ota = subprocess.Popen(
-        ["just", "kiosk-ota", board.host],
+        ["just", "kiosk-ota", board.place],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
