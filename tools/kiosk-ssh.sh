@@ -9,8 +9,8 @@
 #
 # Runs `labgrid-client -p <place> ssh`, so labgrid's own driver is the one way into a board: a call
 # from outside a hold on the place, or while another job holds it, is refused by labgrid before any
-# ssh. Run it under `bench exec <place> --`, or from a job. labgrid's driver keeps one connection
-# open, so a batch of reads costs one session either way; `bash -s` still saves round trips.
+# ssh. Run it under `uv run --locked bench exec <place> --`, or from a job. Every call is its own
+# session: batch a session's reads into one `bash -s` script.
 #
 # A terminal on stdin is replaced by /dev/null: labgrid-client ssh asks for a pty when stdin is a
 # terminal, which would turn the remote output's newlines into CRLF.

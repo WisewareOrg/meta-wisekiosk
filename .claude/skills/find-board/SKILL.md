@@ -20,7 +20,8 @@ router, not by sweeping the network.
    another prefix, so when none matches, read the whole list for a host name or an address that
    appeared when the board was powered on.
 3. **Register it, then confirm.** A prefix says a Raspberry Pi, not which one. Add the address to the
-   host's labgrid exporter config by hand (the skill does not edit it), then:
+   host's labgrid exporter config by hand (the skill does not edit it; where it lives is in
+   [WiseBenchManager's README](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md), "Running it"), then:
 
    ```sh
    uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> true

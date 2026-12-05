@@ -26,7 +26,7 @@ bench run                                      # on a timer: the CI tick, one jo
 
 `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
 
-`bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the key and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
+`bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
 `[tests]` names the two suites:
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
@@ -104,11 +104,10 @@ It is separate from the image suite and the diagnostics, and the queue job does 
 --board <board> <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
 `test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
 
-The board comes from labgrid's own env file, pointed at with `LG_ENV` — a target named `main`, a
-`NetworkService` resource carrying the board's address, an `SSHDriver` — kept untracked under
-`local/`, since this repository is public and the address is site-specific.
-
-On the bench host, each job hands the target suite the board's own env file with `--lg-env`, and
+The board comes from labgrid's own env file — a target named `main`, a `RemotePlace` resource naming the
+board's place, a `NetworkService` resource carrying its address, an `SSHDriver` — kept untracked, since this
+repository is public and the address is site-specific. On the bench host it is the board's own `env.yaml`,
+which each job hands the target suite with `--lg-env`; a plain `pytest` run points at one with `LG_ENV`.
 `bench.env` carries `PIPELINE_KEYS_DIR` for this layer.
 
 The power-cut tests also need an `ExternalPowerDriver` in that file, whose commands run
@@ -119,7 +118,7 @@ why it is pinned.
 
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
 the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. The host's
-`bench` runs every job; the `bench` this project pins is its recipes' CLI (`bench exec`), not a
+`bench` runs every job; the `bench` this project pins is the CLI its recipes call (`bench exec`), not a
 second runner. `kasa` is not imported: labgrid runs it as the plug's command.
 
 A failure of the plug, or a board that answers in the same boot after the cut, ends the session as

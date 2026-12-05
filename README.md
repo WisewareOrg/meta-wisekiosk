@@ -173,7 +173,7 @@ hash-equivalence server — as [`docs/image.md`](docs/image.md) §"Setting up a 
 just build                          # the image (docs/image.md)
 just flash /dev/sdX                 # a new card (docs/device.md); edit its /boot/config files before first boot
 just kiosk-ota <board>              # an update to a running board (docs/updates.md)
-bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'
+uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'
 ```
 
 `just` alone lists every recipe beside what it does.

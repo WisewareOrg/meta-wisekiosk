@@ -121,11 +121,11 @@ relative links resolve from the citing file's own directory, and a leading `/` f
   and `default` is `[private]`.
 - **Groups** are setup, build, card, board, look and audit. `card` holds what writes a card; `board`
   holds whatever changes a running board; `look` holds the reads that leave it as they found it.
-- **A recipe that reaches a board takes the board as a required first argument**, the name of its
-  labgrid place, and runs its tool under `bench exec <board> --`; a recipe called without one is
+- **A recipe that reaches a board takes the board as a required first argument**, after its subcommand for `rotate`, the name of its
+  labgrid place, and runs its tool under `uv run --locked bench exec <board> --`; a recipe called without one is
   refused, because a default would let the environment pick the board for a keyring change.
   [`docs/device.md`](docs/device.md) §"Reaching a board" owns the form. A recipe that builds runs
-  under `bench exec build --`, and a path it passes to a tool is absolute.
+  under `uv run --locked bench exec build --`, and a path it passes to a tool is absolute.
 - **A recipe never waits for a board while it holds `build`.** A job takes `build` while it holds its
   board, so the other order deadlocks against a job; a recipe that needs both fetches what it needs
   from the build inside the `build` hold, releases it, then takes the board.

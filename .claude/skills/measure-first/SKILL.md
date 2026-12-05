@@ -38,7 +38,7 @@ outside the driver a board is only inspected, as [`docs/testing.md`](../../../do
 
 Reach for the cheapest instrument that can *fail*: a look costs seconds, a boot profile costs a boot
 of the thing under diagnosis. Read the soak log before rebooting a degraded board, as a reboot
-destroys the only series that could say what was happening: `bench exec <board> -- tools/kiosk-ssh.sh <board> 'kiosk-soak.sh --summary'`,
+destroys the only series that could say what was happening: `uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'kiosk-soak.sh --summary'`,
 read as [the kiosk-soak README](../../../meta-wisekiosk/recipes-core/kiosk-soak/README.md) says.
 
 ## A measurement is a diagnostic test

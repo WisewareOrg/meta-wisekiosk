@@ -134,7 +134,7 @@ core below it, at a tenth of peak CPU.
 
 Every recipe that talks to a board takes the board's name as its first argument, which is the name of
 its labgrid place; there is no default board, and a recipe called without one is refused. A recipe runs
-`bench exec <board> --`, which holds the place and runs the tool in the board's tree at the committed
+`uv run --locked bench exec <board> --`, which holds the place and runs the tool in the board's tree at the committed
 `HEAD` of the checkout it was called from: uncommitted edits do not reach a board. A tool reaches the board
 through `labgrid-client` on the held place, so no address is in the tree, and a tool run outside a hold is
 refused by labgrid. A path a recipe passes to a tool is absolute, because a relative one would resolve in

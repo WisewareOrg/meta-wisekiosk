@@ -7,7 +7,8 @@
 #
 # keygen   writes signing.key.pem and signing.cert.pem under <outdir>, refused if it already holds one.
 #          The CN is "WiseKiosk Signing Key <outdir's name without a leading kiosk->" unless given.
-# build    holds the builder's place `build`, builds in its tree, and writes build/rotation/new-signed.raucb (new keyring, signed by the new key) and
+# build    holds the builder's place `build`, builds in its tree, and writes
+#          build/rotation/new-signed.raucb (new keyring, signed by the new key) and
 #          build/rotation/transition.raucb (the same rootfs, signed by the old key held in OLD_KEYDIR);
 #          kas-config defaults to kiosk-zero-w.yaml. It fails unless the built rootfs bakes the new cert.
 # run      installs the transition bundle on the board's inactive slot and reboots, then the new-signed
@@ -16,9 +17,9 @@
 #          that already trusts the new key skips phase 1.
 #
 # build and run validate their arguments, then `exec` into `bench exec`, which holds the place for the
-# whole step and runs build-held or run-held there; `uv` must be on PATH. A run stopped by a signal
-# (INT, TERM) stops the install it started and releases the place, which can leave the board
-# mid-install; running `rotate run` again resumes.
+# whole step and runs the internal steps build-held and run-held there; `uv` must be on PATH. A run
+# stopped by a signal (INT, TERM) stops the install it started and releases the place, which can leave
+# the board mid-install; running `rotate run` again resumes.
 #
 # Exit: 0 done; 2 bad usage; 1 any refusal or failure.
 set -euo pipefail
