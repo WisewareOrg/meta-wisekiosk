@@ -4,7 +4,7 @@
 #   tests/prechecks/kas-run-test.sh
 #
 # Runs the SHIPPED script (or the one named by KAS_RUN_UNDER_TEST) from scratch checkouts with no labgrid
-# coordinator and no `uv` on the path of its own making: the script takes no place, so a call that needs one
+# coordinator and no `uv` on PATH: the script takes no place, so a call that needs one
 # fails here. Stubbed are only `kas-container`, which records what it saw, and the build-input writers. HOME
 # is a scratch directory; nothing touches the host's hashserv directory, Docker or a real build.
 #

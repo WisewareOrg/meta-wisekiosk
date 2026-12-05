@@ -20,8 +20,8 @@
 #   * end main with `exit 3`: "the call ends normally"
 #   * delete `capturing=0` in stop_capture, so the cleanup disarms again: "the call disarmed its recorders once"
 #   * leave out `exec` before the stream's ssh: "after the script ends none of its streaming ssh is left"
-#   * restore the flock on a lock file: "the call takes no host lock"
-#   * restore board_address: "the call resolves no address"
+#   * add a `flock` on a lock file to the install: "the call takes no host lock"
+#   * add a call that resolves the place's address (a `getent` or `ssh`): "the call resolves no address"
 #
 # Exit: 0 every case passed; 1 a case failed.
 set -u
@@ -78,7 +78,7 @@ esac
 STUB
 chmod +x "$scratch/co/tools/"*.sh
 
-# what an install under a place no longer does: each records its call, then does what the real one does
+# calls an install under a place must not make: each records its call, then does what the real one does
 cat > "$scratch/bin/ssh" <<'STUB'
 #!/bin/sh
 echo "ssh $*" >> "$BANNED"
