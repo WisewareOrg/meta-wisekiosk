@@ -25,4 +25,4 @@ shift
 [ "$#" -gt 0 ] || { echo "usage: kiosk-ssh.sh <place> <command>" >&2; exit 2; }
 
 [ -t 0 ] && exec </dev/null
-exec uv run --locked --quiet --project "$(cd "$(dirname "$0")/.." && pwd)" labgrid-client -p "$PLACE" ssh -- "$@"
+exec uv run --locked --quiet --project "$(cd "$(dirname "$0")/.." && pwd)" labgrid-client -p "$PLACE" ssh "$@"
