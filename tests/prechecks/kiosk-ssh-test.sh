@@ -5,10 +5,11 @@
 #
 # Runs the SHIPPED script (or the one named by KIOSK_SSH_UNDER_TEST) with a stand-in `labgrid-client` that
 # records its argv, whether its stdin is a terminal and what it read, and exits with $STATUS. A stand-in `uv`
-# on PATH hands whatever follows the word `labgrid-client` to the stand-in, so the launcher's own flags are
-# not judged. A stand-in `ssh` on PATH records any call and fails: the script must not reach for ssh itself.
+# on PATH records the words before `labgrid-client`, the launcher's own flags, and hands the rest to the
+# stand-in. A stand-in `ssh` on PATH records any call and fails: the script must not reach for ssh itself.
 #
-# Cases: the argv is `-p <place> ssh -- <command words>`, one word per argument; a terminal on stdin is
+# Cases: the launcher runs the tree's pinned `labgrid-client` (`run --locked --quiet --project <tree>`); the
+# argv is `-p <place> ssh <command words>`, one word per argument and no `--` of its own, as labgrid's driver adds one; a terminal on stdin is
 # replaced by /dev/null before labgrid-client runs; a piped stdin reaches it; its exit status is the script's.
 #
 # Exit: 0 every case passed; 1 a case failed.
@@ -24,13 +25,13 @@ export CALLS=$scratch/calls STDIN_SEEN=$scratch/stdin
 cat > "$scratch/bin/labgrid-client" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$@" > "$CALLS"
-if [ -t 0 ]; then echo tty > "$CALLS.tty"; else echo notty > "$CALLS.tty"; fi
-cat > "$STDIN_SEEN" 2>/dev/null
+if [ -t 0 ]; then echo tty > "$CALLS.tty"; else echo notty > "$CALLS.tty"; cat > "$STDIN_SEEN" 2>/dev/null; fi
 exit "${STATUS:-0}"
 STUB
 cat > "$scratch/bin/uv" <<'STUB'
 #!/bin/bash
-while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
+: > "$CALLS.uv"
+while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do printf '%s\n' "$1" >> "$CALLS.uv"; shift; done
 [ "$#" -gt 0 ] || { echo "uv stand-in: no labgrid-client in the arguments" >&2; exit 97; }
 shift
 exec labgrid-client "$@"
@@ -52,23 +53,25 @@ check() { # name, then the command that must succeed
     else
         echo "FAIL  $name"
         echo "      ran: $*"
-        for f in "$CALLS" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; do
+        for f in "$CALLS" "$CALLS.uv" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; do
             [ ! -e "$f" ] || sed "s|^|      ${f##*/}: |" "$f"
         done
         fails=$((fails + 1))
     fi
 }
-fresh() { rm -f "$CALLS" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; }
+fresh() { rm -f "$CALLS" "$CALLS.uv" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; }
 
 # 1. the argv, one word per argument
 fresh
 bash "$shipped" board-a 'uptime -p' < /dev/null > /dev/null 2>&1
-argv_is() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-a ssh -- 'uptime -p')" ]; }
-check "labgrid-client runs on the named place with the command after --" argv_is
+argv_is() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-a ssh 'uptime -p')" ]; }
+check "labgrid-client runs on the named place with the command words straight after ssh" argv_is
 fresh
 bash "$shipped" board-b bash -s < /dev/null > /dev/null 2>&1
-argv_words() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-b ssh -- bash -s)" ]; }
+argv_words() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-b ssh bash -s)" ]; }
 check "several command words stay separate arguments" argv_words
+uv_asked() { [ "$(cat "$CALLS.uv" 2>/dev/null)" = "$(printf '%s\n' run --locked --quiet --project "$root")" ]; }
+check "uv is asked for the tree's locked labgrid-client" uv_asked
 no_ssh() { [ ! -e "$CALLS.ssh" ]; }
 check "the script never runs ssh itself" no_ssh
 

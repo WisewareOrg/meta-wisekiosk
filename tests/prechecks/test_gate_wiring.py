@@ -1,4 +1,4 @@
-"""The install, flash and commit routes each run the check that guards them."""
+"""The install, flash, commit and in-suite build routes each run the check or hold that guards them."""
 
 import contextlib
 import importlib.util
@@ -91,6 +91,12 @@ class TestInSuiteBuildsRunThroughTheBench:
 
         monkeypatch.setattr(subprocess, "run", run)
         monkeypatch.syspath_prepend(str(SUITE_DIR))
+
+    def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:
+        """The in-suite builds name a `bench` that is installed, or they fail with `FileNotFoundError` on hardware."""
+        assert Path(BENCH_BUILD[0]).is_file(), (
+            f"{BENCH_BUILD[0]} is not installed in the suite environment; wisebench must stay in the dev dependencies"
+        )
 
     @staticmethod
     def load(name: str) -> ModuleType:

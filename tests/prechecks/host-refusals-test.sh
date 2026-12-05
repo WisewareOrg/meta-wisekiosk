@@ -11,9 +11,11 @@
 # the device, and the case fails.
 #
 # rotate.sh runs from a scratch checkout holding only the script and, for the build step, a stand-in
-# tools/kas-run.sh that leaves a bundle where the script looks for one. There is no uv and no bench on PATH:
-# `build` and `run` validate their arguments first, so each refusal here comes before the exec into
-# `bench exec`, and one made after it would fail on the missing uv instead. Its refusals: a bad argument
+# tools/kas-run.sh that leaves a bundle where the script looks for one. A recording `uv` that exits 0 heads
+# rotate's PATH, so a call reaching the exec into `bench exec` is seen and never reaches a bench or a
+# coordinator; LG_COORDINATOR names a port nothing listens on. `build` and `run` validate their arguments
+# first: each refusal here is judged by its message and by the stand-in never having been called, and each
+# valid call by the argv it hands the stand-in, the paths absolute in the place's tree. Its refusals: a bad argument
 # count or an unknown step exits 2 with the usage; keygen refuses to overwrite key material and does not
 # refuse a fresh directory; build refuses the same directory for the old and the new key, and a new keydir
 # without its key; run <board> <new-keydir> refuses a new keydir without its certificate; build-held, the
@@ -92,7 +94,14 @@ mkdir -p "$dir"
 : > "$dir/update-bundle-$MACHINE.raucb"
 STUB
 chmod +x "$R/tools/kas-run.sh"
-rotate() { (cd "$R" && "$@"); }
+export LG_COORDINATOR=127.0.0.1:1
+UVBIN=$TOP/uvbin
+UV_CALLS=$TOP/uv-calls
+mkdir -p "$UVBIN"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "$UV_CALLS" > "$UVBIN/uv"
+chmod +x "$UVBIN/uv"
+rotate() { (cd "$R" && PATH=$UVBIN:$PATH "$@"); }
+no_uv_call() { [ ! -e "$UV_CALLS" ]; }
 
 for args in "" "frobnicate" "keygen" "keygen a b c" "build" "run onlyboard"; do
     # shellcheck disable=SC2086
@@ -123,17 +132,40 @@ expect "build refuses the same directory for the old and the new key" \
     "$([ "$rc" -eq 1 ] && [[ $out == *"same directory"* ]] && echo 0 || echo 1)" \
     "rc=$rc: $out"
 
-# build and run validate before the exec: no uv or bench is on this PATH, so a refusal made after it would not
-# carry the validation's own message
+# build and run validate before the exec: the recording uv is never called by a refusal
 mkdir -p "$TOP/nokeys"
+rm -f "$UV_CALLS"
 out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build "$TOP/nokeys" 2>&1)
 rc=$?
 expect "build refuses a new keydir without its signing key before the exec" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *signing.key.pem* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+    "$([ "$rc" -eq 1 ] && [[ $out == *signing.key.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
 out=$(rotate bash tools/rotate.sh run some-board "$TOP/nokeys" 2>&1)
 rc=$?
 expect "run refuses a new keydir without its certificate before the exec" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *signing.cert.pem* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+    "$([ "$rc" -eq 1 ] && [[ $out == *signing.cert.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
+
+# a valid call reaches the exec with the keydir and the output directory absolute, whatever the cwd it was given
+mkdir -p "$TOP/new"
+cp "$TOP/fresh/signing.key.pem" "$TOP/fresh/signing.cert.pem" "$TOP/new/"
+real_new=$(realpath -- "$TOP/new")
+real_out=$(realpath -- "$R")/build/rotation
+rm -f "$UV_CALLS"
+out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build ../new 2>&1)
+rc=$?
+expect "build with a relative new keydir execs bench exec build with absolute paths" \
+    "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
+        "run --locked bench exec build -- tools/rotate.sh build-held $real_new kiosk-zero-w.yaml $real_out" ] && echo 0 || echo 1)" \
+    "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
+mkdir -p "$R/build/rotation"
+: > "$R/build/rotation/transition.raucb"
+: > "$R/build/rotation/new-signed.raucb"
+rm -f "$UV_CALLS"
+out=$(rotate bash tools/rotate.sh run some-board ../new 2>&1)
+rc=$?
+expect "run with a relative new keydir execs bench exec on the board with absolute paths" \
+    "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
+        "run --locked bench exec some-board -- tools/rotate.sh run-held some-board $real_new $real_out" ] && echo 0 || echo 1)" \
+    "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
 
 # build past the key checks: the old and the new key differ, so it reaches the debugfs check
 NOBIN=$TOP/nodebugfs
@@ -141,8 +173,6 @@ mkdir -p "$NOBIN"
 for tool in bash cat chmod cp dirname basename install mkdir openssl realpath sed; do
     ln -s "$(type -P "$tool")" "$NOBIN/$tool"
 done
-mkdir -p "$TOP/new"
-cp "$TOP/fresh/signing.key.pem" "$TOP/fresh/signing.cert.pem" "$TOP/new/"
 out=$(cd "$R" && PATH=$NOBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" kiosk-zero-w.yaml "$TOP/out" 2>&1)
 rc=$?
 # the same-directory test compares realpaths, so a copy of the same key is a different directory

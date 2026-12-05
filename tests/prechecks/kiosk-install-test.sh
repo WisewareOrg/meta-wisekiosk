@@ -5,11 +5,11 @@
 #
 # Runs the SHIPPED script (or the one named by KIOSK_INSTALL_UNDER_TEST) from a scratch checkout, as
 # `tools/kiosk-install.sh <place> <bundle>`. The checkout's tools/kiosk-ssh.sh is a stand-in board, called as
-# `kiosk-ssh.sh <place> <command>`: it answers the reads, blocks `rauc install` until the test releases it, and
-# leaves the streaming commands sleeping. docker, curl and the reproducibility gate are stubbed. Cases are judged
-# from a log of what the call reached, and from polls that are bounded; nothing is judged by elapsed time.
+# `kiosk-ssh.sh <place> <command>`: it answers the reads and leaves the streaming commands sleeping. docker, curl
+# and the reproducibility gate are stubbed. The call runs in the foreground under a timeout, and cases are judged
+# from a log of what it reached.
 #
-# Cases: the call ends normally; it disarms the kernel recorders once; no streaming ssh is left after it ends;
+# Cases: the call ends normally; every call to the board names the place it was given; it disarms the kernel recorders once; no streaming ssh is left after it ends;
 # it takes no host lock and resolves no address, because the place the bench holds serialises installs: a
 # `flock`, an `ssh` and a `getent` on PATH that record their calls are never called.
 #
@@ -32,22 +32,18 @@ scratch=$(mktemp -d)
 real_flock=$(command -v flock || true)
 real_getent=$(command -v getent || true)
 cleanup() {
-    local rc=$? f
-    jobs -p | xargs -r kill -9 2>/dev/null
-    for f in "$scratch"/pg.*; do [ -e "$f" ] && kill -9 -- "-$(cat "$f")" 2>/dev/null; done
+    local rc=$?
+    [ ! -s "$STATE/streams.1" ] || xargs -r kill -9 < "$STATE/streams.1" 2>/dev/null
     if [ "$rc" -eq 0 ]; then
         rm -rf "$scratch"
         return
     fi
-    for f in "$scratch"/out.*; do
-        [ -e "$f" ] && { echo "--- ${f##*/}, exit $(cat "$scratch/rc.${f##*.}" 2>/dev/null || echo none)"; cat "$f"; }
-    done
+    [ ! -e "$scratch/out" ] || { echo "--- out, exit $(cat "$scratch/rc" 2>/dev/null || echo none)"; cat "$scratch/out"; }
     echo "kiosk-install: scratch kept at $scratch"
 }
 trap cleanup EXIT
-trap 'exit 143' TERM
 mkdir -p "$scratch/co/tools" "$scratch/bin" "$scratch/state" "$scratch/home"
-export HOME=$scratch/home LOG=$scratch/log STATE=$scratch/state RELEASE=$scratch/release BANNED=$scratch/banned
+export HOME=$scratch/home LOG=$scratch/log STATE=$scratch/state BANNED=$scratch/banned
 : > "$LOG"
 cp "$shipped" "$scratch/co/tools/kiosk-install.sh"
 printf '#!/bin/sh\nexit 0\n' > "$scratch/co/tools/reproducibility-gate.sh"
@@ -56,13 +52,6 @@ touch "$scratch/bundle.raucb"
 
 cat > "$scratch/co/tools/kiosk-ssh.sh" <<'STUB'
 #!/bin/bash
-# the stand-in board: closes every descriptor it inherits above 2, as the real ssh does at start; bash's own copy
-# of this script stays
-self=$(readlink -f "$0")
-for fd in "/proc/$$/fd/"*; do
-    n=${fd##*/}
-    [ "$n" -gt 2 ] && [ "$(readlink "$fd" 2>/dev/null)" != "$self" ] && eval "exec $n>&-"
-done
 cmd="${*: -1}"
 echo "$CALL kiosk-ssh $(printf '%s' "$*" | tr '\n' ' ' | cut -c1-400)" >> "$LOG"
 case "$cmd" in
@@ -71,7 +60,7 @@ case "$cmd" in
     *'date +%s'*) date +%s ;;
     *SSH_CLIENT*) echo local ;;
     *boot_id*) echo bootid ;;
-    *'rauc install'*) for _ in $(seq 1 600); do [ -e "$RELEASE" ] && break; sleep 0.1; done; touch "$STATE/installed" ;;
+    *'rauc install'*) touch "$STATE/installed" ;;
     *'dmesg -w'*|*'journalctl -f'*|*'while true'*) echo $$ >> "$STATE/streams.$CALL"; exec sleep 600 ;;
     *) echo ok ;;
 esac
@@ -117,30 +106,12 @@ check() { # name, then the command that must succeed
         fails=$((fails + 1))
     fi
 }
-reached() { grep -q "^$1 $2" "$LOG"; }
-await() {
-    local _
-    for _ in $(seq 1 150); do "$@" && return 0; sleep 0.1; done
-    echo "FAIL  never reached: $*"
-    sed 's/^/      log: /' "$LOG"
-    exit 1
+(cd "$scratch/co" && CALL=1 timeout 60 tools/kiosk-install.sh board-one "$scratch/bundle.raucb" > "$scratch/out" 2>&1; echo $? > "$scratch/rc")
+check "the call ends normally" test "$(cat "$scratch/rc" 2>/dev/null)" = 0
+every_call_names_the_place() {
+    [ "$(grep -c '^1 kiosk-ssh ' "$LOG")" -gt 0 ] && ! grep '^1 kiosk-ssh ' "$LOG" | grep -qv '^1 kiosk-ssh board-one '
 }
-install() { # call-id place: one install in the background, in a session of its own, its output in out.<id>
-    local id=$1 place=$2
-    # shellcheck disable=SC2016 # the inner shell expands its own arguments
-    (cd "$scratch/co" && exec setsid bash -c 'echo $$ > "$1"; env CALL="$2" tools/kiosk-install.sh "$3" "$4" > "$5" 2>&1; echo $? > "$6"' \
-        _ "$scratch/pg.$id" "$id" "$place" "$scratch/bundle.raucb" "$scratch/out.$id" "$scratch/rc.$id") &
-    disown
-    await test -s "$scratch/pg.$id"
-}
-rcof() { cat "$scratch/rc.$1" 2>/dev/null; }
-
-rm -f "$RELEASE" "$STATE/installed"
-install 1 board-one
-await reached 1 "docker run"
-touch "$RELEASE"
-await test -e "$scratch/rc.1"
-check "the call ends normally" test "$(rcof 1)" = 0
+check "every call to the board names the place the script was given" every_call_names_the_place
 disarmed_once() { [ "$(grep -c '^1 kiosk-ssh .*echo 0 > /sys/kernel/debug/pstore/record_ftrace' "$LOG")" -eq 1 ]; }
 check "the call disarmed its recorders once" disarmed_once
 none_alive() {

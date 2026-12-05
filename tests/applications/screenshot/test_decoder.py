@@ -27,11 +27,12 @@ while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
 shift
 exec labgrid-client "$@"
 """
-# takes what labgrid-client takes: `-p <place> ssh -- <command>`
+# takes what labgrid-client takes: `-p <place> ssh <command>`; labgrid's own driver adds the `--`, so one passed
+# here would reach the board as the first word of the command
 _LABGRID_CLIENT = """\
-[ "$1 $3 $4" = "-p ssh --" ] || { echo "unexpected arguments: $*" >&2; exit 97; }
+[ "$1 $3" = "-p ssh" ] || { echo "unexpected arguments: $*" >&2; exit 97; }
 [ "$2" = kiosk ] || { echo "no such place: $2" >&2; exit 255; }
-exec sh -c "$5"
+exec sh -c "$4"
 """
 _SEND_CAPTURE = 'cat "${0%/*}/capture"'
 _NO_BUFFER = "echo 'kiosk-drmgrab: the panel is driven at no mode, or shows no buffer' >&2; exit 1"
