@@ -1,7 +1,7 @@
 """Screenshot suite: the tool turns a constructed buffer into the picture it holds, or refuses it.
 
 Host only, on the standard library; CI runs it. Each test runs the
-tool itself, with a stand-in `ssh` that runs the capture command on this host and a stand-in
+tool itself, with a stand-in `labgrid-client` that runs the capture command on this host and a stand-in
 `kiosk-drmgrab` that writes the buffer. The buffers and their pixels are worked out here, without the
 tool's decoder.
 """
@@ -20,11 +20,18 @@ from picture import pixels
 _TOOL = (
     Path(__file__).resolve().parents[3] / "meta-wisekiosk" / "recipes-core" / "kiosk-drmgrab" / "kiosk-screenshot.py"
 )
-# takes what ssh takes: options, the host, the command
-_SSH = """\
-while [ "${1#-o}" != "$1" ]; do shift; done
-[ "$1" = root@kiosk ] || { echo "no such host: $1" >&2; exit 255; }
-exec sh -c "$2"
+# hands what follows the word `labgrid-client` to the stand-in, so the launcher's own flags are not judged
+_UV = """\
+while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
+[ "$#" -gt 0 ] || { echo "no labgrid-client in the arguments" >&2; exit 97; }
+shift
+exec labgrid-client "$@"
+"""
+# takes what labgrid-client takes: `-p <place> ssh -- <command>`
+_LABGRID_CLIENT = """\
+[ "$1 $3 $4" = "-p ssh --" ] || { echo "unexpected arguments: $*" >&2; exit 97; }
+[ "$2" = kiosk ] || { echo "no such place: $2" >&2; exit 255; }
+exec sh -c "$5"
 """
 _SEND_CAPTURE = 'cat "${0%/*}/capture"'
 _NO_BUFFER = "echo 'kiosk-drmgrab: the panel is driven at no mode, or shows no buffer' >&2; exit 1"
@@ -84,12 +91,13 @@ class TestDecoder(unittest.TestCase):
     """The tool turns a constructed buffer into the picture it holds, or refuses it."""
 
     def setUp(self) -> None:
-        """Make a directory holding the stand-in `ssh` and, until a test replaces it, a reader that sends."""
+        """Make a directory holding the stand-in `uv` and `labgrid-client` and a reader that sends, until replaced."""
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
         self.panel = self.directory / "panel.png"
-        self._install("ssh", _SSH)
+        self._install("uv", _UV)
+        self._install("labgrid-client", _LABGRID_CLIENT)
         self._install("kiosk-drmgrab", _SEND_CAPTURE)
 
     def test_tiled_page(self) -> None:
@@ -147,7 +155,7 @@ class TestDecoder(unittest.TestCase):
 
     def test_default_output(self) -> None:
         """With no file named, the picture goes under local/, which is made if it is not there."""
-        shot = self._run_tool("root@kiosk", capture=_TILED)
+        shot = self._run_tool("kiosk", capture=_TILED)
 
         pictures = list((self.directory / "local").glob("kiosk-*.png"))
         self.assertEqual(shot.status, 0, shot.reason)
@@ -205,7 +213,7 @@ class TestDecoder(unittest.TestCase):
         Returns:
             The run.
         """
-        return self._run_tool("root@kiosk", self.panel.name, capture=capture)
+        return self._run_tool("kiosk", self.panel.name, capture=capture)
 
     def _run_tool(self, *arguments: str, capture: bytes = b"") -> Shot:
         """Run the tool.

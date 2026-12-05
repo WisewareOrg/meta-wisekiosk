@@ -103,7 +103,12 @@ class TestInSuiteBuildsRunThroughTheBench:
     def test_container_dir_runs_kas_run_behind_the_pinned_bench(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold."""
+        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
+
+        Args:
+            monkeypatch: points `ContainerDir.REPO` at the scratch directory.
+            tmp_path: the scratch repository root.
+        """
         container_dir = self.load("container_dir")
         monkeypatch.setattr(container_dir.ContainerDir, "REPO", tmp_path)
         with contextlib.ExitStack() as cleanup:

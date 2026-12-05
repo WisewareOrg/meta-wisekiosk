@@ -74,7 +74,9 @@ check "the script never runs ssh itself" no_ssh
 
 # 2. a terminal on stdin is detached before labgrid-client runs
 fresh
-script -qec "bash '$shipped' board-a true" /dev/null > /dev/null 2>&1
+python3 -c 'import os, subprocess, sys
+master, slave = os.openpty()
+subprocess.run(["bash", sys.argv[1], "board-a", "true"], stdin=slave, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)' "$shipped"
 detached() { [ "$(cat "$CALLS.tty" 2>/dev/null)" = notty ] && [ ! -s "$STDIN_SEEN" ]; }
 check "a terminal on stdin is replaced by /dev/null" detached
 
