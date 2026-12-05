@@ -197,8 +197,7 @@ cleanup() {
 
 # reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as after
 # `uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'systemctl reboot'`, then disarms it.
-# A boot_id other than BOOT_ID means
-# it reset, and its pstore is printed into the capture.
+# A boot_id other than BOOT_ID means it reset, and its pstore is printed into the capture.
 reset_readback() {
     local before=$1 t0=$SECONDS now
     while :; do
