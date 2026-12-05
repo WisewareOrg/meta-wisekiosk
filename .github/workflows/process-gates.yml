@@ -1,6 +1,6 @@
 name: process-gates
 
-# The org process gates: the branch name, the pull-request title and the repository floor.
+# The org process gates: the branch and its ticket, the pull-request title and the repository floor.
 on:
   pull_request:
   # On merge_group every job skips, and a skipped job reports its required context as passed.
