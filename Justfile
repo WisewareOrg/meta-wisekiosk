@@ -58,6 +58,7 @@ clean:
 [doc("Remove all build artifacts and sources, and start fresh")]
 spotless: clean
     uv run --locked bench exec build -- rm -rf build/ sources/
+    rm -rf build/fetched build/rotation
 
 [group('build')]
 [doc("Build the RAUC update bundle, which `just build` does not")]

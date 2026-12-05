@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install a RAUC bundle on a board and show slot state. Does NOT reboot --
-# inspect `rauc status` first, then `tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
+# inspect `rauc status` first, then `uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
 #
 #   tools/kiosk-install.sh <place> <bundle>
 #
@@ -195,7 +195,7 @@ cleanup() {
 }
 
 # reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as after
-# `tools/kiosk-ssh.sh <place> 'systemctl reboot'`, then disarms it. A boot_id other than BOOT_ID means
+# `uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'systemctl reboot'`, then disarms it. A boot_id other than BOOT_ID means
 # it reset, and its pstore is printed into the capture.
 reset_readback() {
     local before=$1 t0=$SECONDS now
@@ -269,7 +269,7 @@ main() {
     echo "$after"
     target_activated "$before" "$after" \
         || { echo "REFUSING: install did not activate the target slot"; exit 1; }
-    echo "Now: tools/kiosk-ssh.sh $place 'systemctl reboot'   (fallback slot stays bootable if it fails)"
+    echo "Now: uv run --locked bench exec $place -- tools/kiosk-ssh.sh $place 'systemctl reboot'   (fallback slot stays bootable if it fails)"
 }
 
 main "$@"

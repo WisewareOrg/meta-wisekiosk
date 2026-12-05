@@ -85,6 +85,8 @@ cmd_build() {
     [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
     local new_keydir=$1 kconfig=${2:-kiosk-zero-w.yaml}
     check_build_inputs "$new_keydir"
+    export OLD_KEYDIR
+    OLD_KEYDIR=$(realpath -- "$OLD_KEYDIR")
     exec uv run --locked bench exec build -- tools/rotate.sh build-held "$(realpath -- "$new_keydir")" "$kconfig" "$PWD/build/rotation"
 }
 
