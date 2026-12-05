@@ -77,6 +77,15 @@ class TestInSuiteBuildsRunThroughTheBench:
         self.argv: list[str] = []
 
         def run(argv: list[str], **_kwargs: object) -> None:
+            """Record the argv and stop the call.
+
+            Args:
+                argv: the command the code under test would run.
+                **_kwargs: the call's other keyword arguments, ignored.
+
+            Raises:
+                _BuildStarted: always, so no build runs.
+            """
             self.argv = [str(word) for word in argv]
             raise _BuildStarted
 
