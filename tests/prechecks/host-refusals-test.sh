@@ -139,6 +139,7 @@ out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build "$TOP/noke
 rc=$?
 expect "build refuses a new keydir without its signing key before the exec" \
     "$([ "$rc" -eq 1 ] && [[ $out == *signing.key.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
+rm -f "$UV_CALLS"
 out=$(rotate bash tools/rotate.sh run some-board "$TOP/nokeys" 2>&1)
 rc=$?
 expect "run refuses a new keydir without its certificate before the exec" \

@@ -70,7 +70,7 @@ fresh
 bash "$shipped" board-b bash -s < /dev/null > /dev/null 2>&1
 argv_words() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-b ssh bash -s)" ]; }
 check "several command words stay separate arguments" argv_words
-uv_asked() { [ "$(cat "$CALLS.uv" 2>/dev/null)" = "$(printf '%s\n' run --locked --quiet --project "$root")" ]; }
+uv_asked() { [ "$(cat "$CALLS.uv" 2>/dev/null)" = "$(printf '%s\n' run --locked --quiet --project "$(cd "$(dirname "$shipped")/.." && pwd)")" ]; }
 check "uv is asked for the tree's locked labgrid-client" uv_asked
 no_ssh() { [ ! -e "$CALLS.ssh" ]; }
 check "the script never runs ssh itself" no_ssh
