@@ -381,12 +381,12 @@ wheels = [
 [[package]]
 name = "check-adrs"
 version = "0"
-source = { git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-adrs&rev=2f0a3303050fe5febb0a91132049e03cc6ae02b1#2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
+source = { git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-adrs&rev=24422e305e5f07a982d4a67660b2454f94b7814c#24422e305e5f07a982d4a67660b2454f94b7814c" }
 
 [[package]]
 name = "check-reqs"
 version = "0"
-source = { git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-reqs&rev=2f0a3303050fe5febb0a91132049e03cc6ae02b1#2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
+source = { git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-reqs&rev=24422e305e5f07a982d4a67660b2454f94b7814c#24422e305e5f07a982d4a67660b2454f94b7814c" }
 dependencies = [
     { name = "doorstop" },
     { name = "pyyaml" },
@@ -883,8 +883,8 @@ requires-dist = [{ name = "pyyaml" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "check-adrs", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-adrs&rev=2f0a3303050fe5febb0a91132049e03cc6ae02b1" },
-    { name = "check-reqs", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-reqs&rev=2f0a3303050fe5febb0a91132049e03cc6ae02b1" },
+    { name = "check-adrs", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-adrs&rev=24422e305e5f07a982d4a67660b2454f94b7814c" },
+    { name = "check-reqs", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-reqs&rev=24422e305e5f07a982d4a67660b2454f94b7814c" },
     { name = "interrogate", specifier = ">=1.7.0" },
     { name = "labgrid", specifier = "==26.0.1" },
     { name = "pydoclint", specifier = ">=0.12.0" },
