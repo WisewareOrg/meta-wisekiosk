@@ -26,7 +26,7 @@ dev = [
 check-adrs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-adrs", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
 check-reqs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-reqs", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
-wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", rev = "ff47871c81c542473f1aefdc1e5e4035cb01ec15" }
+wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0.8.0" }
 
 [tool.ruff]
 line-length = 120
