@@ -1,9 +1,13 @@
 # How the image is built
 
-BitBake builds the image; kas tells it what to build from. [`includes/kiosk.yaml`](../includes/kiosk.yaml)
-is the one entry point, `just build` the one command, and this repository's own layer,
+BitBake builds the image; kas tells it what to build from. Each board has one entry point,
+`kiosk-<machine>.yaml` at the repository root, which includes the shared image,
+[`includes/kiosk.yaml`](../includes/kiosk.yaml). `just build` is the one command, and this repository's own layer,
 `meta-wisekiosk/`, sits on top of pinned upstream layers. This document is written for someone who
 has not used Yocto: it assumes you know what a compiler and a package are, and nothing else.
+
+A board's file holds its `machine:` and only what that board needs (the Zero W's `kiosk-cpufreq`);
+the Justfile names it from `BENCH_MACHINE`, which defaults to `raspberrypi0-wifi`.
 
 ## Layers
 
@@ -41,11 +45,11 @@ Priority settles conflicts only; every enabled upstream layer still does its wor
 
 ## What kas does
 
-`kas-container build kiosk-zero-w.yaml`, which `just build` runs, does this in order:
+`kas-container build kiosk-<machine>.yaml`, which `just build` runs, does this in order:
 
-1. **Reads the config chain.** `kiosk-zero-w.yaml` includes `includes/base.yaml`, which includes
-   `includes/rauc.yaml`; `includes/platforms/raspberrypi-zero-w.yaml` includes
-   `includes/platforms/raspberrypi.yaml`. kas merges them; dictionaries merge key by key, which is how
+1. **Reads the config chain.** `kiosk-<machine>.yaml` includes `includes/kiosk.yaml`, which includes
+   `includes/base.yaml` and `includes/platforms/raspberrypi.yaml`; `includes/base.yaml` includes
+   `includes/rauc.yaml`. kas merges them; dictionaries merge key by key, which is how
    `includes/platforms/raspberrypi.yaml` adds a second layer to the `meta-autonomos` repository that
    `includes/base.yaml` declares.
 2. **Clones every entry under `repos:`** into the gitignored `sources/`, each at its pinned `commit:`.
@@ -56,7 +60,7 @@ Priority settles conflicts only; every enabled upstream layer still does its wor
    block, concatenated — ordinary BitBake assignments.
 6. **Runs `bitbake core-image-base kiosk-bootprof`**, the `target:`.
 
-`kas-container checkout kiosk-zero-w.yaml` stops after the fifth step, which is the fast way to see
+`kas-container checkout kiosk-<machine>.yaml` stops after the fifth step, which is the fast way to see
 what a config change produced.
 
 **kas merges `local_conf_header` by block name, and the top-level file wins.** A block named the
@@ -83,7 +87,7 @@ serves HTTP and HTTPS only and refuses the `git://` port.
 ### Bumping a pin
 
 1. Edit the `commit:` in its include file.
-2. `kas-container checkout kiosk-zero-w.yaml`. kas re-clones and re-applies every patch; a patch that
+2. `kas-container checkout kiosk-<machine>.yaml`. kas re-clones and re-applies every patch; a patch that
    does not apply fails here, which means upstream touched a patched file.
 3. Regenerate such a patch against the new upstream commit with `git format-patch` into
    `patches/<repo>/`, keeping its header's reason and upstream status.
@@ -199,11 +203,11 @@ holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. 
 within that hold, and release it before any board step.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
-bounded per recipe by `CCACHE_MAXSIZE` in `kiosk-zero-w.yaml`, so builders that share an sstate
+bounded per recipe by `CCACHE_MAXSIZE` in `includes/kiosk.yaml`, so builders that share an sstate
 share it. `CCACHE_DISABLE = "1"` turns it off for a recipe; `bitbake -c cleanall` empties a recipe's
 store for every builder.
 
-`kiosk-zero-w.yaml` inherits `buildhistory`, so a branch whose `poky` pin is behind the host's last
+`includes/kiosk.yaml` inherits `buildhistory`, so a branch whose `poky` pin is behind the host's last
 build fails on a package version going backwards, and leaves buildhistory so the next build on the
 newer pin fails too. Merge `origin/main` into such a branch before building it.
 
@@ -225,7 +229,7 @@ WebKit itself or anything it builds against. The common cases:
   moves on its own.
 
 Either is a rebuild of hours on a build host, so it is decided before starting, not discovered
-afterwards. `kiosk-zero-w.yaml` holds WebKit's own build levers: no debug information
+afterwards. `includes/kiosk.yaml` holds WebKit's own build levers: no debug information
 (`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE`.
 
 Cheap to rebuild is not the same as reaching a board. The `config.txt` knobs (`GPU_MEM`, HDMI,

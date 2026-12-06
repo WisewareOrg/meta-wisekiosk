@@ -27,13 +27,14 @@ bench run                                      # on a timer: the CI tick, one jo
 `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
 
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
+A by-hand board recipe (`just kiosk-ota`, `just screenshot`) builds for the Zero W unless told otherwise: for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
 `[tests]` names the two suites:
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
   test runs `tools/reproducibility-gate.sh --image` on the rootfs, so a candidate the gate refuses
   never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
-  ship, so a unit that would strand the board never reaches it either; a third runs the rootfs's
+  ship that the build's package manifest lists, so a unit that would strand the board never reaches it either; a third runs the rootfs's
   `kiosk-seed-config` and asserts a `config.json` appears, so an install path and a read path that
   disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`

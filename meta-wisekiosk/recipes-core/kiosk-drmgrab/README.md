@@ -13,6 +13,6 @@ with the reason on stderr and nothing on stdout.
   stream into an image. Its decoder test is `tests/applications/screenshot/test_decoder.py`.
 - It opens `/dev/dri/card0` and drops DRM master at once so the browser keeps its own. It copies the
   buffer before writing, so a slow link does not hold the dma-buf.
-- `kiosk-zero-w.yaml` adds the package through `IMAGE_INSTALL`; the build depends on `libdrm`.
+- `includes/kiosk.yaml` adds the package through `IMAGE_INSTALL`; the build depends on `libdrm`.
 
 Part of [the display](../../../docs/display.md).

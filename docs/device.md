@@ -58,7 +58,7 @@ rules a kiosk with no login session, no resolver daemon and no add-on hardware d
 [`recipes-core/udev`](../meta-wisekiosk/recipes-core/udev/README.md) removes the add-on-hardware rule
 file, and
 [`classes`](../meta-wisekiosk/classes/README.md) replaces the resolver daemon with a static
-`/etc/resolv.conf` pointing at a copy of the card's `/boot/config/resolv.conf` made in `/run` at boot. `kiosk-zero-w.yaml` removes from the image what
+`/etc/resolv.conf` pointing at a copy of the card's `/boot/config/resolv.conf` made in `/run` at boot. `includes/kiosk.yaml` removes from the image what
 this board has no use for — Bluetooth, audio, touchscreen, the serial console, the syslog daemons
 journald already covers, the hardware database, every locale but one and every time zone but the
 Americas — and keeps keyboard and USB host support for the recovery console.

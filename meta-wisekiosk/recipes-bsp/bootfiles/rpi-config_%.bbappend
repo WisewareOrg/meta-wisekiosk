@@ -1,4 +1,4 @@
-# Deploys the per-board config templates; kiosk-zero-w.yaml adds them to IMAGE_BOOT_FILES, which puts
+# Deploys the per-board config templates; includes/kiosk.yaml adds them to IMAGE_BOOT_FILES, which puts
 # them in /boot/config on the card.
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 

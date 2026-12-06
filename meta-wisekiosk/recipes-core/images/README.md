@@ -11,7 +11,7 @@
   [`system.conf`](../rauc/README.md) grows the slot's filesystem to the partition after each write;
   `resize2fs` keeps the 4 KiB block size.
 - The distro's `IMAGE_ROOTFS_MAXSIZE` still applies.
-- Which packages the image carries is `IMAGE_INSTALL` in `kiosk-zero-w.yaml`.
+- Which packages the image carries is `IMAGE_INSTALL` in `includes/kiosk.yaml`.
 
 Part of [the updates path](../../../docs/updates.md).
 

@@ -16,7 +16,7 @@ flowchart LR
 ## The engine
 
 WPE WebKit comes from the `meta-webkit` layer, pinned by commit in `includes/base.yaml`, and is the
-largest thing the image builds ([`image.md`](image.md) §"What a rebuild costs"). `kiosk-zero-w.yaml`
+largest thing the image builds ([`image.md`](image.md) §"What a rebuild costs"). `includes/kiosk.yaml`
 builds it with only what the page uses: its own DRM platform, `gbm`, `journald` logging, the remote
 inspector, `woff2` for the app's bundled fonts, and `reduce-size`; GStreamer and WebGL are off.
 On the board's ARMv6 core WebKit has no JIT. The image therefore plays no audio or video and draws

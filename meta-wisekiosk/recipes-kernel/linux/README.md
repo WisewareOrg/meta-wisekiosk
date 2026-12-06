@@ -22,7 +22,7 @@ Config fragments:
 - The recorders in `lockup-detect.cfg` and `pstore-ftrace.cfg` write to pstore, which survives a reset;
   `tools/kiosk-install.sh` lowers `kernel.watchdog_thresh` and arms the ftrace zone for the length of an
   install.
-- The kernel version is held by `PREFERRED_VERSION_linux-raspberrypi` in `kiosk-zero-w.yaml`.
+- The kernel version is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`.
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `board.cfg` leaves NETFILTER to meta-autonomos's `k3s-netfilter.cfg`, keeps SND and SND_SOC (DRM_VC4
   depends on them), and sets no symbol that something else selects, since such a line has no effect.
