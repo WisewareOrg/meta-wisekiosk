@@ -6,6 +6,7 @@ import pytest
 from repo_tree import ROOT, Repo
 
 TEMPLATE_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
+KAS_ENTRY_POINTS = ("kiosk-*.yaml", "includes/kiosk.yaml")
 PLACEHOLDER = "CHANGE_ME"
 PLACEHOLDER_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf")
 
@@ -75,10 +76,10 @@ class TestConfigTemplates:
         Args:
             name: the template's file name.
         """
-        self.repo.assert_pathspec_matches("kiosk-zero-w.yaml")
+        self.repo.assert_pathspec_matches(*KAS_ENTRY_POINTS)
 
         hits = self.repo.grep(
-            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", "kiosk-zero-w.yaml"
+            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", *KAS_ENTRY_POINTS
         )
 
-        assert len(hits) == 1, f"kiosk-zero-w.yaml has no IMAGE_BOOT_FILES pair kiosk-config/{name};config/{name}"
+        assert len(hits) == 1, f"the kas files have no IMAGE_BOOT_FILES pair kiosk-config/{name};config/{name}"

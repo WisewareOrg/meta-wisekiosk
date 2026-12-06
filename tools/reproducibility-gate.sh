@@ -111,7 +111,7 @@ if [ "$mode" = "image" ]; then
         commit=${rev##*:}
         if [ -z "$info" ]; then
             refuse "no /etc/buildinfo in $image -- this image cannot name the commit it was built from"
-            printf '        is INHERIT += "image-buildinfo" still in kiosk-zero-w.yaml?\n' >&2
+            printf '        is INHERIT += "image-buildinfo" still in includes/kiosk.yaml?\n' >&2
         elif [ -z "$rev" ]; then
             refuse "/etc/buildinfo in $image has no meta-wisekiosk layer line -- the layer was renamed or is not in BBLAYERS"
         elif ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then

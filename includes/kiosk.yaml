@@ -1,10 +1,11 @@
-# The kas entry point: includes the pins (includes/base.yaml) and the machine, and configures this
-# image: WPE WebKit straight to DRM (ADR 0001 rev 2).
+# The image every board's kas entry point (kiosk-<machine>.yaml) includes: the pins (includes/base.yaml)
+# and the Raspberry Pi configuration, and this image's configuration: WPE WebKit straight to DRM
+# (ADR 0001 rev 2).
 header:
   version: 20
   includes:
     - includes/base.yaml
-    - includes/platforms/raspberrypi-zero-w.yaml
+    - includes/platforms/raspberrypi.yaml
 
 build_system: oe
 distro: autonomos
@@ -47,8 +48,6 @@ local_conf_header:
     PACKAGECONFIG:pn-wpewebkit = "gbm journald reduce-size remote-inspector unified-builds woff2 wpe-platform wpe-platform-drm"
     EXTRA_OECMAKE:append:pn-wpewebkit = " -DUSE_GSTREAMER=OFF -DENABLE_WEBGL=OFF"
     BAD_RECOMMENDATIONS += "ttf-dejavu-sans ttf-dejavu-sans-mono ttf-dejavu-serif"
-
-    IMAGE_INSTALL:append = " kiosk-cpufreq"
 
     # ramoops keeps the kernel's console tail across a reset. The overlay is not in
     # meta-raspberrypi's list, and its stock console-size is 0. Both lines are on /boot: card flash only.

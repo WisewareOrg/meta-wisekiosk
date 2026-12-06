@@ -4,7 +4,8 @@ import pytest
 from repo_tree import ROOT, Repo
 
 SITE_VARIABLES = "WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID|KIOSK_NAMESERVER"
-BUILD_INPUTS = ("kiosk-zero-w.yaml", "meta-wisekiosk", "includes", "patches", ":!*.md")
+KAS_ENTRY_POINTS = ("kiosk-*.yaml", "includes/kiosk.yaml")
+BUILD_INPUTS = (*KAS_ENTRY_POINTS, "meta-wisekiosk", "includes", "patches", ":!*.md")
 
 
 class TestSiteValues:
@@ -32,11 +33,11 @@ class TestSiteValues:
 
     def test_kas_does_not_include_secrets_yaml(self) -> None:
         """Listing secrets.yaml as a kas include would make every build read the site values."""
-        self.repo.assert_pathspec_matches("kiosk-zero-w.yaml")
+        self.repo.assert_pathspec_matches(*KAS_ENTRY_POINTS)
 
-        hits = self.repo.grep(r"^[[:space:]]*-[[:space:]]*secrets\.yaml", "kiosk-zero-w.yaml")
+        hits = self.repo.grep(r"^[[:space:]]*-[[:space:]]*secrets\.yaml", *KAS_ENTRY_POINTS)
 
-        assert hits == [], "kiosk-zero-w.yaml includes secrets.yaml:\n" + "\n".join(hits)
+        assert hits == [], "a kas file includes secrets.yaml:\n" + "\n".join(hits)
 
     @staticmethod
     def is_comment_or_deleted_line(hit: str) -> bool:

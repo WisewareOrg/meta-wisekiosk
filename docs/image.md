@@ -1,6 +1,6 @@
 # How the image is built
 
-BitBake builds the image; kas tells it what to build from. [`kiosk-zero-w.yaml`](../kiosk-zero-w.yaml)
+BitBake builds the image; kas tells it what to build from. [`includes/kiosk.yaml`](../includes/kiosk.yaml)
 is the one entry point, `just build` the one command, and this repository's own layer,
 `meta-wisekiosk/`, sits on top of pinned upstream layers. This document is written for someone who
 has not used Yocto: it assumes you know what a compiler and a package are, and nothing else.

@@ -2,6 +2,10 @@
 header:
   version: 20
   includes:
-    - includes/platforms/raspberrypi.yaml
+    - includes/kiosk.yaml
 
 machine: raspberrypi0-wifi
+
+local_conf_header:
+  cpufreq: |
+    IMAGE_INSTALL:append = " kiosk-cpufreq"
