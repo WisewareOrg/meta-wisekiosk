@@ -63,3 +63,26 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
             failures.append(f"{unit}: is-enabled reported {state!r} (rc {enabled.returncode})")
 
     assert failures == [], "\n".join(failures)
+
+
+MANIFEST_OTHER = "unrelated-a armv6 1.0\nunrelated-b armv6 2.0\n"
+
+
+def test_units_whose_recipe_package_is_in_the_manifest_are_expected() -> None:
+    """A unit whose recipe's package is installed must be in the rootfs, whichever way its recipe file is named."""
+    units = {"a.service": ["foo_1.0.bb"], "b.service": ["bar_git.bb"], "c.timer": ["baz.bb"]}
+    manifest = "foo armv6 1.0\nbar armv6 git\nbaz armv6 r0\n"
+
+    assert expected_units(units, manifest) == {"a.service", "b.service", "c.timer"}
+
+
+def test_units_whose_recipe_package_is_not_in_the_manifest_are_exempt() -> None:
+    """A unit whose recipe package this image does not install is not checked, whatever its recipe file name."""
+    units = {"a.service": ["foo_1.0.bb"], "b.service": ["bar_git.bb"], "c.timer": ["baz.bb"]}
+
+    assert expected_units(units, MANIFEST_OTHER) == set()
+
+
+def test_units_of_a_bbappend_only_directory_are_always_expected() -> None:
+    """A directory with no `.bb` file has no package to find absent, so its unit is expected."""
+    assert expected_units({"w.service": []}, MANIFEST_OTHER) == {"w.service"}
