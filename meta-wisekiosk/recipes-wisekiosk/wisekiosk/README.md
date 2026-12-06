@@ -17,8 +17,8 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
 - The frontend's generated code is not committed. `do_compile` runs `orval` and `json2ts` against the
   app's OpenAPI document and JSON schema before vite; the backend's `do_compile` runs
   `go tool oapi-codegen` against the same document before `go_do_compile`.
-- Both builds run offline. The backend sets `GOPROXY=off`; `oapi-codegen` and its modules arrive as
-  checksummed `SRC_URI` entries in `wisekiosk-backend-go-mods.inc`, unpacked into a `goproxy` tree. The
+- Both builds run offline. The backend sets `GOPROXY=off`; the modules `oapi-codegen` and the backend's own `GO_INSTALL`
+  package need arrive as checksummed `SRC_URI` entries in `wisekiosk-backend-go-mods.inc`, unpacked into a `goproxy` tree. The
   frontend's npm closure arrives from `npm-shrinkwrap.json` through the `npmsw` fetcher.
 - Neither `wisekiosk-backend-go-mods.inc` nor `wisekiosk-frontend/npm-shrinkwrap.json` is committed.
   `app-deps.py` writes them from the pinned commit at every `just build`
