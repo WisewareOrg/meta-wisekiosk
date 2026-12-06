@@ -34,15 +34,16 @@ GO_INSTALL = "${GO_IMPORT}/backend/cmd"
 
 inherit go-mod
 
-# Any fetch at compile time fails the task.
-export GOPROXY = "off"
+# Compile reads modules only from the checksummed goproxy tree; any network fetch fails the task.
+export GOPROXY = "file://${WORKDIR}/goproxy"
+export GOSUMDB = "off"
 
 # Generates internal/boundary/boundary.gen.go with oapi-codegen (the app's go:generate directive)
-# before go_do_compile. It runs against the goproxy tree under GOPROXY=off. ${GO} is go-cross's
-# wrapper, which forces the target GOOS/GOARCH, so this calls the unwrapped host go it execs.
+# before go_do_compile. ${GO} is go-cross's wrapper, which forces the target GOOS/GOARCH, so this
+# calls the unwrapped host go it execs.
 do_compile() {
     ( cd ${S}/src/${GO_WORKDIR}/internal/boundary && GOOS=${BUILD_GOOS} GOARCH=${BUILD_GOARCH} \
-        GOFLAGS=-modcacherw GOPROXY=file://${WORKDIR}/goproxy GOSUMDB=off \
+        GOFLAGS=-modcacherw \
         ${STAGING_LIBDIR_NATIVE}/${TARGET_SYS}/go/bin/go \
         tool oapi-codegen -config ../../oapi-codegen.yaml ../../../boundary/openapi.yaml )
     [ -s ${S}/src/${GO_WORKDIR}/internal/boundary/boundary.gen.go ] \
