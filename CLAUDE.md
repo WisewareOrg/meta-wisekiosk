@@ -6,8 +6,9 @@ gates are [`CONTRIBUTING.md`](CONTRIBUTING.md), injected at session start by
 [`.claude/settings.json`](.claude/settings.json) up to its review checklist, which
 reviewers walk. The global agent rules still apply.
 
-- **All work happens in the one main checkout.** The build keys, the cache directories and the
-  bench libraries are wired only there, so no worktree and no second clone.
+- **An agent's own work happens in the one main checkout.** The fleet key and the operator notes live in
+  its gitignored `local/`, so the agent uses no worktree and no second clone; the bench's build worktrees
+  are the bench's own.
 - **A Renovate entry ahead of ours in the merge queue may be taken out, and is never put back.**
   Renovate re-queues its own.
 - **Nothing irreversible is an agent's decision.** A change to the RAUC keyring or `compatible`, a

@@ -68,9 +68,10 @@ class Board:
         app: the WiseKiosk app on the board.
         cleanup: undoes, last first, what the test changed on the board.
         console: the board's consoles.
-        host: `user@address` of the board, as the `just kiosk-*` recipes take it.
+        host: `user@address` of the board, for `fresh_ssh_argv` only.
         mouse: a mouse attached to the board.
         network: the board's network.
+        place: the name of the board's labgrid place, as the `just kiosk-*` recipes take it.
         screen: the board's screen.
         system: the board's operating system.
         updates: RAUC and the board's install path.
@@ -90,6 +91,7 @@ class Board:
     host: str
     mouse: Mouse
     network: Network
+    place: str
     screen: Screen
     system: System
     updates: Updates
@@ -105,10 +107,10 @@ class Board:
     _POWER_OFF_SECONDS = 10
 
     def __init__(self, target: Target, fixtures: Callable[[str], object] | None = None) -> None:
-        """Bind to the target's SSHDriver and NetworkService, and build the board's parts.
+        """Bind to the target's SSHDriver, NetworkService and RemotePlace, and build the board's parts.
 
         Args:
-            target: names the board's SSHDriver, NetworkService and ExternalPowerDriver.
+            target: names the board's SSHDriver, NetworkService, RemotePlace and ExternalPowerDriver.
             fixtures: returns a pytest fixture's value by name, for what a part reaches on demand; the
                 target suite's test boards have it, a board a fixture opens for itself does not.
         """
@@ -117,6 +119,7 @@ class Board:
         self._ssh = target.get_driver("SSHDriver")
         service = target.get_resource("NetworkService")
         self.host = f"{service.username}@{service.address}"
+        self.place = target.get_resource("RemotePlace").name
         self.cleanup = contextlib.ExitStack()
         self.app = App(self)
         self.screen = Screen(self)

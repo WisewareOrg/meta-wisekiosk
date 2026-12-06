@@ -3,8 +3,12 @@
 import contextlib
 import shutil
 import subprocess
+import sys
 import uuid
 from pathlib import Path
+
+# The suite environment's own pinned `bench`, which holds the build place for the build.
+BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
 
 class ContainerDir:
@@ -45,6 +49,7 @@ class ContainerDir:
         words = " ".join((self.container_path, *args))
         subprocess.run(
             [
+                *BENCH_BUILD,
                 str(self.REPO / "tools" / "kas-run.sh"),
                 "shell",
                 "kiosk-zero-w.yaml",

@@ -9,7 +9,7 @@ with the reason on stderr and nothing on stdout.
 ## How it fits
 
 - `kiosk-screenshot.py`, beside the recipe and never installed, is the half that runs on the workstation
-  (`just screenshot`): it runs `kiosk-drmgrab` over SSH through `tools/kiosk-ssh.sh` and decodes the
+  (`just screenshot <board>`): it runs `kiosk-drmgrab` on the board through `tools/kiosk-ssh.sh` and decodes the
   stream into an image. Its decoder test is `tests/applications/screenshot/test_decoder.py`.
 - It opens `/dev/dri/card0` and drops DRM master at once so the browser keeps its own. It copies the
   buffer before writing, so a slow link does not hold the dma-buf.

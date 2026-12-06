@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 import pytest
 from board.app.inspector import Inspector
+from container_dir import BENCH_BUILD
 
 _REPO = Path(__file__).resolve().parents[2]
 _BUNDLES_SCRIPT = "/work/tests/target_suite/update_bundles.sh"
@@ -57,6 +58,7 @@ class CandidateBundles(NamedTuple):
         stamp = uuid.uuid4().hex
         subprocess.run(
             [
+                *BENCH_BUILD,
                 str(_REPO / "tools" / "kas-run.sh"),
                 "shell",
                 "kiosk-zero-w.yaml",

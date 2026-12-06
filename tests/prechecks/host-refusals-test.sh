@@ -10,22 +10,29 @@
 # do not exist, so a tool that checked them first, or not at all, names the missing image instead of
 # the device, and the case fails.
 #
-# rotate.sh runs from a scratch checkout holding only the script, its place-lock helper and, for the
-# build step, a stand-in tools/kas-run.sh that leaves a bundle where the script looks for one. Its
-# refusals: a bad argument count or an unknown step exits 2 with the usage; keygen refuses to
-# overwrite key material and does not refuse a fresh directory; build refuses the same directory for
-# the old and the new key; build fails closed when debugfs is missing, and with a debugfs on PATH it
+# rotate.sh runs from a scratch checkout holding only the script and, for the build step, a stand-in
+# tools/kas-run.sh that leaves a bundle where the script looks for one. A recording `uv` that exits 0 heads
+# rotate's PATH, so a call reaching the exec into `bench exec` is seen and never reaches a bench or a
+# coordinator; LG_COORDINATOR names a port nothing listens on. `build` and `run` validate their arguments
+# first: each refusal here is judged by its message and by the stand-in never having been called, and each
+# valid call by the argv it hands the stand-in, the paths absolute in the place's tree. Its refusals: a bad argument
+# count or an unknown step exits 2 with the usage; keygen refuses to overwrite key material and does not
+# refuse a fresh directory; build refuses the same directory for the old and the new key, and a new keydir
+# without its key; run <board> <new-keydir> refuses a new keydir without its certificate; build-held, the
+# step run under the build hold, fails closed when debugfs is missing, and with a debugfs on PATH it
 # reaches the next check instead.
 #
 # TO WATCH THIS FAIL -- run it against a scratch copy of the tools, one seed each, with
-# TOOLS_UNDER_TEST=<dir holding flash.sh, rotate.sh and place-lock.sh>:
+# TOOLS_UNDER_TEST=<dir holding flash.sh and rotate.sh>:
 #   * flash.sh: delete the removable check: "refuses a device whose sysfs removable is 0"
 #   * flash.sh: `!= 1` to `!= 0` in that check: the same case
 #   * flash.sh: move the check below the image-exists test: the same case
 #   * rotate.sh: delete the `-e "$key"` overwrite test in cmd_keygen: "keygen refuses to overwrite ..."
 #   * rotate.sh: make the same-directory test always false: "build refuses the same directory ..."
-#   * rotate.sh: delete the `command -v debugfs` refusal: "build fails closed when debugfs is missing"
-#   * rotate.sh: make that refusal unconditional: "with a debugfs on PATH build reaches the rootfs check"
+#   * rotate.sh: delete the `command -v debugfs` refusal: "build-held fails closed when debugfs is missing"
+#   * rotate.sh: make that refusal unconditional: "with a debugfs on PATH build-held reaches the rootfs check"
+#   * rotate.sh: move the same-directory test after the exec: "build refuses the same directory ..."
+#   * rotate.sh: move the signing.cert.pem test of `run` after the exec: "run refuses a new keydir without its certificate"
 #
 # Exit: 0 every case passed; 1 a case failed or the loop device is absent.
 set -uo pipefail
@@ -78,7 +85,7 @@ expect "flash.sh with three arguments exits 2 with the usage" \
 # --- rotate.sh: refusals that need only the host ---------------------------
 R=$TOP/checkout
 mkdir -p "$R/tools"
-cp "$TOOLS/rotate.sh" "$TOOLS/place-lock.sh" "$R/tools/"
+cp "$TOOLS/rotate.sh" "$R/tools/"
 cat > "$R/tools/kas-run.sh" <<'STUB'
 #!/bin/sh
 # stand-in build: leaves the bundle rotate.sh looks for
@@ -87,9 +94,16 @@ mkdir -p "$dir"
 : > "$dir/update-bundle-$MACHINE.raucb"
 STUB
 chmod +x "$R/tools/kas-run.sh"
-rotate() { (cd "$R" && "$@"); }
+export LG_COORDINATOR=127.0.0.1:1
+UVBIN=$TOP/uvbin
+UV_CALLS=$TOP/uv-calls
+mkdir -p "$UVBIN"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "$UV_CALLS" > "$UVBIN/uv"
+chmod +x "$UVBIN/uv"
+rotate() { (cd "$R" && PATH=$UVBIN:$PATH "$@"); }
+no_uv_call() { [ ! -e "$UV_CALLS" ]; }
 
-for args in "" "frobnicate" "keygen" "keygen a b c" "build" "run onlyhost"; do
+for args in "" "frobnicate" "keygen" "keygen a b c" "build" "run onlyboard"; do
     # shellcheck disable=SC2086
     out=$(rotate bash tools/rotate.sh $args 2>&1)
     rc=$?
@@ -118,27 +132,61 @@ expect "build refuses the same directory for the old and the new key" \
     "$([ "$rc" -eq 1 ] && [[ $out == *"same directory"* ]] && echo 0 || echo 1)" \
     "rc=$rc: $out"
 
+# build and run validate before the exec: the recording uv is never called by a refusal
+mkdir -p "$TOP/nokeys"
+rm -f "$UV_CALLS"
+out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build "$TOP/nokeys" 2>&1)
+rc=$?
+expect "build refuses a new keydir without its signing key before the exec" \
+    "$([ "$rc" -eq 1 ] && [[ $out == *signing.key.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
+rm -f "$UV_CALLS"
+out=$(rotate bash tools/rotate.sh run some-board "$TOP/nokeys" 2>&1)
+rc=$?
+expect "run refuses a new keydir without its certificate before the exec" \
+    "$([ "$rc" -eq 1 ] && [[ $out == *signing.cert.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
+
+# a valid call reaches the exec with the keydir and the output directory absolute, whatever the cwd it was given
+mkdir -p "$TOP/new"
+cp "$TOP/fresh/signing.key.pem" "$TOP/fresh/signing.cert.pem" "$TOP/new/"
+real_new=$(realpath -- "$TOP/new")
+real_out=$(realpath -- "$R")/build/rotation
+rm -f "$UV_CALLS"
+out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build ../new 2>&1)
+rc=$?
+expect "build with a relative new keydir execs bench exec build with absolute paths" \
+    "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
+        "run --locked bench exec build -- tools/rotate.sh build-held $real_new kiosk-zero-w.yaml $real_out" ] && echo 0 || echo 1)" \
+    "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
+mkdir -p "$R/build/rotation"
+: > "$R/build/rotation/transition.raucb"
+: > "$R/build/rotation/new-signed.raucb"
+rm -f "$UV_CALLS"
+out=$(rotate bash tools/rotate.sh run some-board ../new 2>&1)
+rc=$?
+expect "run with a relative new keydir execs bench exec on the board with absolute paths" \
+    "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
+        "run --locked bench exec some-board -- tools/rotate.sh run-held some-board $real_new $real_out" ] && echo 0 || echo 1)" \
+    "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
+
 # build past the key checks: the old and the new key differ, so it reaches the debugfs check
 NOBIN=$TOP/nodebugfs
 mkdir -p "$NOBIN"
 for tool in bash cat chmod cp dirname basename install mkdir openssl realpath sed; do
     ln -s "$(type -P "$tool")" "$NOBIN/$tool"
 done
-mkdir -p "$TOP/new"
-cp "$TOP/fresh/signing.key.pem" "$TOP/fresh/signing.cert.pem" "$TOP/new/"
-out=$(cd "$R" && PATH=$NOBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build "$TOP/new" 2>&1)
+out=$(cd "$R" && PATH=$NOBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" kiosk-zero-w.yaml "$TOP/out" 2>&1)
 rc=$?
 # the same-directory test compares realpaths, so a copy of the same key is a different directory
-expect "build fails closed when debugfs is missing" \
+expect "build-held fails closed when debugfs is missing" \
     "$([ "$rc" -eq 1 ] && [[ $out == *"debugfs missing"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 
 WITHBIN=$TOP/withdebugfs
 cp -a "$NOBIN" "$WITHBIN"
 printf '#!/bin/sh\nexit 1\n' > "$WITHBIN/debugfs"
 chmod +x "$WITHBIN/debugfs"
-out=$(cd "$R" && PATH=$WITHBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build "$TOP/new" 2>&1)
+out=$(cd "$R" && PATH=$WITHBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" kiosk-zero-w.yaml "$TOP/out" 2>&1)
 rc=$?
-expect "with a debugfs on PATH build reaches the rootfs check" \
+expect "with a debugfs on PATH build-held reaches the rootfs check" \
     "$([ "$rc" -eq 1 ] && [[ $out == *"no rootfs at"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 
 echo

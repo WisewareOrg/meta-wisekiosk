@@ -160,7 +160,7 @@ class Updates(Part):
 
     def install_built_image(self) -> None:
         """Install the image this checkout built on the board, through `just kiosk-ota`."""
-        subprocess.run(["just", "kiosk-ota", self._board.host], check=True)
+        subprocess.run(["just", "kiosk-ota", self._board.place], check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.
@@ -214,7 +214,7 @@ class Updates(Part):
         assert test.get_closest_marker("sends_update"), f"{test.nodeid} sends an update but is not marked sends_update"
         started = time.monotonic()
         tool = subprocess.Popen(
-            [str(_INSTALL_TOOL), self._board.host, str(bundle)],
+            [str(_INSTALL_TOOL), self._board.place, str(bundle)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

@@ -9,8 +9,8 @@ installs it into the rootfs.
 
 ## How it fits
 
-- `bench test HEAD --skip-build -- tests/diagnostics -k boot_profile -rP` runs the whole cycle through
-  `tests/diagnostics/test_boot_profile.py` on the board `LG_ENV` names: copy the binary and the
+- `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP` runs the whole cycle through
+  `tests/diagnostics/test_boot_profile.py` on that board: copy the binary and the
   unit onto the board, enable, reboot, wait out the observer window, pull the samples and the
   matching journal, run the analyzer. The unit's `ExecStopPost=` removes the binary and the unit
   when it stops.

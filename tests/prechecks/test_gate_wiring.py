@@ -1,7 +1,17 @@
-"""The install, flash and commit routes each run the check that guards them."""
+"""The install, flash, commit and in-suite build routes each run the check or hold that guards them."""
+
+import contextlib
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
 
 import pytest
 from repo_tree import ROOT, Repo
+
+SUITE_DIR = ROOT / "tests" / "target_suite"
+BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
 GATE_TREE = r'^[^#]*reproducibility-gate\.sh" --tree'
 GATE_IMAGE = r'^[^#]*reproducibility-gate\.sh" --image'
@@ -48,3 +58,87 @@ class TestGateWiring:
         hits = self.repo.grep(SCAN_PARTIAL, ".github/workflows/guards.yml")
 
         assert hits, "guards.yml no longer runs scrub-identity.py --check --allow-partial on a non-comment line"
+
+
+class _BuildStarted(Exception):
+    """Raised by the recording stand-in for `subprocess.run`, so no build runs."""
+
+
+class TestInSuiteBuildsRunThroughTheBench:
+    """An in-job build that skips `bench exec build --` runs unserialised, and nothing else notices."""
+
+    @pytest.fixture(autouse=True)
+    def record_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Replace `subprocess.run` with a stand-in that records its argv and stops the call.
+
+        Args:
+            monkeypatch: replaces `subprocess.run` and puts the suite directory on `sys.path`.
+        """
+        self.argv: list[str] = []
+
+        def run(argv: list[str], **_kwargs: object) -> None:
+            """Record the argv and stop the call.
+
+            Args:
+                argv: the command the code under test would run.
+                **_kwargs: the call's other keyword arguments, ignored.
+
+            Raises:
+                _BuildStarted: always, so no build runs.
+            """
+            self.argv = [str(word) for word in argv]
+            raise _BuildStarted
+
+        monkeypatch.setattr(subprocess, "run", run)
+        monkeypatch.syspath_prepend(str(SUITE_DIR))
+
+    def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:
+        """The in-suite builds name a `bench` that is installed, or they fail with `FileNotFoundError` on hardware."""
+        assert Path(BENCH_BUILD[0]).is_file(), (
+            f"{BENCH_BUILD[0]} is not installed in the suite environment; wisebench must stay in the dev dependencies"
+        )
+
+    @staticmethod
+    def load(name: str) -> ModuleType:
+        """Load a module of the target suite by path.
+
+        Args:
+            name: the module's file name without `.py`.
+
+        Returns:
+            The module.
+        """
+        spec = importlib.util.spec_from_file_location(f"wiring_{name}", SUITE_DIR / f"{name}.py")
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_container_dir_runs_kas_run_behind_the_pinned_bench(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
+
+        Args:
+            monkeypatch: points `ContainerDir.REPO` at the scratch directory.
+            tmp_path: the scratch repository root.
+        """
+        container_dir = self.load("container_dir")
+        monkeypatch.setattr(container_dir.ContainerDir, "REPO", tmp_path)
+        with contextlib.ExitStack() as cleanup:
+            directory = container_dir.ContainerDir(cleanup, "wiring")
+
+            with pytest.raises(_BuildStarted):
+                directory.run_script("any.sh")
+
+        assert self.argv[:5] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh")]
+
+    def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self) -> None:
+        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold."""
+        candidate_bundles = self.load("candidate_bundles")
+        with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStarted):
+            candidate_bundles.CandidateBundles.build(cleanup, "any-commit")
+
+        expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"
+        assert self.argv[:5] == [*BENCH_BUILD, str(expected)]
