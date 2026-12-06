@@ -18,6 +18,7 @@ or a real Go toolchain.
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -663,6 +664,16 @@ class TestAppDeps:
         assert result.go_list is not None, "go list never ran"
 
         assert CODEGEN_TOOL in result.go_list["argv"], f"go list was run as {result.go_list['argv']}"
+
+    def test_go_list_walks_the_package_the_backend_recipe_installs(self):
+        """`go list -deps` is also asked about the recipe's GO_INSTALL package, so the backend's own modules land."""
+        recipe = (APP_DEPS.parent / "wisekiosk-backend_git.bb").read_text()
+        go_install = re.search(r'^GO_INSTALL = "\$\{GO_IMPORT\}/backend/(.+)"$', recipe, re.M)
+        assert go_install, "wisekiosk-backend_git.bb has no GO_INSTALL under backend/"
+        result = self.run()
+        assert result.go_list is not None, "go list never ran"
+
+        assert f"./{go_install.group(1)}" in result.go_list["argv"], f"go list was run as {result.go_list['argv']}"
 
     def test_go_list_gets_scratch_caches_under_one_temp_root(self):
         """GOMODCACHE and GOCACHE are scratch directories, siblings, never the host's."""
