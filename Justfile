@@ -12,6 +12,10 @@ deploy-dir := "build/tmp-" + machine + "/deploy/images/" + machine
 
 rootfs-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.ext4"
 
+rootfs-tarball := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.tar.bz2"
+
+rootfs-manifest := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.manifest"
+
 fleet-key := "kiosk-2027"
 
 keys-root := justfile_directory() / "local/keys"

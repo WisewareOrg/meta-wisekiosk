@@ -7,6 +7,8 @@ import sys
 import uuid
 from pathlib import Path
 
+import just_values
+
 # The suite environment's own pinned `bench`, which holds the build place for the build.
 BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
@@ -52,7 +54,7 @@ class ContainerDir:
                 *BENCH_BUILD,
                 str(self.REPO / "tools" / "kas-run.sh"),
                 "shell",
-                "kiosk-zero-w.yaml",
+                just_values.evaluate("config"),
                 "-c",
                 f"bash /work/tests/target_suite/{script} {words}",
             ],

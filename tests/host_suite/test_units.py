@@ -9,25 +9,52 @@ never has, even though the named unit itself is fine.
 import glob
 import shutil
 import subprocess
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+import just_values
 
-def shipped_units() -> list[str]:
-    """List the basenames of every unit/timer file this layer's recipes ship.
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+def recipe_units() -> dict[str, list[str]]:
+    """Map each unit/timer file this layer's recipes ship to the `.bb` files of its recipe directory.
 
     Returns:
-        The basenames.
+        Unit basename to `.bb` file names; empty for a directory with only `.bbappend` files.
     """
-    root = Path(__file__).resolve().parent.parent.parent
-    names = []
+    layer = ROOT / "meta-wisekiosk"
+    units = {}
     for pattern in ("*.service", "*.timer"):
-        matches = glob.glob(str(root / "meta-wisekiosk" / "recipes-*" / "**" / pattern), recursive=True)
-        names += [Path(match).name for match in matches]
-    return names
+        for match in glob.glob(str(layer / "recipes-*" / "**" / pattern), recursive=True):
+            category, recipe = Path(match).relative_to(layer).parts[:2]
+            units[Path(match).name] = [bb.name for bb in (layer / category / recipe).glob("*.bb")]
+    return units
+
+
+def expected_units(units: Mapping[str, Sequence[str]], manifest: str) -> set[str]:
+    """Pick the units the built image must hold.
+
+    A unit is exempt only when its recipe directory has `.bb` files and none of their recipe names is a
+    package in the manifest; a directory with only `.bbappend` files is always expected.
+
+    Args:
+        units: unit basename to the `.bb` file names of its recipe directory.
+        manifest: the build's `.rootfs.manifest`, one `<package> <arch> <version>` per line.
+
+    Returns:
+        The expected unit basenames.
+    """
+    installed = {line.split()[0] for line in manifest.splitlines() if line.strip()}
+    return {
+        unit
+        for unit, recipes in units.items()
+        if not recipes or any(recipe.split("_")[0].removesuffix(".bb") in installed for recipe in recipes)
+    }
 
 
 def test_units_verify_and_are_enabled(rootfs: Path) -> None:
-    """Every shipped unit passes `systemd-analyze verify` and reports enabled or static.
+    """Every unit the built image installs passes `systemd-analyze verify` and reports enabled or static.
 
     Args:
         rootfs: the unpacked root filesystem of the built image.
@@ -35,8 +62,10 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
     for tool in ("systemd-analyze", "systemctl"):
         assert shutil.which(tool) is not None, f"{tool} is not on PATH"
 
-    unit_names = shipped_units()
-    assert unit_names, "no shipped units found -- the glob in shipped_units() is broken"
+    manifest = Path(just_values.evaluate("rootfs-manifest")).read_text()
+    assert "kiosk-session " in manifest, "the manifest does not list kiosk-session; it is not this image's manifest"
+    unit_names = sorted(expected_units(recipe_units(), manifest))
+    assert unit_names, "no expected units found -- the glob in recipe_units() is broken"
 
     failures = []
     for unit in unit_names:

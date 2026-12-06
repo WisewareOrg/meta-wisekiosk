@@ -191,9 +191,9 @@ remove_firmware() {
     local -a paths=()
     while read -r name; do
         paths+=("/usr/lib/firmware/brcm/$name")
-    done < <(dir_names "$image" /usr/lib/firmware/brcm | grep '^brcmfmac43430')
+    done < <(dir_names "$image" /usr/lib/firmware/brcm | grep '^brcmfmac')
     if [ "${#paths[@]}" -eq 0 ]; then
-        echo "update_bundles.sh: no brcmfmac43430 firmware in the image" >&2
+        echo "update_bundles.sh: no brcmfmac firmware in the image" >&2
         exit 1
     fi
     remove_paths "$image" "${paths[@]}"

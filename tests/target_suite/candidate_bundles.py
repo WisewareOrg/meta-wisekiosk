@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import NamedTuple
 
+import just_values
 import pytest
 from board.app.inspector import Inspector
 from container_dir import BENCH_BUILD
@@ -61,7 +62,7 @@ class CandidateBundles(NamedTuple):
                 *BENCH_BUILD,
                 str(_REPO / "tools" / "kas-run.sh"),
                 "shell",
-                "kiosk-zero-w.yaml",
+                just_values.evaluate("config"),
                 "-c",
                 f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT}",
             ],

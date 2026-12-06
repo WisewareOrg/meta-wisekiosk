@@ -2,10 +2,11 @@
 
 import subprocess
 
-ROOTFS = "build/tmp-raspberrypi0-wifi/deploy/images/raspberrypi0-wifi/core-image-base-raspberrypi0-wifi.rootfs.ext4"
+import just_values
 
 
 def test_reproducibility_gate():
     """The build hook's rootfs names a clean, pushed HEAD (reproducibility-gate.sh)."""
-    result = subprocess.run(["tools/reproducibility-gate.sh", "--image", ROOTFS], check=False)
+    image = just_values.evaluate("rootfs-file")
+    result = subprocess.run(["tools/reproducibility-gate.sh", "--image", image], check=False)
     assert result.returncode == 0
