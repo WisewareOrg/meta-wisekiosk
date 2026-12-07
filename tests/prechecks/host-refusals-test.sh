@@ -106,7 +106,7 @@ no_uv_call() { [ ! -e "$UV_CALLS" ]; }
 
 out=$(rotate bash tools/rotate.sh 2>&1)
 expect "the usage names no kas-config argument" \
-    "$([[ $out != *kas-config* ]] && echo 0 || echo 1)" "$out"
+    "$([[ $out == *usage:* && $out != *kas-config* ]] && echo 0 || echo 1)" "$out"
 
 for args in "" "frobnicate" "keygen" "keygen a b c" "build" "run onlyboard"; do
     # shellcheck disable=SC2086
