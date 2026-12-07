@@ -41,7 +41,7 @@ beside the Zero W's, and both include the shared image `includes/kiosk.yaml`.
 Zero W already uses. Rejected: its defconfig is `bcm2709_defconfig`, a 32-bit ARMv7 build, and WPE
 WebKit's JIT on ARMv7 is supported only with Thumb2 (`ARM_INSTRUCTION_SET = "thumb"` in `meta-webkit`),
 where on aarch64 it is on by default. Neither machine lists a 3A+ device tree of its own, so 32-bit
-gains nothing there. No tree figure measures the memory of either on a 3A+; Memory on 512 MB under
+gains nothing there. No tree figure measures the memory of either on a 3A+. Memory on 512 MB under
 64-bit is the cost this decision takes (see Consequences).
 
 **`raspberrypi-armv7`.** Its machine conf says "FIXME: This machine doesn't support u-boot (yet)",
