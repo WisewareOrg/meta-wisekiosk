@@ -3,10 +3,9 @@
 import re
 
 import pytest
-from repo_tree import ROOT, Repo
+from repo_tree import KAS_ENTRY_POINTS, ROOT, Repo
 
 TEMPLATE_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
-KAS_ENTRY_POINTS = ("kiosk-*.yaml", "includes/kiosk.yaml")
 PLACEHOLDER = "CHANGE_ME"
 PLACEHOLDER_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf")
 

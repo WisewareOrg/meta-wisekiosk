@@ -2,9 +2,9 @@
 
 import pytest
 import yaml
-from repo_tree import ROOT, Repo
+from repo_tree import KAS_ENTRY_POINTS, ROOT, Repo
 
-KAS_FILES = ("kiosk-*.yaml", "includes/*.yaml")
+KAS_FILES = (*KAS_ENTRY_POINTS, "includes/*.yaml")
 COMMAND_SCOPE = ("meta-wisekiosk", "kiosk-*.yaml", "includes", "patches", ":!*.md")
 GLUED_SEMICOLON = (
     r"^[+]?[[:space:]]*[A-Z][A-Z0-9_]*_(PRE|POST)[A-Z_]*COMMANDS?([:_][A-Za-z0-9._:+-]+)?"

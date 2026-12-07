@@ -1,10 +1,9 @@
 """No site value (WiFi, URL, hostname, machine id, nameserver) reaches a build input."""
 
 import pytest
-from repo_tree import ROOT, Repo
+from repo_tree import KAS_ENTRY_POINTS, ROOT, Repo
 
 SITE_VARIABLES = "WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID|KIOSK_NAMESERVER"
-KAS_ENTRY_POINTS = ("kiosk-*.yaml", "includes/kiosk.yaml")
 BUILD_INPUTS = (*KAS_ENTRY_POINTS, "meta-wisekiosk", "includes", "patches", ":!*.md")
 
 

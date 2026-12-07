@@ -94,7 +94,19 @@ class TestInSuiteBuildsRunThroughTheBench:
         monkeypatch.syspath_prepend(str(ROOT / "tests"))
         import just_values
 
-        monkeypatch.setattr(just_values, "evaluate", lambda _name: "kiosk-wiring.yaml")
+        def evaluate(name: str) -> str:
+            """Answer only the kas file's variable.
+
+            Args:
+                name: the Justfile variable asked for.
+
+            Returns:
+                The stand-in kas file name.
+            """
+            assert name == "config", f"the build asked for {name!r}, which no wiring test provides"
+            return "kiosk-wiring.yaml"
+
+        monkeypatch.setattr(just_values, "evaluate", evaluate)
         monkeypatch.setattr(subprocess, "run", run)
 
     def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:

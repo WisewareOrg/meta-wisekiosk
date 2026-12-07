@@ -13,11 +13,9 @@ def evaluate(name: str) -> str:
         name: the variable's name.
 
     Returns:
-        Its value, as `just --evaluate` prints it, without the trailing newline.
-
-    Raises:
-        subprocess.CalledProcessError: when `just` exits non-zero, so a value that could not be read never
-            reads as an empty or default one.
+        Its value, as `just --evaluate` prints it, without the trailing newline. `just` exiting non-zero
+        raises `subprocess.CalledProcessError`, so a value that could not be read never reads as an empty
+        or default one.
     """
     run = subprocess.run(
         ["just", "--justfile", str(ROOT / "Justfile"), "--evaluate", name],
