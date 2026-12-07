@@ -30,7 +30,7 @@ Part of [the testing tiers](../../../docs/testing.md) §"Running it".
 
 ## Reading a profile
 
-- A long window means the single core is busy (work), waiting (`iowait %`, `rd_ms`/`wr_ms`) or
+- A long window means the Zero W's single core is busy (work), waiting (`iowait %`, `rd_ms`/`wr_ms`) or
   queued behind unrelated work (run queue above one). The three have different fixes; overlapping
   phases helps only where the core idles during one of them.
 - The sampler counts itself: `nr_running` includes it, so the analyzer reports run queue as
@@ -41,7 +41,7 @@ Part of [the testing tiers](../../../docs/testing.md) §"Running it".
 - `/proc/pressure` does not exist (`CONFIG_PSI` is off) and `systemd-analyze` is not on the image.
 - An instrumented boot runs longer in wall-clock than an uninstrumented one; compare profiled boots
   with profiled boots.
-- One SSH connection costs the board's single core several seconds of CPU. Open one connection per
+- One SSH connection costs the Zero W's single core several seconds of CPU. Open one connection per
   boot, after the observer window, never a session left attached across it. Before about 30 s the
   board has no network, so `mmc1`, `brcmfmac`, `wlan0` and `Reached target Network is Online` are
   read from the journal later and are unaffected by a late connection; the browser start is not.

@@ -46,7 +46,7 @@ elsewhere; the same file turns the remote inspector on.
 The panel is driven through firmware KMS: `VC4DTBO = "vc4-fkms-v3d"` in
 [`includes/kiosk.yaml`](../includes/kiosk.yaml) puts `dtoverlay=vc4-fkms-v3d` in `config.txt`, and mesa
 provides EGL on top of it. mesa is held at poky's version, because meta-raspberrypi's newer recipe
-needs a Rust toolchain for ARMv6 that nothing else here needs, so `just preferred-version` reports it
+needs a Rust toolchain for the Zero W's ARMv6 that nothing else here needs, so `just preferred-version` reports it
 behind by design. The mode is the kernel's: `video=` in the kernel's `panel-mode.cfg`
 ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)), which travels in an
 update with the kernel. The firmware HDMI settings

@@ -125,7 +125,7 @@ long run.
 
 ## CPU frequency
 
-At its top operating point (1000 MHz) under sustained WiFi and network load, this board corrupts
+At its top operating point (1000 MHz) under sustained WiFi and network load, the Zero W corrupts
 memory: the oopses land in the network receive path and pstore keeps them. Every lower operating
 point holds, so [`kiosk-cpufreq`](../meta-wisekiosk/recipes-core/kiosk-cpufreq/README.md) caps the
 core below it, at a tenth of peak CPU.
