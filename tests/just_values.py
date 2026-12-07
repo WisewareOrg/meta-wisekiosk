@@ -14,9 +14,8 @@ def evaluate(name: str) -> str:
 
     Returns:
         Its value, as `just --evaluate` prints it, without the trailing newline; a path is relative to
-        the repository root. `just` exiting non-zero
-        raises `subprocess.CalledProcessError`, so a value that could not be read never reads as an empty
-        or default one.
+        the repository root. `just` exiting non-zero raises `subprocess.CalledProcessError`, so a value that
+        could not be read never reads as an empty or default one.
     """
     run = subprocess.run(
         ["just", "--justfile", str(ROOT / "Justfile"), "--evaluate", name],
