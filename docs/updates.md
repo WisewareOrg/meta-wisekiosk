@@ -127,11 +127,13 @@ only by flashing its card.
 
 The compatible string is `autonomos-${MACHINE}`, the default of `AUTONOMOS_RAUC_COMPATIBLE` in
 meta-autonomos's `autonomos-rauc.bbclass`. meta-autonomos-core's `rauc-conf.bbappend` writes it into
-`/etc/rauc/system.conf` at build, so each board type refuses the other's bundles. It replaces the
-`compatible=` line of the layer's one `system.conf`, which holds the placeholder `autonomos-set-at-build`.
+`/etc/rauc/system.conf` at build, so each board type refuses the other's bundles.
 That is why the upstream identifiers — the `autonomos` distro, the `meta-autonomos-*` layer names — are left as
 upstream spells them: moving off that class or renaming them changes the compatible and strands every
 board in the field.
+
+The layer's one `system.conf` holds the placeholder `autonomos-set-at-build` on its `compatible=` line,
+which the build replaces.
 
 ## The signing key
 
