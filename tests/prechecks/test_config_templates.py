@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from repo_tree import KAS_ENTRY_POINTS, ROOT, Repo
+from repo_tree import KAS_IMAGE_FILES, ROOT, Repo
 
 TEMPLATE_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 PLACEHOLDER = "CHANGE_ME"
@@ -75,10 +75,10 @@ class TestConfigTemplates:
         Args:
             name: the template's file name.
         """
-        self.repo.assert_pathspec_matches(*KAS_ENTRY_POINTS)
+        self.repo.assert_pathspec_matches(*KAS_IMAGE_FILES)
 
         hits = self.repo.grep(
-            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", *KAS_ENTRY_POINTS
+            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", *KAS_IMAGE_FILES
         )
 
         assert len(hits) == 1, f"the kas files have no IMAGE_BOOT_FILES pair kiosk-config/{name};config/{name}"

@@ -7,13 +7,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def evaluate(name: str) -> str:
-    """Evaluate one Justfile variable, resolved against the repository root.
+    """Evaluate one Justfile variable of the repository root's Justfile.
 
     Args:
         name: the variable's name.
 
     Returns:
-        Its value, as `just --evaluate` prints it, without the trailing newline. `just` exiting non-zero
+        Its value, as `just --evaluate` prints it, without the trailing newline; a path is relative to
+        the repository root. `just` exiting non-zero
         raises `subprocess.CalledProcessError`, so a value that could not be read never reads as an empty
         or default one.
     """

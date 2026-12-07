@@ -42,7 +42,7 @@ DESIGN_RAUC = [
     r"rauc.*\.bb(append|class)?$",
 ]
 DESIGN = [
-    r"^kiosk-(raspberrypi0-wifi|raspberrypi3-64)\.yaml$",   # a board's kas entry point
+    r"^kiosk-[^/]+\.yaml$",   # a board's kas entry point
     r"^includes/",             # repo pins and machine config
     r"^patches/",              # what kas applies to the upstream checkout
 ]

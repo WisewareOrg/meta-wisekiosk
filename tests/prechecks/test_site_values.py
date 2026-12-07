@@ -1,10 +1,10 @@
 """No site value (WiFi, URL, hostname, machine id, nameserver) reaches a build input."""
 
 import pytest
-from repo_tree import KAS_ENTRY_POINTS, ROOT, Repo
+from repo_tree import KAS_IMAGE_FILES, ROOT, Repo
 
 SITE_VARIABLES = "WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID|KIOSK_NAMESERVER"
-BUILD_INPUTS = (*KAS_ENTRY_POINTS, "meta-wisekiosk", "includes", "patches", ":!*.md")
+BUILD_INPUTS = (*KAS_IMAGE_FILES, "meta-wisekiosk", "includes", "patches", ":!*.md")
 
 
 class TestSiteValues:
@@ -32,9 +32,9 @@ class TestSiteValues:
 
     def test_kas_does_not_include_secrets_yaml(self) -> None:
         """Listing secrets.yaml as a kas include would make every build read the site values."""
-        self.repo.assert_pathspec_matches(*KAS_ENTRY_POINTS)
+        self.repo.assert_pathspec_matches(*KAS_IMAGE_FILES)
 
-        hits = self.repo.grep(r"^[[:space:]]*-[[:space:]]*secrets\.yaml", *KAS_ENTRY_POINTS)
+        hits = self.repo.grep(r"^[[:space:]]*-[[:space:]]*secrets\.yaml", *KAS_IMAGE_FILES)
 
         assert hits == [], "a kas file includes secrets.yaml:\n" + "\n".join(hits)
 

@@ -1,4 +1,4 @@
-# Raspberry Pi configuration shared by every Raspberry Pi machine; a machine file includes it.
+# Raspberry Pi configuration shared by every Raspberry Pi machine; includes/kiosk.yaml includes it.
 header:
   version: 20
 

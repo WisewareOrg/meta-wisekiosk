@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-KAS_ENTRY_POINTS = ("kiosk-*.yaml", "includes/kiosk.yaml")
+KAS_IMAGE_FILES = ("kiosk-*.yaml", "includes/kiosk.yaml")
 
 
 class Repo:
