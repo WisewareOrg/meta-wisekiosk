@@ -53,9 +53,9 @@ do_compile() {
 
 CGO_ENABLED = "0"
 
-# Without cgo Go refuses poky's -linkshared default (GO_DYNLINK:arm and GO_DYNLINK:aarch64 ?= "1") and,
-# on arm, go.bbclass's -buildmode=pie. The suffixes are required; an override-suffixed value wins over
-# the bare name.
+# Without cgo Go refuses poky's -linkshared default (GO_DYNLINK:arm and GO_DYNLINK:aarch64 ?= "1"), and
+# go.bbclass's -buildmode=pie on every arch. The GO_DYNLINK suffixes are required; an override-suffixed
+# value wins over the bare name.
 GO_DYNLINK:arm = ""
 GO_DYNLINK:aarch64 = ""
 GOBUILDFLAGS:remove = "-buildmode=pie"
