@@ -1,6 +1,5 @@
-# The image every board's kas entry point (kiosk-<machine>.yaml) includes: the pins (includes/base.yaml)
-# and the Raspberry Pi configuration, and this image's configuration: WPE WebKit straight to DRM
-# (ADR 0001 rev 2).
+# The image every board's entry point (kiosk-<machine>.yaml) includes: the pins, the Raspberry Pi
+# configuration and this image's configuration, WPE WebKit straight to DRM (ADR 0001 rev 2).
 header:
   version: 20
   includes:

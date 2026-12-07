@@ -7,7 +7,9 @@ BitBake builds the image; kas tells it what to build from. Each board has one en
 has not used Yocto: it assumes you know what a compiler and a package are, and nothing else.
 
 A board's file holds its `machine:` and only what that board needs (the Zero W's `kiosk-cpufreq`);
-the Justfile names it from `BENCH_MACHINE`, which defaults to `raspberrypi0-wifi`.
+the Justfile names it from `BENCH_MACHINE`, which defaults to `raspberrypi0-wifi`. A bench job sets
+`BENCH_MACHINE` to the board's `machine=` tag, so what a job builds and tests follows the board; by
+hand, set it in the environment: `BENCH_MACHINE=raspberrypi3-64 just build`.
 
 ## Layers
 
@@ -112,7 +114,7 @@ searched ahead of the recipe's own, so a `file://` name the recipe asks for reso
 copy, and the recipe never changes. The Wi-Fi unit is shadowed that way
 ([`recipes-connectivity/wpa-supplicant`](../meta-wisekiosk/recipes-connectivity/wpa-supplicant/README.md)).
 A shadowed file is invisible in the recipe being read; after a change near the Wi-Fi unit, the
-built rootfs is the thing to read:
+built rootfs is the thing to read (the Zero W's here):
 
 ```sh
 debugfs -R "cat /etc/systemd/system/wpa_supplicant.service" \

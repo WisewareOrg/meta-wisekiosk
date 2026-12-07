@@ -55,7 +55,7 @@ just kiosk-rollback <board>                                      # if the new sl
 ```
 
 `just build` builds the image only; `just kiosk-bundle`, whose bundle `kiosk-ota` fetches first, builds the
-signed RAUC bundle around it, for the machine `BENCH_MACHINE` names (the Zero W when unset). The install refuses a
+signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)). The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
 by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
@@ -125,9 +125,10 @@ and only when the bundle's compatible string equals its own. Neither can be undo
 given a keyring or a compatible that no bundle matches takes no further update, and is recovered
 only by flashing its card.
 
-The compatible string is `autonomos-${MACHINE}`, set by meta-autonomos's `autonomos-rauc.bbclass` and
-written into `/etc/rauc/system.conf` at build, over the `compatible=` line of the layer's one
-`system.conf`, so each board type refuses the other's bundles. That is why the upstream identifiers — the `autonomos` distro, the
+The compatible string is `autonomos-${MACHINE}`, the default of `AUTONOMOS_RAUC_COMPATIBLE` in
+meta-autonomos's `autonomos-rauc.bbclass`. meta-autonomos-core's `rauc-conf.bbappend` writes it into
+`/etc/rauc/system.conf` at build, over the `compatible=` line of the layer's one `system.conf`, so each
+board type refuses the other's bundles. That is why the upstream identifiers — the `autonomos` distro, the
 `meta-autonomos-*` layer names — are left as upstream spells them: moving off that class or
 renaming them changes the compatible and strands every board in the field.
 

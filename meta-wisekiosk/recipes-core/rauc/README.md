@@ -10,8 +10,8 @@ bootloader `uboot`, the keyring at
 
 - meta-autonomos-raspberrypi's own `rauc-conf.bbappend` prepends only its `files/${MACHINE}` directory;
   this one prepends the layer's `files/`, so `system.conf` resolves here for every machine.
-- The `compatible=` line in `files/system.conf` is overwritten at build with `autonomos-${MACHINE}` by
-  meta-autonomos-core's `rauc-conf.bbappend`, so its value in the file is never what a board reads.
+- The `compatible=` line in `files/system.conf` is overwritten at build, so its value in the file is
+  never what a board reads ([`docs/updates.md`](../../../docs/updates.md) §"The one-way lock").
 - `compatible` and the keyring decide which bundles the board accepts; see
   [`docs/updates.md`](../../../docs/updates.md) §"The one-way lock".
 - `resize=true` is read from the running system's `system.conf`, so an install made from an image whose

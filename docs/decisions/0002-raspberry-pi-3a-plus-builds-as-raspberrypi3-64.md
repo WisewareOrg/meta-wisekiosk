@@ -10,8 +10,8 @@
 
 ## Context
 
-The image builds for one board, the Zero W, as the Yocto machine `raspberrypi0-wifi`. A Raspberry Pi
-3A+ joins it as a second board, and a board's machine decides its kernel, device-tree list, U-Boot
+The Zero W was the first board, built as the Yocto machine `raspberrypi0-wifi`. A Raspberry Pi 3A+
+joins it as a second board, and a board's machine decides its kernel, device-tree list, U-Boot
 configuration and kernel image format, so the machine is chosen before anything else about the second
 board. The pinned `meta-raspberrypi` offers several machines that a 3A+ can run:
 
@@ -41,8 +41,8 @@ beside the Zero W's, and both include the shared image `includes/kiosk.yaml`.
 Zero W already uses. Rejected: its defconfig is `bcm2709_defconfig`, a 32-bit ARMv7 build, and WPE
 WebKit's JIT on ARMv7 is supported only with Thumb2 (`ARM_INSTRUCTION_SET = "thumb"` in `meta-webkit`),
 where on aarch64 it is on by default. Neither machine lists a 3A+ device tree of its own, so 32-bit
-gains nothing there. No tree figure measures the memory of either on a 3A+; memory on 512 MB under
-64-bit is the cost this decision takes, unmeasured until bring-up.
+gains nothing there. No tree figure measures the memory of either on a 3A+; Memory on 512 MB under
+64-bit is the cost this decision takes (see Consequences).
 
 **`raspberrypi-armv7`.** Its machine conf says "FIXME: This machine doesn't support u-boot (yet)",
 which conflicts with the U-Boot and RAUC A/B scheme the layer's update path is built on. Rejected.
@@ -50,12 +50,12 @@ which conflicts with the U-Boot and RAUC A/B scheme the layer's update path is b
 **`raspberrypi-armv8`.** A generic 64-bit machine whose device-tree list names every Pi it supports
 (3B, 3B+, CM3, Zero 2, 4, 400, CM4, 5 and the CM5 variants), where `raspberrypi3-64` is the Pi 3 machine
 and the one upstream's Zero 2 W already builds on. Rejected: a longer list builds device trees the
-board never loads, and it is not the machine another board is already proven on.
+board never loads, and it is not the machine another board already builds on.
 
 ## Consequences
 
-- Every board type has its own `kiosk-<machine>.yaml`, and RAUC's one `system.conf` takes its
-  `compatible` from the machine, so each board type refuses the other's bundles.
-- The 3A+'s memory use, its boot time and the TST bounds are unmeasured until bring-up; the bounds stay
-  the Zero W's until a measurement forces another.
-- A change of machine for the 3A+ after boards are flashed would change the compatible and strand them.
+- The 3A+'s memory use, its boot time and the TST bounds are unmeasured, and the bounds stay the Zero W's;
+  the bring-up of #448 Pi 3A+ second board measures them, and a measurement that forces another bound
+  revs this record.
+- A change of machine for the 3A+ after boards are flashed would change the compatible and strand them
+  ([`../updates.md`](../updates.md) §"The one-way lock").
