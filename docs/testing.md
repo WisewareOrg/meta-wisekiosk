@@ -4,10 +4,10 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py`, `test_gate_wiring.py` and `test_hardware_gated_skip.py` in `tests/prechecks/`; the last holds that a bench without a switched plug skips exactly the power-cut cases and a bench with one skips none); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
-| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`. Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
+| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 
 ## Running it
 
@@ -118,6 +118,14 @@ plug's login in a `KEY=value` file outside the tree, passed by `--env-file` and 
 The `python-kasa` git pin in `pyproject.toml` is for that plug's login, and `renovate.json` records
 why it is pinned.
 
+A bench without a switched plug omits the driver, and its power-cut cases (TST002, TST003, TST012 and
+TST021, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
+run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason. Those four
+items are verified only on a bench that has the plug. Nothing here guarantees that at least one CI
+board has it: if the board that has it lost it, the four would be verified nowhere and every run
+would still pass, so the skips in each board's record are what show it. The requirements tree is
+board-agnostic and does not record which board verifies an item.
+
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
 the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. The host's
 `bench` runs every job; the `bench` this project pins is the CLI its recipes call (`bench exec`), not a
@@ -221,4 +229,4 @@ goes.
 **Ordering and selection.** `@pytest.mark.sends_update` is the only ordering rule:
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
-`@pytest.mark.soak` is deselected unless the run passes `--soak`.
+`@pytest.mark.soak` is deselected unless the run passes `--soak`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
