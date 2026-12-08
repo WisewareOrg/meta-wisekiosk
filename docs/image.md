@@ -149,6 +149,11 @@ in `~/bin`. Renovate proposes a kas release like any other pin; when one merges,
 and a full build, because a new kas is a new build container. `kas-container --version` shows what
 is installed.
 
+**The shared sstate cache and downloads.** Every build on a host shares one `SSTATE_DIR` and one
+`DL_DIR`, which the bench's `bench.env` names and `bench exec build --` sets for every build recipe.
+`tools/kas-run.sh` refuses to start unless both name existing directories, so a build never falls
+back to an empty cache in its own checkout's `build/`.
+
 **The shared hash-equivalence server.** `tools/kas-run.sh` refuses to start without one
 `bitbake-hashserv` per host, shared by every build on it (the Yocto manual's "Setting up a Hash
 Equivalence Server"). A `--user` service runs without a login session only with linger enabled:
