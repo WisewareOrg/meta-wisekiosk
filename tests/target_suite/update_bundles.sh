@@ -45,7 +45,9 @@ bitbake -e e2fsprogs-native > "$work/e2fsprogs-env.txt"
 e2fs_sbin="$(bb_var STAGING_DIR_NATIVE "$work/e2fsprogs-env.txt")$(bb_var base_sbindir_native "$work/e2fsprogs-env.txt")"
 : "${e2fs_sbin:?}"
 export PATH="$rauc_bin:$e2fs_sbin:$PATH"
-command -v rauc debugfs e2fsck > /dev/null || { echo "update_bundles.sh: no rauc, debugfs or e2fsck in $rauc_bin or $e2fs_sbin" >&2; exit 1; }
+for tool in rauc debugfs e2fsck; do
+    command -v "$tool" > /dev/null || { echo "update_bundles.sh: no $tool in $rauc_bin or $e2fs_sbin" >&2; exit 1; }
+done
 
 eval "$(rauc info --keyring="$keyring" --output-format=shell "$candidate")"
 : "${RAUC_MF_HASH:?}"

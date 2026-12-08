@@ -64,7 +64,8 @@ evemu-tools are built under `build/`. The image-update tests' bundles are built 
 the fleet's `compatible`, so they are kept only in memory (the host's `/tmp`, and the bundle
 server's memory for the length of an install), never in the build tree's deploy output (#252 image
 update behaviour). They are copies of the candidate's bundle that the start-of-run install fetched into `build/fetched/`, which
-the suite hands the script, never one read from a deploy directory. Both scripts take `rauc`, and the first also `debugfs` and `e2fsck`, from the native recipes' sysroots, staged by
+the suite hands `update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
+`refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
 
