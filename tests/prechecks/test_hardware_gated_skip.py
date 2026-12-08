@@ -56,7 +56,7 @@ class TestHardwareGatedSkip:
         """
         self.tmp_path = tmp_path
 
-    def setup_outcomes(self, env_text: str) -> dict[str, tuple[str, str]]:
+    def setup_outcomes(self, env_text: str) -> list[tuple[str, str, str]]:
         """Plan the real target suite against an env file; read each case's setup outcome from the report log.
 
         `--setup-plan` runs no fixture and no test body, so no board is touched.
@@ -65,7 +65,7 @@ class TestHardwareGatedSkip:
             env_text: the labgrid env file's text.
 
         Returns:
-            Each requirement id to its setup outcome and the reason, empty unless skipped.
+            Each case's id, setup outcome and reason (empty unless skipped); a case id may repeat across tests.
         """
         env_file = self.tmp_path / "env.yaml"
         env_file.write_text(env_text)
@@ -92,22 +92,22 @@ class TestHardwareGatedSkip:
             check=False,
         )
         assert run.returncode == 0, run.stdout + run.stderr
-        outcomes = {}
+        outcomes = []
         for line in report.read_text().splitlines():
             entry = json.loads(line)
             if entry.get("$report_type") == "TestReport" and entry["when"] == "setup":
                 case_id = entry["nodeid"].rsplit("[", 1)[-1].rstrip("]")
                 reason = str(entry["longrepr"]) if entry["outcome"] == "skipped" else ""
-                outcomes[case_id] = (entry["outcome"], reason)
+                outcomes.append((case_id, entry["outcome"], reason))
         return outcomes
 
     def test_a_bench_without_the_plug_skips_exactly_the_power_cut_cases(self) -> None:
         """Without an ExternalPowerDriver, TST002, TST003, TST012 and TST021 are skipped, naming the driver."""
         outcomes = self.setup_outcomes(ENV_WITHOUT_PLUG)
 
-        skipped = {case_id: reason for case_id, (outcome, reason) in outcomes.items() if outcome == "skipped"}
-        assert set(skipped) == POWER_CUT_CASES
-        assert all("ExternalPowerDriver" in reason for reason in skipped.values())
+        skipped = [(case_id, reason) for case_id, outcome, reason in outcomes if outcome == "skipped"]
+        assert {case_id for case_id, _ in skipped} == POWER_CUT_CASES
+        assert all("ExternalPowerDriver" in reason for _, reason in skipped)
 
     @pytest.mark.parametrize(
         "env_text", [ENV_WITH_PLUG_DICT_DRIVERS, ENV_WITH_PLUG_LIST_DRIVERS], ids=["dict-drivers", "list-drivers"]
@@ -121,4 +121,4 @@ class TestHardwareGatedSkip:
         outcomes = self.setup_outcomes(env_text)
 
         assert outcomes
-        assert {case_id for case_id, (outcome, _) in outcomes.items() if outcome == "skipped"} == set()
+        assert [case_id for case_id, outcome, _ in outcomes if outcome == "skipped"] == []
