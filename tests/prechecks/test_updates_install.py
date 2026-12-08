@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from repo_tree import ROOT
@@ -90,11 +91,8 @@ def test_the_install_command_installs_the_kept_bundle(kept: Path) -> None:
     """
     from board.updates import Updates
 
-    class Board:
-        place = "a-place"
-
     place_bundle(kept)
 
-    command = Updates(Board()).kept_bundle_install_command()  # type: ignore[arg-type]
+    command = Updates(SimpleNamespace(place="a-place")).kept_bundle_install_command()  # type: ignore[arg-type]
 
     assert command == ["just", "kiosk-install", "a-place", str(kept)]
