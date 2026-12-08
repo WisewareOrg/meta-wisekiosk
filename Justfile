@@ -168,4 +168,4 @@ _fetch-bundle dest: kiosk-bundle
 [private]
 _fetch-image dest: build
     mkdir -p {{dest}}
-    cp -L {{wic-file}} {{rootfs-file}} {{dest}}
+    cp -P {{wic-file}} {{rootfs-file}} "$(realpath {{wic-file}})" "$(realpath {{rootfs-file}})" {{dest}}
