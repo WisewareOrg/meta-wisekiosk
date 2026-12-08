@@ -167,6 +167,5 @@ _fetch-bundle dest: kiosk-bundle
 
 [private]
 _fetch-image dest: build
-    rm -rf {{dest}}
     mkdir -p {{dest}}
     cp -P {{wic-file}} {{rootfs-file}} "$(realpath {{wic-file}})" "$(realpath {{rootfs-file}})" {{dest}}

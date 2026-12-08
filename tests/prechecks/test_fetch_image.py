@@ -14,7 +14,7 @@ BUILDS = {
 
 
 def test_the_fetched_link_names_resolve_to_the_timestamped_files(tmp_path: Path) -> None:
-    """Each fetched link name resolves to the source link's target's name and contents; no earlier build remains.
+    """Each fetched link name resolves to a file named as the source link's target, with its contents.
 
     Args:
         tmp_path: holds the scratch deploy directory and the fetch destination.
@@ -25,9 +25,6 @@ def test_the_fetched_link_names_resolve_to_the_timestamped_files(tmp_path: Path)
         (deploy / target).write_bytes(contents)
         (deploy / link).symlink_to(target)
     fetched = tmp_path / "fetched"
-    fetched.mkdir()
-    stale = fetched / "core-image-base-testboard.rootfs-20250101000000.wic.bz2"
-    stale.write_bytes(b"an earlier build")
 
     subprocess.run(
         [
@@ -51,4 +48,3 @@ def test_the_fetched_link_names_resolve_to_the_timestamped_files(tmp_path: Path)
         resolved = (fetched / link).resolve()
         assert resolved.name == target
         assert resolved.read_bytes() == contents
-    assert not stale.exists()
