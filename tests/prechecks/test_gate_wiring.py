@@ -102,7 +102,7 @@ class TestInSuiteBuildsRunThroughTheBench:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name or fetched bundle path.
+                The stand-in kas file name or kept bundle path.
             """
             answers = {"config": "kiosk-wiring.yaml", "kiosk-bundle-file": "build/wiring.raucb"}
             assert name in answers, f"the build asked for {name!r}, which no wiring test provides"

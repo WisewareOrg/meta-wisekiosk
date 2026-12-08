@@ -39,7 +39,7 @@ def install_candidate(bench_candidate: str | None, target: Target) -> Installed 
             with contextlib.suppress(AssertionError):
                 board.seconds_until(lambda: marker in board.system.log_markers())
                 marker_logged = True
-            board.updates.install_built_image()
+            board.updates.install_kept_bundle()
             board.restart()
             config = board.app.config
             installed = Installed(

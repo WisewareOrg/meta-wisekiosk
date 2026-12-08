@@ -182,20 +182,19 @@ class Updates(Part):
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
 
-    def built_image_install_command(self) -> list[str]:
+    def kept_bundle_install_command(self) -> list[str]:
         """The command that installs the bench's kept bundle on the board, the one spelling of that install.
+
+        Refuses as `kept_bundle` does when there is no kept bundle.
 
         Returns:
             The `just kiosk-install` command line.
-
-        Raises:
-            RuntimeError: there is no kept bundle (`kept_bundle`).
         """
         return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
 
-    def install_built_image(self) -> None:
+    def install_kept_bundle(self) -> None:
         """Install the bench's kept bundle on the board, through `just kiosk-install`."""
-        subprocess.run(self.built_image_install_command(), check=True)
+        subprocess.run(self.kept_bundle_install_command(), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.

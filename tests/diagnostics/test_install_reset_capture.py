@@ -1,7 +1,7 @@
 """Diagnostics: a reset mid-install lands the board's pstore in that install's own output.
 
-Runs `just kiosk-install` of the kept bundle against the board and crashes it with sysrq once rauc reports it is
-writing the slot, then checks that the same output carries the armed recorders, the reset,
+Runs `just kiosk-install` of the kept bundle against the board and crashes it with sysrq once rauc
+reports it is writing the slot, then checks that the same output carries the armed recorders, the reset,
 and the board's pstore read back after it.
 
 Outside the regression suite: it crashes the board on purpose, so it runs only when asked,
@@ -32,15 +32,15 @@ def test_install_reset_capture(board: Board) -> None:
     """
     slot_before = board.updates.rauc_status()["booted"]
 
-    ota = subprocess.Popen(
-        board.updates.built_image_install_command(),
+    install = subprocess.Popen(
+        board.updates.kept_bundle_install_command(),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
     )
     lines = []
     seeded = False
-    for line in ota.stdout:
+    for line in install.stdout:
         print(line, end="")
         lines.append(line.rstrip("\n"))
         if not seeded and RAUC_TAG in line and SLOT_WRITE in line:
@@ -51,7 +51,7 @@ def test_install_reset_capture(board: Board) -> None:
                 stderr=subprocess.STDOUT,
             )
             seeded = True
-    rc = ota.wait()
+    rc = install.wait()
     output = "\n".join(lines)
     pstore = [line for line in lines if " [pstore] " in line]
 
