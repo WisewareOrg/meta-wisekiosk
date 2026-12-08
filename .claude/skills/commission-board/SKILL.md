@@ -103,6 +103,10 @@ uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'cat /proc/devi
 
 The board is the expected one when this prints its model.
 
+Give the board the same `/data/config/config.json` as the other bench boards. Keep the seeded file
+beside it as `config.json.seeded-default`. A board that still holds the image's seeded config makes
+the config-held checks report INVALID, because a loss of the config could not show.
+
 ## 5. Run the bench suite
 
 ```sh
