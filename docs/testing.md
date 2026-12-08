@@ -118,6 +118,8 @@ plug's login in a `KEY=value` file outside the tree, passed by `--env-file` and 
 The `python-kasa` git pin in `pyproject.toml` is for that plug's login, and `renovate.json` records
 why it is pinned.
 
+The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
+
 A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel --> and
 TST021<!-- Configuration held across a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.

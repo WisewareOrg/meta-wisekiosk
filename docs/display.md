@@ -47,11 +47,12 @@ The panel is driven through firmware KMS: `VC4DTBO = "vc4-fkms-v3d"` in
 [`includes/kiosk.yaml`](../includes/kiosk.yaml) puts `dtoverlay=vc4-fkms-v3d` in `config.txt`, and mesa
 provides EGL on top of it. mesa is held at poky's version, because meta-raspberrypi's newer recipe
 needs a Rust toolchain for the Zero W's ARMv6 that nothing else here needs, so `just preferred-version` reports it
-behind by design. The mode is the kernel's: `video=` in the kernel's `panel-mode.cfg`
-([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)), which travels in an
-update with the kernel. The firmware HDMI settings
+behind by design. The mode is the kernel's: `kernel.video` in the bootconfig that `panel-mode.cfg` embeds in the kernel
+([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)), on every architecture,
+which travels in an update with the kernel. The firmware HDMI settings
 ([`recipes-bsp/bootfiles`](../meta-wisekiosk/recipes-bsp/bootfiles/README.md)) bring the output up
-when the panel is slow to answer at boot.
+when the panel is slow to answer at boot. With no screen attached, `hdmi_force_hotplug` still makes the
+firmware report HDMI connected, so the output comes up and the kernel drives it at that mode.
 
 ### Firmware KMS
 

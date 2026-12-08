@@ -13,7 +13,7 @@ where a site value goes, except `kiosk.conf`, which is a comment.
 
 - Firmware settings are inert under full KMS. The image builds firmware KMS (`VC4DTBO = "vc4-fkms-v3d"`
   in `includes/kiosk.yaml`), so they set the firmware's own mode.
-- The kiosk's mode is set on top by `video=` in the kernel's `panel-mode.cfg`
+- The kiosk's mode is set on top by `kernel.video` in the kernel's embedded bootconfig, `panel-mode.bconf`
   ([`recipes-kernel/linux`](../../recipes-kernel/linux/README.md)).
 - `config.txt` lives on the shared `/boot`, so a change here reaches a board only when its card is
   flashed ([`docs/updates.md`](../../../docs/updates.md) §"The shared /boot").
