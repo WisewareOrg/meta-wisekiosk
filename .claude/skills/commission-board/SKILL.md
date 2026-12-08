@@ -91,12 +91,8 @@ Confirm it in step 4: until the board is registered, the bench cannot reach it.
 
 [WiseBenchManager's README](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md),
 "More than one board", owns the place, the exporter config and the env file. A new board takes all
-three, with two choices made here:
-
-- **No `ci=yes` tag yet.** Tag the place `machine=<machine>` only.
-- **A power driver only if there is a plug.** Give the env file an `ExternalPowerDriver` only when the
-  board has a switched plug. Without one, the power-cut cases are skipped on that board
-  ([`docs/testing.md`](../../../docs/testing.md)).
+three. Give the env file an `ExternalPowerDriver` only when the board has a switched plug; without
+one, the cases that need it are skipped on that board ([`docs/testing.md`](../../../docs/testing.md)).
 
 Restart the exporter unit after adding the address, once no place is held. Then confirm the board,
 which is find-board's step 3:
@@ -116,8 +112,3 @@ bench test --board <place> <ref>
 [`docs/testing.md`](../../../docs/testing.md) §"Running it" covers what this runs. `bench test` returns
 once the job has started. The run's progress is in the board's
 `records/<timestamp>/bench.log` under the bench's state folder.
-
-Making the board a CI board is the owner's decision, taken after it passes. That means the place's
-`ci=yes` tag and its `bench-pipeline (<machine>)` check in the ruleset. A machine's ticket may also put
-an order on that step. For example, no merge-queue entry may be older than the change that taught the
-tree the machine, because an older entry would install a bundle built for another board.
