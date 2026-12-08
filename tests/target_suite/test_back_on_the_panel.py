@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from board import Board
 from board.network import SUSTAINED_LOAD_SECONDS, Link
-from board_test import BoardTest, case
+from board_test import NEEDS_POWER_SWITCH, BoardTest, case
 
 # what "back" is read as: the instance on the panel; its page served with the browser running; the
 # browser finished loading the instance's page
@@ -30,16 +30,16 @@ class TestBackOnThePanel(BoardTest):
             case("TST032", lambda board: board.app.backend.kill(), ON_PANEL, 60),
             case("TST034", lambda board: board.app.kill_backend_while_browser_starts(), ON_PANEL, 60),
             case("TST004", lambda board: board.crash_kernel(), UP, 100),
-            case("TST002", lambda board: board.cut_power(), UP, 60),
+            case("TST002", lambda board: board.cut_power(), UP, 60, marks=[NEEDS_POWER_SWITCH]),
             case("TST011", lambda board: board.restart(), UP, 60),
-            case("TST012", lambda board: board.cut_power(), LOADED, 110),
+            case("TST012", lambda board: board.cut_power(), LOADED, 110, marks=[NEEDS_POWER_SWITCH]),
             case("TST033", lambda board: board.app.restart_with_backend_held(), ON_PANEL, 60),
             case(
                 "TST003",
                 lambda board: board.updates.cut_power_while_writing(board.updates.bundles.new_build),
                 UP,
                 60,
-                marks=SENDS_UPDATE,
+                marks=[*SENDS_UPDATE, NEEDS_POWER_SWITCH],
             ),
         ],
     )

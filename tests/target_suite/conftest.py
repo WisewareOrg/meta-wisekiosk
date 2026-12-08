@@ -11,6 +11,8 @@ from board_test import BoardTest
 from candidate_bundles import CandidateBundles
 from evemu_helpers import EvemuHelpers
 from labgrid import Target
+from labgrid.factory import target_factory
+from labgrid.pytestplugin.hooks import LABGRID_ENV_KEY
 from record import Record
 from refused_offers import RefusedOffers
 
@@ -99,17 +101,23 @@ def evemu_helpers() -> Iterator[EvemuHelpers]:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Register the `sends_update` and `soak` markers.
+    """Register the `sends_update`, `soak` and `needs_driver` markers.
 
     Args:
         config: the run's config.
     """
     config.addinivalue_line("markers", "sends_update: the test sends an image update after the start-of-run install")
     config.addinivalue_line("markers", "soak: a long run on top of the suite, run only under `--soak`")
+    config.addinivalue_line(
+        "markers", "needs_driver(name): the test drives labgrid driver `name`; skipped where the env file has none"
+    )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Deselect the tests marked `soak` unless `--soak` is given; run the tests marked `sends_update` last.
+
+    A test marked `needs_driver(name)` is skipped when the env file's target `main` configures no driver
+    `name`; a run without an env file skips none.
 
     Args:
         config: the run's config.
@@ -120,6 +128,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         config.hook.pytest_deselected(items=soaks)
     kept = [item for item in items if item not in soaks]
     items[:] = sorted(kept, key=lambda item: item.get_closest_marker("sends_update") is not None)
+    env = config.stash.get(LABGRID_ENV_KEY, None)
+    if env is None:
+        return
+    _resources, drivers = target_factory.normalize_config(env.config.get_targets()["main"])
+    for item in items:
+        for marker in item.iter_markers("needs_driver"):
+            (name,) = marker.args
+            if name not in drivers:
+                reason = f"the bench has no {name}, which this case drives: its item is not verified on this board"
+                item.add_marker(pytest.mark.skip(reason=reason))
 
 
 @pytest.hookimpl(wrapper=True)

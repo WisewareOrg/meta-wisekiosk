@@ -82,6 +82,8 @@ class Board:
             down, so it gives up soon once the board stops answering.
         GIVE_UP_SECONDS: how long a wait for the board lasts; past every bound, so a slow board fails on
             its bound rather than on the wait.
+        POWER_SWITCH: the labgrid driver class of the bench's switched plug, which `cut_power` drives; a
+            bench without a plug has none in its env file.
         READ_RETRY_SECONDS: how long a read passed it as `retry_for` keeps reconnecting and retrying.
     """
 
@@ -99,6 +101,7 @@ class Board:
     ERRORS = (ExecutionError, StateError, subprocess.TimeoutExpired, NoPageError)
     FAULT_SSH_OPTIONS = ("ConnectTimeout=10", "ServerAliveInterval=2", "ServerAliveCountMax=3")
     GIVE_UP_SECONDS = 180
+    POWER_SWITCH = "ExternalPowerDriver"
     READ_RETRY_SECONDS = 300
     _COMMAND_TIMEOUT_SECONDS = 10
     # a restart into a newly installed slot can take its first boot's longer start
@@ -110,7 +113,8 @@ class Board:
         """Bind to the target's SSHDriver, NetworkService and RemotePlace, and build the board's parts.
 
         Args:
-            target: names the board's SSHDriver, NetworkService, RemotePlace and ExternalPowerDriver.
+            target: names the board's SSHDriver, NetworkService and RemotePlace, and its ExternalPowerDriver
+                when the bench has a switched plug.
             fixtures: returns a pytest fixture's value by name, for what a part reaches on demand; the
                 target suite's test boards have it, a board a fixture opens for itself does not.
         """
@@ -441,7 +445,7 @@ class Board:
             The host `time.monotonic()` at which the `on` command started; power returns no earlier,
             so a time taken from it errs high.
         """
-        power = self._target.get_driver("ExternalPowerDriver")
+        power = self._target.get_driver(self.POWER_SWITCH)
         self.cleanup.callback(power.on)
         old_boot_id = self.boot_id()
         self.disconnect()
