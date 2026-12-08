@@ -12,7 +12,9 @@ Patches (upstream format, not edited here):
 Config fragments:
 - `lockup-detect.cfg`: soft-lockup detector, panicking on a lockup.
 - `pstore-ftrace.cfg`: `CONFIG_PSTORE_FTRACE=y`.
-- `panel-mode.cfg`: `CONFIG_CMDLINE_EXTEND=y` and `video=HDMI-A-1:1280x720@60` on the command line.
+- `panel-mode.cfg`: embeds `panel-mode.bconf` in the kernel as its bootconfig (`CONFIG_BOOT_CONFIG_EMBED`, which
+  forces it on every boot). The file holds `kernel.video = "HDMI-A-1:1280x720@60"`, the kernel's `video=`
+  parameter, and the bbappend installs it into the kernel source tree, where the fragment names it by a relative path.
 - `board.cfg`: switches off subsystems this board has no device or user for (media, Bluetooth, CAN,
   MTD, USB serial and storage, most filesystems, NFS and CIFS, mac80211 and non-Broadcom WLAN vendors,
   most traffic-control schedulers and classifiers, ram disks) and presets no loop devices.
@@ -32,6 +34,6 @@ Part of [the device](../../../docs/device.md).
 
 ## Knobs
 
-- The panel mode: `video=` in `files/panel-mode.cfg`.
+- The panel mode: `kernel.video` in `files/panel-mode.bconf`.
 - Which subsystems are present: the `# CONFIG_X is not set` lines in `files/board.cfg`.
 - Soft-lockup panic and pstore ftrace: the two small fragments.
