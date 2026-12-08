@@ -20,12 +20,16 @@ fi
 
 cd "$run_dir"
 bitbake -e update-bundle > bitbake-env.txt
-bb_var() { sed -n "s/^$1=\"\(.*\)\"$/\1/p" bitbake-env.txt; }
-rauc_bin="$(bb_var STAGING_BINDIR_NATIVE)"
-operator_key="$(bb_var RAUC_KEY_FILE)"
-operator_cert="$(bb_var RAUC_CERT_FILE)"
-: "${rauc_bin:?}" "${operator_key:?}" "${operator_cert:?}"
+bb_var() { sed -n "s/^$1=\"\(.*\)\"$/\1/p" "$2"; }
+operator_key="$(bb_var RAUC_KEY_FILE bitbake-env.txt)"
+operator_cert="$(bb_var RAUC_CERT_FILE bitbake-env.txt)"
+: "${operator_key:?}" "${operator_cert:?}"
+bitbake rauc-native -c addto_recipe_sysroot
+bitbake -e rauc-native > rauc-env.txt
+rauc_bin="$(bb_var STAGING_BINDIR_NATIVE rauc-env.txt)"
+: "${rauc_bin:?}"
 export PATH="$rauc_bin:$PATH"
+command -v rauc > /dev/null || { echo "refused_bundles.sh: no rauc in $rauc_bin" >&2; exit 1; }
 
 # 1 MiB of random bytes: `rauc bundle` refuses a compressible payload, which squashes to 4096 bytes.
 stage() {

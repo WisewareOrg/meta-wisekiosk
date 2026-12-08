@@ -95,16 +95,17 @@ class TestInSuiteBuildsRunThroughTheBench:
         import just_values
 
         def evaluate(name: str) -> str:
-            """Answer only the kas file's variable.
+            """Answer only the kas file's variable and the fetched bundle's.
 
             Args:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name.
+                The stand-in kas file name or fetched bundle path.
             """
-            assert name == "config", f"the build asked for {name!r}, which no wiring test provides"
-            return "kiosk-wiring.yaml"
+            answers = {"config": "kiosk-wiring.yaml", "fetched-bundle-file": str(ROOT / "build/fetched/wiring.raucb")}
+            assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
+            return answers[name]
 
         monkeypatch.setattr(just_values, "evaluate", evaluate)
         monkeypatch.setattr(subprocess, "run", run)
