@@ -11,6 +11,9 @@ reviewers walk. The global agent rules still apply.
   are the bench's own.
 - **A Renovate entry ahead of ours in the merge queue may be taken out, and is never put back.**
   Renovate re-queues its own.
+- **Arm the run-watchdog skill in the same turn you start long work.** That means any build, bench
+  run, capture or wait expected to take more than about 10 minutes. A command that starts detached
+  work, such as `bench test`, returns before the work ends, so nothing else reminds you.
 - **Nothing irreversible is an agent's decision.** A change to the RAUC keyring or `compatible`, a
   write to `/boot`, a card flash — anything a board cannot recover from without hands on it — is
   prepared as a change for review and left to the owner.
