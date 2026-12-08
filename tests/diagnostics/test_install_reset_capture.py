@@ -1,6 +1,6 @@
 """Diagnostics: a reset mid-install lands the board's pstore in that install's own output.
 
-Runs `just kiosk-ota` against the board and crashes it with sysrq once rauc reports it is
+Runs `just kiosk-install` of the kept bundle against the board and crashes it with sysrq once rauc reports it is
 writing the slot, then checks that the same output carries the armed recorders, the reset,
 and the board's pstore read back after it.
 
@@ -33,7 +33,7 @@ def test_install_reset_capture(board: Board) -> None:
     slot_before = board.updates.rauc_status()["booted"]
 
     ota = subprocess.Popen(
-        ["just", "kiosk-ota", board.place],
+        board.updates.built_image_install_command(),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -57,7 +57,7 @@ def test_install_reset_capture(board: Board) -> None:
 
     assert any(ARMED.search(line) for line in lines), "the recorders did not all report armed"
     assert seeded, "rauc never reported writing the slot -- nothing was seeded"
-    assert rc != 0, "kiosk-ota succeeded -- the seeded crash did not land mid-install"
+    assert rc != 0, "the install succeeded -- the seeded crash did not land mid-install"
     assert "board reset during install" in output, "the reset was not detected"
     assert any(line.endswith("== /sys/fs/pstore/dmesg-ramoops-0") for line in pstore), (
         "no dmesg-ramoops record in the read-back"

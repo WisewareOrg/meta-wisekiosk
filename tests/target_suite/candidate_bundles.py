@@ -12,6 +12,7 @@ from typing import NamedTuple
 import just_values
 import pytest
 from board.app.inspector import Inspector
+from board.updates import kept_bundle
 from container_dir import BENCH_BUILD
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -27,7 +28,7 @@ class CandidateBundles(NamedTuple):
         no_network: a bundle whose image starts but cannot join the network.
         nonce: what the board's `/tmp` must hold for a test bundle's install-check hook to accept it.
         hash: the candidate bundle's hash, as RAUC records it for the slot it installs.
-        candidate: the candidate's own bundle on the host.
+        candidate: the kept bundle the board was installed with, on the host.
     """
 
     new_build: Path
@@ -41,8 +42,8 @@ class CandidateBundles(NamedTuple):
     def build(cls, cleanup: contextlib.ExitStack, bench_candidate: str | None) -> "CandidateBundles":
         """Build the three test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
 
-        They are copies of the bundle the start-of-run install fetched (the Justfile's `fetched-bundle-file`).
-        Skips the test outside a build, where there is no candidate bundle to copy.
+        They are copies of the kept bundle the start-of-run install used (`kept_bundle`), which is copied into
+        the run directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
 
         Args:
             cleanup: removes the run directory when it unwinds.
@@ -58,7 +59,9 @@ class CandidateBundles(NamedTuple):
         nonce = uuid.uuid4().hex
         # what the new-build bundle's page carries, which makes it a different build from the candidate
         stamp = uuid.uuid4().hex
-        candidate = Path(just_values.evaluate("fetched-bundle-file")).relative_to(_REPO)
+        candidate = kept_bundle()
+        staged = run_dir / candidate.name
+        shutil.copy(candidate, staged)
         subprocess.run(
             [
                 *BENCH_BUILD,
@@ -66,7 +69,7 @@ class CandidateBundles(NamedTuple):
                 "shell",
                 just_values.evaluate("config"),
                 "-c",
-                f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} /work/{candidate}",
+                f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} {staged}",
             ],
             cwd=_REPO,
             env={**os.environ, "KAS_RUN_TMP_DIR": str(run_dir)},
@@ -78,5 +81,5 @@ class CandidateBundles(NamedTuple):
             run_dir / "no-network.raucb",
             nonce,
             (run_dir / "candidate.hash").read_text().strip(),
-            _REPO / (run_dir / "candidate.path").read_text().strip(),
+            candidate,
         )

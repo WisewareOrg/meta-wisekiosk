@@ -40,7 +40,7 @@ A by-hand board recipe (`just kiosk-ota`, `just screenshot`) takes its machine f
   disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
-  through `just kiosk-ota` when there is one, and what it found before and after is the `Installed`
+  through `just kiosk-install` of the bundle the bench kept (below) when there is one, and what it found before and after is the `Installed`
   that TST016<!-- Running the image update's build -->,
   TST019<!-- Configuration held across an image update --> and
   TST028<!-- Log kept across an image update --> judge, as `board.updates.installed`. It prints the
@@ -69,6 +69,11 @@ the suite hands `update_bundles.sh`, never one read from a deploy directory. `up
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
 
+The target suite builds nothing: it installs the bundle the bench kept, at the Justfile's `kiosk-bundle-file`
+path under `$BENCH_IMAGE_DIR`, the bundle hook's output at its tree-relative path inside the folder the bench hands over.
+`CandidateBundles` copies that same file into its run directory. With `BENCH_IMAGE_DIR` unset or the file absent,
+the install refuses and names what is missing.
+
 Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the host's server fails to fetch the bundle.
@@ -89,7 +94,7 @@ read, and nothing on it changes.
 
 `tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test --board <board> <ref> --
 tests/diagnostics -k install_reset_capture -rP` installs the candidate, then runs a second `just
-kiosk-ota` and crashes the board once rauc reports writing the slot, and passes only when that
+kiosk-install` of the kept bundle and crashes the board once rauc reports writing the slot, and passes only when that
 install's own output carries the reset and the board's pstore read back after it. It crashes the
 board on purpose, so it is run on its own through the driver, never in the queue job.
 

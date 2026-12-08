@@ -11,6 +11,7 @@ import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, NamedTuple
 
+import just_values
 import pytest
 from labgrid.driver.exception import ExecutionError
 
@@ -23,6 +24,7 @@ if TYPE_CHECKING:
 
 
 _INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.sh"
+IMAGE_DIR_VARIABLE = "BENCH_IMAGE_DIR"
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
 _NONCE_PATH = "/tmp/kiosk-update-nonce"
@@ -115,6 +117,28 @@ class Installed(NamedTuple):
             assert shows_a_loss(self.config_before, self.default_config)
 
 
+def kept_bundle() -> pathlib.Path:
+    """Find the bundle the bench kept for this run, which the target suite installs and never builds.
+
+    The bench keeps the bundle hook's output at its tree-relative paths inside the folder it hands over as
+    `BENCH_IMAGE_DIR`.
+
+    Returns:
+        The kept bundle on the host.
+
+    Raises:
+        RuntimeError: `BENCH_IMAGE_DIR` is unset, or the folder holds no bundle at the Justfile's
+            `kiosk-bundle-file`; the message names what is missing.
+    """
+    folder = os.environ.get(IMAGE_DIR_VARIABLE)
+    if not folder:
+        raise RuntimeError(f"{IMAGE_DIR_VARIABLE} is not set: the bench hands the target suite its kept image folder")
+    bundle = pathlib.Path(folder) / just_values.evaluate("kiosk-bundle-file")
+    if not bundle.is_file():
+        raise RuntimeError(f"no kept bundle at {bundle}")
+    return bundle
+
+
 class Updates(Part):
     """RAUC on the board, and the one install path `tools/kiosk-install.sh` takes to it.
 
@@ -158,9 +182,20 @@ class Updates(Part):
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
 
+    def built_image_install_command(self) -> list[str]:
+        """The command that installs the bench's kept bundle on the board, the one spelling of that install.
+
+        Returns:
+            The `just kiosk-install` command line.
+
+        Raises:
+            RuntimeError: there is no kept bundle (`kept_bundle`).
+        """
+        return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
+
     def install_built_image(self) -> None:
-        """Install the image this checkout built on the board, through `just kiosk-ota`."""
-        subprocess.run(["just", "kiosk-ota", self._board.place], check=True)
+        """Install the bench's kept bundle on the board, through `just kiosk-install`."""
+        subprocess.run(self.built_image_install_command(), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.
