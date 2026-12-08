@@ -23,7 +23,7 @@ def kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     import just_values
 
     monkeypatch.setenv("BENCH_IMAGE_DIR", str(tmp_path))
-    return tmp_path / just_values.evaluate("kiosk-bundle-file")
+    return tmp_path / Path(just_values.evaluate("kiosk-bundle-file")).name
 
 
 def place_bundle(path: Path) -> None:
@@ -32,7 +32,7 @@ def place_bundle(path: Path) -> None:
     Args:
         path: where it goes.
     """
-    path.parent.mkdir(parents=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"x")
 
 

@@ -120,8 +120,7 @@ class Installed(NamedTuple):
 def kept_bundle() -> pathlib.Path:
     """Find the bundle the bench kept for this run, which the target suite installs and never builds.
 
-    The bench keeps the bundle hook's output at its tree-relative paths inside the folder it hands over as
-    `BENCH_IMAGE_DIR`.
+    The bench keeps the bundle flat, by its file name, inside the folder it hands over as `BENCH_IMAGE_DIR`.
 
     Returns:
         The kept bundle on the host.
@@ -133,7 +132,7 @@ def kept_bundle() -> pathlib.Path:
     folder = os.environ.get(IMAGE_DIR_VARIABLE)
     if not folder:
         raise RuntimeError(f"{IMAGE_DIR_VARIABLE} is not set: the bench hands the target suite its kept image folder")
-    bundle = pathlib.Path(folder) / just_values.evaluate("kiosk-bundle-file")
+    bundle = pathlib.Path(folder) / pathlib.PurePath(just_values.evaluate("kiosk-bundle-file")).name
     if not bundle.is_file():
         raise RuntimeError(f"no kept bundle at {bundle}")
     return bundle

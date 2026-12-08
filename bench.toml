@@ -6,3 +6,6 @@ bundle       = "just kiosk-bundle"
 [tests]
 host_suite   = "tests/host_suite"
 target_suite = "tests/target_suite"
+
+[image]
+files = ["build/tmp-{machine}/deploy/images/{machine}/update-bundle-{machine}.raucb"]

@@ -110,8 +110,8 @@ class TestInSuiteBuildsRunThroughTheBench:
 
         monkeypatch.setattr(just_values, "evaluate", evaluate)
         kept = tmp_path / "kept"
-        (kept / "build").mkdir(parents=True)
-        (kept / "build" / "wiring.raucb").write_bytes(b"")
+        kept.mkdir()
+        (kept / "wiring.raucb").write_bytes(b"")
         monkeypatch.setenv("BENCH_IMAGE_DIR", str(kept))
         monkeypatch.setattr(subprocess, "run", run)
 
