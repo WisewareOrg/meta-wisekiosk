@@ -1,0 +1,7 @@
+# Raspberry Pi 3A+: BCM2837B0, Cortex-A53, 64-bit (ADR 0002 rev 1).
+header:
+  version: 20
+  includes:
+    - includes/kiosk.yaml
+
+machine: raspberrypi3-64

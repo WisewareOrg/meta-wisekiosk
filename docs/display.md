@@ -16,10 +16,10 @@ flowchart LR
 ## The engine
 
 WPE WebKit comes from the `meta-webkit` layer, pinned by commit in `includes/base.yaml`, and is the
-largest thing the image builds ([`image.md`](image.md) §"What a rebuild costs"). `kiosk-zero-w.yaml`
+largest thing the image builds ([`image.md`](image.md) §"What a rebuild costs"). `includes/kiosk.yaml`
 builds it with only what the page uses: its own DRM platform, `gbm`, `journald` logging, the remote
 inspector, `woff2` for the app's bundled fonts, and `reduce-size`; GStreamer and WebGL are off.
-On the board's ARMv6 core WebKit has no JIT. The image therefore plays no audio or video and draws
+On the Zero W's ARMv6 core WebKit has no JIT. The image therefore plays no audio or video and draws
 no WebGL, and a site whose page needs one of those is out of scope.
 
 Text renders in Roboto; the DejaVu families the engine recommends are kept out. Locale data is cut to
@@ -44,14 +44,15 @@ elsewhere; the same file turns the remote inspector on.
 ## The panel
 
 The panel is driven through firmware KMS: `VC4DTBO = "vc4-fkms-v3d"` in
-[`kiosk-zero-w.yaml`](../kiosk-zero-w.yaml) puts `dtoverlay=vc4-fkms-v3d` in `config.txt`, and mesa
+[`includes/kiosk.yaml`](../includes/kiosk.yaml) puts `dtoverlay=vc4-fkms-v3d` in `config.txt`, and mesa
 provides EGL on top of it. mesa is held at poky's version, because meta-raspberrypi's newer recipe
-needs a Rust toolchain for ARMv6 that nothing else here needs, so `just preferred-version` reports it
-behind by design. The mode is the kernel's: `video=` in the kernel's `panel-mode.cfg`
-([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)), which travels in an
-update with the kernel. The firmware HDMI settings
+needs a Rust toolchain for the Zero W's ARMv6 that nothing else here needs, so `just preferred-version` reports it
+behind by design. The mode is the kernel's: `kernel.video` in the bootconfig that `panel-mode.cfg` embeds in the kernel
+([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)), on every architecture,
+which travels in an update with the kernel. The firmware HDMI settings
 ([`recipes-bsp/bootfiles`](../meta-wisekiosk/recipes-bsp/bootfiles/README.md)) bring the output up
-when the panel is slow to answer at boot.
+when the panel is slow to answer at boot. With no screen attached, `hdmi_force_hotplug` still makes the
+firmware report HDMI connected, so the output comes up and the kernel drives it at that mode.
 
 ### Firmware KMS
 

@@ -23,7 +23,7 @@ and exits 2 when it cannot complete, so a report that measured nothing never rea
 ## The two artifacts
 
 The **SBOM** is a set of SPDX documents, one per built package, written by `create-spdx` on every
-build at no extra cost. `kiosk-zero-w.yaml` names the class itself, so a bump of the distro or poky
+build at no extra cost. `includes/kiosk.yaml` names the class itself, so a bump of the distro or poky
 that stopped inheriting it would not silently drop the SBOM.
 
 The **CVE manifest** lists every CVE that NVD associates with a package version in the image.

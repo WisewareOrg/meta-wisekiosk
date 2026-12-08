@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board_test import BoardTest, case
+from board_test import NEEDS_POWER_SWITCH, BoardTest, case
 
 
 class TestConfiguration(BoardTest):
@@ -25,7 +25,7 @@ class TestConfiguration(BoardTest):
         ("requirement", "fault"),
         [
             case("TST020", lambda board: board.restart()),
-            case("TST021", lambda board: board.cut_power()),
+            case("TST021", lambda board: board.cut_power(), marks=[NEEDS_POWER_SWITCH]),
         ],
     )
     def test_config_held_across_a_fault(self, requirement: str, fault: Callable[[Board], float]) -> None:

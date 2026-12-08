@@ -7,7 +7,7 @@ instead of the three `sshd_check_keys` creates for the default list.
 ## How it fits
 
 - The append runs after the upstream recipe's own, so `sshd_config_readonly` is unchanged.
-- `ssh-server-openssh` comes from `EXTRA_IMAGE_FEATURES` in `kiosk-zero-w.yaml`.
+- `ssh-server-openssh` comes from `EXTRA_IMAGE_FEATURES` in `includes/kiosk.yaml`.
 
 Part of [the device](../../../docs/device.md).
 

@@ -23,7 +23,7 @@ lowercase hex characters is left out, and every path exits 0 because a non-zero 
   [`docs/updates.md`](../../../docs/updates.md) §"Delivering an update".
 - The rootfs is sized to its content by [`core-image-base.bbappend`](../images/README.md); `resize=true`
   in RAUC's [`system.conf`](../rauc/README.md) grows the slot's filesystem after each write.
-- `RAUC_SLOT_rootfs` names the image and is set in `kiosk-zero-w.yaml`; the signing key is covered in
+- `RAUC_SLOT_rootfs` names the image and is set in `includes/kiosk.yaml`; the signing key is covered in
   [`docs/updates.md`](../../../docs/updates.md).
 
 Part of [the updates path](../../../docs/updates.md).

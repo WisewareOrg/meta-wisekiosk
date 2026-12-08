@@ -3,13 +3,12 @@
 import re
 from pathlib import Path
 
+import just_values
 import pytest
-from conftest import ROOTFS_TARBALL
 
 SYSTEM_UNIT_DIRS = ("etc/systemd/system", "usr/lib/systemd/system", "lib/systemd/system")
 CONFIG_READERS = ("wpa_supplicant.service", "kiosk.service", "kiosk-provision.service")
 SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
-DEPLOY_KIOSK_CONFIG = Path(ROOTFS_TARBALL).parent / "kiosk-config"
 BOOT_OPTIONS = "defaults,fmask=0177,dmask=0077"
 
 
@@ -132,6 +131,6 @@ class TestBootConfig:
         Args:
             name: the template's file name.
         """
-        template = DEPLOY_KIOSK_CONFIG / name
+        template = Path(just_values.evaluate("deploy-dir")) / "kiosk-config" / name
 
         assert template.is_file(), f"the build deploys no {template}"

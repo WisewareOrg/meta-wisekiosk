@@ -1,8 +1,8 @@
 # u-boot
 
-`u-boot_%.bbappend` sets `CONFIG_BOOTDELAY=0` in the machine's defconfig, which removes U-Boot's pause
-before it boots the kernel. `do_configure:prepend` deletes any existing `CONFIG_BOOTDELAY=` line and
-appends the new one, so rebuilds in the same `${S}` stay idempotent.
+`u-boot_%.bbappend` sets `CONFIG_BOOTDELAY=0` in the generated `.config` of every machine, which removes
+U-Boot's pause before it boots the kernel. `do_configure:append` deletes any existing `CONFIG_BOOTDELAY=`
+line and appends the new one, so rebuilds in the same `${B}` stay idempotent.
 
 ## How it fits
 
@@ -17,5 +17,5 @@ Part of [the device](../../../docs/device.md).
 
 ## Knobs
 
-- `CONFIG_BOOTDELAY`: the `echo` line in `do_configure:prepend:raspberrypi0-wifi`; changing it changes
+- `CONFIG_BOOTDELAY`: the `echo` line in `do_configure:append`; changing it changes
   the pause (seconds) on freshly flashed cards.

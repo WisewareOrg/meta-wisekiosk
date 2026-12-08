@@ -13,8 +13,14 @@ SRC_URI += " file://lockup-detect.cfg"
 SRC_URI += " file://pstore-ftrace.cfg"
 SRC_URI += " file://0001-pstore-ram-default-ftrace-zone.patch"
 
-# The HDMI mode, set with video= on the kernel command line; WPE shows its page at the mode it finds set.
-SRC_URI += " file://panel-mode.cfg"
+# The HDMI mode, set by an embedded bootconfig (video= on the kernel command line; arm64 has no
+# CMDLINE_EXTEND). The fragment names the file relative to the kernel source tree, where it is installed;
+# WPE shows its page at the mode it finds set.
+SRC_URI += " file://panel-mode.cfg file://panel-mode.bconf"
+
+do_configure:prepend() {
+    install -m 0644 ${WORKDIR}/panel-mode.bconf ${S}/panel-mode.bconf
+}
 
 # Subsystems this board has no device or user for, and fewer devices at coldplug.
 SRC_URI += " file://board.cfg"

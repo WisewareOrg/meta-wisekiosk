@@ -2,21 +2,27 @@ set dotenv-load := true
 
 export PATH := justfile_directory() / ".venv/bin" + ":" + env("PATH")
 
-machine := env('MACHINE', 'raspberrypi0-wifi')
+machine := env('BENCH_MACHINE', 'raspberrypi0-wifi')
 
-config := env('KAS_CONFIG', 'kiosk-zero-w.yaml')
+config := "kiosk-" + machine + ".yaml"
 
 image-name := "core-image-base"
 
-rootfs-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/" + image-name + "-" + machine + ".rootfs.ext4"
+deploy-dir := "build/tmp-" + machine + "/deploy/images/" + machine
+
+rootfs-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.ext4"
+
+rootfs-tarball := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.tar.bz2"
+
+rootfs-manifest := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.manifest"
 
 fleet-key := "kiosk-2027"
 
 keys-root := justfile_directory() / "local/keys"
 
-kiosk-bundle-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/update-bundle-" + machine + ".raucb"
+kiosk-bundle-file := deploy-dir + "/update-bundle-" + machine + ".raucb"
 
-wic-file := "build/tmp-" + machine + "/deploy/images/" + machine + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
+wic-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
 
 fetched-dir := justfile_directory() / "build/fetched"
 
@@ -62,8 +68,8 @@ spotless: clean
 
 [group('build')]
 [doc("Build the RAUC update bundle, which `just build` does not")]
-kiosk-bundle kconfig="kiosk-zero-w.yaml":
-    uv run --locked bench exec build -- tools/kas-run.sh shell {{kconfig}} -c "bitbake update-bundle"
+kiosk-bundle:
+    uv run --locked bench exec build -- tools/kas-run.sh shell {{config}} -c "bitbake update-bundle"
 
 [group('card')]
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
@@ -78,8 +84,8 @@ kiosk-install board bundle=fetched-bundle-file:
 
 [group('board')]
 [doc("Build the bundle and install it on the device")]
-kiosk-ota board kconfig="kiosk-zero-w.yaml":
-    uv run --locked bench exec build -- just _fetch-bundle {{fetched-bundle-file}} {{kconfig}}
+kiosk-ota board:
+    uv run --locked bench exec build -- just _fetch-bundle {{fetched-bundle-file}}
     uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{fetched-bundle-file}}
 
 [group('board')]
@@ -155,11 +161,11 @@ _cve-build:
     python3 tools/cve-delta.py snapshot
 
 [private]
-_fetch-bundle dest kconfig: (kiosk-bundle kconfig)
+_fetch-bundle dest: kiosk-bundle
     mkdir -p {{parent_directory(dest)}}
     cp -L {{kiosk-bundle-file}} {{dest}}
 
 [private]
 _fetch-image dest: build
     mkdir -p {{dest}}
-    cp -L {{wic-file}} {{rootfs-file}} {{dest}}
+    cp -P {{wic-file}} {{rootfs-file}} "$(realpath {{wic-file}})" "$(realpath {{rootfs-file}})" {{dest}}

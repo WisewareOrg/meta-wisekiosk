@@ -25,7 +25,7 @@ Drop-in configuration only: no binaries and no services. `kiosk-hardware_1.0.bb`
 - `kiosk-static-resolv.bbclass` points `/etc/resolv.conf` at `/run/kiosk/resolv.conf` (a copy of the card's `/boot/config/resolv.conf`) once `systemd-resolved`
   is masked.
 - `kiosk-recover` reverses the unit and udev masks and the resolver link on a running board.
-- The kernel-command-line panic setting is in `kiosk-zero-w.yaml`; the sysctl here applies once
+- The kernel-command-line panic setting is in `includes/kiosk.yaml`; the sysctl here applies once
   userspace is up.
 
 Part of [the device](../../../docs/device.md).

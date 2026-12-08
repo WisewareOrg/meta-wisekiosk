@@ -6,19 +6,22 @@
 # Each is a copy of the candidate's bundle with its rootfs edited, an install-check hook that
 # refuses without this run's nonce, and the operator's signature.
 #
-# Usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env>
+# Usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env> <candidate>
 #   run-dir   receives new-build.raucb, cannot-start.raucb, no-network.raucb,
 #             candidate.hash and candidate.path (the candidate bundle, relative to the repo)
 #   nonce     the content /tmp/kiosk-update-nonce must hold on the board for the hook to accept
 #   stamp     the value the new-build bundle's page carries in its kiosk-test-stamp meta tag
 #   inspector-env the VARIABLE=value that turns the browser's remote inspector on
+#   candidate the candidate's bundle, the one the board was installed with
 set -euo pipefail
 
-usage="usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env>"
+usage="usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env> <candidate>"
 run_dir=${1:?$usage}
 nonce=${2:?$usage}
 stamp=${3:?$usage}
 inspector_env=${4:?$usage}
+candidate=${5:?$usage}
+[ -f "$candidate" ] || { echo "update_bundles.sh: no candidate bundle at $candidate" >&2; exit 1; }
 
 cd "$run_dir"
 work=$(mktemp -d "$run_dir/work.XXXXXX")
@@ -27,21 +30,24 @@ trap 'rm -rf "$work"' EXIT
 bb_var() { sed -n "s/^$1=\"\(.*\)\"$/\1/p" "$2"; }
 
 bitbake -e update-bundle > "$work/bundle-env.txt"
-rauc_bin="$(bb_var STAGING_BINDIR_NATIVE "$work/bundle-env.txt")"
 operator_key="$(bb_var RAUC_KEY_FILE "$work/bundle-env.txt")"
 operator_cert="$(bb_var RAUC_CERT_FILE "$work/bundle-env.txt")"
 keyring="$(bb_var RAUC_KEYRING_FILE "$work/bundle-env.txt")"
-deploy_dir="$(bb_var DEPLOY_DIR_IMAGE "$work/bundle-env.txt")"
-machine="$(bb_var MACHINE "$work/bundle-env.txt")"
-: "${rauc_bin:?}" "${operator_key:?}" "${operator_cert:?}" "${keyring:?}" "${deploy_dir:?}" "${machine:?}"
-candidate="$deploy_dir/update-bundle-$machine.raucb"
+: "${operator_key:?}" "${operator_cert:?}" "${keyring:?}"
+
+bitbake rauc-native -c addto_recipe_sysroot
+bitbake -e rauc-native > "$work/rauc-env.txt"
+rauc_bin="$(bb_var STAGING_BINDIR_NATIVE "$work/rauc-env.txt")"
+: "${rauc_bin:?}"
 
 bitbake e2fsprogs-native -c addto_recipe_sysroot
 bitbake -e e2fsprogs-native > "$work/e2fsprogs-env.txt"
 e2fs_sbin="$(bb_var STAGING_DIR_NATIVE "$work/e2fsprogs-env.txt")$(bb_var base_sbindir_native "$work/e2fsprogs-env.txt")"
 : "${e2fs_sbin:?}"
 export PATH="$rauc_bin:$e2fs_sbin:$PATH"
-command -v debugfs e2fsck > /dev/null || { echo "update_bundles.sh: no debugfs or e2fsck in $e2fs_sbin" >&2; exit 1; }
+for tool in rauc debugfs e2fsck; do
+    command -v "$tool" > /dev/null || { echo "update_bundles.sh: no $tool in $rauc_bin or $e2fs_sbin" >&2; exit 1; }
+done
 
 eval "$(rauc info --keyring="$keyring" --output-format=shell "$candidate")"
 : "${RAUC_MF_HASH:?}"
@@ -191,9 +197,9 @@ remove_firmware() {
     local -a paths=()
     while read -r name; do
         paths+=("/usr/lib/firmware/brcm/$name")
-    done < <(dir_names "$image" /usr/lib/firmware/brcm | grep '^brcmfmac43430')
+    done < <(dir_names "$image" /usr/lib/firmware/brcm | grep '^brcmfmac')
     if [ "${#paths[@]}" -eq 0 ]; then
-        echo "update_bundles.sh: no brcmfmac43430 firmware in the image" >&2
+        echo "update_bundles.sh: no brcmfmac firmware in the image" >&2
         exit 1
     fi
     remove_paths "$image" "${paths[@]}"

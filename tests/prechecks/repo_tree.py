@@ -5,6 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
+KAS_IMAGE_FILES = ("kiosk-*.yaml", "includes/kiosk.yaml")
+
 
 class Repo:
     """The tracked tree, read through git so ignored and untracked files are out of scope."""

@@ -55,8 +55,7 @@ just kiosk-rollback <board>                                      # if the new sl
 ```
 
 `just build` builds the image only; `just kiosk-bundle`, whose bundle `kiosk-ota` fetches first, builds the
-signed RAUC bundle around it, from its own `kconfig` argument rather than an exported `KAS_CONFIG`,
-so a config exported for another image never builds into this bundle's name. The install refuses a
+signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)). The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
 by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
@@ -126,16 +125,21 @@ and only when the bundle's compatible string equals its own. Neither can be undo
 given a keyring or a compatible that no bundle matches takes no further update, and is recovered
 only by flashing its card.
 
-The compatible string is `autonomos-${MACHINE}`, a literal set by meta-autonomos's
-`autonomos-rauc.bbclass`. That is why the upstream identifiers — the `autonomos` distro, the
-`meta-autonomos-*` layer names — are left as upstream spells them: moving off that class or
-renaming them changes the compatible and strands every board in the field.
+The compatible string is `autonomos-${MACHINE}`, the default of `AUTONOMOS_RAUC_COMPATIBLE` in
+meta-autonomos's `autonomos-rauc.bbclass`. meta-autonomos-core's `rauc-conf.bbappend` writes it into
+`/etc/rauc/system.conf` at build, so each board type refuses the other's bundles.
+That is why the upstream identifiers — the `autonomos` distro, the `meta-autonomos-*` layer names — are left as
+upstream spells them: moving off that class or renaming them changes the compatible and strands every
+board in the field.
+
+The layer's one `system.conf` holds the placeholder `autonomos-set-at-build` on its `compatible=` line,
+which the build replaces.
 
 ## The signing key
 
 `update-bundle.bb` signs the bundle and meta-autonomos-core's `rauc-conf.bbappend` bakes the
-keyring, and both read the same `AUTONOMOS_RAUC_*` variables, set in `kiosk-zero-w.yaml`, so the
-signer and the trusted keyring cannot drift apart. They name the project's key in
+keyring, and both read the same `AUTONOMOS_RAUC_*` variables, set in `includes/kiosk.yaml`, so the
+signer and the trusted keyring cannot drift apart. Every board type trusts the same fleet key and keyring. They name the project's key in
 `local/keys/<name>/`, where `<name>` is the key the `Justfile`'s `fleet-key` names: gitignored, so it
 is never committed and no clone contains it.
 `kas-container` mounts the repository root, which is how the build reads it.
@@ -190,7 +194,8 @@ place is released however the step ends.
    this step, which takes two full builds.
 3. **Rotate one board and prove it** — `just rotate run <board> local/keys/<name>`. The board
    and the new key directory are both required, so no default can choose the board.
-4. **Rotate every other board** the same way. Flashing a card with the new keyring is the fallback,
+4. **Rotate every other board** the same way, once per board type: `rotate build` builds the bundles
+   for the machine `BENCH_MACHINE` names, so a second board type takes its own pass. Flashing a card with the new keyring is the fallback,
    never a step ahead of the first board's proof.
 
 Once every board is rotated, two sites that name the key by hand change together —
@@ -199,7 +204,7 @@ earlier, and the build signs with a key the boards do not trust:
 | Site | What to change |
 |---|---|
 | `Justfile` — `fleet-key` | The key name: the `flash` keyring check and the `rotate` recipe's old-key default. |
-| `kiosk-zero-w.yaml` — `AUTONOMOS_RAUC_KEY_DIR` | The same name; BitBake cannot read a `just` variable. |
+| `includes/kiosk.yaml` — `AUTONOMOS_RAUC_KEY_DIR` | The same name; BitBake cannot read a `just` variable. |
 
 `build/rotation/keydir` is scratch: `rotate build` copies both keys there, mode `700` and `600`, so
 the rotation build can sign with the old key while baking the new keyring. The tool is

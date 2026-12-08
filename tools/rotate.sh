@@ -2,7 +2,7 @@
 # Rotate the RAUC signing key: generate the new pair, build the two bundles, install them on one board.
 #
 #   tools/rotate.sh keygen <outdir> [common-name]
-#   OLD_KEYDIR=<dir> MACHINE=<machine> tools/rotate.sh build <new-keydir> [kas-config]
+#   OLD_KEYDIR=<dir> MACHINE=<machine> tools/rotate.sh build <new-keydir>
 #   tools/rotate.sh run <board> <new-keydir>
 #
 # keygen   writes signing.key.pem and signing.cert.pem under <outdir>, refused if it already holds one.
@@ -10,7 +10,7 @@
 # build    holds the builder's place `build`, builds in its tree, and writes
 #          build/rotation/new-signed.raucb (new keyring, signed by the new key) and
 #          build/rotation/transition.raucb (the same rootfs, signed by the old key held in OLD_KEYDIR);
-#          kas-config defaults to kiosk-zero-w.yaml. It fails unless the built rootfs bakes the new cert.
+#          The kas file is kiosk-$MACHINE.yaml. It fails unless the built rootfs bakes the new cert.
 # run      installs the transition bundle on the board's inactive slot and reboots, then the new-signed
 #          bundle on the other slot and reboots. After each phase the board must be on the other slot
 #          and its keyring must be exactly the new certificate. <board> is the board's place; a device
@@ -26,7 +26,7 @@ set -euo pipefail
 
 usage() {
     echo "usage: rotate.sh keygen <outdir> [common-name]" >&2
-    echo "       rotate.sh build <new-keydir> [kas-config]   (OLD_KEYDIR and MACHINE set)" >&2
+    echo "       rotate.sh build <new-keydir>   (OLD_KEYDIR and MACHINE set)" >&2
     echo "       rotate.sh run <board> <new-keydir>" >&2
     exit 2
 }
@@ -82,12 +82,12 @@ YAML
 }
 
 cmd_build() {
-    [ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
-    local new_keydir=$1 kconfig=${2:-kiosk-zero-w.yaml}
+    [ "$#" -eq 1 ] || usage
+    local new_keydir=$1
     check_build_inputs "$new_keydir"
     export OLD_KEYDIR
     OLD_KEYDIR=$(realpath -- "$OLD_KEYDIR")
-    exec uv run --locked bench exec build -- tools/rotate.sh build-held "$(realpath -- "$new_keydir")" "$kconfig" "$PWD/build/rotation"
+    exec uv run --locked bench exec build -- tools/rotate.sh build-held "$(realpath -- "$new_keydir")" "$PWD/build/rotation"
 }
 
 check_build_inputs() {
@@ -112,12 +112,12 @@ check_build_inputs() {
     fi
 }
 
-# build-held <new-keydir> <kconfig> <out>: runs in the builder's tree under the build hold; <new-keydir> and
+# build-held <new-keydir> <out>: runs in the builder's tree under the build hold; <new-keydir> and
 # <out> are absolute, <out> being the caller's build/rotation. The bundles reach <out> only once the baked
 # keyring is verified.
 cmd_build_held() {
-    [ "$#" -eq 3 ] || usage
-    local new_keydir=$1 kconfig=$2 dest=$3
+    [ "$#" -eq 2 ] || usage
+    local new_keydir=$1 dest=$2 kconfig="kiosk-$MACHINE.yaml"
     local old_key="$OLD_KEYDIR/signing.key.pem" old_cert="$OLD_KEYDIR/signing.cert.pem"
     local deploy="build/tmp-$MACHINE/deploy/images/$MACHINE"
     local bundle_link="$deploy/update-bundle-$MACHINE.raucb"

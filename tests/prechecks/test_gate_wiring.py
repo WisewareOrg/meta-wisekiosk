@@ -72,7 +72,8 @@ class TestInSuiteBuildsRunThroughTheBench:
         """Replace `subprocess.run` with a stand-in that records its argv and stops the call.
 
         Args:
-            monkeypatch: replaces `subprocess.run` and puts the suite directory on `sys.path`.
+            monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, and puts the suite directories on
+                `sys.path`.
         """
         self.argv: list[str] = []
 
@@ -89,8 +90,25 @@ class TestInSuiteBuildsRunThroughTheBench:
             self.argv = [str(word) for word in argv]
             raise _BuildStarted
 
-        monkeypatch.setattr(subprocess, "run", run)
         monkeypatch.syspath_prepend(str(SUITE_DIR))
+        monkeypatch.syspath_prepend(str(ROOT / "tests"))
+        import just_values
+
+        def evaluate(name: str) -> str:
+            """Answer only the kas file's variable and the fetched bundle's.
+
+            Args:
+                name: the Justfile variable asked for.
+
+            Returns:
+                The stand-in kas file name or fetched bundle path.
+            """
+            answers = {"config": "kiosk-wiring.yaml", "fetched-bundle-file": str(ROOT / "build/fetched/wiring.raucb")}
+            assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
+            return answers[name]
+
+        monkeypatch.setattr(just_values, "evaluate", evaluate)
+        monkeypatch.setattr(subprocess, "run", run)
 
     def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:
         """The in-suite builds name a `bench` that is installed, or they fail with `FileNotFoundError` on hardware."""
@@ -132,7 +150,8 @@ class TestInSuiteBuildsRunThroughTheBench:
             with pytest.raises(_BuildStarted):
                 directory.run_script("any.sh")
 
-        assert self.argv[:5] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh")]
+        assert self.argv[:6] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh"), "shell"]
+        assert self.argv[6] == "kiosk-wiring.yaml"
 
     def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self) -> None:
         """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold."""
@@ -141,4 +160,5 @@ class TestInSuiteBuildsRunThroughTheBench:
             candidate_bundles.CandidateBundles.build(cleanup, "any-commit")
 
         expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"
-        assert self.argv[:5] == [*BENCH_BUILD, str(expected)]
+        assert self.argv[:6] == [*BENCH_BUILD, str(expected), "shell"]
+        assert self.argv[6] == "kiosk-wiring.yaml"

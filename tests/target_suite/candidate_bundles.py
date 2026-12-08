@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import NamedTuple
 
+import just_values
 import pytest
 from board.app.inspector import Inspector
 from container_dir import BENCH_BUILD
@@ -40,6 +41,7 @@ class CandidateBundles(NamedTuple):
     def build(cls, cleanup: contextlib.ExitStack, bench_candidate: str | None) -> "CandidateBundles":
         """Build the three test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
 
+        They are copies of the bundle the start-of-run install fetched (the Justfile's `fetched-bundle-file`).
         Skips the test outside a build, where there is no candidate bundle to copy.
 
         Args:
@@ -56,14 +58,15 @@ class CandidateBundles(NamedTuple):
         nonce = uuid.uuid4().hex
         # what the new-build bundle's page carries, which makes it a different build from the candidate
         stamp = uuid.uuid4().hex
+        candidate = Path(just_values.evaluate("fetched-bundle-file")).relative_to(_REPO)
         subprocess.run(
             [
                 *BENCH_BUILD,
                 str(_REPO / "tools" / "kas-run.sh"),
                 "shell",
-                "kiosk-zero-w.yaml",
+                just_values.evaluate("config"),
                 "-c",
-                f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT}",
+                f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} /work/{candidate}",
             ],
             cwd=_REPO,
             env={**os.environ, "KAS_RUN_TMP_DIR": str(run_dir)},

@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_config_held_across_a_fault
   path: tests/target_suite/test_configuration.py
-  sha: b03b506a39309107f4c929dc8257072a50ccfc8b370e3ae0f85e9aad593a02b7
+  sha: 0d54f3b747855fce30fc1389ddc63a840f5396e1efd7911c36fd20d8f6101783
   type: file
-reviewed: 4DmQecNXQTnwWnVrb040OLj9W28-tAWUD8Vo5VBQ_xA=
+reviewed: iymwnYN1MaN0U-4KwW2iW1Lfq-Q6STTOlFSkOK4pSlM=
 status: proposed
 text: |
   Restart the appliance over the network. Pass if the configuration it holds afterwards is byte for

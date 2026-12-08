@@ -3,7 +3,7 @@
 `udev-rules-rpi.bbappend` extends the `udev-rules-rpi` recipe: its `do_install:append` deletes
 `99-com.rules` from `/etc/udev/rules.d` in the package. That file is GPIO, i2c, spi, PWM and serial
 symlink plumbing for add-on hardware this kiosk does not have; six of its rules fork a shell during
-udev coldplug on the single core. `can.rules` stays, as it installs no `PROGRAM` rules.
+udev coldplug on the Zero W's single core. `can.rules` stays, as it installs no `PROGRAM` rules.
 
 ## How it fits
 

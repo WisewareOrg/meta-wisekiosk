@@ -4,11 +4,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import just_values
 import pytest
-
-ROOTFS_TARBALL = (
-    "build/tmp-raspberrypi0-wifi/deploy/images/raspberrypi0-wifi/core-image-base-raspberrypi0-wifi.rootfs.tar.bz2"
-)
 
 
 @pytest.fixture(scope="session")
@@ -24,7 +21,8 @@ def rootfs(tmp_path_factory: pytest.TempPathFactory) -> Path:
         The unpacked root.
     """
     assert shutil.which("tar") is not None, "tar is not on PATH"
-    assert Path(ROOTFS_TARBALL).is_file(), f"no built rootfs at {ROOTFS_TARBALL}; the suite runs after the build"
+    tarball = just_values.evaluate("rootfs-tarball")
+    assert Path(tarball).is_file(), f"no built rootfs at {tarball}; the suite runs after the build"
     root = tmp_path_factory.mktemp("rootfs")
-    subprocess.run(["tar", "--exclude=./dev", "-xjf", ROOTFS_TARBALL, "-C", str(root)], check=True)
+    subprocess.run(["tar", "--exclude=./dev", "-xjf", tarball, "-C", str(root)], check=True)
     return root

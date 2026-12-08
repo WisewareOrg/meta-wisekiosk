@@ -7,6 +7,8 @@ import pytest
 from board import Board
 from record import Record
 
+NEEDS_POWER_SWITCH = pytest.mark.needs_driver(Board.POWER_SWITCH)
+
 
 class BoardTest:
     """A target-suite test class.

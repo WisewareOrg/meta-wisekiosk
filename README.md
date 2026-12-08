@@ -1,6 +1,6 @@
 # meta-wisekiosk
 
-A Raspberry Pi Zero W kiosk appliance: WPE WebKit straight to DRM, no desktop, no display server.
+A Raspberry Pi kiosk appliance, on the Zero W and the 3A+: WPE WebKit straight to DRM, no desktop, no display server.
 The unit shows one page and is reached only over WiFi, so everything here is shaped by the fact that
 a broken image needs hands on the unit to recover.
 
@@ -48,7 +48,7 @@ to serve that.
 ```mermaid
 flowchart LR
   subgraph host["Build host"]
-    kas["kas + BitBake<br/>kiosk-zero-w.yaml"] --> wic["card image .wic"]
+    kas["kas + BitBake<br/>kiosk-&lt;machine&gt;.yaml"] --> wic["card image .wic"]
     kas --> raucb["update bundle .raucb"]
     raucb --> install["tools/kiosk-install.sh<br/>nginx container"]
   end
@@ -98,6 +98,7 @@ This is the only index of the repository's documents.
 | [`tests/replay/README.md`](tests/replay/README.md) | What a replay set holds, and how one is re-recorded |
 | [`.claude/skills/measure-first/SKILL.md`](.claude/skills/measure-first/SKILL.md) | How a question about the board is measured and tested |
 | [`.claude/skills/find-board/SKILL.md`](.claude/skills/find-board/SKILL.md) | How a board's address is found when it is not known |
+| [`.claude/skills/commission-board/SKILL.md`](.claude/skills/commission-board/SKILL.md) | How a new board's card is flashed and configured, and the board joined to the bench |
 
 Each module of the layer has a README: what it puts on the image, how it fits, and its knobs.
 
@@ -138,14 +139,14 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 ├── README.md, CONTRIBUTING.md     what this is; how to change it and get it merged
 ├── CLAUDE.md                      working rules for an AI agent
 ├── .claude/                       session settings, hooks and skills for an AI agent
-├── kiosk-zero-w.yaml              kas config: the one entry point
-├── includes/                      repo pins and machine config, pulled in by the above
+├── kiosk-<machine>.yaml           kas config: one entry point per board
+├── includes/                      repo pins and image config, pulled in by the above
+│   ├── kiosk.yaml                 the image every entry point includes
 │   ├── base.yaml                  every repo + commit, incl. meta-autonomos and its patches
 │   ├── rauc.yaml
 │   ├── cve-audit.yaml             opt-in cve-check overlay, joined on by `just cve-build`
 │   └── platforms/
-│       ├── raspberrypi.yaml
-│       └── raspberrypi-zero-w.yaml
+│       └── raspberrypi.yaml
 ├── patches/<repo>/                patches kas applies to upstream checkouts
 ├── meta-wisekiosk/                <- THE LAYER: recipes, bbappends, classes
 │   ├── conf/layer.conf

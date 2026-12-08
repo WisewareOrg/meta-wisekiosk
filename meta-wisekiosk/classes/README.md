@@ -1,6 +1,6 @@
 # classes
 
-Two bbclasses, both enabled from `kiosk-zero-w.yaml`.
+Two bbclasses, both enabled from `includes/kiosk.yaml`.
 
 - `kiosk-static-resolv.bbclass` (`INHERIT`): a rootfs postprocess, `kiosk_set_static_resolv`, replaces
   `/etc/resolv.conf` with a symlink to `/run/kiosk/resolv.conf`, and a tmpfiles.d entry copies the card's
@@ -29,5 +29,5 @@ Part of [the image](../../docs/image.md).
 
 ## Knobs
 
-- `INHERIT += "kiosk-static-resolv"` and `IMAGE_CLASSES += "kiosk-buildinfo-cachesafe"`: `kiosk-zero-w.yaml`.
+- `INHERIT += "kiosk-static-resolv"` and `IMAGE_CLASSES += "kiosk-buildinfo-cachesafe"`: `includes/kiosk.yaml`.
 - The resolv.conf target: the `ln -s` line in the class.

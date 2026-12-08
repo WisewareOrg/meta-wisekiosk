@@ -1,4 +1,4 @@
-# Raspberry Pi configuration shared by every Raspberry Pi machine; a machine file includes it.
+# Raspberry Pi configuration shared by every Raspberry Pi machine; includes/kiosk.yaml includes it.
 header:
   version: 20
 
@@ -32,7 +32,7 @@ local_conf_header:
   raspberrypi: |
     RPI_USE_U_BOOT = "1"
     ENABLE_UART = "1"
-    # rpi-base.inc adds serial, bluetooth, alsa and touchscreen back; kiosk-zero-w.yaml removes them.
+    # rpi-base.inc adds serial, bluetooth, alsa and touchscreen back; includes/kiosk.yaml removes them.
     MACHINE_FEATURES:append = " wifi"
     IMAGE_INSTALL:append = " kernel-image kernel-devicetree packagegroup-autonomos-raspberrypi"
     IMAGE_FSTYPES:remove = " rpi-sdimg"

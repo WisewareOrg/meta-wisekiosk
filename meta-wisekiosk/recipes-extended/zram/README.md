@@ -13,7 +13,7 @@ compression algorithm of the zram swap device.
 - The upstream recipe also ships a SysV `/etc/init.d/zram`. `kiosk-hardware` masks the generated
   `zram.service` (the script stays in the package, so the `update-rc.d` postinst still finds it);
   the systemd swap unit is the one that runs.
-- `kiosk-zero-w.yaml` adds `zram` through `IMAGE_INSTALL`.
+- `includes/kiosk.yaml` adds `zram` through `IMAGE_INSTALL`.
 
 Part of [the device](../../../docs/device.md).
 

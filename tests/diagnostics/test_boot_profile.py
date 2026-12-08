@@ -14,6 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import just_values
 import pytest
 from board import Board
 from labgrid.driver.exception import ExecutionError
@@ -21,9 +22,6 @@ from labgrid.driver.exception import ExecutionError
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 ANALYZER = _REPO_ROOT / "meta-wisekiosk" / "recipes-core" / "kiosk-bootprof" / "files" / "analyze-boot-cpu-io.py"
 UNIT_SOURCE = Path(__file__).resolve().parent / "kiosk-bootprofile.service"
-DEPLOYED_BINARY = (
-    _REPO_ROOT / "build" / "tmp-raspberrypi0-wifi" / "deploy" / "images" / "raspberrypi0-wifi" / "kiosk-bootprof"
-)
 
 # The script's own defaults.
 OUTPUT_DIR = "local"
@@ -127,7 +125,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
 
     # 2. Arm: copy the binary and the unit, then enable. scp does not create destination directories.
     board.run(f"mkdir -p {_BOARD_BIN_DIR}", timeout=None, check=True)
-    board.put(str(DEPLOYED_BINARY), BOARD_BINARY_PATH)
+    board.put(str(_REPO_ROOT / just_values.evaluate("deploy-dir") / "kiosk-bootprof"), BOARD_BINARY_PATH)
     board.run(f"chmod 0755 {BOARD_BINARY_PATH}", timeout=None, check=True)
     board.put(str(UNIT_SOURCE), "/etc/systemd/system/")
     board.run(f"systemctl daemon-reload && systemctl enable {_UNIT_NAME}", timeout=None, check=True)

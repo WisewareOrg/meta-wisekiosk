@@ -88,7 +88,8 @@ mkdir -p "$R/tools"
 cp "$TOOLS/rotate.sh" "$R/tools/"
 cat > "$R/tools/kas-run.sh" <<'STUB'
 #!/bin/sh
-# stand-in build: leaves the bundle rotate.sh looks for
+# stand-in build: records its argv, leaves the bundle rotate.sh looks for
+printf '%s\n' "$*" >> "${KAS_CALLS:-/dev/null}"
 dir=build/tmp-$MACHINE/deploy/images/$MACHINE
 mkdir -p "$dir"
 : > "$dir/update-bundle-$MACHINE.raucb"
@@ -102,6 +103,10 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "$UV_CALLS" > "$UVBIN
 chmod +x "$UVBIN/uv"
 rotate() { (cd "$R" && PATH=$UVBIN:$PATH "$@"); }
 no_uv_call() { [ ! -e "$UV_CALLS" ]; }
+
+out=$(rotate bash tools/rotate.sh 2>&1)
+expect "the usage names no kas-config argument" \
+    "$([[ $out == *usage:* && $out != *kas-config* ]] && echo 0 || echo 1)" "$out"
 
 for args in "" "frobnicate" "keygen" "keygen a b c" "build" "run onlyboard"; do
     # shellcheck disable=SC2086
@@ -155,7 +160,7 @@ out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build ../new 2>&
 rc=$?
 expect "build with a relative new keydir execs bench exec build with absolute paths" \
     "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
-        "run --locked bench exec build -- tools/rotate.sh build-held $real_new kiosk-zero-w.yaml $real_out" ] && echo 0 || echo 1)" \
+        "run --locked bench exec build -- tools/rotate.sh build-held $real_new $real_out" ] && echo 0 || echo 1)" \
     "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
 mkdir -p "$R/build/rotation"
 : > "$R/build/rotation/transition.raucb"
@@ -174,7 +179,7 @@ mkdir -p "$NOBIN"
 for tool in bash cat chmod cp dirname basename install mkdir openssl realpath sed; do
     ln -s "$(type -P "$tool")" "$NOBIN/$tool"
 done
-out=$(cd "$R" && PATH=$NOBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" kiosk-zero-w.yaml "$TOP/out" 2>&1)
+out=$(cd "$R" && PATH=$NOBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" "$TOP/out" 2>&1)
 rc=$?
 # the same-directory test compares realpaths, so a copy of the same key is a different directory
 expect "build-held fails closed when debugfs is missing" \
@@ -184,10 +189,20 @@ WITHBIN=$TOP/withdebugfs
 cp -a "$NOBIN" "$WITHBIN"
 printf '#!/bin/sh\nexit 1\n' > "$WITHBIN/debugfs"
 chmod +x "$WITHBIN/debugfs"
-out=$(cd "$R" && PATH=$WITHBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" kiosk-zero-w.yaml "$TOP/out" 2>&1)
+out=$(cd "$R" && PATH=$WITHBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" "$TOP/out" 2>&1)
 rc=$?
 expect "with a debugfs on PATH build-held reaches the rootfs check" \
     "$([ "$rc" -eq 1 ] && [[ $out == *"no rootfs at"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+
+# build-held derives the kas file from MACHINE: both builds name kiosk-<machine>.yaml. It is driven directly,
+# because `build` execs into the recording uv and never reaches kas-run.sh.
+KAS_CALLS=$TOP/kas-calls
+rm -f "$KAS_CALLS"
+out=$(KAS_CALLS=$KAS_CALLS OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build-held "$TOP/new" "$TOP/out" 2>&1)
+rc=$?
+expect "build-held with MACHINE=m builds both bundles from kiosk-m.yaml" \
+    "$([ "$(grep -c '^shell kiosk-m.yaml:' "$KAS_CALLS" 2>/dev/null)" = 2 ] && [ "$(wc -l < "$KAS_CALLS")" = 2 ] && echo 0 || echo 1)" \
+    "rc=$rc: $out; kas-run: $(cat "$KAS_CALLS" 2>/dev/null)"
 
 echo
 printf 'pass=%s fail=%s\n' "$pass" "$fail"
