@@ -13,9 +13,8 @@ Takes no lock: run it under `bench exec build --`, which holds the build place f
 as long as kas-container runs.
 
 Environment:
-  SSTATE_DIR, DL_DIR  required: the host's shared sstate cache and download directory, each an
-                      existing directory, which `bench exec build` sets from bench.env; there is
-                      no fallback to the checkout's build/
+  SSTATE_DIR, DL_DIR  required, each an existing directory; docs/image.md, "The shared sstate
+                      cache and downloads", says where they come from
   PIPELINE_KEYS_DIR   mounted read-only at /work/local/keys; no whitespace. This script
                       makes the checkout's local/keys first, as the calling user, so Docker
                       does not make it root's

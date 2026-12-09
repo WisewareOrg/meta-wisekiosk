@@ -94,6 +94,7 @@ mkdir -p "$scratch/keys-src"
 check "a keyed call makes local/keys as the caller before the container starts" \
     grep -qx "local=yes keys_owner=$(id -u)" "$log.local"
 check "the keys mount stays read-only" grep -q -- "-v $scratch/keys-src:/work/local/keys:ro" "$log.args"
+check "the build-input writers run before the container" test -e "$log.writers"
 
 # 2. an unkeyed call makes nothing
 rm -f "$log.local"
