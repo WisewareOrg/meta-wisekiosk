@@ -5,8 +5,7 @@
 
 Takes no arguments and reads the pin from the wisekiosk-src.inc beside it. The Go part runs first:
 it clones the pinned WiseKiosk commit and runs `go list -deps` against the codegen tool's own import
-path and the backend package the recipe installs, to populate a scratch GOMODCACHE with exactly the
-modules the build needs, then renders one SRC_URI
+path to populate a scratch GOMODCACHE with exactly the modules it needs, then renders one SRC_URI
 pair per file the proxy served; the `.inc` records the commit it is for and is skipped once current.
 The npm part fetches the app's own package-lock.json at the pinned commit as the shrinkwrap, without
 running npm; a gitignored `<shrinkwrap>.srcrev` stamp beside it records the commit it is for, and
@@ -40,10 +39,8 @@ SHRINKWRAP_PATH = HERE / "wisekiosk-frontend" / "npm-shrinkwrap.json"
 
 LOCKFILE_PATH_IN_REPO = "frontend/package-lock.json"
 
-# The two packages the build compiles; `go list -deps` on both surfaces every module they need.
+# The one binary the module closure builds; `go list -deps` on this import path surfaces every module it needs.
 CODEGEN_TOOL = "github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen"
-# wisekiosk-backend_git.bb's GO_INSTALL, relative to backend/.
-BACKEND_PACKAGE = "./cmd"
 
 # Forced regardless of host Go environment. -modcacherw lets the scratch GOMODCACHE be removed; GOWORK=off ignores a host go.work; GOTOOLCHAIN=local runs the binary _app_go chose.
 GO_ENV = {
@@ -207,9 +204,8 @@ def _deps_include_codegen_tool(modules) -> bool:
 
 def fetch_cache(url: str, srcrev: str) -> Path:
     """Clone the pinned commit and run the one Go command that touches the
-    network: `go list -deps` against oapi-codegen's own import path and the
-    backend package, which downloads exactly the modules they need into a
-    scratch GOMODCACHE."""
+    network: `go list -deps` against oapi-codegen's own import path, which
+    downloads exactly the modules it needs into a scratch GOMODCACHE."""
     workdir = Path(tempfile.mkdtemp(prefix="go-mods-"))
     _LEFTOVER_WORKDIRS.append(workdir)
     repo = workdir / "repo"
@@ -227,7 +223,7 @@ def fetch_cache(url: str, srcrev: str) -> Path:
     gocache.mkdir()
     env = clean_env(**GO_ENV, GOMODCACHE=str(gomodcache), GOCACHE=str(gocache))
     result = subprocess.run(
-        [go, "list", "-json=Dir,Module", "-deps", CODEGEN_TOOL, BACKEND_PACKAGE],
+        [go, "list", "-json=Dir,Module", "-deps", CODEGEN_TOOL],
         cwd=repo / "backend", env=env, check=True,
         capture_output=True, text=True)
 

@@ -34,16 +34,15 @@ GO_INSTALL = "${GO_IMPORT}/backend/cmd"
 
 inherit go-mod
 
-# Compile reads modules only from the checksummed goproxy tree; any network fetch fails the task.
-export GOPROXY = "file://${WORKDIR}/goproxy"
-export GOSUMDB = "off"
+# Any fetch at compile time fails the task.
+export GOPROXY = "off"
 
 # Generates internal/boundary/boundary.gen.go with oapi-codegen (the app's go:generate directive)
-# before go_do_compile. ${GO} is go-cross's wrapper, which forces the target GOOS/GOARCH, so this
-# calls the unwrapped host go it execs.
+# before go_do_compile. It runs against the goproxy tree under GOPROXY=off. ${GO} is go-cross's
+# wrapper, which forces the target GOOS/GOARCH, so this calls the unwrapped host go it execs.
 do_compile() {
     ( cd ${S}/src/${GO_WORKDIR}/internal/boundary && GOOS=${BUILD_GOOS} GOARCH=${BUILD_GOARCH} \
-        GOFLAGS=-modcacherw \
+        GOFLAGS=-modcacherw GOPROXY=file://${WORKDIR}/goproxy GOSUMDB=off \
         ${STAGING_LIBDIR_NATIVE}/${TARGET_SYS}/go/bin/go \
         tool oapi-codegen -config ../../oapi-codegen.yaml ../../../boundary/openapi.yaml )
     [ -s ${S}/src/${GO_WORKDIR}/internal/boundary/boundary.gen.go ] \
@@ -53,9 +52,8 @@ do_compile() {
 
 CGO_ENABLED = "0"
 
-# Without cgo Go refuses poky's -linkshared default (GO_DYNLINK:arm and GO_DYNLINK:aarch64 ?= "1") and,
-# on arm, go.bbclass's -buildmode=pie; the pie removal applies on every arch, so every board builds the
-# backend alike. The GO_DYNLINK suffixes are required; an override-suffixed value wins over the bare name.
+# Without cgo Go refuses both poky arm defaults: GO_DYNLINK:arm ?= "1" and go.bbclass's
+# -buildmode=pie. The :arm suffix is required; an override-suffixed value wins over the bare name.
 GO_DYNLINK:arm = ""
 GO_DYNLINK:aarch64 = ""
 GOBUILDFLAGS:remove = "-buildmode=pie"
