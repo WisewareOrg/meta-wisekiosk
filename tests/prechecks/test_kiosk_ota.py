@@ -30,7 +30,7 @@ def test_a_given_bundle_is_installed_without_a_build() -> None:
     commands = dry_run("a-place", "/kept/any-name.raucb")
 
     assert "_fetch-bundle" not in commands
-    assert "kiosk-install.sh a-place /kept/any-name.raucb" in commands
+    assert "just kiosk-install a-place /kept/any-name.raucb" in commands
 
 
 def test_without_a_bundle_the_recipe_fetches_one_first(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -47,4 +47,4 @@ def test_without_a_bundle_the_recipe_fetches_one_first(monkeypatch: pytest.Monke
     fetched = just_values.evaluate("fetched-bundle-file")
 
     assert f"_fetch-bundle {fetched}" in commands
-    assert f"kiosk-install.sh a-place {fetched}" in commands
+    assert f"just kiosk-install a-place {fetched}" in commands

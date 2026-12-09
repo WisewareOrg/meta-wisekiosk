@@ -86,7 +86,7 @@ kiosk-install board bundle=fetched-bundle-file:
 [doc("Install a bundle on the device: the given file as it is, else the builder's bundle, built first")]
 kiosk-ota board bundle='':
     {{ if bundle == '' { "uv run --locked bench exec build -- just _fetch-bundle " + fetched-bundle-file } else { "" } }}
-    uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{ if bundle == '' { fetched-bundle-file } else { absolute_path(bundle) } }}
+    just kiosk-install {{board}} {{ if bundle == '' { fetched-bundle-file } else { bundle } }}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
