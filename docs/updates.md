@@ -8,7 +8,7 @@ replaces the software and keeps the site.
 
 ```mermaid
 flowchart LR
-  host["build host<br/>just kiosk-ota"] -- "bundle over HTTP" --> rauc["rauc install<br/>on the board"]
+  host["build host<br/>just kiosk-install"] -- "bundle over HTTP" --> rauc["rauc install<br/>on the board"]
   rauc -- "writes" --> other["slot not booted"]
   rauc -- "post-install hook" --> other
   other -- "reboot: U-Boot tries it" --> boot{"boot reaches<br/>boot-complete.target?"}
@@ -49,13 +49,14 @@ fault in the site configuration survives it, and is fixed by editing the card's 
 ## Delivering an update
 
 ```sh
-just kiosk-ota <board>                                           # build the bundle, install into the slot not booted
+just kiosk-install <board> <bundle>                              # install the bundle into the slot not booted
 uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'   # reboot into it
 just kiosk-rollback <board>                                      # if the new slot comes up wrong
 ```
 
-`just build` builds the image only; `just kiosk-bundle`, whose bundle `kiosk-ota` fetches first, builds the
-signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)). The install refuses a
+`just build` builds the image only; `just kiosk-bundle` builds the
+signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)), and leaves it at the Justfile's `kiosk-bundle-file`, under the deploy directory, which is the
+file `just kiosk-install` is given. The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
 by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says

@@ -26,8 +26,6 @@ wic-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
 
 fetched-dir := justfile_directory() / "build/fetched"
 
-fetched-bundle-file := fetched-dir / file_name(kiosk-bundle-file)
-
 fetched-wic-file := fetched-dir / file_name(wic-file)
 
 fetched-rootfs-file := fetched-dir / file_name(rootfs-file)
@@ -79,14 +77,8 @@ flash device:
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
-kiosk-install board bundle=fetched-bundle-file:
+kiosk-install board bundle:
     uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{absolute_path(bundle)}}
-
-[group('board')]
-[doc("Build the bundle and install it on the device")]
-kiosk-ota board:
-    uv run --locked bench exec build -- just _fetch-bundle {{fetched-bundle-file}}
-    uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{fetched-bundle-file}}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
@@ -159,11 +151,6 @@ cve-build:
 _cve-build:
     tools/kas-run.sh build {{config}}:includes/cve-audit.yaml
     python3 tools/cve-delta.py snapshot
-
-[private]
-_fetch-bundle dest: kiosk-bundle
-    mkdir -p {{parent_directory(dest)}}
-    cp -L {{kiosk-bundle-file}} {{dest}}
 
 [private]
 _fetch-image dest: build

@@ -16,9 +16,9 @@ def install_candidate(bench_candidate: str | None, target: Target) -> Installed 
     Works through a board of its own. What a dead run can leave in `/run` goes first: a bind mount over
     the live config, and the backend's runtime drop-ins and mask. Before the install, it reads the
     live config's sha256 and writes a uuid marker line to the board's log, then reads the log until
-    the line is there, for as long as `Board.seconds_until` waits. It installs with `just kiosk-ota`,
-    restarts it (`Board.restart`), and reads the live config's sha256 again, and the new image's
-    default's. Either way, it prints the board's meta-wisekiosk commit as `board_commit=<sha>`.
+    the line is there, for as long as `Board.seconds_until` waits. It installs the kept bundle with
+    `just kiosk-install`, restarts the board (`Board.restart`), and reads the live config's sha256 again, and the
+    new image's default's. Either way, it prints the board's meta-wisekiosk commit as `board_commit=<sha>`.
 
     Args:
         bench_candidate: the commit under test, or None outside a build.
@@ -39,7 +39,7 @@ def install_candidate(bench_candidate: str | None, target: Target) -> Installed 
             with contextlib.suppress(AssertionError):
                 board.seconds_until(lambda: marker in board.system.log_markers())
                 marker_logged = True
-            board.updates.install_built_image()
+            board.updates.install_kept_bundle()
             board.restart()
             config = board.app.config
             installed = Installed(

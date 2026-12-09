@@ -68,12 +68,13 @@ class TestInSuiteBuildsRunThroughTheBench:
     """An in-job build that skips `bench exec build --` runs unserialised, and nothing else notices."""
 
     @pytest.fixture(autouse=True)
-    def record_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def record_argv(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """Replace `subprocess.run` with a stand-in that records its argv and stops the call.
 
         Args:
-            monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, and puts the suite directories on
-                `sys.path`.
+            monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, sets `BENCH_IMAGE_DIR` and puts the
+                suite directories on `sys.path`.
+            tmp_path: holds the kept image folder.
         """
         self.argv: list[str] = []
 
@@ -95,19 +96,23 @@ class TestInSuiteBuildsRunThroughTheBench:
         import just_values
 
         def evaluate(name: str) -> str:
-            """Answer only the kas file's variable and the fetched bundle's.
+            """Answer only the kas file's variable.
 
             Args:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name or fetched bundle path.
+                The stand-in kas file name.
             """
-            answers = {"config": "kiosk-wiring.yaml", "fetched-bundle-file": str(ROOT / "build/fetched/wiring.raucb")}
+            answers = {"config": "kiosk-wiring.yaml"}
             assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
             return answers[name]
 
         monkeypatch.setattr(just_values, "evaluate", evaluate)
+        kept = tmp_path / "kept"
+        kept.mkdir()
+        (kept / "wiring.raucb").write_bytes(b"")
+        monkeypatch.setenv("BENCH_IMAGE_DIR", str(kept))
         monkeypatch.setattr(subprocess, "run", run)
 
     def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:

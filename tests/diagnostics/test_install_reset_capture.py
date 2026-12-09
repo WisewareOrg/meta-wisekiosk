@@ -1,7 +1,7 @@
 """Diagnostics: a reset mid-install lands the board's pstore in that install's own output.
 
-Runs `just kiosk-ota` against the board and crashes it with sysrq once rauc reports it is
-writing the slot, then checks that the same output carries the armed recorders, the reset,
+Runs `just kiosk-install` of the kept bundle against the board and crashes it with sysrq once rauc
+reports it is writing the slot, then checks that the same output carries the armed recorders, the reset,
 and the board's pstore read back after it.
 
 Outside the regression suite: it crashes the board on purpose, so it runs only when asked,
@@ -32,15 +32,15 @@ def test_install_reset_capture(board: Board) -> None:
     """
     slot_before = board.updates.rauc_status()["booted"]
 
-    ota = subprocess.Popen(
-        ["just", "kiosk-ota", board.place],
+    install = subprocess.Popen(
+        board.updates.kept_bundle_install_command(),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
     )
     lines = []
     seeded = False
-    for line in ota.stdout:
+    for line in install.stdout:
         print(line, end="")
         lines.append(line.rstrip("\n"))
         if not seeded and RAUC_TAG in line and SLOT_WRITE in line:
@@ -51,13 +51,13 @@ def test_install_reset_capture(board: Board) -> None:
                 stderr=subprocess.STDOUT,
             )
             seeded = True
-    rc = ota.wait()
+    rc = install.wait()
     output = "\n".join(lines)
     pstore = [line for line in lines if " [pstore] " in line]
 
     assert any(ARMED.search(line) for line in lines), "the recorders did not all report armed"
     assert seeded, "rauc never reported writing the slot -- nothing was seeded"
-    assert rc != 0, "kiosk-ota succeeded -- the seeded crash did not land mid-install"
+    assert rc != 0, "the install succeeded -- the seeded crash did not land mid-install"
     assert "board reset during install" in output, "the reset was not detected"
     assert any(line.endswith("== /sys/fs/pstore/dmesg-ramoops-0") for line in pstore), (
         "no dmesg-ramoops record in the read-back"

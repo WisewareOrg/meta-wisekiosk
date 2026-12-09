@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
 
 _INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.sh"
+IMAGE_DIR_VARIABLE = "BENCH_IMAGE_DIR"
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
 _NONCE_PATH = "/tmp/kiosk-update-nonce"
@@ -115,6 +116,29 @@ class Installed(NamedTuple):
             assert shows_a_loss(self.config_before, self.default_config)
 
 
+def kept_bundle() -> pathlib.Path:
+    """Find the bundle the bench kept for this run, which the target suite installs and never builds.
+
+    The bench hands the folder it keeps the run's image in as `BENCH_IMAGE_DIR`; the bundle is its one `.raucb`.
+
+    Returns:
+        The kept bundle on the host.
+
+    Raises:
+        RuntimeError: `BENCH_IMAGE_DIR` is unset, or the folder holds no `.raucb` or more than one; the message
+            names what is missing or found.
+    """
+    folder = os.environ.get(IMAGE_DIR_VARIABLE)
+    if not folder:
+        raise RuntimeError(f"{IMAGE_DIR_VARIABLE} is not set: the bench hands the target suite its kept image folder")
+    bundles = sorted(pathlib.Path(folder).glob("*.raucb"))
+    if not bundles:
+        raise RuntimeError(f"no .raucb in the kept image folder {folder}")
+    if len(bundles) > 1:
+        raise RuntimeError(f"more than one .raucb in the kept image folder {folder}: {', '.join(map(str, bundles))}")
+    return bundles[0]
+
+
 class Updates(Part):
     """RAUC on the board, and the one install path `tools/kiosk-install.sh` takes to it.
 
@@ -158,9 +182,19 @@ class Updates(Part):
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
 
-    def install_built_image(self) -> None:
-        """Install the image this checkout built on the board, through `just kiosk-ota`."""
-        subprocess.run(["just", "kiosk-ota", self._board.place], check=True)
+    def kept_bundle_install_command(self) -> list[str]:
+        """The command that installs the bench's kept bundle on the board, the one spelling of that install.
+
+        Refuses as `kept_bundle` does when there is no kept bundle.
+
+        Returns:
+            The `just kiosk-install` command line.
+        """
+        return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
+
+    def install_kept_bundle(self) -> None:
+        """Install the bench's kept bundle on the board, through `just kiosk-install`."""
+        subprocess.run(self.kept_bundle_install_command(), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.
