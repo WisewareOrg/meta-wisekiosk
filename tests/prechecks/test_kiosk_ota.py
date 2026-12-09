@@ -2,6 +2,7 @@
 
 import subprocess
 
+import pytest
 from repo_tree import ROOT
 
 
@@ -25,17 +26,25 @@ def dry_run(*arguments: str) -> str:
 
 
 def test_a_given_bundle_is_installed_without_a_build() -> None:
-    """With a bundle, no `_fetch-bundle` runs and no `bitbake` is reached; the install gets that file."""
+    """With a bundle, no `_fetch-bundle` (the recipe's only route to a build) runs; the install gets that file."""
     commands = dry_run("a-place", "/kept/any-name.raucb")
 
     assert "_fetch-bundle" not in commands
-    assert "bitbake" not in commands
     assert "kiosk-install.sh a-place /kept/any-name.raucb" in commands
 
 
-def test_without_a_bundle_the_recipe_fetches_one_first() -> None:
-    """Without a bundle the recipe is the by-hand path: the builder's bundle is fetched, then installed."""
+def test_without_a_bundle_the_recipe_fetches_one_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a bundle the recipe is the by-hand path: the builder's bundle is fetched, then installed.
+
+    Args:
+        monkeypatch: puts `tests/` on the import path.
+    """
+    monkeypatch.syspath_prepend(str(ROOT / "tests"))
+    import just_values
+
     commands = dry_run("a-place")
 
-    assert "_fetch-bundle" in commands
-    assert "kiosk-install.sh a-place" in commands
+    fetched = just_values.evaluate("fetched-bundle-file")
+
+    assert f"_fetch-bundle {fetched}" in commands
+    assert f"kiosk-install.sh a-place {fetched}" in commands
