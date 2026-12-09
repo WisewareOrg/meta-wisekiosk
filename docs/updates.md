@@ -55,7 +55,8 @@ just kiosk-rollback <board>                                      # if the new sl
 ```
 
 `just build` builds the image only; `just kiosk-bundle` builds the
-signed RAUC bundle around it, the file `just kiosk-install` is given, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)). The install refuses a
+signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)), and leaves it at the Justfile's `kiosk-bundle-file`, under the deploy directory, which is the
+file `just kiosk-install` is given. The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
 by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
