@@ -938,7 +938,7 @@ dev = [
     { name = "rust-just", specifier = ">=1.51.0,<1.52" },
     { name = "tenacity" },
     { name = "websocket-client", specifier = ">=1.9.2" },
-    { name = "wisebench", git = "https://github.com/WisewareOrg/WiseBenchManager?rev=44d406c2dd6cf6bcf79bfe7f87fbcb36d1396f03" },
+    { name = "wisebench", git = "https://github.com/WisewareOrg/WiseBenchManager?tag=v0.9.0" },
 ]
 
 [[package]]
@@ -1661,8 +1661,8 @@ wheels = [
 
 [[package]]
 name = "wisebench"
-version = "0.8.1.dev31+g44d406c2d"
-source = { git = "https://github.com/WisewareOrg/WiseBenchManager?rev=44d406c2dd6cf6bcf79bfe7f87fbcb36d1396f03#44d406c2dd6cf6bcf79bfe7f87fbcb36d1396f03" }
+version = "0.9.0"
+source = { git = "https://github.com/WisewareOrg/WiseBenchManager?tag=v0.9.0#2ff3d7e38f2443344000b904a3bce21e4dba877e" }
 dependencies = [
     { name = "labgrid" },
     { name = "pygithub" },
