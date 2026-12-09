@@ -115,16 +115,6 @@ class Installed(NamedTuple):
             assert shows_a_loss(self.config_before, self.default_config)
 
 
-def kept_bundle() -> pathlib.Path:
-    """The bundle the bench kept for this run: the one `.raucb` in `BENCH_IMAGE_DIR`.
-
-    Returns:
-        The kept bundle on the host.
-    """
-    (bundle,) = pathlib.Path(os.environ["BENCH_IMAGE_DIR"]).glob("*.raucb")
-    return bundle
-
-
 class Updates(Part):
     """RAUC on the board, and the one install path `tools/kiosk-install.sh` takes to it.
 
@@ -168,17 +158,24 @@ class Updates(Part):
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
 
-    def kept_bundle_install_command(self) -> list[str]:
-        """The `just kiosk-install` command for the kept bundle on this board.
+    def kept_bundle_install_command(self, bundle: pathlib.Path) -> list[str]:
+        """The `just kiosk-install` command for the bench's image on this board.
+
+        Args:
+            bundle: the bench's image, the `bench_image` fixture.
 
         Returns:
             The command line.
         """
-        return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
+        return ["just", "kiosk-install", self._board.place, str(bundle)]
 
-    def install_kept_bundle(self) -> None:
-        """Install the bench's kept bundle on the board, through `just kiosk-install`."""
-        subprocess.run(self.kept_bundle_install_command(), check=True)
+    def install_kept_bundle(self, bundle: pathlib.Path) -> None:
+        """Install the bench's image on the board, through `just kiosk-install`.
+
+        Args:
+            bundle: the bench's image, the `bench_image` fixture.
+        """
+        subprocess.run(self.kept_bundle_install_command(bundle), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.

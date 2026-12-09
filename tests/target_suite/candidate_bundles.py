@@ -12,7 +12,6 @@ from typing import NamedTuple
 import just_values
 import pytest
 from board.app.inspector import Inspector
-from board.updates import kept_bundle
 from container_dir import BENCH_BUILD
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -28,7 +27,7 @@ class CandidateBundles(NamedTuple):
         no_network: a bundle whose image starts but cannot join the network.
         nonce: what the board's `/tmp` must hold for a test bundle's install-check hook to accept it.
         hash: the candidate bundle's hash, as RAUC records it for the slot it installs.
-        candidate: the kept bundle the board was installed with, on the host.
+        candidate: the bench's image the board was installed with, on the host.
     """
 
     new_build: Path
@@ -39,15 +38,18 @@ class CandidateBundles(NamedTuple):
     candidate: Path
 
     @classmethod
-    def build(cls, cleanup: contextlib.ExitStack, bench_candidate: str | None) -> "CandidateBundles":
+    def build(
+        cls, cleanup: contextlib.ExitStack, bench_candidate: str | None, bench_image: Path | None
+    ) -> "CandidateBundles":
         """Build the three test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
 
-        They are copies of the kept bundle the start-of-run install used (`kept_bundle`), which is copied into
-        the run directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
+        They are copies of the bench's image the start-of-run install used, which is copied into the run
+        directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
 
         Args:
             cleanup: removes the run directory when it unwinds.
             bench_candidate: the commit under test, or None outside a build.
+            bench_image: the bench's image for that commit, or None outside a build.
 
         Returns:
             The bundles.
@@ -59,9 +61,8 @@ class CandidateBundles(NamedTuple):
         nonce = uuid.uuid4().hex
         # what the new-build bundle's page carries, which makes it a different build from the candidate
         stamp = uuid.uuid4().hex
-        candidate = kept_bundle()
-        staged = run_dir / candidate.name
-        shutil.copy(candidate, staged)
+        staged = run_dir / bench_image.name
+        shutil.copy(bench_image, staged)
         subprocess.run(
             [
                 *BENCH_BUILD,
@@ -81,5 +82,5 @@ class CandidateBundles(NamedTuple):
             run_dir / "no-network.raucb",
             nonce,
             (run_dir / "candidate.hash").read_text().strip(),
-            candidate,
+            bench_image,
         )

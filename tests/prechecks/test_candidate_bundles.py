@@ -1,4 +1,4 @@
-"""The image-update tests' bundles are derived from the kept bundle the board was installed with."""
+"""The image-update tests' bundles are derived from the bench's image the board was installed with."""
 
 import contextlib
 import subprocess
@@ -11,7 +11,7 @@ from repo_tree import ROOT
 
 
 def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The script's last argument is a copy of the kept bundle, inside the run directory the container mounts.
+    """The script's last argument is a copy of the bench's image, inside the run directory the container mounts.
 
     Args:
         monkeypatch: puts the suite's modules on the import path and stands in for the build container.
@@ -22,11 +22,8 @@ def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.Monk
     import candidate_bundles
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    kept = tmp_path / "kept"
-    bundle = kept / "any-name.raucb"
-    bundle.parent.mkdir(parents=True)
+    bundle = tmp_path / "any-name.raucb"
     bundle.write_bytes(b"kept bundle")
-    monkeypatch.setenv("BENCH_IMAGE_DIR", str(kept))
     real_run = subprocess.run
     seen: dict[str, Any] = {}
 
@@ -54,7 +51,7 @@ def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.Monk
     monkeypatch.setattr(subprocess, "run", stand_in)
 
     with contextlib.ExitStack() as cleanup:
-        bundles = candidate_bundles.CandidateBundles.build(cleanup, "a-commit")
+        bundles = candidate_bundles.CandidateBundles.build(cleanup, "a-commit", bundle)
 
     assert seen["handed"].parent == seen["run_dir"]
     assert seen["handed_bytes"] == b"kept bundle"

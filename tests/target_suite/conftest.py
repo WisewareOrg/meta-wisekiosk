@@ -3,6 +3,7 @@
 import contextlib
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from board import Board
@@ -42,17 +43,18 @@ def _install_candidate(install_candidate: Installed | None) -> None:
 
 
 @pytest.fixture(scope="session")
-def candidate_bundles(bench_candidate: str | None) -> Iterator[CandidateBundles]:
+def candidate_bundles(bench_candidate: str | None, bench_image: Path | None) -> Iterator[CandidateBundles]:
     """Build the image-update tests' bundles once per run; skips the tests outside a build.
 
     Args:
         bench_candidate: the commit under test, or None outside a build.
+        bench_image: the bench's image for that commit, or None outside a build.
 
     Yields:
         CandidateBundles: the bundles, whose run directory is removed once the run ends.
     """
     with contextlib.ExitStack() as cleanup:
-        yield CandidateBundles.build(cleanup, bench_candidate)
+        yield CandidateBundles.build(cleanup, bench_candidate, bench_image)
 
 
 @pytest.fixture(autouse=True)

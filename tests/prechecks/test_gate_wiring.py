@@ -5,7 +5,7 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from repo_tree import ROOT, Repo
@@ -68,13 +68,12 @@ class TestInSuiteBuildsRunThroughTheBench:
     """An in-job build that skips `bench exec build --` runs unserialised, and nothing else notices."""
 
     @pytest.fixture(autouse=True)
-    def record_argv(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def record_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Replace `subprocess.run` with a stand-in that records its argv and stops the call.
 
         Args:
-            monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, sets `BENCH_IMAGE_DIR` and puts the
-                suite directories on `sys.path`.
-            tmp_path: holds the kept image folder.
+            monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, and puts the suite directories on
+                `sys.path`.
         """
         self.argv: list[str] = []
 
@@ -109,10 +108,6 @@ class TestInSuiteBuildsRunThroughTheBench:
             return answers[name]
 
         monkeypatch.setattr(just_values, "evaluate", evaluate)
-        kept = tmp_path / "kept"
-        kept.mkdir()
-        (kept / "wiring.raucb").write_bytes(b"")
-        monkeypatch.setenv("BENCH_IMAGE_DIR", str(kept))
         monkeypatch.setattr(subprocess, "run", run)
 
     def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:
@@ -158,12 +153,31 @@ class TestInSuiteBuildsRunThroughTheBench:
         assert self.argv[:6] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh"), "shell"]
         assert self.argv[6] == "kiosk-wiring.yaml"
 
-    def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self) -> None:
-        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold."""
+    def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self, tmp_path: Path) -> None:
+        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
+
+        Args:
+            tmp_path: holds the stand-in bench image.
+        """
+        image = tmp_path / "any.raucb"
+        image.write_bytes(b"")
         candidate_bundles = self.load("candidate_bundles")
         with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStarted):
-            candidate_bundles.CandidateBundles.build(cleanup, "any-commit")
+            candidate_bundles.CandidateBundles.build(cleanup, "any-commit", image)
 
         expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"
         assert self.argv[:6] == [*BENCH_BUILD, str(expected), "shell"]
         assert self.argv[6] == "kiosk-wiring.yaml"
+
+
+def test_the_install_command_is_kiosk_install_of_the_bench_image() -> None:
+    """The board's one install command is `just kiosk-install <place> <bench_image>`."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    try:
+        from board.updates import Updates
+    finally:
+        sys.path.remove(str(ROOT / "tests"))
+
+    command = Updates(SimpleNamespace(place="a-place")).kept_bundle_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
+
+    assert command == ["just", "kiosk-install", "a-place", "/bench/image.raucb"]

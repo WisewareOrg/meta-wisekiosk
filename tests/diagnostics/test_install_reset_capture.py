@@ -1,6 +1,6 @@
 """Diagnostics: a reset mid-install lands the board's pstore in that install's own output.
 
-Runs `just kiosk-install` of the kept bundle against the board and crashes it with sysrq once rauc
+Runs `just kiosk-install` of the bench's image against the board and crashes it with sysrq once rauc
 reports it is writing the slot, then checks that the same output carries the armed recorders, the reset,
 and the board's pstore read back after it.
 
@@ -12,6 +12,7 @@ through the bench driver:
 
 import re
 import subprocess
+from pathlib import Path
 
 from board import Board
 
@@ -21,7 +22,7 @@ ARMED = re.compile(r"\[arm\] armed: record_ftrace=1 filter_entries=\d+ watchdog_
 SEED = "echo c > /proc/sysrq-trigger"
 
 
-def test_install_reset_capture(board: Board) -> None:
+def test_install_reset_capture(board: Board, bench_image: Path) -> None:
     """A crash mid-install leaves the panic and the ftrace ring in the install's output.
 
     The crashed install never activates the slot it was writing, so the board comes back
@@ -29,11 +30,12 @@ def test_install_reset_capture(board: Board) -> None:
 
     Args:
         board: the board under test, crashed mid-install.
+        bench_image: the bench's image for the commit under test.
     """
     slot_before = board.updates.rauc_status()["booted"]
 
     install = subprocess.Popen(
-        board.updates.kept_bundle_install_command(),
+        board.updates.kept_bundle_install_command(bench_image),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
