@@ -27,7 +27,7 @@ bench run                                      # on a timer: the CI tick, one jo
 `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
 
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
-A by-hand board recipe (`just kiosk-ota`, `just screenshot`) takes its machine from `BENCH_MACHINE`
+A by-hand board recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
 ([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
 `[tests]` names the two suites:
 
@@ -40,7 +40,7 @@ A by-hand board recipe (`just kiosk-ota`, `just screenshot`) takes its machine f
   disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
-  through `just kiosk-ota` of the bundle the bench kept (below) when there is one, and what it found
+  through `just kiosk-install` of the bundle the bench kept (below) when there is one, and what it found
   before and after is the `Installed` that TST016<!-- Running the image update's build -->,
   TST019<!-- Configuration held across an image update --> and
   TST028<!-- Log kept across an image update --> judge, as `board.updates.installed`. It prints the
@@ -70,7 +70,7 @@ update behaviour). They are copies of the kept bundle the start-of-run install u
 without the run's nonce.
 
 The target suite builds no image: it installs the bundle the bench kept, the one `.raucb` in `$BENCH_IMAGE_DIR`,
-which it hands to `just kiosk-ota <board> <file>`: given a file, the recipe installs it without a build. With
+which it hands to `just kiosk-install <board> <file>`, which takes the file as given. With
 `BENCH_IMAGE_DIR` unset, or holding no `.raucb` or more than one, the install refuses and names what is missing.
 
 Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
@@ -93,7 +93,7 @@ read, and nothing on it changes.
 
 `tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test --board <board> <ref> --
 tests/diagnostics -k install_reset_capture -rP` installs the candidate, then runs a second `just
-kiosk-ota` of the kept bundle and crashes the board once rauc reports writing the slot, and passes only
+kiosk-install` of the kept bundle and crashes the board once rauc reports writing the slot, and passes only
 when that install's own output carries the reset and the board's pstore read back after it. It crashes the
 board on purpose, so it is run on its own through the driver, never in the queue job.
 

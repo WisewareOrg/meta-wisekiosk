@@ -87,8 +87,8 @@ def test_a_folder_with_two_bundles_is_refused_naming_both(folder: Path) -> None:
         kept_bundle()
 
 
-def test_the_install_command_is_kiosk_ota_of_the_kept_bundle(folder: Path) -> None:
-    """The one install command is `just kiosk-ota` on the board's place and the kept bundle.
+def test_the_install_command_is_kiosk_install_of_the_kept_bundle(folder: Path) -> None:
+    """The one install command is `just kiosk-install` on the board's place and the kept bundle.
 
     Args:
         folder: the kept image folder.
@@ -99,4 +99,4 @@ def test_the_install_command_is_kiosk_ota_of_the_kept_bundle(folder: Path) -> No
 
     command = Updates(SimpleNamespace(place="a-place")).kept_bundle_install_command()  # type: ignore[arg-type]
 
-    assert command == ["just", "kiosk-ota", "a-place", str(folder / "any-name.raucb")]
+    assert command == ["just", "kiosk-install", "a-place", str(folder / "any-name.raucb")]

@@ -1,6 +1,6 @@
 """Diagnostics: a reset mid-install lands the board's pstore in that install's own output.
 
-Runs `just kiosk-ota` of the kept bundle against the board and crashes it with sysrq once rauc
+Runs `just kiosk-install` of the kept bundle against the board and crashes it with sysrq once rauc
 reports it is writing the slot, then checks that the same output carries the armed recorders, the reset,
 and the board's pstore read back after it.
 

@@ -188,12 +188,12 @@ class Updates(Part):
         Refuses as `kept_bundle` does when there is no kept bundle.
 
         Returns:
-            The `just kiosk-ota` command line.
+            The `just kiosk-install` command line.
         """
-        return ["just", "kiosk-ota", self._board.place, str(kept_bundle())]
+        return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
 
     def install_kept_bundle(self) -> None:
-        """Install the bench's kept bundle on the board, through `just kiosk-ota`."""
+        """Install the bench's kept bundle on the board, through `just kiosk-install`."""
         subprocess.run(self.kept_bundle_install_command(), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:

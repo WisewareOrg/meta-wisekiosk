@@ -200,8 +200,8 @@ reproducibility gate then refuses.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. Builds on one host take turns through labgrid's place `build`, which `bench exec build --`
-holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. `just flash` and
-`just kiosk-ota` (given no bundle file) copy what they need from the builder's `build/` into this
+holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. `just flash`
+copies what it needs from the builder's `build/` into this
 checkout's `build/fetched/` within that hold, and release it before any board step.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
