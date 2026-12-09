@@ -69,7 +69,7 @@ update behaviour). They are copies of the bench's image the start-of-run install
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
 
-The target suite builds no image: it installs the bench's image, the `bench_image` fixture, with
+The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
 `just kiosk-install <board> <bench_image>`, which takes the file as given.
 
 Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),

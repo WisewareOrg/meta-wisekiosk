@@ -170,13 +170,14 @@ class TestInSuiteBuildsRunThroughTheBench:
         assert self.argv[6] == "kiosk-wiring.yaml"
 
 
-def test_the_install_command_is_kiosk_install_of_the_bench_image() -> None:
-    """The board's one install command is `just kiosk-install <place> <bench_image>`."""
-    sys.path.insert(0, str(ROOT / "tests"))
-    try:
-        from board.updates import Updates
-    finally:
-        sys.path.remove(str(ROOT / "tests"))
+def test_the_install_command_is_kiosk_install_of_the_bench_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The board's one install command is `just kiosk-install <place> <bench_image>`.
+
+    Args:
+        monkeypatch: puts the suite's modules on the import path.
+    """
+    monkeypatch.syspath_prepend(str(ROOT / "tests"))
+    from board.updates import Updates
 
     command = Updates(SimpleNamespace(place="a-place")).kept_bundle_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
 
