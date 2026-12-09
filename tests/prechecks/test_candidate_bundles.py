@@ -20,11 +20,10 @@ def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.Monk
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
     monkeypatch.syspath_prepend(str(ROOT / "tests" / "target_suite"))
     import candidate_bundles
-    import just_values
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     kept = tmp_path / "kept"
-    bundle = kept / Path(just_values.evaluate("kiosk-bundle-file")).name
+    bundle = kept / "any-name.raucb"
     bundle.parent.mkdir(parents=True)
     bundle.write_bytes(b"kept bundle")
     monkeypatch.setenv("BENCH_IMAGE_DIR", str(kept))

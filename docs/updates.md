@@ -50,6 +50,7 @@ fault in the site configuration survives it, and is fixed by editing the card's 
 
 ```sh
 just kiosk-ota <board>                                           # build the bundle, install into the slot not booted
+just kiosk-ota <board> <file>                                    # install that bundle as it is, building nothing
 uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'   # reboot into it
 just kiosk-rollback <board>                                      # if the new slot comes up wrong
 ```

@@ -9,55 +9,44 @@ from repo_tree import ROOT
 
 
 @pytest.fixture
-def kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """Put the suite's modules on the import path and give the bench's folder, without a bundle in it.
+def folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Put the suite's modules on the import path and hand the suite an empty kept image folder.
 
     Args:
         monkeypatch: puts `tests/` on the import path and sets `BENCH_IMAGE_DIR`.
         tmp_path: the folder.
 
     Returns:
-        Where the kept bundle belongs in the folder.
+        The folder.
     """
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
-    import just_values
-
     monkeypatch.setenv("BENCH_IMAGE_DIR", str(tmp_path))
-    return tmp_path / Path(just_values.evaluate("kiosk-bundle-file")).name
+    return tmp_path
 
 
-def place_bundle(path: Path) -> None:
-    """Write a bundle at `path`.
-
-    Args:
-        path: where it goes.
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"x")
-
-
-def test_a_kept_bundle_is_found_under_the_folder(kept: Path) -> None:
-    """The kept bundle is the folder plus the bundle's path in the tree.
+def test_the_one_bundle_in_the_folder_is_found_whatever_its_name(folder: Path) -> None:
+    """The kept bundle is the folder's single `.raucb`, never a name this layer spells.
 
     Args:
-        kept: where the bundle belongs.
+        folder: the kept image folder.
     """
     from board.updates import kept_bundle
 
-    place_bundle(kept)
+    (folder / "any-name.raucb").write_bytes(b"x")
+    (folder / "other-file.txt").write_bytes(b"x")
 
-    assert kept_bundle() == kept
+    assert kept_bundle() == folder / "any-name.raucb"
 
 
 @pytest.mark.parametrize("value", [None, ""])
 def test_an_unset_or_empty_folder_is_refused_by_name(
-    monkeypatch: pytest.MonkeyPatch, kept: Path, value: str | None
+    monkeypatch: pytest.MonkeyPatch, folder: Path, value: str | None
 ) -> None:
     """No folder is refused naming the variable.
 
     Args:
         monkeypatch: unsets or empties the variable.
-        kept: where the bundle belongs, which the folder's absence makes moot.
+        folder: the kept image folder, which the variable no longer names.
         value: the variable's value; None unsets it.
     """
     from board.updates import kept_bundle
@@ -71,28 +60,43 @@ def test_an_unset_or_empty_folder_is_refused_by_name(
         kept_bundle()
 
 
-def test_an_absent_bundle_is_refused_by_path(kept: Path) -> None:
-    """A folder without the bundle is refused naming the path it should be at.
+def test_a_folder_without_a_bundle_is_refused_by_path(folder: Path) -> None:
+    """A folder with no `.raucb` is refused naming the folder.
 
     Args:
-        kept: where the bundle belongs.
+        folder: the kept image folder.
     """
     from board.updates import kept_bundle
 
-    with pytest.raises(RuntimeError, match=re.escape(str(kept))):
+    with pytest.raises(RuntimeError, match=re.escape(str(folder))):
         kept_bundle()
 
 
-def test_the_install_command_installs_the_kept_bundle(kept: Path) -> None:
-    """The one install command is `just kiosk-install` on the board's place and the kept bundle, never a build.
+def test_a_folder_with_two_bundles_is_refused_naming_both(folder: Path) -> None:
+    """Two `.raucb` files make the choice ambiguous, so neither is taken.
 
     Args:
-        kept: where the bundle belongs.
+        folder: the kept image folder.
+    """
+    from board.updates import kept_bundle
+
+    (folder / "a.raucb").write_bytes(b"x")
+    (folder / "b.raucb").write_bytes(b"x")
+
+    with pytest.raises(RuntimeError, match=r"a\.raucb.*b\.raucb"):
+        kept_bundle()
+
+
+def test_the_install_command_is_kiosk_ota_of_the_kept_bundle(folder: Path) -> None:
+    """The one install command is `just kiosk-ota` on the board's place and the kept bundle.
+
+    Args:
+        folder: the kept image folder.
     """
     from board.updates import Updates
 
-    place_bundle(kept)
+    (folder / "any-name.raucb").write_bytes(b"x")
 
     command = Updates(SimpleNamespace(place="a-place")).kept_bundle_install_command()  # type: ignore[arg-type]
 
-    assert command == ["just", "kiosk-install", "a-place", str(kept)]
+    assert command == ["just", "kiosk-ota", "a-place", str(folder / "any-name.raucb")]

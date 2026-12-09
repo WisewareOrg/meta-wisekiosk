@@ -11,7 +11,6 @@ import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, NamedTuple
 
-import just_values
 import pytest
 from labgrid.driver.exception import ExecutionError
 
@@ -120,22 +119,24 @@ class Installed(NamedTuple):
 def kept_bundle() -> pathlib.Path:
     """Find the bundle the bench kept for this run, which the target suite installs and never builds.
 
-    The bench keeps the bundle flat, by its file name, inside the folder it hands over as `BENCH_IMAGE_DIR`.
+    The bench hands the folder it keeps the run's image in as `BENCH_IMAGE_DIR`; the bundle is its one `.raucb`.
 
     Returns:
         The kept bundle on the host.
 
     Raises:
-        RuntimeError: `BENCH_IMAGE_DIR` is unset, or the folder holds no bundle at the Justfile's
-            `kiosk-bundle-file`; the message names what is missing.
+        RuntimeError: `BENCH_IMAGE_DIR` is unset, or the folder holds no `.raucb` or more than one; the message
+            names what is missing or found.
     """
     folder = os.environ.get(IMAGE_DIR_VARIABLE)
     if not folder:
         raise RuntimeError(f"{IMAGE_DIR_VARIABLE} is not set: the bench hands the target suite its kept image folder")
-    bundle = pathlib.Path(folder) / pathlib.PurePath(just_values.evaluate("kiosk-bundle-file")).name
-    if not bundle.is_file():
-        raise RuntimeError(f"no kept bundle at {bundle}")
-    return bundle
+    bundles = sorted(pathlib.Path(folder).glob("*.raucb"))
+    if not bundles:
+        raise RuntimeError(f"no .raucb in the kept image folder {folder}")
+    if len(bundles) > 1:
+        raise RuntimeError(f"more than one .raucb in the kept image folder {folder}: {', '.join(map(str, bundles))}")
+    return bundles[0]
 
 
 class Updates(Part):
@@ -187,12 +188,12 @@ class Updates(Part):
         Refuses as `kept_bundle` does when there is no kept bundle.
 
         Returns:
-            The `just kiosk-install` command line.
+            The `just kiosk-ota` command line.
         """
-        return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
+        return ["just", "kiosk-ota", self._board.place, str(kept_bundle())]
 
     def install_kept_bundle(self) -> None:
-        """Install the bench's kept bundle on the board, through `just kiosk-install`."""
+        """Install the bench's kept bundle on the board, through `just kiosk-ota`."""
         subprocess.run(self.kept_bundle_install_command(), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:

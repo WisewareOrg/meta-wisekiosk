@@ -17,7 +17,7 @@ def install_candidate(bench_candidate: str | None, target: Target) -> Installed 
     the live config, and the backend's runtime drop-ins and mask. Before the install, it reads the
     live config's sha256 and writes a uuid marker line to the board's log, then reads the log until
     the line is there, for as long as `Board.seconds_until` waits. It installs the kept bundle with
-    `just kiosk-install`, restarts the board (`Board.restart`), and reads the live config's sha256 again, and the
+    `just kiosk-ota`, restarts the board (`Board.restart`), and reads the live config's sha256 again, and the
     new image's default's. Either way, it prints the board's meta-wisekiosk commit as `board_commit=<sha>`.
 
     Args:

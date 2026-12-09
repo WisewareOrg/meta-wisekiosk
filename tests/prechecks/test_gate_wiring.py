@@ -96,15 +96,15 @@ class TestInSuiteBuildsRunThroughTheBench:
         import just_values
 
         def evaluate(name: str) -> str:
-            """Answer only the kas file's variable and the kept bundle's.
+            """Answer only the kas file's variable.
 
             Args:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name or kept bundle path.
+                The stand-in kas file name.
             """
-            answers = {"config": "kiosk-wiring.yaml", "kiosk-bundle-file": "build/wiring.raucb"}
+            answers = {"config": "kiosk-wiring.yaml"}
             assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
             return answers[name]
 
