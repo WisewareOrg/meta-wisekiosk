@@ -23,7 +23,6 @@ if TYPE_CHECKING:
 
 
 _INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.sh"
-IMAGE_DIR_VARIABLE = "BENCH_IMAGE_DIR"
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
 _NONCE_PATH = "/tmp/kiosk-update-nonce"
@@ -117,26 +116,13 @@ class Installed(NamedTuple):
 
 
 def kept_bundle() -> pathlib.Path:
-    """Find the bundle the bench kept for this run, which the target suite installs and never builds.
-
-    The bench hands the folder it keeps the run's image in as `BENCH_IMAGE_DIR`; the bundle is its one `.raucb`.
+    """The bundle the bench kept for this run: the one `.raucb` in `BENCH_IMAGE_DIR`.
 
     Returns:
         The kept bundle on the host.
-
-    Raises:
-        RuntimeError: `BENCH_IMAGE_DIR` is unset, or the folder holds no `.raucb` or more than one; the message
-            names what is missing or found.
     """
-    folder = os.environ.get(IMAGE_DIR_VARIABLE)
-    if not folder:
-        raise RuntimeError(f"{IMAGE_DIR_VARIABLE} is not set: the bench hands the target suite its kept image folder")
-    bundles = sorted(pathlib.Path(folder).glob("*.raucb"))
-    if not bundles:
-        raise RuntimeError(f"no .raucb in the kept image folder {folder}")
-    if len(bundles) > 1:
-        raise RuntimeError(f"more than one .raucb in the kept image folder {folder}: {', '.join(map(str, bundles))}")
-    return bundles[0]
+    (bundle,) = pathlib.Path(os.environ["BENCH_IMAGE_DIR"]).glob("*.raucb")
+    return bundle
 
 
 class Updates(Part):
@@ -183,12 +169,10 @@ class Updates(Part):
         return installed
 
     def kept_bundle_install_command(self) -> list[str]:
-        """The command that installs the bench's kept bundle on the board, the one spelling of that install.
-
-        Refuses as `kept_bundle` does when there is no kept bundle.
+        """The `just kiosk-install` command for the kept bundle on this board.
 
         Returns:
-            The `just kiosk-install` command line.
+            The command line.
         """
         return ["just", "kiosk-install", self._board.place, str(kept_bundle())]
 
