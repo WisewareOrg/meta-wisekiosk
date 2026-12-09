@@ -55,7 +55,7 @@ uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl rebo
 just kiosk-rollback <board>                                      # if the new slot comes up wrong
 ```
 
-`just build` builds the image only; `just kiosk-bundle`, whose bundle `kiosk-ota` fetches first, builds the
+`just build` builds the image only; `just kiosk-bundle`, whose bundle `kiosk-ota` fetches first when given no file, builds the
 signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)). The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
