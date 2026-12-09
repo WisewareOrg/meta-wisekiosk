@@ -31,7 +31,7 @@ def test_fallback_probe(board: Board, bench_image: Path, record_property: Callab
     order, attempts_left = board.updates.boot_order()
     record_property("before", json.dumps([order, attempts_left]))
 
-    board.updates.install_kept_bundle(bench_image)
+    board.updates.install_bench_image(bench_image)
     order, attempts_left = board.updates.boot_order()
     record_property("installed", json.dumps([order, attempts_left]))
     assert order[0] == other, f"slot {other} does not lead BOOT_ORDER after the install: {order}"

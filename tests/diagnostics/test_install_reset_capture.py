@@ -35,7 +35,7 @@ def test_install_reset_capture(board: Board, bench_image: Path) -> None:
     slot_before = board.updates.rauc_status()["booted"]
 
     install = subprocess.Popen(
-        board.updates.kept_bundle_install_command(bench_image),
+        board.updates.bench_image_install_command(bench_image),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

@@ -10,7 +10,7 @@ import pytest
 from repo_tree import ROOT
 
 
-def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The script's last argument is a copy of the bench's image, inside the run directory the container mounts.
 
     Args:
@@ -23,7 +23,7 @@ def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     bundle = tmp_path / "any-name.raucb"
-    bundle.write_bytes(b"kept bundle")
+    bundle.write_bytes(b"bench image")
     real_run = subprocess.run
     seen: dict[str, Any] = {}
 
@@ -54,5 +54,5 @@ def test_the_bundle_script_is_handed_the_kept_candidate(monkeypatch: pytest.Monk
         bundles = candidate_bundles.CandidateBundles.build(cleanup, "a-commit", bundle)
 
     assert seen["handed"].parent == seen["run_dir"]
-    assert seen["handed_bytes"] == b"kept bundle"
+    assert seen["handed_bytes"] == b"bench image"
     assert bundles.candidate == bundle

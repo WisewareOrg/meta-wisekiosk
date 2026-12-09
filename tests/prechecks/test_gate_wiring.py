@@ -179,6 +179,6 @@ def test_the_install_command_is_kiosk_install_of_the_bench_image(monkeypatch: py
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
     from board.updates import Updates
 
-    command = Updates(SimpleNamespace(place="a-place")).kept_bundle_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
+    command = Updates(SimpleNamespace(place="a-place")).bench_image_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
 
     assert command == ["just", "kiosk-install", "a-place", "/bench/image.raucb"]

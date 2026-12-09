@@ -158,7 +158,7 @@ class Updates(Part):
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
 
-    def kept_bundle_install_command(self, bundle: pathlib.Path) -> list[str]:
+    def bench_image_install_command(self, bundle: pathlib.Path) -> list[str]:
         """The `just kiosk-install` command for the bench's image on this board.
 
         Args:
@@ -169,13 +169,13 @@ class Updates(Part):
         """
         return ["just", "kiosk-install", self._board.place, str(bundle)]
 
-    def install_kept_bundle(self, bundle: pathlib.Path) -> None:
+    def install_bench_image(self, bundle: pathlib.Path) -> None:
         """Install the bench's image on the board, through `just kiosk-install`.
 
         Args:
             bundle: the bench's image, the `bench_image` fixture.
         """
-        subprocess.run(self.kept_bundle_install_command(bundle), check=True)
+        subprocess.run(self.bench_image_install_command(bundle), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.
