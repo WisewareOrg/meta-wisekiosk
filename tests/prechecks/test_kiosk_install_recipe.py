@@ -36,3 +36,4 @@ def test_without_a_bundle_the_recipe_fails() -> None:
     run = dry_run("a-place")
 
     assert run.returncode != 0
+    assert "recipe `kiosk-install` got 1 positional argument but takes 2" in run.stderr
