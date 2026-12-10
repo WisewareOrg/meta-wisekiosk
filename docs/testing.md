@@ -175,7 +175,7 @@ and the test's `Record` on the instance. That Board is built with the test's fix
 reaches what the run builds on demand through `board.fixture(name)` — the update bundles as
 `board.updates.bundles`, the refused offers as `board.updates.refused_offers`, the start-of-run
 install as `board.updates.installed`, the evemu build, and the replay proxy that
-`@replaying(<recording>)` (`board_test.py`) puts on a test. A board a fixture opens for itself has
+`@replaying(<recording>)` (`tests/replay/__init__.py`) puts on a test. A board a fixture opens for itself has
 no fixture lookup, and `board.fixture` says so. A class holds test methods and, when every test in
 it starts from the same board state, a `setup_method`; no class writes `teardown_method`, which
 would run after the board's undo. A test whose stimulus must be judged taken before its outcome can

@@ -1,7 +1,7 @@
 """Target suite: the replayed page's motion stays within a bound of frame stalls."""
 
-from board_test import BoardTest, replaying
-from replay import CARDS4_LIVE
+from board_test import BoardTest
+from replay import CARDS4_LIVE, replaying
 
 
 class TestMotion(BoardTest):
