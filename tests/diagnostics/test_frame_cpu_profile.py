@@ -25,7 +25,7 @@ _CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "car
 
 # /proc counts CPU time in USER_HZ, 100 on Linux
 _HZ = 100
-_CPU = 'for p in /proc/[0-9]*; do read -r s < $p/stat 2>/dev/null && echo "$s"; done'
+_CPU = "cat /proc/[0-9]*/stat 2>/dev/null; true"
 
 _OBSERVE = (
     "(() => { window.__mutations = 0; window.__mutated = new Set();"
