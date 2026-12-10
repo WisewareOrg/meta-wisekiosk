@@ -26,6 +26,7 @@ _STRIP_FRAME = (
 )
 
 
+# alternating, so the board's drift falls on both cases alike
 @pytest.mark.parametrize("frame", ["as-built", "stripped"] * 3)
 @pytest.mark.parametrize("proxy", [str(_CARDS4_LIVE / "flows.har")], indirect=True, ids=["cards4-live"])
 @pytest.mark.usefixtures("proxy")

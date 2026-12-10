@@ -53,6 +53,7 @@ def _cpu_by_name(board: Board) -> Counter:
     return ticks
 
 
+# `repeat` only runs the window twice, to show the run-to-run spread
 @pytest.mark.parametrize("repeat", [0, 1])
 @pytest.mark.parametrize("proxy", [str(_CARDS4_LIVE / "flows.har")], indirect=True, ids=["cards4-live"])
 @pytest.mark.usefixtures("proxy")
@@ -72,11 +73,11 @@ def test_frame_cpu_profile(
         board.app.turn_the_inspector_on()
         board.wait_for(board.app.complete_report)
         board.app.inspector.evaluate(_OBSERVE)
-        before = _cpu_by_name(board)
+        ticks_before = _cpu_by_name(board)
         stalls = board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
-        after = _cpu_by_name(board)
+        ticks_after = _cpu_by_name(board)
         dom = json.loads(str(board.app.inspector.evaluate(_READ)))
-        spent = {name: round((after[name] - before.get(name, 0)) / _HZ, 1) for name in after}
+        spent = {name: round((ticks_after[name] - ticks_before.get(name, 0)) / _HZ, 1) for name in ticks_after}
         record_property("repeat", repeat)
         record_property("stalls", stalls)
         record_property("cpu_s", json.dumps(dict(Counter(spent).most_common(12))))
