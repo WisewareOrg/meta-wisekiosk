@@ -54,8 +54,8 @@ class CandidateBundles(NamedTuple):
         Returns:
             The bundles.
         """
-        if bench_candidate is None:
-            pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
+        if bench_image is None:
+            pytest.skip("no bench_image: a plain pytest run, or bench test --skip-build")
         run_dir = Path(tempfile.mkdtemp(prefix="kiosk-update-bundles-", dir="/tmp"))
         cleanup.callback(shutil.rmtree, run_dir)
         nonce = uuid.uuid4().hex
