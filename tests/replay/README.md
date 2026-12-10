@@ -1,6 +1,6 @@
 # Replay sets
 
-A replay set is two files under `tests/replay/sets/<name>/`, read by a target-suite test that
+A replay set is two files under `tests/replay/sets/<name>/`, read by a test that
 parametrizes [WiseBenchManager](https://github.com/WisewareOrg/WiseBenchManager)'s `proxy` fixture
 (its README, "What a layer provides") with the set's HAR:
 

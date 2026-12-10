@@ -116,7 +116,8 @@ class Board:
             target: names the board's SSHDriver, NetworkService and RemotePlace, and its ExternalPowerDriver
                 when the bench has a switched plug.
             fixtures: returns a pytest fixture's value by name, for what a part reaches on demand; the
-                target suite's test boards have it, a board a fixture opens for itself does not.
+                target suite's test boards and the diagnostics' board have it, a board a fixture opens for
+                itself does not.
         """
         self._fixtures = fixtures
         self._target = target

@@ -106,6 +106,15 @@ TST008<!-- Sustained network load --> applies, and records the load's rate, the 
 and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
 runs with `--skip-build` against a running board.
 
+Four diagnostics take TST009<!-- Motion stutter measured -->'s window on the replayed page apart, and
+record what they find without judging it: `-k card_frame_stutter` counts the window's stalls with the
+park cards' frame as built and with it stripped; `-k frame_cpu_profile` records each process's CPU time
+across the window and the page's DOM change count; `-k stall_timeline` records when the page's long
+frames fall against when its DOM changes; and `-k update_cost` splits each long frame into the page's
+own script and the engine's style, layout and paint. Each puts the board behind the replay and turns the
+inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs with `--skip-build`
+against a running board.
+
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
 `test_decoder.py`, on constructed buffers and no board, runs in CI. `bench test
@@ -166,7 +175,7 @@ and the test's `Record` on the instance. That Board is built with the test's fix
 reaches what the run builds on demand through `board.fixture(name)` — the update bundles as
 `board.updates.bundles`, the refused offers as `board.updates.refused_offers`, the start-of-run
 install as `board.updates.installed`, the evemu build, and the replay proxy that
-`@replaying(<recording>)` (`board_test.py`) puts on a test. A board a fixture opens for itself has
+`@replaying(<recording>)` (`tests/replay/__init__.py`) puts on a test. A board a fixture opens for itself has
 no fixture lookup, and `board.fixture` says so. A class holds test methods and, when every test in
 it starts from the same board state, a `setup_method`; no class writes `teardown_method`, which
 would run after the board's undo. A test whose stimulus must be judged taken before its outcome can

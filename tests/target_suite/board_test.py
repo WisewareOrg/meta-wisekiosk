@@ -1,7 +1,6 @@
-"""The base of every target-suite test class, the form of a parametrized case, and the replay mark."""
+"""The base of every target-suite test class, and the form of a parametrized case."""
 
-from collections.abc import Callable, Collection
-from pathlib import Path
+from collections.abc import Collection
 
 import pytest
 from board import Board
@@ -25,33 +24,6 @@ class BoardTest:
 
     board: Board
     record: Record
-
-
-def replaying(recording: Path) -> Callable[[Callable], Callable]:
-    """Mark a test to replay `recording` through wisebench's `proxy` fixture, which its board reaches on demand.
-
-    Args:
-        recording: the replay set's directory, holding `flows.har` and `config.json`.
-
-    Returns:
-        What marks the test.
-    """
-
-    def mark(test: Callable) -> Callable:
-        """Mark `test` to replay the recording.
-
-        Args:
-            test: the test.
-
-        Returns:
-            The test, marked.
-        """
-        test = pytest.mark.parametrize("proxy", [str(recording / "flows.har")], indirect=True, ids=[recording.name])(
-            test
-        )
-        return pytest.mark.usefixtures("proxy")(test)
-
-    return mark
 
 
 def case(requirement: str, *values: object, marks: Collection[pytest.MarkDecorator] = ()) -> object:
