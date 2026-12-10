@@ -192,7 +192,7 @@ class App(Part):
         )
 
     def open_tst009_window(self) -> None:
-        """Run the replayed page on the panel with the inspector on, and wait for it complete: TST009's window opens from here."""
+        """Run the replayed page on the panel and wait for it complete: TST009's window opens from here."""
         self.run_behind_replay()
         self.turn_the_inspector_on()
         self._board.wait_for(self.complete_report)
