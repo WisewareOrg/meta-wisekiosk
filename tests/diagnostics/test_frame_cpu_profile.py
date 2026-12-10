@@ -4,8 +4,9 @@ Runs the replayed page as TST009 does. Once the page is complete it reads every 
 `/proc` and, through the inspector, installs a `MutationObserver` that counts the page's DOM changes; it reads
 both again after the window. What it records therefore spans the page time before the window opens
 as well as the window: each process name's CPU seconds, the DOM change count, and the window's stall
-count. The stall count is taken with the observer running and its overhead unmeasured, so it is not
-comparable to TST009's bound. It judges nothing, and the board is not read inside the window.
+count. A name whose processes exit inside the window is understated. The stall count is taken with the
+observer running and its overhead unmeasured, so it is not comparable to TST009's bound. It judges nothing,
+and the board is not read inside the window.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
 TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
@@ -44,7 +45,9 @@ _READ = f"""({{
 
 
 def _cpu_by_name(board: Board) -> Counter:
-    """Sum each process name's CPU ticks: fields 11 and 12 of its `/proc/<pid>/stat` are utime and stime.
+    """Sum each process name's CPU ticks.
+
+    Fields 14 and 15 of a `/proc/<pid>/stat` are utime and stime: indices 11 and 12 after the comm.
 
     Args:
         board: the board.
