@@ -20,4 +20,4 @@ class TestMotion(BoardTest):
         )
 
         self.record(stalls=stalls)
-        assert stalls <= 24, f"{stalls} frame intervals of 250 ms or longer; TST009's bound is 24"
+        assert stalls <= 24, f"{stalls} frame intervals of {STALL_CUTOFF_MS} ms or longer; TST009's bound is 24"
