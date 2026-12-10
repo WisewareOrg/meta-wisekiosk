@@ -7,12 +7,11 @@
 # refuses without this run's nonce, and the operator's signature.
 #
 # Usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env> <candidate>
-#   run-dir   receives new-build.raucb, cannot-start.raucb, no-network.raucb,
-#             candidate.hash and candidate.path (the candidate bundle, relative to the repo)
+#   run-dir   receives new-build.raucb, cannot-start.raucb, no-network.raucb and candidate.hash
 #   nonce     the content /tmp/kiosk-update-nonce must hold on the board for the hook to accept
 #   stamp     the value the new-build bundle's page carries in its kiosk-test-stamp meta tag
 #   inspector-env the VARIABLE=value that turns the browser's remote inspector on
-#   candidate the candidate's bundle, the one the board was installed with
+#   candidate the candidate's bundle, the one the board was installed with, a copy inside run-dir
 set -euo pipefail
 
 usage="usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env> <candidate>"
@@ -52,7 +51,6 @@ done
 eval "$(rauc info --keyring="$keyring" --output-format=shell "$candidate")"
 : "${RAUC_MF_HASH:?}"
 printf '%s\n' "$RAUC_MF_HASH" > candidate.hash
-printf '%s\n' "${candidate#/work/}" > candidate.path
 rauc extract --trust-environment --keyring="$keyring" "$candidate" "$work/extracted"
 
 # The value of a manifest key within a section; empty when absent.

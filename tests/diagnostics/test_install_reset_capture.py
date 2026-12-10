@@ -1,7 +1,7 @@
 """Diagnostics: a reset mid-install lands the board's pstore in that install's own output.
 
-Runs `just kiosk-ota` against the board and crashes it with sysrq once rauc reports it is
-writing the slot, then checks that the same output carries the armed recorders, the reset,
+Runs `just kiosk-install` of the bench's image against the board and crashes it with sysrq once rauc
+reports it is writing the slot, then checks that the same output carries the armed recorders, the reset,
 and the board's pstore read back after it.
 
 Outside the regression suite: it crashes the board on purpose, so it runs only when asked,
@@ -12,6 +12,7 @@ through the bench driver:
 
 import re
 import subprocess
+from pathlib import Path
 
 from board import Board
 
@@ -21,7 +22,7 @@ ARMED = re.compile(r"\[arm\] armed: record_ftrace=1 filter_entries=\d+ watchdog_
 SEED = "echo c > /proc/sysrq-trigger"
 
 
-def test_install_reset_capture(board: Board) -> None:
+def test_install_reset_capture(board: Board, bench_image: Path) -> None:
     """A crash mid-install leaves the panic and the ftrace ring in the install's output.
 
     The crashed install never activates the slot it was writing, so the board comes back
@@ -29,18 +30,19 @@ def test_install_reset_capture(board: Board) -> None:
 
     Args:
         board: the board under test, crashed mid-install.
+        bench_image: the bench's image for the commit under test.
     """
     slot_before = board.updates.rauc_status()["booted"]
 
-    ota = subprocess.Popen(
-        ["just", "kiosk-ota", board.place],
+    install = subprocess.Popen(
+        board.updates.bench_image_install_command(bench_image),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
     )
     lines = []
     seeded = False
-    for line in ota.stdout:
+    for line in install.stdout:
         print(line, end="")
         lines.append(line.rstrip("\n"))
         if not seeded and RAUC_TAG in line and SLOT_WRITE in line:
@@ -51,13 +53,13 @@ def test_install_reset_capture(board: Board) -> None:
                 stderr=subprocess.STDOUT,
             )
             seeded = True
-    rc = ota.wait()
+    rc = install.wait()
     output = "\n".join(lines)
     pstore = [line for line in lines if " [pstore] " in line]
 
     assert any(ARMED.search(line) for line in lines), "the recorders did not all report armed"
     assert seeded, "rauc never reported writing the slot -- nothing was seeded"
-    assert rc != 0, "kiosk-ota succeeded -- the seeded crash did not land mid-install"
+    assert rc != 0, "the install succeeded -- the seeded crash did not land mid-install"
     assert "board reset during install" in output, "the reset was not detected"
     assert any(line.endswith("== /sys/fs/pstore/dmesg-ramoops-0") for line in pstore), (
         "no dmesg-ramoops record in the read-back"

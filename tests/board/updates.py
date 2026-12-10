@@ -158,9 +158,24 @@ class Updates(Part):
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
 
-    def install_built_image(self) -> None:
-        """Install the image this checkout built on the board, through `just kiosk-ota`."""
-        subprocess.run(["just", "kiosk-ota", self._board.place], check=True)
+    def bench_image_install_command(self, bench_image: pathlib.Path) -> list[str]:
+        """The `just kiosk-install` command for the bench's image on this board.
+
+        Args:
+            bench_image: the bench's image, the `bench_image` fixture.
+
+        Returns:
+            The command line.
+        """
+        return ["just", "kiosk-install", self._board.place, str(bench_image)]
+
+    def install_bench_image(self, bench_image: pathlib.Path) -> None:
+        """Install the bench's image on the board, through `just kiosk-install`.
+
+        Args:
+            bench_image: the bench's image, the `bench_image` fixture.
+        """
+        subprocess.run(self.bench_image_install_command(bench_image), check=True)
 
     def boot_order(self) -> tuple[list[str], dict[str, int]]:
         """Read BOOT_ORDER and each slot's BOOT_x_LEFT from `fw_printenv`.

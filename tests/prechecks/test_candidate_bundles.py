@@ -1,16 +1,17 @@
-"""The image-update tests' bundles are derived from the candidate the board was installed with."""
+"""The image-update tests' bundles are derived from the bench's image the board was installed with."""
 
 import contextlib
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 from repo_tree import ROOT
 
 
-def test_the_bundle_script_is_handed_the_fetched_candidate(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The script's last argument is the fetched bundle `just kiosk-ota` leaves, as the container sees it.
+def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The script's last argument is a copy of the bench's image, inside the run directory the container mounts.
 
     Args:
         monkeypatch: puts the suite's modules on the import path and stands in for the build container.
@@ -19,14 +20,15 @@ def test_the_bundle_script_is_handed_the_fetched_candidate(monkeypatch: pytest.M
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
     monkeypatch.syspath_prepend(str(ROOT / "tests" / "target_suite"))
     import candidate_bundles
-    import just_values
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    bundle = tmp_path / "any-name.raucb"
+    bundle.write_bytes(b"bench image")
     real_run = subprocess.run
-    scripts = []
+    seen: dict[str, Any] = {}
 
     def stand_in(command: list[str], **kwargs: object) -> object:
-        """Run `just` for real; take any other command as the build container's script and write what it would.
+        """Run `just` for real; take any other command as the build container's script and record what it sees.
 
         Args:
             command: the command.
@@ -37,16 +39,20 @@ def test_the_bundle_script_is_handed_the_fetched_candidate(monkeypatch: pytest.M
         """
         if command[0] == "just":
             return real_run(command, **kwargs)
-        scripts.append(command[-1])
-        run_dir = Path(command[-1].split()[2])
+        words = command[-1].split()
+        run_dir = Path(words[2])
+        handed = Path(words[-1])
+        seen["run_dir"] = run_dir
+        seen["handed"] = handed
+        seen["handed_bytes"] = handed.read_bytes()
         (run_dir / "candidate.hash").write_text("hash\n")
-        (run_dir / "candidate.path").write_text("candidate\n")
         return None
 
     monkeypatch.setattr(subprocess, "run", stand_in)
-    fetched = Path(just_values.evaluate("fetched-bundle-file")).relative_to(ROOT)
 
     with contextlib.ExitStack() as cleanup:
-        candidate_bundles.CandidateBundles.build(cleanup, "a-commit")
+        bundles = candidate_bundles.CandidateBundles.build(cleanup, "a-commit", bundle)
 
-    assert scripts[0].split()[-1] == f"/work/{fetched}"
+    assert seen["handed"].parent == seen["run_dir"]
+    assert seen["handed_bytes"] == b"bench image"
+    assert bundles.candidate == bundle

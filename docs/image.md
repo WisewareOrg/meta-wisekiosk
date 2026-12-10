@@ -149,6 +149,11 @@ in `~/bin`. Renovate proposes a kas release like any other pin; when one merges,
 and a full build, because a new kas is a new build container. `kas-container --version` shows what
 is installed.
 
+**The shared sstate cache and downloads.** Every build on a host shares one `SSTATE_DIR` and one
+`DL_DIR`, which the bench's `bench.env` names and `bench exec build --` sets for every build recipe.
+`tools/kas-run.sh` refuses to start unless both name existing directories, so a build never falls
+back to an empty cache in its own checkout's `build/`.
+
 **The shared hash-equivalence server.** `tools/kas-run.sh` refuses to start without one
 `bitbake-hashserv` per host, shared by every build on it (the Yocto manual's "Setting up a Hash
 Equivalence Server"). A `--user` service runs without a login session only with linger enabled:
@@ -200,9 +205,9 @@ reproducibility gate then refuses.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. Builds on one host take turns through labgrid's place `build`, which `bench exec build --`
-holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. `just flash` and
-`just kiosk-ota` copy what they need from the builder's `build/` into this checkout's `build/fetched/`
-within that hold, and release it before any board step.
+holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. `just flash`
+copies what it needs from the builder's `build/` into this checkout's `build/fetched/` within that hold, and
+releases it before any board step.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `includes/kiosk.yaml`, so builders that share an sstate
