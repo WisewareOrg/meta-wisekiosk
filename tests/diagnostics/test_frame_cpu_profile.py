@@ -28,14 +28,22 @@ _CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "car
 _HZ = 100
 _CPU = "cat /proc/[0-9]*/stat 2>/dev/null; true"
 
-_OBSERVE = (
-    "(() => { window.__mutations = 0; window.__mutated = new Set();"
-    " new MutationObserver((records) => { window.__mutations += records.length;"
-    " for (const r of records) window.__mutated.add((r.target.nodeName || '') + '.' + r.type); })"
-    ".observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });"
-    " return true; })()"
-)
-_READ = "JSON.stringify({ count: window.__mutations, kinds: [...window.__mutated].slice(0, 40) })"
+# the most DOM change kinds kept, so the record stays a size a property carries
+_KINDS_KEPT = 40
+_OBSERVE = """(() => {
+    window.__mutations = 0;
+    window.__mutated = new Set();
+    new MutationObserver((records) => {
+        window.__mutations += records.length;
+        for (const r of records) window.__mutated.add((r.target.nodeName || '') + '.' + r.type);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+    return true;
+})()"""
+_READ = f"""({{
+    count: window.__mutations,
+    kinds_total: window.__mutated.size,
+    kinds: [...window.__mutated].slice(0, {_KINDS_KEPT}),
+}})"""
 
 
 def _cpu_by_name(board: Board) -> Counter:
@@ -77,10 +85,12 @@ def test_frame_cpu_profile(
         ticks_before = _cpu_by_name(board)
         stalls = board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
         ticks_after = _cpu_by_name(board)
-        dom = json.loads(str(board.app.inspector.evaluate(_READ)))
+        dom = board.app.inspector.evaluate(_READ)
+        assert isinstance(dom, dict)
         spent = {name: round((ticks_after[name] - ticks_before.get(name, 0)) / _HZ, 1) for name in ticks_after}
         record_property("repeat", repeat)
         record_property("stalls", stalls)
         record_property("cpu_s", json.dumps(dict(Counter(spent).most_common(12))))
         record_property("dom_changes", dom["count"])
+        record_property("dom_kinds_total", dom["kinds_total"])
         record_property("dom_kinds", json.dumps(dom["kinds"]))

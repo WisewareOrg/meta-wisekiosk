@@ -24,20 +24,39 @@ from labgrid import Target
 
 _CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "cards4-live"
 
-_INSTALL = (
-    "(() => { window.__long = []; window.__calls = []; let last = performance.now();"
-    " const timed = (kind, fn) => function (...args) { const s = performance.now();"
-    " try { return fn.apply(this, args); } finally { const d = performance.now() - s;"
-    " if (d >= 2) window.__calls.push([Math.round(s), Math.round(d), kind]); } };"
-    " const qm = window.queueMicrotask.bind(window);"
-    " window.queueMicrotask = (fn) => qm(timed('micro', fn));"
-    " const raf = window.requestAnimationFrame.bind(window);"
-    " window.requestAnimationFrame = (fn) => raf(timed('raf', fn));"
-    " const frame = (t) => { if (t - last >= 250) window.__long.push([Math.round(last), Math.round(t - last)]);"
-    " last = t; raf(frame); }; raf(frame);"
-    " return Math.round(performance.now()); })()"
-)
-_READ = "JSON.stringify({ now: Math.round(performance.now()), long: window.__long, calls: window.__calls })"
+# the most timed callbacks kept, the latest, so the record stays a size a property carries
+_CALLS_KEPT = 1500
+_INSTALL = """(() => {
+    window.__long = [];
+    window.__calls = [];
+    let last = performance.now();
+    const timed = (kind, fn) => function (...args) {
+        const s = performance.now();
+        try {
+            return fn.apply(this, args);
+        } finally {
+            const d = performance.now() - s;
+            if (d >= 2) window.__calls.push([Math.round(s), Math.round(d), kind]);
+        }
+    };
+    const qm = window.queueMicrotask.bind(window);
+    window.queueMicrotask = (fn) => qm(timed('micro', fn));
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => raf(timed('raf', fn));
+    const frame = (t) => {
+        if (t - last >= 250) window.__long.push([Math.round(last), Math.round(t - last)]);
+        last = t;
+        raf(frame);
+    };
+    raf(frame);
+    return Math.round(performance.now());
+})()"""
+_READ = f"""({{
+    now: Math.round(performance.now()),
+    long: window.__long,
+    calls_total: window.__calls.length,
+    calls: window.__calls.slice(-{_CALLS_KEPT}),
+}})"""
 
 
 @pytest.mark.parametrize("proxy", [str(_CARDS4_LIVE / "flows.har")], indirect=True, ids=["cards4-live"])
@@ -58,8 +77,10 @@ def test_update_cost(
         board.wait_for(board.app.complete_report)
         record_property("installed_at", board.app.inspector.evaluate(_INSTALL))
         stalls = board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
-        timeline = json.loads(str(board.app.inspector.evaluate(_READ)))
+        timeline = board.app.inspector.evaluate(_READ)
+        assert isinstance(timeline, dict)
         record_property("stalls", stalls)
         record_property("read_at", timeline["now"])
         record_property("long", json.dumps(timeline["long"]))
-        record_property("calls", json.dumps(timeline["calls"][-1500:]))
+        record_property("calls_total", timeline["calls_total"])
+        record_property("calls", json.dumps(timeline["calls"]))
