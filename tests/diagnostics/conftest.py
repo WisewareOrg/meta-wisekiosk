@@ -27,14 +27,15 @@ def _install_candidate(bench_candidate: str | None, request: pytest.FixtureReque
 
 
 @pytest.fixture
-def board(target: Target) -> Iterator[Board]:
-    """The board under test, for one diagnostic.
+def board(target: Target, request: pytest.FixtureRequest) -> Iterator[Board]:
+    """The board under test, for one diagnostic, reaching the run's fixtures, the replay proxy among them, on demand.
 
     Args:
         target: the board's labgrid target.
+        request: the pytest request, which reaches the run's fixtures.
 
     Yields:
         Board: the board; what the diagnostic registered on its cleanup is undone once it ends.
     """
-    with Board(target) as board:
+    with Board(target, fixtures=request.getfixturevalue) as board:
         yield board

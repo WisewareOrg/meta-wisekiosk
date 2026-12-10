@@ -11,13 +11,11 @@ TST009 does, and its cleanup undoes both, so it runs by hand on a running board,
 """
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from board import Board
-from labgrid import Target
-
-_CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "cards4-live"
+from board.app import MOTION_WINDOW_AFTER_SECONDS, MOTION_WINDOW_SECONDS, STALL_CUTOFF_MS
+from replay import CARDS4_LIVE, replaying
 
 _STRIP_FRAME = (
     "(() => { const s = document.createElement('style');"
@@ -27,25 +25,24 @@ _STRIP_FRAME = (
 
 
 @pytest.mark.parametrize("frame", ["as-built", "stripped"] * 3)
-@pytest.mark.parametrize("proxy", [str(_CARDS4_LIVE / "flows.har")], indirect=True, ids=["cards4-live"])
-@pytest.mark.usefixtures("proxy")
-def test_card_frame_stutter(
-    target: Target, request: pytest.FixtureRequest, frame: str, record_property: Callable[[str, object], None]
-) -> None:
+@replaying(CARDS4_LIVE)
+def test_card_frame_stutter(board: Board, frame: str, record_property: Callable[[str, object], None]) -> None:
     """TST009's window, with the card frame as built or stripped.
 
     Args:
-        target: the board's labgrid target.
-        request: reaches the run's fixtures, the replay proxy among them.
+        board: the board under test.
         frame: whether the card frame stays as built or is stripped before the window opens.
         record_property: records the case, the cards the strip reached, and the window's stall count.
     """
-    with Board(target, fixtures=request.getfixturevalue) as board:
-        board.app.run_behind_replay()
-        board.app.turn_the_inspector_on()
-        board.wait_for(board.app.complete_report)
-        if frame == "stripped":
-            record_property("cards_stripped", board.app.inspector.evaluate(_STRIP_FRAME))
-        stalls = board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
-        record_property("frame", frame)
-        record_property("stalls", stalls)
+    board.app.run_behind_replay()
+    board.app.turn_the_inspector_on()
+    board.wait_for(board.app.complete_report)
+    if frame == "stripped":
+        record_property("cards_stripped", board.app.inspector.evaluate(_STRIP_FRAME))
+    stalls = board.app.frame_stalls(
+        cutoff_ms=STALL_CUTOFF_MS,
+        window_s=MOTION_WINDOW_SECONDS,
+        after_s=MOTION_WINDOW_AFTER_SECONDS,
+    )
+    record_property("frame", frame)
+    record_property("stalls", stalls)

@@ -2,8 +2,8 @@
 
 Runs the replayed page as TST009 does. Once the page is complete it reads every process's CPU time from
 `/proc` and, through the inspector, installs a `MutationObserver` that counts the page's DOM changes; it reads
-both again after the window. What it records therefore spans the 40 s of page time before the window opens
-as well as the 320 s window: each process name's CPU seconds, the DOM change count, and the window's stall
+both again after the window. What it records therefore spans the page time before the window opens
+as well as the window: each process name's CPU seconds, the DOM change count, and the window's stall
 count. The stall count is taken with the observer running and its overhead unmeasured, so it is not
 comparable to TST009's bound. It judges nothing, and the board is not read inside the window.
 
@@ -16,13 +16,11 @@ TST009 does, and its cleanup undoes both, so it runs by hand on a running board,
 import json
 from collections import Counter
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 from board import Board
-from labgrid import Target
-
-_CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "cards4-live"
+from board.app import MOTION_WINDOW_AFTER_SECONDS, MOTION_WINDOW_SECONDS, STALL_CUTOFF_MS
+from replay import CARDS4_LIVE, replaying
 
 # /proc counts CPU time in USER_HZ, 100 on Linux
 _HZ = 100
@@ -64,33 +62,32 @@ def _cpu_by_name(board: Board) -> Counter:
 
 
 @pytest.mark.parametrize("repeat", [0, 1])
-@pytest.mark.parametrize("proxy", [str(_CARDS4_LIVE / "flows.har")], indirect=True, ids=["cards4-live"])
-@pytest.mark.usefixtures("proxy")
-def test_frame_cpu_profile(
-    target: Target, request: pytest.FixtureRequest, repeat: int, record_property: Callable[[str, object], None]
-) -> None:
+@replaying(CARDS4_LIVE)
+def test_frame_cpu_profile(board: Board, repeat: int, record_property: Callable[[str, object], None]) -> None:
     """CPU per process and DOM changes from page-complete to the end of TST009's window.
 
     Args:
-        target: the board's labgrid target.
-        request: reaches the run's fixtures, the replay proxy among them.
+        board: the board under test.
         repeat: which repetition this is.
         record_property: records the CPU seconds per process, the DOM changes and the stall count.
     """
-    with Board(target, fixtures=request.getfixturevalue) as board:
-        board.app.run_behind_replay()
-        board.app.turn_the_inspector_on()
-        board.wait_for(board.app.complete_report)
-        board.app.inspector.evaluate(_OBSERVE)
-        ticks_before = _cpu_by_name(board)
-        stalls = board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
-        ticks_after = _cpu_by_name(board)
-        dom = board.app.inspector.evaluate(_READ)
-        assert isinstance(dom, dict)
-        spent = {name: round((ticks_after[name] - ticks_before.get(name, 0)) / _HZ, 1) for name in ticks_after}
-        record_property("repeat", repeat)
-        record_property("stalls", stalls)
-        record_property("cpu_s", json.dumps(dict(Counter(spent).most_common(12))))
-        record_property("dom_changes", dom["count"])
-        record_property("dom_kinds_total", dom["kinds_total"])
-        record_property("dom_kinds", json.dumps(dom["kinds"]))
+    board.app.run_behind_replay()
+    board.app.turn_the_inspector_on()
+    board.wait_for(board.app.complete_report)
+    board.app.inspector.evaluate(_OBSERVE)
+    ticks_before = _cpu_by_name(board)
+    stalls = board.app.frame_stalls(
+        cutoff_ms=STALL_CUTOFF_MS,
+        window_s=MOTION_WINDOW_SECONDS,
+        after_s=MOTION_WINDOW_AFTER_SECONDS,
+    )
+    ticks_after = _cpu_by_name(board)
+    dom = board.app.inspector.evaluate(_READ)
+    assert isinstance(dom, dict)
+    spent = {name: round((ticks_after[name] - ticks_before.get(name, 0)) / _HZ, 1) for name in ticks_after}
+    record_property("repeat", repeat)
+    record_property("stalls", stalls)
+    record_property("cpu_s", json.dumps(dict(Counter(spent).most_common(12))))
+    record_property("dom_changes", dom["count"])
+    record_property("dom_kinds_total", dom["kinds_total"])
+    record_property("dom_kinds", json.dumps(dom["kinds"]))
