@@ -17,7 +17,8 @@ description: >-
 
 The screen cannot report its own state, and the device has no keyboard, so every instrument here
 replaces looking at the panel with reading something definite. The ordered loop is
-[`CHECKLIST.md`](CHECKLIST.md).
+[`CHECKLIST.md`](CHECKLIST.md). A check that fails only sometimes is run down with
+[chase-a-flake](../chase-a-flake/SKILL.md), which decides what to measure.
 
 ## A look, or a measurement
 
