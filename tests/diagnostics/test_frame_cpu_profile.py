@@ -22,7 +22,8 @@ from labgrid import Target
 
 _CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "cards4-live"
 
-# CPU ticks (utime + stime) summed per process name
+# CPU ticks (utime + stime) summed per process name; /proc counts in USER_HZ, 100 on Linux
+_HZ = 100
 _CPU = 'for p in /proc/[0-9]*; do read -r s < $p/stat 2>/dev/null && echo "$s"; done'
 
 _OBSERVE = (
@@ -71,12 +72,11 @@ def test_frame_cpu_profile(
         board.app.turn_the_inspector_on()
         board.wait_for(board.app.complete_report)
         board.app.inspector.evaluate(_OBSERVE)
-        hz = int(board.run("getconf CLK_TCK", check=True).stdout[0])
         before = _cpu_by_name(board)
         stalls = board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
         after = _cpu_by_name(board)
         dom = json.loads(str(board.app.inspector.evaluate(_READ)))
-        spent = {name: round((after[name] - before.get(name, 0)) / hz, 1) for name in after}
+        spent = {name: round((after[name] - before.get(name, 0)) / _HZ, 1) for name in after}
         record_property("repeat", repeat)
         record_property("stalls", stalls)
         record_property("cpu_s", json.dumps(dict(Counter(spent).most_common(12))))
