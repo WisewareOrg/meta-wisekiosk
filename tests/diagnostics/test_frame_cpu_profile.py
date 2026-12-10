@@ -53,7 +53,6 @@ def _cpu_by_name(board: Board) -> Counter:
     return ticks
 
 
-# `repeat` only runs the window twice, to show the run-to-run spread
 @pytest.mark.parametrize("repeat", [0, 1])
 @pytest.mark.parametrize("proxy", [str(_CARDS4_LIVE / "flows.har")], indirect=True, ids=["cards4-live"])
 @pytest.mark.usefixtures("proxy")
