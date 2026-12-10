@@ -4,7 +4,9 @@ Runs the replayed page as TST009 does. Through the inspector it wraps the page's
 Svelte flushes its updates, and `requestAnimationFrame`, where the marquee measures its columns, so each
 callback of 2 ms or longer is kept with its page time and duration. A frame loop keeps each frame interval
 of 250 ms or longer. After TST009's window it reads all three back. It judges nothing; a long frame's time
-outside the callbacks inside it is the engine's own style, layout and paint.
+outside the callbacks inside it is the engine's own style, layout and paint. The window's stall count is
+taken with the wrapped callbacks and the frame loop running and their overhead unmeasured, so it is not
+comparable to TST009's bound.
 
 Outside the regression suite: it changes only the running page, so it runs by hand on a running board,
 through the bench driver:

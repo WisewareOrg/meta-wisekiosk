@@ -3,7 +3,9 @@
 Runs the replayed page as TST009 does. Through the inspector it installs a frame loop that keeps each frame
 interval of 250 ms or longer with its page time, and a `MutationObserver` that keeps each DOM change batch
 with its page time and the element that changed. After TST009's window it reads both back. It judges
-nothing; it records the two timelines so a stall can be matched to the update that preceded it.
+nothing; it records the two timelines so a stall can be matched to the update that preceded it. The window's
+stall count is taken with this instrumentation running and its overhead unmeasured, so it is not comparable
+to TST009's bound.
 
 Outside the regression suite: it changes only the running page, so it runs by hand on a running board,
 through the bench driver:
