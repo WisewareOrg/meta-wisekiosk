@@ -35,7 +35,11 @@ def test_card_frame_stutter(board: Board, frame: str, record_property: Callable[
     """
     board.app.open_tst009_window()
     if frame == "stripped":
-        record_property("cards_stripped", board.app.inspector.evaluate(_STRIP_FRAME))
+        cards_stripped = board.app.inspector.evaluate(_STRIP_FRAME)
+        assert isinstance(cards_stripped, int) and cards_stripped > 0, (
+            f"the frame strip reached {cards_stripped} cards; the stripped arm would measure the page as built"
+        )
+        record_property("cards_stripped", cards_stripped)
     stalls = board.app.tst009_window_stalls()
     record_property("frame", frame)
     record_property("stalls", stalls)
