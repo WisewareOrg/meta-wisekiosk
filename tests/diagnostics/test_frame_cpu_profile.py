@@ -70,10 +70,10 @@ def test_frame_cpu_profile(board: Board, repeat: int, record_property: Callable[
         repeat: which repetition this is.
         record_property: records the CPU seconds per process, the DOM changes and the stall count.
     """
-    board.app.open_tst009_window()
+    board.app.run_replayed_page_to_complete()
     board.app.inspector.evaluate(_OBSERVE)
     ticks_before = _cpu_by_name(board)
-    stalls = board.app.tst009_window_stalls()
+    stalls = board.app.motion_window_stalls()
     ticks_after = _cpu_by_name(board)
     dom = board.app.inspector.evaluate(_READ)
     assert isinstance(dom, dict)

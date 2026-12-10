@@ -191,14 +191,20 @@ class App(Part):
             int(count) for count in start["hist"].split(",")[stalls_from:]
         )
 
-    def open_tst009_window(self) -> None:
-        """Run the replayed page on the panel and wait for it complete: TST009's window opens from here."""
+    def run_replayed_page_to_complete(self) -> None:
+        """Run the replayed page on the panel with the inspector on, and wait for it complete.
+
+        TST009's window opens after this, in `motion_window_stalls`.
+        """
         self.run_behind_replay()
         self.turn_the_inspector_on()
         self._board.wait_for(self.complete_report)
 
-    def tst009_window_stalls(self) -> int:
-        """Count TST009's frame stalls: `STALL_CUTOFF_MS` or longer, over 320 s opening 40 s after the page is complete.
+    def motion_window_stalls(self) -> int:
+        """Count TST009's frame stalls, those of `STALL_CUTOFF_MS` or longer.
+
+        The window runs `_MOTION_WINDOW_SECONDS`, opening `_MOTION_WINDOW_AFTER_SECONDS` after the page is
+        complete.
 
         Returns:
             The intervals counted.

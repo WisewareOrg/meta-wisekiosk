@@ -12,9 +12,9 @@ class TestMotion(BoardTest):
     def test_motion_stutter(self) -> None:
         """TST009: over 320 s opening 40 s after the replayed page is complete, at most 24 frames of 250 ms or more."""
         self.record(requirement="TST009")
-        self.board.app.open_tst009_window()
+        self.board.app.run_replayed_page_to_complete()
 
-        stalls = self.board.app.tst009_window_stalls()
+        stalls = self.board.app.motion_window_stalls()
 
         self.record(stalls=stalls)
         assert stalls <= 24, f"{stalls} frame intervals of {STALL_CUTOFF_MS} ms or longer; TST009's bound is 24"

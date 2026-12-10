@@ -68,9 +68,9 @@ def test_stall_timeline(board: Board, record_property: Callable[[str, object], N
         record_property: records the window's stall count, the long frames, and the last 600 DOM change batches
             with their total.
     """
-    board.app.open_tst009_window()
+    board.app.run_replayed_page_to_complete()
     record_property("installed_at", board.app.inspector.evaluate(f"({_INSTALL})({STALL_CUTOFF_MS})"))
-    stalls = board.app.tst009_window_stalls()
+    stalls = board.app.motion_window_stalls()
     timeline = board.app.inspector.evaluate(_READ)
     assert isinstance(timeline, dict)
     assert isinstance(timeline["long"], list), (
