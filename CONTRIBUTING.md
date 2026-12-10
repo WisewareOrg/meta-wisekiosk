@@ -51,7 +51,9 @@ a build input ([`test_site_values.py`](tests/prechecks/test_site_values.py)), th
 no `;` glued to a function name in a `*_COMMAND`
 ([`test_build_inputs.py`](tests/prechecks/test_build_inputs.py)), and the reproducibility gate and the
 identity scan wired into the scripts and hooks that must run them
-([`test_gate_wiring.py`](tests/prechecks/test_gate_wiring.py)).
+([`test_gate_wiring.py`](tests/prechecks/test_gate_wiring.py)). The `process-gates` workflow runs
+wise-ci's `check-branch`, `pr-title` and `repo-floor` on every pull request, the organisation's gates
+that `PROCESS.md` defines.
 
 `.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
 configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is

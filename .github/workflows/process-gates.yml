@@ -1,0 +1,38 @@
+name: process-gates
+
+# The org process gates: the branch and its ticket, the pull-request title and the repository floor.
+on:
+  pull_request:
+  # On merge_group every job skips, and a skipped job reports its required context as passed.
+  merge_group:
+
+permissions: {}
+
+jobs:
+  check-branch:
+    name: check-branch
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: WisewareOrg/wise-ci/check-branch@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+
+  pr-title:
+    name: pr-title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # reads the PR's current title from the API
+    steps:
+      - uses: WisewareOrg/wise-ci/pr-title@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+
+  repo-floor:
+    name: repo-floor
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: WisewareOrg/wise-ci/repo-floor@2f0a3303050fe5febb0a91132049e03cc6ae02b1
