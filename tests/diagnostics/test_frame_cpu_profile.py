@@ -8,7 +8,7 @@ count and the window's stall count, and judges nothing. The board is not read in
 Outside the regression suite: it changes only the running page, so it runs by hand on a running board,
 through the bench driver:
 
-    bench test --board <board> <ref> -- tests/diagnostics -k frame_cpu_profile -rP
+    bench test --board <board> --skip-build <ref> -- tests/diagnostics -k frame_cpu_profile -rP
 """
 
 import json

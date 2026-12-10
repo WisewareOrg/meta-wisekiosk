@@ -8,7 +8,7 @@ nothing; it records the two timelines so a stall can be matched to the update th
 Outside the regression suite: it changes only the running page, so it runs by hand on a running board,
 through the bench driver:
 
-    bench test --board <board> <ref> -- tests/diagnostics -k stall_timeline -rP
+    bench test --board <board> --skip-build <ref> -- tests/diagnostics -k stall_timeline -rP
 """
 
 import json

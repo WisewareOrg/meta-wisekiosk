@@ -111,7 +111,8 @@ record what they find without judging it: `-k card_frame_stutter` counts the win
 park cards' frame as built and with it stripped; `-k frame_cpu_profile` records each process's CPU time
 across the window and the page's DOM change count; `-k stall_timeline` records when the page's long
 frames fall against when its DOM changes; and `-k update_cost` splits each long frame into the page's
-own script and the engine's style, layout and paint. Each changes only the running page.
+own script and the engine's style, layout and paint. Each changes only the running page, so each runs
+with `--skip-build` against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
