@@ -70,6 +70,12 @@ def test_update_cost(board: Board, record_property: Callable[[str, object], None
     stalls = board.app.tst009_window_stalls()
     timeline = board.app.inspector.evaluate(_READ)
     assert isinstance(timeline, dict)
+    assert isinstance(timeline["long"], list), (
+        f"the instrumentation did not survive the window: long reads {timeline['long']!r}, not a list"
+    )
+    assert isinstance(timeline["calls"], list), (
+        f"the instrumentation did not survive the window: calls reads {timeline['calls']!r}, not a list"
+    )
     record_property("stalls", stalls)
     record_property("read_at", timeline["now"])
     record_property("long", json.dumps(timeline["long"]))

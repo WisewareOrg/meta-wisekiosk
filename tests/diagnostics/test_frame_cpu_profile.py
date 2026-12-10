@@ -77,6 +77,9 @@ def test_frame_cpu_profile(board: Board, repeat: int, record_property: Callable[
     ticks_after = _cpu_by_name(board)
     dom = board.app.inspector.evaluate(_READ)
     assert isinstance(dom, dict)
+    assert isinstance(dom["count"], int), (
+        f"the instrumentation did not survive the window: the DOM change count reads {dom['count']!r}, not a number"
+    )
     spent = {name: round((ticks_after[name] - ticks_before.get(name, 0)) / _HZ, 1) for name in ticks_after}
     record_property("repeat", repeat)
     record_property("stalls", stalls)

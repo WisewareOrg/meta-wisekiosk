@@ -73,6 +73,12 @@ def test_stall_timeline(board: Board, record_property: Callable[[str, object], N
     stalls = board.app.tst009_window_stalls()
     timeline = board.app.inspector.evaluate(_READ)
     assert isinstance(timeline, dict)
+    assert isinstance(timeline["long"], list), (
+        f"the instrumentation did not survive the window: long reads {timeline['long']!r}, not a list"
+    )
+    assert isinstance(timeline["dom"], list), (
+        f"the instrumentation did not survive the window: dom reads {timeline['dom']!r}, not a list"
+    )
     record_property("stalls", stalls)
     record_property("read_at", timeline["now"])
     record_property("long", json.dumps(timeline["long"]))
