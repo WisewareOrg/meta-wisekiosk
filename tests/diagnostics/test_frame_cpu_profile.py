@@ -5,8 +5,8 @@ time from `/proc`, and through the inspector it installs a `MutationObserver` th
 changes across the window. It records each process name's CPU seconds over the window, the DOM change
 count and the window's stall count, and judges nothing. The board is not read inside the window.
 
-Outside the regression suite: it changes only the running page, so it runs by hand on a running board,
-through the bench driver:
+Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
+TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
 
     bench test --board <board> --skip-build <ref> -- tests/diagnostics -k frame_cpu_profile -rP
 """

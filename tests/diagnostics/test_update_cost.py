@@ -8,8 +8,8 @@ outside the callbacks inside it is the engine's own style, layout and paint. The
 taken with the wrapped callbacks and the frame loop running and their overhead unmeasured, so it is not
 comparable to TST009's bound.
 
-Outside the regression suite: it changes only the running page, so it runs by hand on a running board,
-through the bench driver:
+Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
+TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
 
     bench test --board <board> --skip-build <ref> -- tests/diagnostics -k update_cost -rP
 """
