@@ -4,7 +4,8 @@ Runs the replayed page as TST009 does. Once the page is complete it reads every 
 `/proc` and, through the inspector, installs a `MutationObserver` that counts the page's DOM changes; it reads
 both again after the window. What it records therefore spans the 40 s of page time before the window opens
 as well as the 320 s window: each process name's CPU seconds, the DOM change count, and the window's stall
-count. It judges nothing, and the board is not read inside the window.
+count. The stall count is taken with the observer running and its overhead unmeasured, so it is not
+comparable to TST009's bound. It judges nothing, and the board is not read inside the window.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
 TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
