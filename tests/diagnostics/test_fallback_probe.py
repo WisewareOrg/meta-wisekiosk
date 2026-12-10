@@ -12,15 +12,17 @@ through the bench driver:
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 from board import Board
 
 
-def test_fallback_probe(board: Board, record_property: Callable[[str, object], None]) -> None:
+def test_fallback_probe(board: Board, bench_image: Path, record_property: Callable[[str, object], None]) -> None:
     """A slot with no attempts left is skipped and the board boots the other slot.
 
     Args:
         board: the board under test.
+        bench_image: the bench's image for the commit under test.
         record_property: records the slots and the boot variables at each step.
     """
     booted = board.updates.rauc_status()["booted"]
@@ -29,7 +31,7 @@ def test_fallback_probe(board: Board, record_property: Callable[[str, object], N
     order, attempts_left = board.updates.boot_order()
     record_property("before", json.dumps([order, attempts_left]))
 
-    board.updates.install_built_image()
+    board.updates.install_bench_image(bench_image)
     order, attempts_left = board.updates.boot_order()
     record_property("installed", json.dumps([order, attempts_left]))
     assert order[0] == other, f"slot {other} does not lead BOOT_ORDER after the install: {order}"

@@ -27,7 +27,7 @@ bench run                                      # on a timer: the CI tick, one jo
 `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
 
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
-A by-hand board recipe (`just kiosk-ota`, `just screenshot`) takes its machine from `BENCH_MACHINE`
+A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
 ([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
 `[tests]` names the two suites:
 
@@ -40,8 +40,8 @@ A by-hand board recipe (`just kiosk-ota`, `just screenshot`) takes its machine f
   disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
-  through `just kiosk-ota` when there is one, and what it found before and after is the `Installed`
-  that TST016<!-- Running the image update's build -->,
+  through `just kiosk-install` of the bench's image (below) when there is one, and what it found
+  before and after is the `Installed` that TST016<!-- Running the image update's build -->,
   TST019<!-- Configuration held across an image update --> and
   TST028<!-- Log kept across an image update --> judge, as `board.updates.installed`. It prints the
   board's meta-wisekiosk commit into the run's own record on every run — so the record carries the
@@ -56,18 +56,21 @@ A by-hand board recipe (`just kiosk-ota`, `just screenshot`) takes its machine f
   and `install_candidate` clears the backend's runtime drop-ins and mask at the start of every
   session. While the keyboard test runs, the panel shows the board's text console.
 
-The target suite builds its test bundles and the virtual mouse's and keyboard's evemu-tools in the
+The target suite makes its test bundles and builds the virtual mouse's and keyboard's evemu-tools in the
 kas container through `tools/kas-run.sh`, so the bench needs the checkout's own build tree, and the
 signing keys the bench host's environment file names. The refused-update tests' bundles and
 evemu-tools are built under `build/`. The image-update tests' bundles are built in the host's `/tmp`, which
 `tools/kas-run.sh` mounts through `KAS_RUN_TMP_DIR`: they are signed by the operator key and carry
 the fleet's `compatible`, so they are kept only in memory (the host's `/tmp`, and the bundle
 server's memory for the length of an install), never in the build tree's deploy output (#252 image
-update behaviour). They are copies of the candidate's bundle that the start-of-run install fetched into `build/fetched/`, which
-the suite hands `update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
+update behaviour). They are copies of the bench's image the start-of-run install used, staged in the run directory and handed to
+`update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
 `refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
+
+The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
+`just kiosk-install <board> <bench_image>`, which takes the file as given.
 
 Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
@@ -89,8 +92,8 @@ read, and nothing on it changes.
 
 `tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test --board <board> <ref> --
 tests/diagnostics -k install_reset_capture -rP` installs the candidate, then runs a second `just
-kiosk-ota` and crashes the board once rauc reports writing the slot, and passes only when that
-install's own output carries the reset and the board's pstore read back after it. It crashes the
+kiosk-install` of the bench's image and crashes the board once rauc reports writing the slot, and passes only
+when that install's own output carries the reset and the board's pstore read back after it. It crashes the
 board on purpose, so it is run on its own through the driver, never in the queue job.
 
 `tests/diagnostics -k fallback_probe` is the safe check of the slot fallback before any install meant
@@ -102,6 +105,15 @@ it strands nothing.
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
 and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
 runs with `--skip-build` against a running board.
+
+Four diagnostics take TST009<!-- Motion stutter measured -->'s window on the replayed page apart, and
+record what they find without judging it: `-k card_frame_stutter` counts the window's stalls with the
+park cards' frame as built and with it stripped; `-k frame_cpu_profile` records each process's CPU time
+across the window and the page's DOM change count; `-k stall_timeline` records when the page's long
+frames fall against when its DOM changes; and `-k update_cost` splits each long frame into the page's
+own script and the engine's style, layout and paint. Each puts the board behind the replay and turns the
+inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs with `--skip-build`
+against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
@@ -163,7 +175,7 @@ and the test's `Record` on the instance. That Board is built with the test's fix
 reaches what the run builds on demand through `board.fixture(name)` — the update bundles as
 `board.updates.bundles`, the refused offers as `board.updates.refused_offers`, the start-of-run
 install as `board.updates.installed`, the evemu build, and the replay proxy that
-`@replaying(<recording>)` (`board_test.py`) puts on a test. A board a fixture opens for itself has
+`@replaying(<recording>)` (`tests/replay/__init__.py`) puts on a test. A board a fixture opens for itself has
 no fixture lookup, and `board.fixture` says so. A class holds test methods and, when every test in
 it starts from the same board state, a `setup_method`; no class writes `teardown_method`, which
 would run after the board's undo. A test whose stimulus must be judged taken before its outcome can

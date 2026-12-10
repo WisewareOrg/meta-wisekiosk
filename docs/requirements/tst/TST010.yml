@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_instance_reaches_out
   path: tests/target_suite/test_wisekiosk_reaches_out.py
-  sha: 14d6965c7f4e9bbc4f204ef8c5e11fdaa02bbe072d6842c785f963af354492e9
+  sha: 76297a6a7e54b2b9ea2933a57cfdd67f250fd6282ac2dcf8ee8e9120f3a630e0
   type: file
-reviewed: ujQnoL7EysGbWN_JX2U3c88KAd7LJHBh7LpRhNxXvdk=
+reviewed: O0OkOQ4v7I_EIZWS-cYur6XKQ-hYuM4pS6KwenaJFFI=
 status: proposed
 text: |
   With the WiseKiosk instance set to fetch through a proxy that answers its upstream from a

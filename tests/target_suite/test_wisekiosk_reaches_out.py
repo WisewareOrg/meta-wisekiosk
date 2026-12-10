@@ -2,8 +2,8 @@
 
 import time
 
-from board_test import BoardTest, replaying
-from replay import CARDS4_LIVE
+from board_test import BoardTest
+from replay import CARDS4_LIVE, replaying
 
 # how long the instance is let fetch its data, from the browser's start
 FETCH_SECONDS = 60

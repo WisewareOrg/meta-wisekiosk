@@ -31,6 +31,12 @@ _ALL_CARDS_LIVE = "4/4"
 _HISTOGRAM_EDGES_MS = tuple(
     int(edge) for edge in re.search(r"var EDGES = \[([\d, ]+)\]", _PROBE.read_text())[1].split(",")
 )
+# TST009 Motion stutter measured: the shortest frame interval counted as a stall
+STALL_CUTOFF_MS = 250
+# TST009
+_MOTION_WINDOW_SECONDS = 320
+# TST009
+_MOTION_WINDOW_AFTER_SECONDS = 40
 # the least share of the probe's report ticks that caught a marquee scrolling, for a window to count
 _MOTION_FLOOR = 0.29
 # where the page last saw the mouse, which it watches from the first read in this page load
@@ -183,6 +189,28 @@ class App(Part):
         stalls_from = _HISTOGRAM_EDGES_MS.index(cutoff_ms) + 1
         return sum(int(count) for count in end["hist"].split(",")[stalls_from:]) - sum(
             int(count) for count in start["hist"].split(",")[stalls_from:]
+        )
+
+    def run_replayed_page_to_complete(self) -> None:
+        """Run the replayed page on the panel with the inspector on, and wait for it complete.
+
+        TST009's window opens after this, in `motion_window_stalls`.
+        """
+        self.run_behind_replay()
+        self.turn_the_inspector_on()
+        self._board.wait_for(self.complete_report)
+
+    def motion_window_stalls(self) -> int:
+        """Count TST009's frame stalls, those of `STALL_CUTOFF_MS` or longer.
+
+        The window runs `_MOTION_WINDOW_SECONDS`, opening `_MOTION_WINDOW_AFTER_SECONDS` after the page is
+        complete.
+
+        Returns:
+            The intervals counted.
+        """
+        return self.frame_stalls(
+            cutoff_ms=STALL_CUTOFF_MS, window_s=_MOTION_WINDOW_SECONDS, after_s=_MOTION_WINDOW_AFTER_SECONDS
         )
 
     def run_behind_replay(self) -> "Proxy":

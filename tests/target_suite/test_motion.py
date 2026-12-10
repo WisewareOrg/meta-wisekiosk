@@ -1,7 +1,8 @@
 """Target suite: the replayed page's motion stays within a bound of frame stalls."""
 
-from board_test import BoardTest, replaying
-from replay import CARDS4_LIVE
+from board.app import STALL_CUTOFF_MS
+from board_test import BoardTest
+from replay import CARDS4_LIVE, replaying
 
 
 class TestMotion(BoardTest):
@@ -11,10 +12,9 @@ class TestMotion(BoardTest):
     def test_motion_stutter(self) -> None:
         """TST009: over 320 s opening 40 s after the replayed page is complete, at most 24 frames of 250 ms or more."""
         self.record(requirement="TST009")
-        self.board.app.run_behind_replay()
-        self.board.app.turn_the_inspector_on()
+        self.board.app.run_replayed_page_to_complete()
 
-        stalls = self.board.app.frame_stalls(cutoff_ms=250, window_s=320, after_s=40)
+        stalls = self.board.app.motion_window_stalls()
 
         self.record(stalls=stalls)
-        assert stalls <= 24, f"{stalls} frame intervals of 250 ms or longer; TST009's bound is 24"
+        assert stalls <= 24, f"{stalls} frame intervals of {STALL_CUTOFF_MS} ms or longer; TST009's bound is 24"

@@ -5,7 +5,7 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from repo_tree import ROOT, Repo
@@ -95,15 +95,15 @@ class TestInSuiteBuildsRunThroughTheBench:
         import just_values
 
         def evaluate(name: str) -> str:
-            """Answer only the kas file's variable and the fetched bundle's.
+            """Answer only the kas file's variable.
 
             Args:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name or fetched bundle path.
+                The stand-in kas file name.
             """
-            answers = {"config": "kiosk-wiring.yaml", "fetched-bundle-file": str(ROOT / "build/fetched/wiring.raucb")}
+            answers = {"config": "kiosk-wiring.yaml"}
             assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
             return answers[name]
 
@@ -153,12 +153,40 @@ class TestInSuiteBuildsRunThroughTheBench:
         assert self.argv[:6] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh"), "shell"]
         assert self.argv[6] == "kiosk-wiring.yaml"
 
-    def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self) -> None:
-        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold."""
+    def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self, tmp_path: Path) -> None:
+        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
+
+        Args:
+            tmp_path: holds the stand-in bench image.
+        """
+        image = tmp_path / "any.raucb"
+        image.write_bytes(b"")
         candidate_bundles = self.load("candidate_bundles")
         with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStarted):
-            candidate_bundles.CandidateBundles.build(cleanup, "any-commit")
+            candidate_bundles.CandidateBundles.build(cleanup, "any-commit", image)
 
         expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"
         assert self.argv[:6] == [*BENCH_BUILD, str(expected), "shell"]
         assert self.argv[6] == "kiosk-wiring.yaml"
+
+
+def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_the_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`Updates.bench_image_install_command` gives `just kiosk-install` the place as `board` and the image as `bundle`.
+
+    Args:
+        monkeypatch: puts the suite's modules on the import path.
+    """
+    monkeypatch.syspath_prepend(str(ROOT / "tests"))
+    from board.updates import Updates
+    from just_values import recipe_parameters
+
+    board_stand_in = SimpleNamespace(place="a-place")
+    command = Updates(board_stand_in).bench_image_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
+
+    assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
+    given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))
+    assert given == {"board": "a-place", "bundle": "/bench/image.raucb"}, (
+        f"the recipe's parameters get {given}; board is the place and bundle is the image"
+    )

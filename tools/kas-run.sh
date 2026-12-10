@@ -13,6 +13,8 @@ Takes no lock: run it under `bench exec build --`, which holds the build place f
 as long as kas-container runs.
 
 Environment:
+  SSTATE_DIR, DL_DIR  required, each an existing directory; docs/image.md, "The shared sstate
+                      cache and downloads", says where they come from
   PIPELINE_KEYS_DIR   mounted read-only at /work/local/keys; no whitespace. This script
                       makes the checkout's local/keys first, as the calling user, so Docker
                       does not make it root's
@@ -23,8 +25,9 @@ Environment:
 
 Refuses --runtime-args and --docker-args in <kas-container args...>.
 
-Exits with kas-container's status, a failing writer's status, 1 if the
-bitbake-hashserv data directory is missing or local/keys cannot be made, or 2 on bad usage.
+Exits with kas-container's status, a failing writer's status, 1 if SSTATE_DIR or DL_DIR is
+unset or not a directory, the bitbake-hashserv data directory is missing or local/keys cannot
+be made, or 2 on bad usage.
 EOF
 }
 
@@ -54,6 +57,13 @@ if [[ "${KAS_RUN_TMP_DIR:-}" == *[[:space:]]* ]]; then
     echo "tools/kas-run.sh: KAS_RUN_TMP_DIR must not contain whitespace" >&2
     exit 2
 fi
+
+for var in SSTATE_DIR DL_DIR; do
+    if [ ! -d "${!var:-}" ]; then
+        echo "tools/kas-run.sh: $var is '${!var:-}', not an existing directory: run under \`bench exec build --\`, which sets it from bench.env" >&2
+        exit 1
+    fi
+done
 
 cd "$(dirname "$0")/.."
 

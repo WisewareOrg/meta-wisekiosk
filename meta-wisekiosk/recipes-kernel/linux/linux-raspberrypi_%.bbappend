@@ -4,12 +4,10 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 # of the scatterlist returns -ENOMEM instead of dereferencing NULL.
 SRC_URI += " file://brcmfmac-52e8726d6782.patch"
 
-# Soft-lockup detector, panicking into pstore; tools/kiosk-install.sh lowers
-# kernel.watchdog_thresh to 1 for the length of an install.
+# Soft-lockup detector, panicking into pstore, at the kernel's default threshold.
 SRC_URI += " file://lockup-detect.cfg"
 
-# pstore ftrace zone, sized by the patch when the device tree gives none;
-# tools/kiosk-install.sh arms it for the length of an install.
+# pstore ftrace zone, sized by the patch when the device tree gives none.
 SRC_URI += " file://pstore-ftrace.cfg"
 SRC_URI += " file://0001-pstore-ram-default-ftrace-zone.patch"
 
