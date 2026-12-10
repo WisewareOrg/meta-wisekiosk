@@ -88,7 +88,7 @@ The journal is the board's only evidence channel, and it lives on `/data`
 ([`kiosk-journal`](../meta-wisekiosk/recipes-core/kiosk-journal/README.md)), so the logs of a slot
 that failed survive the fallback that replaces it. A reset or a panic leaves its own record in
 pstore, a region of RAM that survives a reset: the kernel's console tail through the `ramoops`
-overlay, and its soft-lockup detector and ftrace records through the kernel's config fragments
+overlay, and its soft-lockup detector's panic record through the kernel's config fragments
 ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)). The overlay is a
 `config.txt` line, so a board gains it only when its card is flashed ([`updates.md`](updates.md)
 §"The shared /boot").
