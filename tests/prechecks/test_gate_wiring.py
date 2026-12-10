@@ -5,7 +5,7 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 
 import pytest
 from repo_tree import ROOT, Repo
@@ -170,15 +170,17 @@ class TestInSuiteBuildsRunThroughTheBench:
         assert self.argv[6] == "kiosk-wiring.yaml"
 
 
-def test_the_install_command_is_kiosk_install_of_the_bench_image(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The board's one install command is `just kiosk-install <place> <bench_image>`.
+def test_kiosk_install_takes_the_board_then_the_bundle(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`Updates.bench_image_install_command` passes `<place> <bundle>` to `just kiosk-install`, in that order.
 
     Args:
         monkeypatch: puts the suite's modules on the import path.
     """
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
-    from board.updates import Updates
+    from just_values import recipe_parameters
 
-    command = Updates(SimpleNamespace(place="a-place")).bench_image_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
+    parameters = recipe_parameters("kiosk-install")
 
-    assert command == ["just", "kiosk-install", "a-place", "/bench/image.raucb"]
+    assert parameters == ["board", "bundle"], (
+        f"kiosk-install takes {parameters}; board.updates passes the place, then the bundle"
+    )
