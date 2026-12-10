@@ -5,7 +5,7 @@ import importlib.util
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from repo_tree import ROOT, Repo
@@ -170,17 +170,23 @@ class TestInSuiteBuildsRunThroughTheBench:
         assert self.argv[6] == "kiosk-wiring.yaml"
 
 
-def test_kiosk_install_takes_the_board_then_the_bundle(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`Updates.bench_image_install_command` passes `<place> <bundle>` to `just kiosk-install`, in that order.
+def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_the_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`Updates.bench_image_install_command` gives `just kiosk-install` the place as `board` and the image as `bundle`.
 
     Args:
         monkeypatch: puts the suite's modules on the import path.
     """
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
+    from board.updates import Updates
     from just_values import recipe_parameters
 
-    parameters = recipe_parameters("kiosk-install")
+    board_stand_in = SimpleNamespace(place="a-place")
+    command = Updates(board_stand_in).bench_image_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
 
-    assert parameters == ["board", "bundle"], (
-        f"kiosk-install takes {parameters}; board.updates passes the place, then the bundle"
+    assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
+    given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))
+    assert given == {"board": "a-place", "bundle": "/bench/image.raucb"}, (
+        f"the recipe's parameters get {given}; board is the place and bundle is the image"
     )
