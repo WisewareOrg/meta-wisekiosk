@@ -1,9 +1,10 @@
-"""Diagnostics: where the board's CPU goes over TST009's window, and how often the page's DOM changes.
+"""Diagnostics: where the board's CPU goes across TST009's window, and how often the page's DOM changes.
 
-Runs the replayed page as TST009 does. Just before and just after the window it reads every process's CPU
-time from `/proc`, and through the inspector it installs a `MutationObserver` that counts the page's DOM
-changes across the window. It records each process name's CPU seconds over the window, the DOM change
-count and the window's stall count, and judges nothing. The board is not read inside the window.
+Runs the replayed page as TST009 does. Once the page is complete it reads every process's CPU time from
+`/proc` and, through the inspector, installs a `MutationObserver` that counts the page's DOM changes; it reads
+both again after the window. What it records therefore spans the 40 s of page time before the window opens
+as well as the 320 s window: each process name's CPU seconds, the DOM change count, and the window's stall
+count. It judges nothing, and the board is not read inside the window.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
 TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
@@ -59,7 +60,7 @@ def _cpu_by_name(board: Board) -> Counter:
 def test_frame_cpu_profile(
     target: Target, request: pytest.FixtureRequest, repeat: int, record_property: Callable[[str, object], None]
 ) -> None:
-    """CPU per process and DOM changes over TST009's window.
+    """CPU per process and DOM changes from page-complete to the end of TST009's window.
 
     Args:
         target: the board's labgrid target.

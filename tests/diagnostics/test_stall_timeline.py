@@ -2,10 +2,10 @@
 
 Runs the replayed page as TST009 does. Through the inspector it installs a frame loop that keeps each frame
 interval of 250 ms or longer with its page time, and a `MutationObserver` that keeps each DOM change batch
-with its page time and the element that changed. After TST009's window it reads both back. It judges
-nothing; it records the two timelines so a stall can be matched to the update that preceded it. The window's
-stall count is taken with this instrumentation running and its overhead unmeasured, so it is not comparable
-to TST009's bound.
+with its page time and the element that changed. After TST009's window it reads both back; they span the 40 s
+of page time before the window opens as well. It judges nothing; it records the two timelines so a stall can
+be matched to the update that preceded it. The window's stall count is taken with this instrumentation running
+and its overhead unmeasured, so it is not comparable to TST009's bound.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
 TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
@@ -47,7 +47,7 @@ _READ = "JSON.stringify({ now: Math.round(performance.now()), long: window.__lon
 def test_stall_timeline(
     target: Target, request: pytest.FixtureRequest, record_property: Callable[[str, object], None]
 ) -> None:
-    """Long frames and DOM changes over TST009's window, each with its page time.
+    """Long frames and DOM changes from page-complete to the window's end, each with its page time.
 
     Args:
         target: the board's labgrid target.

@@ -2,11 +2,11 @@
 
 Runs the replayed page as TST009 does. Through the inspector it wraps the page's `queueMicrotask`, where
 Svelte flushes its updates, and `requestAnimationFrame`, where the marquee measures its columns, so each
-callback of 2 ms or longer is kept with its page time and duration. A frame loop keeps each frame interval
-of 250 ms or longer. After TST009's window it reads all three back. It judges nothing; a long frame's time
-outside the callbacks inside it is the engine's own style, layout and paint. The window's stall count is
-taken with the wrapped callbacks and the frame loop running and their overhead unmeasured, so it is not
-comparable to TST009's bound.
+callback of 2 ms or longer is kept with its page time and duration. A frame loop keeps each frame interval of
+250 ms or longer. After TST009's window it reads all three back; they span the 40 s of page time before the
+window opens as well. It judges nothing; a long frame's time outside the callbacks inside it is the engine's
+own style, layout and paint. The window's stall count is taken with the wrapped callbacks and the frame loop
+running and their overhead unmeasured, so it is not comparable to TST009's bound.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
 TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
@@ -45,7 +45,7 @@ _READ = "JSON.stringify({ now: Math.round(performance.now()), long: window.__lon
 def test_update_cost(
     target: Target, request: pytest.FixtureRequest, record_property: Callable[[str, object], None]
 ) -> None:
-    """Long frames, and the page's microtask and frame callbacks of 2 ms or longer, over TST009's window.
+    """Long frames, and the page's callbacks of 2 ms or longer, from page-complete to the window's end.
 
     Args:
         target: the board's labgrid target.
