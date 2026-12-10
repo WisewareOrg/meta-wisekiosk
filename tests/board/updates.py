@@ -380,7 +380,7 @@ class Updates(Part):
         with invalid_if(f"the update did not install, so there was nothing to fall back from: {output}"):
             assert returncode == 0
         _order, attempts = self.boot_order()
-        boots = self._journal_boot_ids()
+        boots, read_before = self._journal_boot_ids()
         self._board.restart_with("systemctl reboot", within=_FALLBACK_WAIT_SECONDS)
         _order, attempts_left = self.boot_order()
         failed = attempts[update_slot] - attempts_left[update_slot]
@@ -389,18 +389,29 @@ class Updates(Part):
         if starts:
             with invalid_if("the update did not start once for each failed attempt"):
                 # journalctl lists boot ids without the dashes /proc/sys/kernel/random/boot_id has
-                started = self._journal_boot_ids() - boots - {self._board.boot_id().replace("-", "")}
-                assert len(started) == failed, f"{len(started)} boots for {failed} attempts"
+                after, read_after = self._journal_boot_ids()
+                started = after - boots - {self._board.boot_id().replace("-", "")}
+                # Each read's own evidence, so a count that cannot be right says what each read saw
+                assert len(started) == failed, (
+                    f"{len(started)} boots for {failed} attempts; "
+                    f"before the restart {read_before}; after it {read_after}"
+                )
         return failed
 
-    def _journal_boot_ids(self) -> set[str]:
-        """Read the boot ids in the board's journal.
+    def _journal_boot_ids(self) -> tuple[set[str], str]:
+        """Read the boot ids in the board's journal, and what the read saw.
 
         Returns:
-            The boot ids, without dashes.
+            The boot ids, without dashes, and a line saying how many the read listed, what journalctl
+            printed to stderr, the board's uptime and the journal directory's files just after it.
         """
-        stdout = self._board.run("journalctl --list-boots -o json", check=True, timeout=None).stdout
-        return {boot["boot_id"] for boot in json.loads("\n".join(stdout))}
+        result = self._board.run("journalctl --list-boots -o json", check=True, timeout=None)
+        ids = {boot["boot_id"] for boot in json.loads("\n".join(result.stdout))}
+        state = self._board.run(
+            "cut -d' ' -f1 /proc/uptime; mountpoint /data; ls -l /var/log/journal/*/ | wc -l; df -h /data | tail -n 1",
+            timeout=None,
+        )
+        return ids, f"listed {len(ids)}, stderr {result.stderr}, then {' | '.join(state.stdout + state.stderr)}"
 
     def _is_writing(self, installing: Future, device: str, since: int) -> bool:
         """Whether an install still running is copying the image into `device`, written to since `since`.
