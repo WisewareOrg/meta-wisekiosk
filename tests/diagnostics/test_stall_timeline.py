@@ -17,7 +17,7 @@ import json
 from collections.abc import Callable
 
 from board import Board
-from board.app import MOTION_WINDOW_AFTER_SECONDS, MOTION_WINDOW_SECONDS, STALL_CUTOFF_MS
+from board.app import STALL_CUTOFF_MS
 from replay import CARDS4_LIVE, replaying
 
 # the most DOM change batches kept, the latest, so the record stays a size a property carries
@@ -68,15 +68,9 @@ def test_stall_timeline(board: Board, record_property: Callable[[str, object], N
         record_property: records the window's stall count, the long frames, and the last 600 DOM change batches
             with their total.
     """
-    board.app.run_behind_replay()
-    board.app.turn_the_inspector_on()
-    board.wait_for(board.app.complete_report)
+    board.app.open_tst009_window()
     record_property("installed_at", board.app.inspector.evaluate(f"({_INSTALL})({STALL_CUTOFF_MS})"))
-    stalls = board.app.frame_stalls(
-        cutoff_ms=STALL_CUTOFF_MS,
-        window_s=MOTION_WINDOW_SECONDS,
-        after_s=MOTION_WINDOW_AFTER_SECONDS,
-    )
+    stalls = board.app.tst009_window_stalls()
     timeline = board.app.inspector.evaluate(_READ)
     assert isinstance(timeline, dict)
     record_property("stalls", stalls)

@@ -19,7 +19,6 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board.app import MOTION_WINDOW_AFTER_SECONDS, MOTION_WINDOW_SECONDS, STALL_CUTOFF_MS
 from replay import CARDS4_LIVE, replaying
 
 # /proc counts CPU time in USER_HZ, 100 on Linux
@@ -71,16 +70,10 @@ def test_frame_cpu_profile(board: Board, repeat: int, record_property: Callable[
         repeat: which repetition this is.
         record_property: records the CPU seconds per process, the DOM changes and the stall count.
     """
-    board.app.run_behind_replay()
-    board.app.turn_the_inspector_on()
-    board.wait_for(board.app.complete_report)
+    board.app.open_tst009_window()
     board.app.inspector.evaluate(_OBSERVE)
     ticks_before = _cpu_by_name(board)
-    stalls = board.app.frame_stalls(
-        cutoff_ms=STALL_CUTOFF_MS,
-        window_s=MOTION_WINDOW_SECONDS,
-        after_s=MOTION_WINDOW_AFTER_SECONDS,
-    )
+    stalls = board.app.tst009_window_stalls()
     ticks_after = _cpu_by_name(board)
     dom = board.app.inspector.evaluate(_READ)
     assert isinstance(dom, dict)

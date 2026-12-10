@@ -14,7 +14,6 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board.app import MOTION_WINDOW_AFTER_SECONDS, MOTION_WINDOW_SECONDS, STALL_CUTOFF_MS
 from replay import CARDS4_LIVE, replaying
 
 _STRIP_FRAME = (
@@ -34,15 +33,9 @@ def test_card_frame_stutter(board: Board, frame: str, record_property: Callable[
         frame: whether the card frame stays as built or is stripped before the window opens.
         record_property: records the case, the cards the strip reached, and the window's stall count.
     """
-    board.app.run_behind_replay()
-    board.app.turn_the_inspector_on()
-    board.wait_for(board.app.complete_report)
+    board.app.open_tst009_window()
     if frame == "stripped":
         record_property("cards_stripped", board.app.inspector.evaluate(_STRIP_FRAME))
-    stalls = board.app.frame_stalls(
-        cutoff_ms=STALL_CUTOFF_MS,
-        window_s=MOTION_WINDOW_SECONDS,
-        after_s=MOTION_WINDOW_AFTER_SECONDS,
-    )
+    stalls = board.app.tst009_window_stalls()
     record_property("frame", frame)
     record_property("stalls", stalls)
