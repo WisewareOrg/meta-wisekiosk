@@ -18,7 +18,7 @@ from pathlib import Path
 from board import Board
 
 RAUC_TAG = "rauc["
-SLOT_WRITE = "writing data to device"
+SLOT_WRITE = "Updating slot rootfs."
 PSTORE_HEADER = " [pstore] == /sys/fs/pstore/"
 
 
