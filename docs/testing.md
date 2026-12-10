@@ -27,7 +27,7 @@ bench run                                      # on a timer: the CI tick, one jo
 `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
 
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
-A by-hand board recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
+A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
 ([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
 `[tests]` names the two suites:
 

@@ -33,9 +33,9 @@ _HISTOGRAM_EDGES_MS = tuple(
 )
 # TST009 Motion stutter measured: the shortest frame interval counted as a stall
 STALL_CUTOFF_MS = 250
-# TST009: how long the window runs, in seconds of page time
+# TST009
 MOTION_WINDOW_SECONDS = 320
-# TST009: how long after the replayed page is complete the window opens, in seconds of page time
+# TST009
 MOTION_WINDOW_AFTER_SECONDS = 40
 # the least share of the probe's report ticks that caught a marquee scrolling, for a window to count
 _MOTION_FLOOR = 0.29

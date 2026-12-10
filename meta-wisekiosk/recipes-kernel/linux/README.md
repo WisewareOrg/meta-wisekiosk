@@ -22,8 +22,8 @@ Config fragments:
 ## How it fits
 
 - The recorders in `lockup-detect.cfg` and `pstore-ftrace.cfg` write to pstore, which survives a reset.
-  The soft-lockup detector runs at the kernel's default threshold. Nothing arms the ftrace zone, so it
-  stays empty. `tools/kiosk-install.sh` clears pstore before an install, so a read-back after a reset
+  The soft-lockup detector runs at the kernel's default threshold. The ftrace zone is recorded only when `record_ftrace` is set.
+  `tools/kiosk-install.sh` clears pstore before an install, so a read-back after a reset
   holds only that install's records.
 - The kernel version is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`.
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).

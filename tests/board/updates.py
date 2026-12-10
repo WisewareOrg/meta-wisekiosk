@@ -391,7 +391,6 @@ class Updates(Part):
                 # journalctl lists boot ids without the dashes /proc/sys/kernel/random/boot_id has
                 after, read_after = self._journal_boot_ids()
                 started = after - boots - {self._board.boot_id().replace("-", "")}
-                # Each read's own evidence, so a count that cannot be right says what each read saw
                 assert len(started) == failed, (
                     f"{len(started)} boots for {failed} attempts; "
                     f"before the restart {read_before}; after it {read_after}"

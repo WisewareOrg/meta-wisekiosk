@@ -7,7 +7,7 @@ SRC_URI += " file://brcmfmac-52e8726d6782.patch"
 # Soft-lockup detector, panicking into pstore, at the kernel's default threshold.
 SRC_URI += " file://lockup-detect.cfg"
 
-# pstore ftrace zone, sized by the patch when the device tree gives none; nothing arms it.
+# pstore ftrace zone, sized by the patch when the device tree gives none.
 SRC_URI += " file://pstore-ftrace.cfg"
 SRC_URI += " file://0001-pstore-ram-default-ftrace-zone.patch"
 
