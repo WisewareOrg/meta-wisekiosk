@@ -72,7 +72,8 @@ def test_stall_timeline(
     Args:
         target: the board's labgrid target.
         request: reaches the run's fixtures, the replay proxy among them.
-        record_property: records the window's stall count and both timelines.
+        record_property: records the window's stall count, the long frames, and the last 600 DOM change batches
+            with their total.
     """
     with Board(target, fixtures=request.getfixturevalue) as board:
         board.app.run_behind_replay()
