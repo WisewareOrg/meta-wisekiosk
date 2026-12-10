@@ -407,7 +407,7 @@ class Updates(Part):
         result = self._board.run("journalctl --list-boots -o json", check=True, timeout=None)
         ids = {boot["boot_id"] for boot in json.loads("\n".join(result.stdout))}
         state = self._board.run(
-            "cut -d' ' -f1 /proc/uptime; mountpoint /data; ls -l /var/log/journal/*/ | wc -l; df -h /data | tail -n 1",
+            "cut -d' ' -f1 /proc/uptime; mountpoint /data; ls /var/log/journal/*/ | wc -l; df -h /data | tail -n 1",
             timeout=None,
         )
         return ids, f"listed {len(ids)}, stderr {result.stderr}, then {' | '.join(state.stdout + state.stderr)}"
