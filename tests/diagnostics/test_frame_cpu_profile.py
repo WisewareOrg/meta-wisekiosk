@@ -22,7 +22,7 @@ from labgrid import Target
 
 _CARDS4_LIVE = Path(__file__).resolve().parent.parent / "replay" / "sets" / "cards4-live"
 
-# CPU ticks (utime + stime) summed per process name; /proc counts in USER_HZ, 100 on Linux
+# /proc counts CPU time in USER_HZ, 100 on Linux
 _HZ = 100
 _CPU = 'for p in /proc/[0-9]*; do read -r s < $p/stat 2>/dev/null && echo "$s"; done'
 
@@ -37,7 +37,7 @@ _READ = "JSON.stringify({ count: window.__mutations, kinds: [...window.__mutated
 
 
 def _cpu_by_name(board: Board) -> Counter:
-    """Sum each process name's CPU ticks.
+    """Sum each process name's CPU ticks: fields 11 and 12 of its `/proc/<pid>/stat` are utime and stime.
 
     Args:
         board: the board.
