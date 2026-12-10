@@ -50,7 +50,7 @@ export PLACE_CALLS=$scratch/place-calls
 
 cat > "$scratch/bin/kas-container" <<'STUB'
 #!/bin/sh
-echo "begin" >> "$LOG"
+echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG"
 echo "local=$([ -d local ] && echo yes || echo no) keys_owner=$(stat -c %u local/keys 2>/dev/null || echo none)" >> "$LOG.local"
 echo "$*" >> "$LOG.args"
 STUB
@@ -95,7 +95,7 @@ mkdir -p "$scratch/keys-src"
 check "a keyed call makes local/keys as the caller before the container starts" \
     grep -qx "local=yes keys_owner=$(id -u)" "$log.local"
 check "the keys mount stays read-only" grep -q -- "-v $scratch/keys-src:/work/local/keys:ro" "$log.args"
-check "the build-input writers run before the container" test -e "$log.writers"
+check "the build-input writers run before the container" grep -qx "begin writers_ran_first=yes" "$log"
 check "the run directory is mounted read-write at the same path" grep -q -- "-v $scratch/run:$scratch/run " "$log.args"
 
 # 2. an unkeyed call makes nothing
