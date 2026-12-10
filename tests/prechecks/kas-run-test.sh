@@ -10,9 +10,9 @@
 # nothing touches the host's hashserv directory, Docker or a real build.
 #
 # Cases: a keyed call makes local/keys as the caller before the container starts, with the mount still
-# read-only; an unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names
+# read-only, and a call naming KAS_RUN_TMP_DIR mounts it read-write at the same path; an unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names
 # the path; --runtime-args is refused with status 2 and the container never starts; each of SSTATE_DIR and
-# DL_DIR, unset or naming a missing directory, stops the run before the writers and the container and names
+# DL_DIR, unset or naming a missing directory or a regular file, stops the run before the writers and the container and names
 # the variable; the script takes no place, so none of uv, bench or labgrid-client is called by any case.
 # Every other case runs with both cache variables naming existing scratch directories.
 #
@@ -90,11 +90,13 @@ check() { # name, then the command that must succeed
 
 # 1. a keyed call makes local/keys as the caller before the container starts, and the mount stays read-only
 mkdir -p "$scratch/keys-src"
-(cd "$scratch/keyed" && PIPELINE_KEYS_DIR="$scratch/keys-src" tools/kas-run.sh build k.yaml > "$scratch/out" 2>&1)
+: > "$scratch/a-file"
+(cd "$scratch/keyed" && KAS_RUN_TMP_DIR="$scratch/run" PIPELINE_KEYS_DIR="$scratch/keys-src" tools/kas-run.sh build k.yaml > "$scratch/out" 2>&1)
 check "a keyed call makes local/keys as the caller before the container starts" \
     grep -qx "local=yes keys_owner=$(id -u)" "$log.local"
 check "the keys mount stays read-only" grep -q -- "-v $scratch/keys-src:/work/local/keys:ro" "$log.args"
 check "the build-input writers run before the container" test -e "$log.writers"
+check "the run directory is mounted read-write at the same path" grep -q -- "-v $scratch/run:$scratch/run " "$log.args"
 
 # 2. an unkeyed call makes nothing
 rm -f "$log.local"
@@ -118,13 +120,15 @@ rc=$?
 refused() { [ "$rc" -eq 2 ] && grep -q -- "--runtime-args not allowed" "$scratch/out" && [ ! -e "$log.local" ]; }
 check "--runtime-args is refused with status 2 and the container never starts" refused
 
-# 5. each cache variable, unset or naming a missing directory, stops the run before the writers and the
+# 5. each cache variable, unset or naming a missing directory or a regular file, stops the run before the writers and the
 # container, naming the variable
 for var in SSTATE_DIR DL_DIR; do
-    for how in unset missing; do
+    for how in unset missing file; do
         rm -f "$log.local" "$log.writers"
         if [ "$how" = unset ]; then
             out=$(cd "$scratch/cache" && env -u "$var" tools/kas-run.sh build c.yaml 2>&1)
+        elif [ "$how" = file ]; then
+            out=$(cd "$scratch/cache" && env "$var=$scratch/a-file" tools/kas-run.sh build c.yaml 2>&1)
         else
             out=$(cd "$scratch/cache" && env "$var=$scratch/no-such-dir" tools/kas-run.sh build c.yaml 2>&1)
         fi
