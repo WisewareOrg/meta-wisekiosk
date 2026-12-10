@@ -9,7 +9,7 @@
 # and the reproducibility gate are stubbed. The call runs in the foreground under a timeout, and cases are judged
 # from a log of what it reached.
 #
-# Cases: the call ends normally; every call to the board names the place it was given; it clears the board's pstore once; no streaming ssh is left after it ends;
+# Cases: the call ends normally; every call to the board names the place it was given; it clears the board's pstore once, both records; it arms no recorder; no streaming ssh is left after it ends;
 # it takes no host lock and resolves no address, because the place the bench holds serialises installs: a
 # `flock`, an `ssh` and a `getent` on PATH that record their calls are never called.
 #
@@ -19,6 +19,7 @@
 # TO WATCH THIS FAIL, with KIOSK_INSTALL_UNDER_TEST=<a copy of the script with one seed>:
 #   * end main with `exit 3`: "the call ends normally"
 #   * delete the `clear_pstore` call in main, or call it twice: "the call cleared the board's pstore once"
+#   * add a write to `record_ftrace`, `watchdog_thresh` or `set_ftrace_filter` to an ssh command: "the call arms no recorder"
 #   * leave out `exec` before the stream's ssh: "after the script ends none of its streaming ssh is left"
 #   * add a `flock` on a lock file to the install: "the call takes no host lock"
 #   * add a call that resolves the place's address (a `getent` or `ssh`): "the call resolves no address"
@@ -111,8 +112,10 @@ every_call_names_the_place() {
     [ "$(grep -c '^1 kiosk-ssh ' "$LOG")" -gt 0 ] && ! grep '^1 kiosk-ssh ' "$LOG" | grep -qv '^1 kiosk-ssh board-one '
 }
 check "every call to the board names the place the script was given" every_call_names_the_place
-cleared_once() { [ "$(grep -c '^1 kiosk-ssh .*rm -f /sys/fs/pstore/dmesg-ramoops-' "$LOG")" -eq 1 ]; }
+cleared_once() { [ "$(grep -c '^1 kiosk-ssh .*rm -f /sys/fs/pstore/dmesg-ramoops-.* /sys/fs/pstore/ftrace-ramoops-0' "$LOG")" -eq 1 ]; }
 check "the call cleared the board's pstore once" cleared_once
+arms_nothing() { ! grep -q -E 'record_ftrace|watchdog_thresh|set_ftrace_filter' "$LOG"; }
+check "the call arms no recorder" arms_nothing
 none_alive() {
     local p
     [ -s "$STATE/streams.1" ] || return 1
