@@ -4,14 +4,30 @@ import contextlib
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
 import pytest
 from repo_tree import ROOT
 
 
+class _Handed(NamedTuple):
+    """What the bundle script was handed.
+
+    Attributes:
+        run_dir: the run directory the container mounts.
+        image: the image path, the script's last argument.
+        image_bytes: what the image held when the script ran.
+    """
+
+    run_dir: Path
+    image: Path
+    image_bytes: bytes
+
+
 def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The script's last argument is a copy of the bench's image, inside the run directory the container mounts.
+
+    The candidate bundle stays the original.
 
     Args:
         monkeypatch: puts the suite's modules on the import path and stands in for the build container.
@@ -25,7 +41,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
     bundle = tmp_path / "any-name.raucb"
     bundle.write_bytes(b"bench image")
     real_run = subprocess.run
-    seen: dict[str, Any] = {}
+    handed: list[_Handed] = []
 
     def stand_in(command: list[str], **kwargs: object) -> object:
         """Run `just` for real; take any other command as the build container's script and record what it sees.
@@ -39,13 +55,9 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
         """
         if command[0] == "just":
             return real_run(command, **kwargs)
-        words = command[-1].split()
-        run_dir = Path(words[2])
-        handed = Path(words[-1])
-        seen["run_dir"] = run_dir
-        seen["handed"] = handed
-        seen["handed_bytes"] = handed.read_bytes()
-        (run_dir / "candidate.hash").write_text("hash\n")
+        _, _, run_dir, *_, image = command[-1].split()
+        handed.append(_Handed(Path(run_dir), Path(image), Path(image).read_bytes()))
+        (Path(run_dir) / "candidate.hash").write_text("hash\n")
         return None
 
     monkeypatch.setattr(subprocess, "run", stand_in)
@@ -53,6 +65,11 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
     with contextlib.ExitStack() as cleanup:
         bundles = candidate_bundles.CandidateBundles.build(cleanup, "a-commit", bundle)
 
-    assert seen["handed"].parent == seen["run_dir"]
-    assert seen["handed_bytes"] == b"bench image"
-    assert bundles.candidate == bundle
+    (seen,) = handed
+    assert seen.image.parent == seen.run_dir, (
+        f"the script was handed {seen.image}, outside the run directory {seen.run_dir}"
+    )
+    assert seen.image_bytes == b"bench image", (
+        f"the script was handed a copy holding {seen.image_bytes!r}, not the bench image"
+    )
+    assert bundles.candidate == bundle, f"the candidate is {bundles.candidate}, not the bench's own bundle {bundle}"
