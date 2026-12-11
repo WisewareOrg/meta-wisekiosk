@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from board import Board
-from board_test import BoardTest, case
+from board_base import BoardTest, case
 
 
 @pytest.mark.periodic

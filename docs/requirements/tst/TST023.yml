@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_falls_back
   path: tests/target_suite/test_image_update.py
-  sha: f1df59914716febc910a59413e99eeed3f5927180a9f533e2e53c38dd03964e0
+  sha: cabd634086075c6485cb31eec505f77650c380a87dd9daf7c71a1c6cdbd8e307
   type: file
-reviewed: 9dpTxXqEflB5K9rMOpFfjLlyEmj5l4iFY_xXhwYdF9o=
+reviewed: 4V3UjgsYaC783_ePiheZHn7rYlmoa0D_IwFKOCwDgOE=
 status: proposed
 text: |
   With nobody at the panel, install over the air an image update that cannot start. Pass if the

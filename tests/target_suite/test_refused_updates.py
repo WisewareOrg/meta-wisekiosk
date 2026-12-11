@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board_test import BoardTest, case
+from board_base import BoardTest, case
 from refused_offers import Offer
 
 

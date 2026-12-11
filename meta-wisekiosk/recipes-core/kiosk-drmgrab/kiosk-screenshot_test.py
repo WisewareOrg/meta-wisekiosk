@@ -1,25 +1,40 @@
-"""Screenshot suite: the tool turns a constructed buffer into the picture it holds, or refuses it.
+"""Unit test for kiosk-screenshot.py: the tool turns a constructed buffer into the picture it holds, or refuses it.
 
-Host only, on the standard library; CI runs it. Each test runs the
+Host only, on the standard library. Each test runs the
 tool itself, with a stand-in `labgrid-client` that runs the capture command on this host and a stand-in
 `kiosk-drmgrab` that writes the buffer. The buffers and their pixels are worked out here, without the
 tool's decoder.
 """
 
+import importlib.util
 import os
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from picture import pixels
+_TOOL = Path(__file__).with_name("kiosk-screenshot.py")
 
-_TOOL = (
-    Path(__file__).resolve().parents[3] / "meta-wisekiosk" / "recipes-core" / "kiosk-drmgrab" / "kiosk-screenshot.py"
-)
+
+def _load_pixels() -> Callable[[bytes], tuple[int, int, list[tuple[int, int, int]]]]:
+    """Load `pixels` from the bench suite's picture reader, by path, so no `sys.path` entry is added.
+
+    Returns:
+        The reader's `pixels` function.
+    """
+    path = Path(__file__).resolve().parents[3] / "tests" / "applications" / "screenshot" / "picture.py"
+    spec = importlib.util.spec_from_file_location("picture", path)
+    assert spec is not None and spec.loader is not None, f"cannot load {path}"
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.pixels
+
+
+pixels = _load_pixels()
 # hands what follows the word `labgrid-client` to the stand-in, so the launcher's own flags are not judged
 _UV = """\
 while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done

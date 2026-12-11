@@ -36,7 +36,7 @@ jobs:
 
       - name: Run the prechecks
         timeout-minutes: 15
-        run: uv run --locked pytest tests/prechecks tests/applications/screenshot/test_decoder.py meta-wisekiosk/recipes-wisekiosk/wisekiosk/test_app_deps.py
+        run: uv run --locked pytest tests/prechecks
 
       # !cancelled(): runs even when an earlier step failed. The file list is materialised and
       # tested non-empty first: an empty listing has judged nothing and must not read as a clean scan.

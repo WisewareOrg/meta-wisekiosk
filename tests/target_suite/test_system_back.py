@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board_test import BoardTest, case
+from board_base import BoardTest, case
 
 # what "back" is read as: the clock agreeing with the network's time; a remote shell opening
 CLOCK_AGREES = operator.attrgetter("system.clock_agrees")

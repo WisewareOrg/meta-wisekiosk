@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Self-test for the refusals of tools/flash.sh and tools/rotate.sh that need no
+# Unit test for the refusals of tools/flash.sh and tools/rotate.sh that need no
 # board, card or coordinator.
 #
-#   tests/prechecks/host-refusals-test.sh
+#   tools/host-refusals_test.sh
 #
 # flash.sh writes to a block device and refuses one whose sysfs `removable` is not 1,
 # with no override. The device here is the first loop device, whose `removable` is 0; it must exist
@@ -38,7 +38,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-TOOLS=${TOOLS_UNDER_TEST:-$HERE/../../tools}
+TOOLS=${TOOLS_UNDER_TEST:-$HERE}
 DEVICE=/dev/loop0
 
 TOP=$(mktemp -d)

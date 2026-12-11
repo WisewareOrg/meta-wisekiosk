@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_system_back.py
-  sha: 865341e2370b9ab51b29d47a0e8e6a7618871df0409b188a5fbbf221b6dd1b94
+  sha: 3b238789cc36611d18d8b7155df80c5f452c0f43c847b0e475b1ef18206a4888
   type: file
-reviewed: SBpcbKJGBhGU6ZxCjCNNPEQrnO46shqqOXykdB6qlAc=
+reviewed: eVAjEYeOFQtH81rtnnBhKdY3WrTlmhlQYd9ei8PvI0o=
 status: proposed
 text: |
   Cut the running appliance off the site network at the appliance itself, then restore it. Pass if

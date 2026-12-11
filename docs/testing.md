@@ -4,11 +4,22 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python and every unit test's. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
+
+## Unit tests
+
+A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;
+integration tests live in `tests/`. A test that covers several units (`tools/host-refusals_test.sh`,
+`tools/cve-tools_test.py`) sits beside them, in the directory they share. The `unit-tests` workflow
+finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
+tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
+misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` is not run: both rest on
+review. Every Python unit test is pytest-collectable; a script-style one, such as `cve-tools_test.py`,
+carries a `test_` function that runs its `main()`.
 
 ## Running it
 
@@ -53,9 +64,13 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   tests that judge it skip.
   What a test changes on the board, and how it is undone, is in the docstring of the `tests/board/`
   method that changes it. Apart from an image update's slots, which the test returns to the
-  candidate, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead run leaves,
-  and `install_candidate` clears the backend's runtime drop-ins and mask at the start of every
-  session. While the keyboard test runs, the panel shows the board's text console.
+  candidate, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead
+  run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
+  every session. The exception is `Config.boot_without_config` (`tests/board/app/config.py`): the
+  board's config set aside, a restore script and counter on `/data`, and a boot unit in `/etc`,
+  undone at the next boot and again by the bench. They persist across reboots, and its docstring
+  says how each is undone.
+  While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
 `--periodic` run needs the checkout's own build tree, and the signing keys the bench host's
@@ -118,7 +133,8 @@ against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
-`test_decoder.py`, on constructed buffers and no board, runs in CI. `bench test
+The tool's own unit test, `meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot_test.py`, on
+constructed buffers and no board, runs in CI. `bench test
 --board <board> <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
 `test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
 

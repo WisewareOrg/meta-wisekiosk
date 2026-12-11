@@ -1,8 +1,16 @@
 """The config the WiseKiosk app runs with."""
 
 import os
+from pathlib import Path
 
 from board.part import Part, invalid_if
+from board.unit import RELOAD_TIMEOUT_SECONDS
+
+_RESTORE_SRC = Path(__file__).resolve().parents[2] / "target_suite" / "config-aside-restore.sh"
+_RESTORE_SCRIPT = "/data/config/config-aside-restore"
+_RESTORE_COUNTER = "/data/config/config-aside-restore.counter"
+_RESTORE_UNIT = "config-aside-restore.service"
+_RESTORE_UNIT_PATH = f"/etc/systemd/system/{_RESTORE_UNIT}"
 
 
 class Config(Part):
@@ -13,7 +21,18 @@ class Config(Part):
     """
 
     LIVE_PATH = "/data/config/config.json"
+    _ASIDE_PATH = f"{LIVE_PATH}.aside"
     _DEFAULT_PATH = "/usr/share/wisekiosk/config.example.json"
+    _RESTORE_CMD = f"/bin/sh {_RESTORE_SCRIPT} {LIVE_PATH} {_ASIDE_PATH} {_RESTORE_COUNTER} {_RESTORE_UNIT_PATH}"
+    # kiosk-provision, which seeds a missing config, is itself outside the default dependencies, in sysinit;
+    # so this unit is too, or its Before=kiosk-provision.service forms an ordering cycle
+    _RESTORE_UNIT_TEXT = (
+        "[Unit]\\nDescription=Put back the config a test set aside\\n"
+        f"ConditionPathExists={_RESTORE_SCRIPT}\\nDefaultDependencies=no\\nRequiresMountsFor=/data\\n"
+        "Before=kiosk-provision.service\\n"
+        f"[Service]\\nType=oneshot\\nExecStart={_RESTORE_CMD}\\n"
+        "[Install]\\nWantedBy=sysinit.target\\n"
+    )
 
     def sha256(self) -> str | None:
         """Read the sha256 of the live config.
@@ -59,6 +78,48 @@ class Config(Part):
         self._board.seconds_until(app.is_served)
         app.kiosk.start()
         self._board.cleanup.callback(app.kiosk.stop)
+
+    def boot_without_config(self) -> float:
+        """Restart the board holding no config: the live config set aside, put back after the test.
+
+        The restore script goes on `/data`, its counter at 1, and its unit in `/etc`, enabled to run at boot
+        before the seed: the boot after this restart skips the restore and sets the counter to 0, and the
+        next boot makes it, so the config comes back without the host. `restore_set_aside` makes it when the
+        test ends, and is registered once the script is there. The config is set aside and the board
+        restarted in one command, so the host cannot be lost between the two. The check is invalid if the
+        config was no longer aside after the restart.
+
+        Returns:
+            The host `time.monotonic()` before the restart, from `Board.restart_with`.
+        """
+        board = self._board
+        board.put(str(_RESTORE_SRC), _RESTORE_SCRIPT)
+        board.cleanup.callback(self.restore_set_aside)
+        board.run(f"echo 1 > {_RESTORE_COUNTER}", check=True)
+        board.run(
+            f"printf '{self._RESTORE_UNIT_TEXT}' > {_RESTORE_UNIT_PATH} && systemctl enable {_RESTORE_UNIT}",
+            check=True,
+            timeout=RELOAD_TIMEOUT_SECONDS,
+        )
+        restarted_at = board.restart_with(f"mv {self.LIVE_PATH} {self._ASIDE_PATH} && systemctl reboot")
+        with invalid_if("the config was put back before the boot it was set aside for"):
+            assert board.run(f"test -e {self._ASIDE_PATH}").returncode == 0
+        return restarted_at
+
+    def restore_set_aside(self) -> None:
+        """Put back the config `boot_without_config` set aside, and restart the app onto it.
+
+        Runs the restore script with its counter at 0, then restarts the backend and the browser. With no
+        script on the board nothing was set aside, and nothing is done: the script is the first thing
+        `boot_without_config` writes, and the last thing a restore removes.
+        """
+        board = self._board
+        if board.run(f"test -e {_RESTORE_SCRIPT}").returncode != 0:
+            return
+        board.run(f"echo 0 > {_RESTORE_COUNTER} && {self._RESTORE_CMD}", check=True)
+        board.app.kiosk.stop()
+        self._restart_backend_and_wait()
+        board.app.kiosk.start()
 
     def _sha256(self, path: str) -> str | None:
         """Read the sha256 of the file `path` on the board.

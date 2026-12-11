@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Self-test for tools/kas-run.sh: the keys directory and the refused container arguments.
+# Unit test for tools/kas-run.sh: the keys directory and the refused container arguments.
 #
-#   tests/prechecks/kas-run-test.sh
+#   tools/kas-run_test.sh
 #
 # Runs the SHIPPED script (or the one named by KAS_RUN_UNDER_TEST) from scratch checkouts. LG_COORDINATOR
 # names a port nothing listens on, and recording stand-ins for `uv`, `bench` and `labgrid-client` that fail
@@ -21,11 +21,11 @@
 set -u
 
 if [ "$(id -u)" -eq 0 ]; then
-    echo "kas-run-test: cannot seed an unwritable directory as root; run it as a normal user"
+    echo "kas-run_test: cannot seed an unwritable directory as root; run it as a normal user"
     exit 1
 fi
 
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 shipped=${KAS_RUN_UNDER_TEST:-$root/tools/kas-run.sh}
 scratch=$(mktemp -d)
 finish() {
@@ -35,7 +35,7 @@ finish() {
         rm -rf "$scratch"
         return
     fi
-    echo "kas-run-test: scratch kept at $scratch"
+    echo "kas-run_test: scratch kept at $scratch"
 }
 trap finish EXIT
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from board import Board
 from board.updates import Installed
-from board_test import BoardTest
+from board_base import BoardTest
 from candidate_bundles import CandidateBundles
 from labgrid import Target
 from labgrid.factory import target_factory

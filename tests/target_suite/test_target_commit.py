@@ -1,6 +1,6 @@
 """Target suite: the appliance runs the build an image update carried."""
 
-from board_test import BoardTest
+from board_base import BoardTest
 
 
 class TestTargetCommit(BoardTest):

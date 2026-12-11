@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Restart with no configuration
+level: 1.4.4
+links:
+- SRS004: Aix-S9_gDofPbc40R8z3Pydoucj7p1TPvoqFCSfRPJM=
+normative: true
+rationale: |
+  A freshly flashed card holds no configuration. Without one the WiseKiosk instance shows its
+  configuration-absent screen instead of itself, for good, and nobody is at the panel to change
+  that.
+ref: ''
+references:
+- keyword: def test_comes_up_on_default_config
+  path: tests/target_suite/test_back_on_the_panel.py
+  sha: fbb6f8f828ffa3dde4223e9a63315fe332ce2f0b4404913c05542155e5b64e5f
+  type: file
+reviewed: HlKdRst8ijjVxaoJp0ZN4Ll28wQSB9VeeBkEl3BAR0I=
+status: proposed
+text: |
+  With the appliance holding no configuration, as a freshly flashed card does, restart it over the
+  network, with nobody at the panel. Pass if, within 60 s of the restart, the appliance serves the
+  WiseKiosk instance's page with the browser running, and the configuration it serves to the
+  instance is byte for byte the default configuration its image ships.
+verification-justification: |
+  Test. It measures against a stated bound; the pass condition needs no judgement.
+  It starts from a provisioned appliance whose configuration has been taken away, not from a newly
+  flashed card, so a card's other first-start steps are not exercised. It stops at the page served
+  with the browser running and the configuration served: whether the application applies that
+  configuration is not observed.
+verification-method: test

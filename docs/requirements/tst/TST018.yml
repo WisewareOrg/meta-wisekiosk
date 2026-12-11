@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_refuses_an_update
   path: tests/target_suite/test_refused_updates.py
-  sha: a4e518732a5cd364707a673b317698cabfd7f792451eb6df2325237a54514632
+  sha: b3cfc0a230fc0be660e343d7bf1946cdd8b13d18b30c2ac82da4089e45b94e34
   type: file
-reviewed: AMXAyu5QdNZoD4A6l6zPJoe05CxCiA-E28QyUekDe-k=
+reviewed: Xqf4wgWs21W98-ZXfVIM3Ynf2Hmn72yCYBh51UaNDpE=
 status: proposed
 text: |
   Offer the appliance an image update signed by one of its operators but built for a different kind

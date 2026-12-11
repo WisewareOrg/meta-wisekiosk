@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_timezone_set_over_the_air
   path: tests/target_suite/test_timezone.py
-  sha: 63da33cb71c06ea8bacb91050606b9f774c819fc5508cf14de9d3414540c7cb1
+  sha: 7de8bd847ee7700be98fb4096752e832396c59175efefba426d9ff746a56a614
   type: file
-reviewed: vbuzf62GH2r990qCim6bjbw3YMbjCekSQwbe6VdxKoo=
+reviewed: 96PS0cwP6I7HRGCnimK5fFBdf3JkBhCOokrA2mjojwk=
 status: proposed
 text: |
   Set the appliance's timezone over the air to one different from its current timezone. Pass if the

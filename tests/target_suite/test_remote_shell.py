@@ -2,7 +2,7 @@
 
 import uuid
 
-from board_test import BoardTest
+from board_base import BoardTest
 
 
 class TestRemoteShell(BoardTest):

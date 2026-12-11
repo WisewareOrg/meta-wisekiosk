@@ -1,6 +1,6 @@
 """Target suite: with the network gone, a keyboard attached to the board gives a shell at a console the panel shows."""
 
-from board_test import BoardTest
+from board_base import BoardTest
 
 
 class TestKeyboard(BoardTest):
