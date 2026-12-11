@@ -155,10 +155,10 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 ├── Justfile                       build, card, board and audit commands
 ├── tools/                         flashing a card, bundle delivery, key
 │                                  rotation, the board lock, the CVE tools and the
-│                                  reproducibility gate
+│                                  reproducibility gate, each with its `<name>_test` beside it
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;
-│                                  CI's prechecks step runs it with two more self-tests
+│                                  unit tests sit beside their units as `<unit>_test.<ext>`
 └── sources/                       gitignored; everything kas fetches lands here
 ```
 
