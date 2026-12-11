@@ -83,6 +83,7 @@ class TestBackOnThePanel(BoardTest):
 
         self.record(back_s=back_s, config_sha256_served=served, config_sha256_default=default)
         assert back_s <= 60, f"up after {back_s} s; TST036's bound is 60 s"
+        assert served is not None, "the board served no config"
         assert served == default, f"the board serves config {served}, not the image default {default}"
 
     @pytest.mark.periodic

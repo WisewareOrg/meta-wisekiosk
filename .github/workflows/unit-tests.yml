@@ -40,9 +40,9 @@ jobs:
           git ls-files -- ':(glob)**/*_test.sh' > "$RUNNER_TEMP/unit-sh"
           test -s "$RUNNER_TEMP/unit-sh"
           failed=0
-          while IFS= read -r script; do
+          while IFS= read -r script <&3; do
             echo "::group::$script"
             bash "$script" || { echo "::error::$script failed"; failed=1; }
             echo "::endgroup::"
-          done < "$RUNNER_TEMP/unit-sh"
+          done 3< "$RUNNER_TEMP/unit-sh"
           exit "$failed"

@@ -13,16 +13,28 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
 _TOOL = Path(__file__).with_name("kiosk-screenshot.py")
-_PICTURE = Path(__file__).resolve().parents[3] / "tests" / "applications" / "screenshot" / "picture.py"
-_spec = importlib.util.spec_from_file_location("picture", _PICTURE)
-assert _spec is not None and _spec.loader is not None
-_picture = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_picture)
-pixels = _picture.pixels
+
+
+def _load_pixels() -> Callable[[bytes], tuple[int, int, list[tuple[int, int, int]]]]:
+    """Load `pixels` from the bench suite's picture reader, by path, so no `sys.path` entry is added.
+
+    Returns:
+        The reader's `pixels` function.
+    """
+    path = Path(__file__).resolve().parents[3] / "tests" / "applications" / "screenshot" / "picture.py"
+    spec = importlib.util.spec_from_file_location("picture", path)
+    assert spec is not None and spec.loader is not None, f"cannot load {path}"
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.pixels
+
+
+pixels = _load_pixels()
 # hands what follows the word `labgrid-client` to the stand-in, so the launcher's own flags are not judged
 _UV = """\
 while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done

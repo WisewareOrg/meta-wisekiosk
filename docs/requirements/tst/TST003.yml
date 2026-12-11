@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: e8685d66ac8f31413d1480f1c337da2a47fe9b6314c749fdab38cbf1de1659e1
+  sha: 342bacba7bc10d784d06557c84e6d638240e67b4b8f684647e7292d9418bf564
   type: file
-reviewed: yGdbY-wEXNm9gkJubG7G84pjpMvGu5PaC4gL3GTGqxY=
+reviewed: EONbj5TCBGOeesK6i5aX7rzIf82TbGvycrnOBOXLe5w=
 status: proposed
 text: |
   Cut the appliance's power without warning while an image update is being written to it, then

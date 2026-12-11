@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: e8685d66ac8f31413d1480f1c337da2a47fe9b6314c749fdab38cbf1de1659e1
+  sha: 342bacba7bc10d784d06557c84e6d638240e67b4b8f684647e7292d9418bf564
   type: file
-reviewed: mnFm4lpVW-yHeMgc001K7q5Pp2dAfjpzrCY6e5hAba4=
+reviewed: 9D766GNS0z3HSZg3TCACLkkcdUBjXCzJC_LzDDTrMbE=
 status: proposed
 text: |
   With nobody at the panel, crash the WiseKiosk backend by killing it outright, and have the browser
