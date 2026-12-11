@@ -64,9 +64,9 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   tests that judge it skip.
   What a test changes on the board, and how it is undone, is in the docstring of the `tests/board/`
   method that changes it. Apart from an image update's slots, which the test returns to the
-  candidate, and TST036's, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead
+  candidate, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead
   run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
-  every session. TST036's changes are the exception: the board's config set aside, a restore script and counter on
+  every session. The exception is TST036's: the board's config set aside, a restore script and counter on
   `/data`, and a boot unit in `/etc`, undone at the next boot and again by the bench. They persist
   across reboots, and `Config.boot_without_config` (`tests/board/app/config.py`) says how each is undone.
   While the keyboard test runs, the panel shows the board's text console.

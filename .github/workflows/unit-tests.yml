@@ -36,7 +36,7 @@ jobs:
       - name: Unit test scripts
         if: ${{ !cancelled() }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
           git ls-files -- ':(glob)**/*_test.sh' > "$RUNNER_TEMP/unit-sh"
           test -s "$RUNNER_TEMP/unit-sh"
           failed=0
