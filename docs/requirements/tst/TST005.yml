@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_frozen_page_recovered
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 93717475b0b6658a1e7f5fb8662503393dd9557f194afc760fe5d5532b3441a0
+  sha: e8685d66ac8f31413d1480f1c337da2a47fe9b6314c749fdab38cbf1de1659e1
   type: file
-reviewed: INOggDBgsVfeP_rAnHmLcwrCpnKarc38P-Zl1H07gF8=
+reviewed: NzHwYquKnFQkQHztSHeBcFv3ByD1rqg2JvF3usizgog=
 status: proposed
 text: |
   With the WiseKiosk instance configured to show a clock with seconds, freeze the page without

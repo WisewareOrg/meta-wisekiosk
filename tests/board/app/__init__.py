@@ -96,6 +96,15 @@ class App(Part):
         fetch = self._board.run(_FETCH, timeout=_FETCH_TIMEOUT_SECONDS)
         return fetch.returncode == 0 and "<html" in fetch.output
 
+    def served_config_sha256(self) -> str | None:
+        """Read the sha256 of the config the backend serves the instance.
+
+        Returns:
+            The hash, or None if the fetch failed.
+        """
+        fetch = self._board.run(f"set -o pipefail; {_FETCH}config.json | sha256sum", timeout=_FETCH_TIMEOUT_SECONDS)
+        return fetch.stdout[0].split()[0] if fetch.returncode == 0 else None
+
     def is_up(self) -> bool:
         """Whether the instance's page is served with the browser running.
 

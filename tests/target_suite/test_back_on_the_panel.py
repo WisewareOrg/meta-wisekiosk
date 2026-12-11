@@ -68,6 +68,23 @@ class TestBackOnThePanel(BoardTest):
         self.record(back_s=back_s)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
 
+    def test_comes_up_on_default_config(self) -> None:
+        """TST036: restart the board holding no config; the page is served on the image default config within 60 s.
+
+        The board's own config must differ from the default, or the default served could be the board's own.
+        """
+        self.record(requirement="TST036")
+        config = self.board.app.config
+        # confirmed before the restart, not after the asserts: by then the live config is the seeded default
+        config.confirm_a_loss_would_show(config.sha256())
+
+        back_s = self.board.seconds_until(self.board.app.is_up, since=config.boot_without_config())
+        served, default = self.board.app.served_config_sha256(), config.default_sha256()
+
+        self.record(back_s=back_s, config_sha256_served=served, config_sha256_default=default)
+        assert back_s <= 60, f"up after {back_s} s; TST036's bound is 60 s"
+        assert served == default, f"the board serves config {served}, not the image default {default}"
+
     @pytest.mark.periodic
     @pytest.mark.sends_update
     def test_new_application_build(self) -> None:
