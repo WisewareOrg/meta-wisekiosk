@@ -11,12 +11,10 @@ dependencies = [
 [dependency-groups]
 dev = [
     "check-adrs",
+    "check-python",
     "check-reqs",
-    "interrogate>=1.7.0",
-    "pydoclint>=0.12.0",
     "pytest>=9.2.0",
     "python-kasa",
-    "ruff>=0.17.6",
     "rust-just>=1.59,<1.60",
     "tenacity",
     "websocket-client>=1.9.2",
@@ -25,6 +23,7 @@ dev = [
 
 [tool.uv.sources]
 check-adrs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-adrs", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
+check-python = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-python", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
 check-reqs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-reqs", rev = "2f0a3303050fe5febb0a91132049e03cc6ae02b1" }
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
 wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0.9.0" }
@@ -33,21 +32,7 @@ wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "D417", "SLF001"]
-
-[tool.ruff.lint.pycodestyle]
-max-doc-length = 120
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "D417"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
-
-[tool.interrogate]
-fail-under = 100
-
-[tool.pydoclint]
-style = "google"
-arg-type-hints-in-signature = true
-arg-type-hints-in-docstring = false
-check-return-types = false
-skip-checking-short-docstrings = false
-allow-init-docstring = true
