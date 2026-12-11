@@ -32,7 +32,7 @@ outside the driver a board is only inspected, as [`docs/testing.md`](../../../do
 | Is the panel showing the right thing, right now? | `just screenshot <board>`; its [header](../../../meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py) says how to read it and what it cannot tell |
 | Is the browser fetching the page, and did its scripts run? | A new case under `tests/diagnostics` |
 | The board does not answer and its address is unknown | the [find-board](../find-board/SKILL.md) skill |
-| Is memory flat or climbing over hours? | TST014 in `tests/target_suite/test_memory.py`, with `--soak` for the day-long run |
+| Is memory flat or climbing over hours? | TST014 in `tests/target_suite/test_memory.py`, run with `--periodic` for its 60 minutes and `--soak` for the day-long run |
 | Where is boot time going? | `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP`, which runs [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
 | Any other number | A new case under `tests/diagnostics` |
 

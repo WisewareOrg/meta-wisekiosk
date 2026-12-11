@@ -8,7 +8,7 @@ What proves a change is good enough to ship, at each tier.
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
-| Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic`, which build an image or change the one on the board. | Weekly, on `main`; by hand with `bench test --board <board> <ref> -- --periodic`. Its results go to the board's record folder. |
+| Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
 
 ## Running it
 
@@ -25,7 +25,7 @@ bench test --board <board> --skip-build <ref>  # by hand: the target suite only,
 bench run                                      # on a timer: the CI tick, one job per CI board per merge-queue entry
 ```
 
-`--periodic` (`bench test --board <board> <ref> -- --periodic`) adds the tests marked `periodic` to the selected run; `bench run` never passes it. `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> to the selected run, and does not judge that run's growth bound; `bench run` never passes it. The two are independent.
+`--periodic` (`bench test --board <board> <ref> -- --periodic`) adds the tests marked `periodic` to the selected run ("Ordering and selection"); `bench run` never passes it. `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> to the selected run, and does not judge that run's growth bound; `bench run` never passes it. The two are independent.
 
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
 A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
@@ -58,12 +58,13 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   session. While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
-`--periodic` run needs the checkout's own build tree, and the signing keys the bench host's environment
-file names. The refused-update tests' bundles are built under `build/`. The image-update tests' bundles are built in the host's `/tmp`, which
-`tools/kas-run.sh` mounts through `KAS_RUN_TMP_DIR`: they are signed by the operator key and carry
-the fleet's `compatible`, so they are kept only in memory (the host's `/tmp`, and the bundle
-server's memory for the length of an install), never in the build tree's deploy output (#252 image
-update behaviour). They are copies of the bench's image the start-of-run install used, staged in the run directory and handed to
+`--periodic` run needs the checkout's own build tree, and the signing keys the bench host's
+environment file names. The refused-update tests' bundles are built under `build/`. The image-update
+tests' bundles are built in the host's `/tmp`, which `tools/kas-run.sh` mounts through
+`KAS_RUN_TMP_DIR`: they are signed by the operator key and carry the fleet's `compatible`, so they
+are kept only in memory (the host's `/tmp`, and the bundle server's memory for the length of an
+install), never in the build tree's deploy output (issue #252 image update behaviour). They are
+copies of the bench's image the start-of-run install used, staged in the run directory and handed to
 `update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
 `refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it

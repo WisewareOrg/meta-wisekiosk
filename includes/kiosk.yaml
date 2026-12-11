@@ -62,7 +62,7 @@ local_conf_header:
 
     IMAGE_INSTALL:append = " wisekiosk-backend wisekiosk-frontend"
 
-    # The target suite's virtual mouse and keyboard: evemu-device and evemu-play, 78 KiB, inert until run.
+    # The target suite's virtual mouse and keyboard (docs/testing.md §"What no test does").
     IMAGE_INSTALL:append = " evemu-tools"
 
     # Empty, not PACKAGE_EXCLUDE: packagegroup-core-boot RDEPENDS on systemd-serialgetty, which an

@@ -34,7 +34,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--periodic",
         action="store_true",
         default=False,
-        help="also run the tests marked `periodic`, which build images or change the one on the board",
+        help="also run the tests marked `periodic`",
     )
 
 
@@ -105,7 +105,7 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "sends_update: the test sends an image update after the start-of-run install")
     config.addinivalue_line("markers", "soak: a long run on top of the suite, run only under `--soak`")
     config.addinivalue_line(
-        "markers", "periodic: a test that builds an image or changes the board's, run only under `--periodic`"
+        "markers", "periodic: a test that builds an image or changes the board's image, run only under `--periodic`"
     )
     config.addinivalue_line(
         "markers", "needs_driver(name): the test drives labgrid driver `name`; skipped where the env file has none"
@@ -113,7 +113,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Deselect the tests marked `soak` unless `--soak` and those marked `periodic` unless `--periodic` is given.
+    """Deselect each test marked `soak` or `periodic` unless its option is given.
 
     The tests marked `sends_update` run last.
 
@@ -124,8 +124,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         config: the run's config.
         items: the collected tests, filtered and sorted in place.
     """
-    off = [name for name, option in (("soak", "--soak"), ("periodic", "--periodic")) if not config.getoption(option)]
-    deselected = [item for item in items if any(item.get_closest_marker(name) for name in off)]
+    not_given = [
+        name for name, option in (("soak", "--soak"), ("periodic", "--periodic")) if not config.getoption(option)
+    ]
+    deselected = [item for item in items if any(item.get_closest_marker(name) for name in not_given)]
     if deselected:
         config.hook.pytest_deselected(items=deselected)
     kept = [item for item in items if item not in deselected]
