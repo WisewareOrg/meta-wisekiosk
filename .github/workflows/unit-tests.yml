@@ -31,6 +31,9 @@ jobs:
           git ls-files -- ':(glob)**/*_test.py' > "$RUNNER_TEMP/unit-py"
           test -s "$RUNNER_TEMP/unit-py"
           mapfile -t files < "$RUNNER_TEMP/unit-py"
+          # A file that collects no test (a misspelt test function) would pass with nothing run.
+          uv run --locked pytest --import-mode=importlib --collect-only -q -- "${files[@]}" | sed -n 's/::.*//p' | sort -u > "$RUNNER_TEMP/unit-collected"
+          sort "$RUNNER_TEMP/unit-py" | diff - "$RUNNER_TEMP/unit-collected"
           uv run --locked pytest --import-mode=importlib -- "${files[@]}"
 
       - name: Unit test scripts
