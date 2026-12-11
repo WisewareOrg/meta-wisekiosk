@@ -118,8 +118,11 @@ def _src_inc_fields():
         The clone URL and the pinned commit.
     """
     text = SRC_INC.read_text()
-    srcrev = re.search(r'^SRCREV\s*=\s*"([0-9a-f]{40})"', text, re.M).group(1)
-    src_uri = re.search(r'^SRC_URI\s*=\s*"([^"]+)"', text, re.M).group(1)
+    srcrev_line = re.search(r'^SRCREV\s*=\s*"([0-9a-f]{40})"', text, re.M)
+    src_uri_line = re.search(r'^SRC_URI\s*=\s*"([^"]+)"', text, re.M)
+    assert srcrev_line is not None and src_uri_line is not None, f"{SRC_INC} sets no SRCREV or no SRC_URI"
+    srcrev = srcrev_line.group(1)
+    src_uri = src_uri_line.group(1)
     scheme_and_path, *params = src_uri.split(";")
     protocol = next((p.split("=", 1)[1] for p in params if p.startswith("protocol=")), None)
     _, _, rest = scheme_and_path.partition("://")
@@ -377,7 +380,7 @@ def fetch_lockfile(url: str, srcrev: str) -> bytes:
         with urllib.request.urlopen(_raw_url(url, srcrev)) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
-        sys.exit(refuse(f"{exc.geturl()}: HTTP {exc.code}"))
+        sys.exit(refuse(f"{exc.url}: HTTP {exc.code}"))
 
 
 def stamp_path_for(path: Path) -> Path:
