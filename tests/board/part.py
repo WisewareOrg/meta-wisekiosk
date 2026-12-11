@@ -1,11 +1,39 @@
-"""The base of every sub-part of the board, and how a stimulus that did not take fails a test."""
+"""Every board part's base, how a stimulus that did not take fails a test, and the error a part raises."""
 
 import contextlib
-from collections.abc import Iterator
-from typing import TYPE_CHECKING
+from collections.abc import Generator
+from typing import TYPE_CHECKING, Protocol, cast
+
+from labgrid.driver import exception as labgrid_exception
 
 if TYPE_CHECKING:
     from board import Board
+
+
+class _ExecutionErrorConstructor(Protocol):
+    """labgrid's `ExecutionError` constructor, which attrs' legacy `attr.s` builds where ty cannot read it.
+
+    Raise through `ExecutionError`; catch `labgrid_exception.ExecutionError`, because this name is typed as a
+    constructor, not a class.
+    """
+
+    def __call__(
+        self, msg: str, stdout: list[str] | None = None, stderr: list[str] | None = None
+    ) -> labgrid_exception.ExecutionError:
+        """Build the error.
+
+        Args:
+            msg: what failed.
+            stdout: the command's stdout lines, if a command failed.
+            stderr: the command's stderr lines, if a command failed.
+
+        Returns:
+            The error.
+        """
+        ...
+
+
+ExecutionError = cast(_ExecutionErrorConstructor, labgrid_exception.ExecutionError)
 
 
 class Part:
@@ -21,7 +49,7 @@ class Part:
 
 
 @contextlib.contextmanager
-def invalid_if(what: str) -> Iterator[None]:
+def invalid_if(what: str) -> Generator[None]:
     """Fail an assertion inside as an invalid check, not an appliance failure: the stimulus did not take.
 
     Args:

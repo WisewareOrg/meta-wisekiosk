@@ -4,9 +4,7 @@ import json
 import time
 from typing import TYPE_CHECKING
 
-from labgrid.driver.exception import ExecutionError
-
-from board.part import Part, invalid_if
+from board.part import ExecutionError, Part, invalid_if
 from board.system.memory import Memory
 
 if TYPE_CHECKING:

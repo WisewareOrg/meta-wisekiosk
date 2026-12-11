@@ -5,7 +5,7 @@ import math
 import re
 from typing import TYPE_CHECKING, NamedTuple
 
-from tenacity import Retrying, retry_if_result, stop_after_delay
+from tenacity import RetryCallState, Retrying, retry_if_result, stop_after_delay
 
 from board.part import Part, invalid_if
 
@@ -39,20 +39,30 @@ class MemoryUse(NamedTuple):
     growth_mb: float | None
     unsettled: list[str]
 
-    def confirm_readable(self) -> None:
-        """Fail the check as invalid if kiosk-soak's samples are unreadable, so no peak could be judged."""
+    def confirm_readable(self) -> float:
+        """Fail the check as invalid if kiosk-soak's samples are unreadable, so no peak could be judged.
+
+        Returns:
+            The peak use.
+        """
         with invalid_if("kiosk-soak's samples are unreadable"):
             assert self.peak_use is not None
+        return self.peak_use
 
-    def confirm_steady(self, replay: "Proxy") -> None:
+    def confirm_steady(self, replay: "Proxy") -> float:
         """Fail the check as invalid unless the run was steady, its replay included, so its growth means something.
 
         Args:
             replay: the proxy the backend ran behind.
+
+        Returns:
+            The growth in memory in use.
         """
         unsettled = [*self.unsettled, *(["the replay killed a request"] if replay.killed() else [])]
         with invalid_if(f"the run was not steady: {'; '.join(unsettled)}"):
             assert not unsettled
+        assert self.growth_mb is not None, "only a restart leaves no growth, and a restart is unsettled"
+        return self.growth_mb
 
 
 class Memory(Part):
@@ -138,11 +148,36 @@ class Memory(Part):
         Returns:
             Whether the board booted again.
         """
+
+        def until_next_check(state: RetryCallState) -> float:
+            """Wait to the next boot read: `_BOOT_CHECK_SECONDS`, or what is left of the sleep.
+
+            Args:
+                state: the reads' state.
+
+            Returns:
+                The seconds to wait.
+            """
+            assert state.seconds_since_start is not None, "tenacity waits only after a read"
+            return min(_BOOT_CHECK_SECONDS, max(0.0, seconds - state.seconds_since_start))
+
+        def last_read(state: RetryCallState) -> bool:
+            """Give the last boot read once the sleep is out.
+
+            Args:
+                state: the reads' state.
+
+            Returns:
+                Whether the board booted again, as the last read found.
+            """
+            assert state.outcome is not None, "tenacity gives up only after a read"
+            return state.outcome.result()
+
         return Retrying(
             stop=stop_after_delay(seconds),
-            wait=lambda state: min(_BOOT_CHECK_SECONDS, max(0.0, seconds - state.seconds_since_start)),
+            wait=until_next_check,
             retry=retry_if_result(lambda restarted: not restarted),
-            retry_error_callback=lambda state: state.outcome.result(),
+            retry_error_callback=last_read,
         )(lambda: self._board.boot_id(retry_for=self._board.READ_RETRY_SECONDS) != boot)
 
     def _samples(self, boot: str, start: float, end: float, seconds: float) -> list[dict[str, str]]:

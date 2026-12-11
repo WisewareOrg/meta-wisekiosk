@@ -43,6 +43,7 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
             with contextlib.suppress(AssertionError):
                 board.seconds_until(lambda: marker in board.system.log_markers())
                 marker_logged = True
+            assert bench_image is not None, "a build gives the bench's image with its candidate"
             board.updates.install_bench_image(bench_image)
             board.restart()
             config = board.app.config

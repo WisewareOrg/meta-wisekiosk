@@ -5,21 +5,23 @@ import itertools
 import os
 import subprocess
 import time
-from collections.abc import Callable, Iterator
+import types
+from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 import pytest
 from labgrid import Target
 from labgrid.binding import StateError
-from labgrid.driver.exception import ExecutionError
-from tenacity import Retrying, retry_if_exception_type, retry_if_result, stop_after_delay, wait_fixed
+from labgrid.driver import exception as labgrid_exception
+from tenacity import RetryCallState, Retrying, retry_if_exception_type, retry_if_result, stop_after_delay, wait_fixed
 
 from board.app import App
 from board.app.inspector import NoPageError
 from board.console import Console
 from board.mouse import Mouse
 from board.network import Network
+from board.part import ExecutionError
 from board.screen import Screen
 from board.system import System
 from board.updates import Updates
@@ -98,7 +100,7 @@ class Board:
     system: System
     updates: Updates
     BOOT_ID_CMD = "cat /proc/sys/kernel/random/boot_id"
-    ERRORS = (ExecutionError, StateError, subprocess.TimeoutExpired, NoPageError)
+    ERRORS = (labgrid_exception.ExecutionError, StateError, subprocess.TimeoutExpired, NoPageError)
     FAULT_SSH_OPTIONS = ("ConnectTimeout=10", "ServerAliveInterval=2", "ServerAliveCountMax=3")
     GIVE_UP_SECONDS = 180
     POWER_SWITCH = "ExternalPowerDriver"
@@ -226,7 +228,7 @@ class Board:
         return self._ssh.forward_remote_port(remoteport=remote, localport=local)
 
     @contextlib.contextmanager
-    def forward_local_port(self, remote: int) -> Iterator[int]:
+    def forward_local_port(self, remote: int) -> Generator[int]:
         """Forward a port of the host to the board's port `remote`.
 
         Args:
@@ -564,11 +566,28 @@ class Board:
         Returns:
             The last read's value.
         """
+
+        def last_value(state: RetryCallState) -> T:
+            """Give the last read's value once the reads stop.
+
+            Args:
+                state: the reads' state.
+
+            Returns:
+                The last read's value.
+
+            Raises:
+                RuntimeError: tenacity stopped before any read, which it does not do.
+            """
+            if state.outcome is None:
+                raise RuntimeError("tenacity gives up only after a read")
+            return state.outcome.result()
+
         return Retrying(
             stop=stop_after_delay(within),
             wait=wait_fixed(1),
             retry=retry_if_result(lambda value: not until(value)),
-            retry_error_callback=lambda state: state.outcome.result(),
+            retry_error_callback=last_value,
         )(read)
 
     @staticmethod
@@ -581,7 +600,7 @@ class Board:
         Returns:
             Its qualified name, or its function's for a `functools.partial`.
         """
-        return getattr(read, "func", read).__qualname__
+        return cast(types.FunctionType | types.MethodType, getattr(read, "func", read)).__qualname__
 
     def _holds(self, condition: Callable[[], object]) -> bool:
         """Read `condition` once.

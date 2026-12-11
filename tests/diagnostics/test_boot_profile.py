@@ -159,6 +159,8 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
         f"no /data/boot-cpu-io.{boot_after}.txt appeared -- a sample from an earlier boot is not a profile of this one"
     )
 
+    assert boot_after is not None, "a sample is found only on a boot that was read"
+
     # 5. Fetch the samples and the matching journal.
     stem = f"boot-cpu-io.{boot_after}"
     board.get(sample_remote, str(outdir / f"{stem}.txt"))

@@ -7,9 +7,9 @@ import re
 import subprocess
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from board.network.outage import Outage
 from board.part import Part, invalid_if
@@ -174,7 +174,7 @@ class Radio:
             ValueError: a field is missing, by its name in the read.
         """
         text = "\n".join(lines)
-        values: dict[str, int | str] = {}
+        values: dict[str, Any] = {}
         for name, pattern in cls._FIELDS.items():
             found = re.search(pattern, text, re.MULTILINE)
             if not found or not found.group(1):
@@ -325,7 +325,7 @@ class Network(Part):
             return str(error) or type(error).__name__
 
     @contextlib.contextmanager
-    def load(self, seconds: float) -> Iterator["Load"]:
+    def load(self, seconds: float) -> Generator["Load"]:
         """Push random bytes at the board for `seconds`, from this host over an ssh of its own.
 
         The push starts on entry and ends by itself; the exit waits for it, and leaves how it went on the
@@ -363,6 +363,7 @@ class Network(Part):
             The bytes written, the count the board returned (empty if the ssh died), and the seconds the
             push took.
         """
+        assert ssh.stdin is not None and ssh.stdout is not None, "the push's ssh is opened with both pipes"
         started = time.monotonic()
         sent = 0
         try:
