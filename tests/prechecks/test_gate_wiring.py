@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
+from typing import cast
 
 import pytest
 from repo_tree import ROOT, Repo
@@ -179,11 +180,12 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
         monkeypatch: puts the suite's modules on the import path.
     """
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
+    from board import Board
     from board.updates import Updates
     from just_values import recipe_parameters
 
     board_stand_in = SimpleNamespace(place="a-place")
-    command = Updates(board_stand_in).bench_image_install_command(Path("/bench/image.raucb"))  # type: ignore[arg-type]
+    command = Updates(cast("Board", board_stand_in)).bench_image_install_command(Path("/bench/image.raucb"))
 
     assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
     given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))

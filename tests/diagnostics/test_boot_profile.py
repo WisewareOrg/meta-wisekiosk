@@ -143,7 +143,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     for _attempt in range(_RETRY_ATTEMPTS):
         try:
             board.connect()
-        except Exception:  # noqa: BLE001 -- unreachable is "still the old boot", not a failure
+        except Exception:  # unreachable is "still the old boot", not a failure
             time.sleep(_RETRY_INTERVAL_SECONDS)
             continue
         boot_after = _boot_id(board)
