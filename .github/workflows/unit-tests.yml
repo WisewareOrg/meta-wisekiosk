@@ -1,0 +1,49 @@
+name: unit-tests
+
+# Every unit test, found by name: `*_test.py` outside tests/ under pytest, `*_test.sh` anywhere under bash.
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+
+      - name: Install the pinned dev environment
+        run: uv sync --locked
+
+      # importlib mode: two unit tests of one basename in different directories collide in the default mode.
+      # The list is tested non-empty: bare pytest with no path collects from the repository root.
+      - name: Unit tests (pytest)
+        run: |
+          set -euo pipefail
+          git ls-files -- ':(glob)**/*_test.py' ':!tests/' > "$RUNNER_TEMP/unit-py"
+          test -s "$RUNNER_TEMP/unit-py"
+          mapfile -t files < "$RUNNER_TEMP/unit-py"
+          uv run --locked pytest --import-mode=importlib -- "${files[@]}"
+
+      - name: Unit test scripts
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          git ls-files -- ':(glob)**/*_test.sh' > "$RUNNER_TEMP/unit-sh"
+          test -s "$RUNNER_TEMP/unit-sh"
+          failed=0
+          while IFS= read -r script; do
+            echo "::group::$script"
+            bash "$script" || { echo "::error::$script failed"; failed=1; }
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/unit-sh"
+          exit "$failed"

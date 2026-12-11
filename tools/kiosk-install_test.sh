@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test for tools/kiosk-install.sh, from this host: an install to a place, end to end against a stand-in board.
 #
-#   tests/prechecks/kiosk-install-test.sh
+#   tools/kiosk-install_test.sh
 #
 # Runs the SHIPPED script (or the one named by KIOSK_INSTALL_UNDER_TEST) from a scratch checkout, as
 # `tools/kiosk-install.sh <place> <bundle>`. The checkout's tools/kiosk-ssh.sh is a stand-in board, called as
@@ -27,7 +27,7 @@
 # Exit: 0 every case passed; 1 a case failed.
 set -u
 
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 shipped=${KIOSK_INSTALL_UNDER_TEST:-$root/tools/kiosk-install.sh}
 scratch=$(mktemp -d)
 real_flock=$(command -v flock || true)

@@ -6,6 +6,7 @@ tool itself, with a stand-in `labgrid-client` that runs the capture command on t
 tool's decoder.
 """
 
+import importlib.util
 import os
 import struct
 import subprocess
@@ -15,11 +16,13 @@ import unittest
 from pathlib import Path
 from typing import NamedTuple
 
-from picture import pixels
-
-_TOOL = (
-    Path(__file__).resolve().parents[3] / "meta-wisekiosk" / "recipes-core" / "kiosk-drmgrab" / "kiosk-screenshot.py"
-)
+_TOOL = Path(__file__).with_name("kiosk-screenshot.py")
+_PICTURE = Path(__file__).resolve().parents[3] / "tests" / "applications" / "screenshot" / "picture.py"
+_spec = importlib.util.spec_from_file_location("picture", _PICTURE)
+assert _spec is not None and _spec.loader is not None
+_picture = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_picture)
+pixels = _picture.pixels
 # hands what follows the word `labgrid-client` to the stand-in, so the launcher's own flags are not judged
 _UV = """\
 while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done

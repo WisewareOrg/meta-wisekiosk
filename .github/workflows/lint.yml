@@ -72,7 +72,7 @@ jobs:
       - name: List the test files
         run: |
           set -euo pipefail
-          git ls-files -- 'tests/*.py' ':(glob)**/test_*.py' | sort -u > "$RUNNER_TEMP/py-files"
+          git ls-files -- 'tests/*.py' ':(glob)**/*_test.py' | sort -u > "$RUNNER_TEMP/py-files"
           test -s "$RUNNER_TEMP/py-files"
           cat "$RUNNER_TEMP/py-files"
 

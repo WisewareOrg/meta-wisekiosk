@@ -118,7 +118,7 @@ against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
-`test_decoder.py`, on constructed buffers and no board, runs in CI. `bench test
+`kiosk-screenshot_test.py`, on constructed buffers and no board, runs in CI. `bench test
 --board <board> <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
 `test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Self-test for tools/kiosk-ssh.sh: the one way into a board runs `labgrid-client` on the named place.
 #
-#   tests/prechecks/kiosk-ssh-test.sh
+#   tools/kiosk-ssh_test.sh
 #
 # Runs the SHIPPED script (or the one named by KIOSK_SSH_UNDER_TEST) with a stand-in `labgrid-client` that
 # records its argv, whether its stdin is a terminal and what it read, and exits with $STATUS. A stand-in `uv`
@@ -15,10 +15,10 @@
 # Exit: 0 every case passed; 1 a case failed.
 set -u
 
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 shipped=${KIOSK_SSH_UNDER_TEST:-$root/tools/kiosk-ssh.sh}
 scratch=$(mktemp -d)
-trap 'rc=$?; [ "$rc" -eq 0 ] && rm -rf "$scratch" || echo "kiosk-ssh-test: scratch kept at $scratch"' EXIT
+trap 'rc=$?; [ "$rc" -eq 0 ] && rm -rf "$scratch" || echo "kiosk-ssh_test: scratch kept at $scratch"' EXIT
 mkdir -p "$scratch/bin"
 export CALLS=$scratch/calls STDIN_SEEN=$scratch/stdin
 
