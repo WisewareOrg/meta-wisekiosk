@@ -5,6 +5,7 @@ Not a permission gate: injects a reminder into the acting model's context (main
 loop or subagent) when a generated artifact or a design surface is touched.
 Ordinary recipes, tooling and prose are silent. Always exits 0.
 """
+
 import json
 import os
 import re
@@ -26,6 +27,7 @@ def relative(path: str) -> str:
     except ValueError:
         return path
 
+
 # Generated or fetched paths, each with the command that regenerates it.
 GENERATED = [
     (r"^build/|/build/", "just build (bitbake writes this tree)"),
@@ -42,9 +44,9 @@ DESIGN_RAUC = [
     r"rauc.*\.bb(append|class)?$",
 ]
 DESIGN = [
-    r"^kiosk-[^/]+\.yaml$",   # a board's kas entry point
-    r"^includes/",             # repo pins and machine config
-    r"^patches/",              # what kas applies to the upstream checkout
+    r"^kiosk-[^/]+\.yaml$",  # a board's kas entry point
+    r"^includes/",  # repo pins and machine config
+    r"^patches/",  # what kas applies to the upstream checkout
 ]
 
 
@@ -73,9 +75,9 @@ def reminder(path: str):
                 "signed by a key it does not trust and refuses a compatible that is not its own, "
                 "and there is no remote undo — a wrong change strands every unit in the field. "
                 "Before proceeding: is this the decided rotation order "
-                "(docs/updates.md §\"Rotating the signing key\"), and does any secret VALUE become "
+                '(docs/updates.md §"Rotating the signing key"), and does any secret VALUE become '
                 "a build input? If either answer is unclear, STOP and bubble it up to the owner. "
-                "(CONTRIBUTING.md §\"Review checklist\", CLAUDE.md.)"
+                '(CONTRIBUTING.md §"Review checklist", CLAUDE.md.)'
             )
     for pat in DESIGN:
         if re.search(pat, path):
@@ -84,11 +86,11 @@ def reminder(path: str):
                 "pin, a machine config, or a patch to upstream). Before proceeding, answer "
                 "honestly: does this edit match a DECIDED design intent and THIS ticket's scope? "
                 "A change that reaches WebKit's build is a rebuild of hours, decided before starting "
-                "(docs/image.md §\"What a rebuild costs\"); kas merges "
+                '(docs/image.md §"What a rebuild costs"); kas merges '
                 "local_conf_header by BLOCK NAME and the top-level file wins, so a duplicated name "
                 "is discarded in silence. If this invents a choice nobody made, or folds something "
                 "in to make a gate pass, STOP and bubble it up to the owner. "
-                "(CONTRIBUTING.md §\"Review checklist\".)"
+                '(CONTRIBUTING.md §"Review checklist".)'
             )
     return None
 
@@ -103,12 +105,16 @@ def main():
     if note is None:
         return 0
     # stdout carries it into the model's context; stderr shows it in the transcript.
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": note,
-        }
-    }))
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "additionalContext": note,
+                }
+            }
+        )
+    )
     sys.stderr.write(note + "\n")
     return 0
 

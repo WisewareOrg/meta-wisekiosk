@@ -6,6 +6,7 @@ Underscored so it can be imported; the tools stay hyphenated.
 
 See docs/security.md.
 """
+
 import re
 
 # Every record opens with this key; the fields after it are order-independent.
@@ -46,7 +47,8 @@ def complete(rec):
         raise ManifestError(
             f"a record carries no {', '.join(missing)} (it names "
             f"{rec.get(CVE) or rec.get(PACKAGE) or 'nothing'}), so free CVE "
-            "prose has been read as the start of a record")
+            "prose has been read as the start of a record"
+        )
     return rec
 
 
@@ -70,8 +72,9 @@ def records(text, hijacks=None):
             continue
         if key in RESERVED and key in rec:
             if rec[key] != value and hijacks is not None:
-                hijacks.append(f"{rec.get(PACKAGE, '?')} {rec.get(CVE, '?')}: "
-                               f"prose {key} {value!r} ignored for {rec[key]!r}")
+                hijacks.append(
+                    f"{rec.get(PACKAGE, '?')} {rec.get(CVE, '?')}: prose {key} {value!r} ignored for {rec[key]!r}"
+                )
             continue
         rec[key] = value
     if rec is not None:

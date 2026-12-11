@@ -13,6 +13,7 @@ files, and the filter then returns every finding unchanged. Exit 0 with
 findings; nonzero only for a report that cannot be trusted. See
 docs/security.md.
 """
+
 import json
 import os
 import re
@@ -45,9 +46,11 @@ PV = re.compile(r"^(?:\d+_)?(\d+(?:\.\d+)*)")
 
 
 def repo_top() -> Path:
-    return Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                               capture_output=True, text=True,
-                               check=True).stdout.strip())
+    return Path(
+        subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    )
 
 
 def refuse(message: str) -> int:
@@ -61,11 +64,16 @@ def compiled_sources(spdx: dict) -> set:
     Mirrors the filter's own read_spdx2/read_spdx3 selection. The leading path
     component is the package directory and is dropped."""
     if spdx.get("spdxVersion") == "SPDX-2.2":
-        return {f["fileName"][f["fileName"].find("/") + 1:]
-                for f in spdx.get("files", ())
-                if "SOURCE" in f.get("fileTypes", ())}
-    return {i["name"][i["name"].find("/") + 1:] for i in spdx.get("@graph", ())
-            if i.get("software_primaryPurpose") == "source"}
+        return {
+            f["fileName"][f["fileName"].find("/") + 1 :]
+            for f in spdx.get("files", ())
+            if "SOURCE" in f.get("fileTypes", ())
+        }
+    return {
+        i["name"][i["name"].find("/") + 1 :]
+        for i in spdx.get("@graph", ())
+        if i.get("software_primaryPurpose") == "source"
+    }
 
 
 def upstream_version(raw: str) -> str:
@@ -76,14 +84,18 @@ def upstream_version(raw: str) -> str:
 
 def kernel_package(summary: dict):
     """The one recipe in the summary that cve-check maps to the Linux kernel."""
-    return next((p for p in summary.get("package", ())
-                 if any(v.get("product") == KERNEL_PRODUCT
-                        for v in p.get("products", ()))), None)
+    return next(
+        (
+            p
+            for p in summary.get("package", ())
+            if any(v.get("product") == KERNEL_PRODUCT for v in p.get("products", ()))
+        ),
+        None,
+    )
 
 
 def newest(paths):
-    found = sorted({p.resolve() for p in paths if p.is_file()},
-                   key=lambda p: p.stat().st_mtime, reverse=True)
+    found = sorted({p.resolve() for p in paths if p.is_file()}, key=lambda p: p.stat().st_mtime, reverse=True)
     return found[0] if found else None
 
 
@@ -115,8 +127,7 @@ def check(argv=()) -> int:
     summary = newest(top.glob(SUMMARY_GLOB))
     if summary is None:
         # No summary means no audit build has run: skipped.
-        print(f"SKIPPED: no CVE summary under {SUMMARY_GLOB} "
-              "-- `just cve-build` writes it")
+        print(f"SKIPPED: no CVE summary under {SUMMARY_GLOB} -- `just cve-build` writes it")
         return 0
 
     if not any(datadir.glob("**/CVE-*.json")):
@@ -124,7 +135,8 @@ def check(argv=()) -> int:
             f"{datadir} holds no CVE-*.json records; clone the kernel CNA "
             "database with\n  git clone --depth=1 "
             "https://git.kernel.org/pub/scm/linux/security/vulns.git "
-            f"{datadir}")
+            f"{datadir}"
+        )
 
     try:
         report = json.loads(summary.read_text(encoding="ISO-8859-1"))
@@ -139,15 +151,12 @@ def check(argv=()) -> int:
     if not version:
         return refuse(f"no version readable from {kernel.get('version')!r}")
 
-    spdx_path = newest((summary.parents[2]).glob(
-        SPDX_GLOB.format(pn=kernel["name"])))
+    spdx_path = newest((summary.parents[2]).glob(SPDX_GLOB.format(pn=kernel["name"])))
     if spdx_path is None:
-        return refuse(f"no SPDX document for {kernel['name']} under "
-                      f"{summary.parents[2]}/deploy/spdx")
+        return refuse(f"no SPDX document for {kernel['name']} under {summary.parents[2]}/deploy/spdx")
 
     try:
-        files = compiled_sources(json.loads(
-            spdx_path.read_text(encoding="ISO-8859-1")))
+        files = compiled_sources(json.loads(spdx_path.read_text(encoding="ISO-8859-1")))
     except (json.JSONDecodeError, OSError, KeyError) as exc:
         return refuse(f"{spdx_path.name}: {exc}")
 
@@ -158,59 +167,71 @@ def check(argv=()) -> int:
             "measure nothing; the audit build must set "
             f"SPDX_INCLUDE_COMPILED_SOURCES:pn-{kernel['name']} (it is in "
             "includes/cve-audit.yaml) and a build that predates the flag "
-            "cannot supply it from sstate")
+            "cannot supply it from sstate"
+        )
 
     # The filter reads the version from the report; the normalisation is applied to a copy.
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     normalised = OUTPUT.with_name("kernel-cve-input.json")
     kernel_in = dict(kernel, version=version)
-    normalised.write_text(json.dumps(
-        dict(report, package=[kernel_in if p is kernel else p
-                              for p in report["package"]])),
-        encoding="ISO-8859-1")
+    normalised.write_text(
+        json.dumps(dict(report, package=[kernel_in if p is kernel else p for p in report["package"]])),
+        encoding="ISO-8859-1",
+    )
 
     run = subprocess.run(
-        [sys.executable, str(script), "--spdx", str(spdx_path),
-         "--datadir", str(datadir), "--old-cve-report", str(normalised),
-         "--new-cve-report", str(OUTPUT)],
-        capture_output=True, text=True,
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        [
+            sys.executable,
+            str(script),
+            "--spdx",
+            str(spdx_path),
+            "--datadir",
+            str(datadir),
+            "--old-cve-report",
+            str(normalised),
+            "--new-cve-report",
+            str(OUTPUT),
+        ],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
     if run.returncode != 0:
         detail = (run.stderr or run.stdout).strip().splitlines()
-        return refuse(f"{Path(FILTER).name} exited {run.returncode}: "
-                      + (detail[-1] if detail else "no output"))
+        return refuse(f"{Path(FILTER).name} exited {run.returncode}: " + (detail[-1] if detail else "no output"))
 
     # The filter's count of what it read is cross-checked against this reader's.
     logged = COMPILED_LOG.search(run.stderr or "")
     if logged is None:
-        return refuse(f"{Path(FILTER).name} did not report how many compiled "
-                      "files it read, so the filter is unmeasured")
+        return refuse(
+            f"{Path(FILTER).name} did not report how many compiled files it read, so the filter is unmeasured"
+        )
     if int(logged.group(1)) != len(files):
-        return refuse(f"{Path(FILTER).name} read {logged.group(1)} compiled "
-                      f"files where this reader counts {len(files)}")
+        return refuse(
+            f"{Path(FILTER).name} read {logged.group(1)} compiled files where this reader counts {len(files)}"
+        )
 
     try:
-        after = kernel_package(json.loads(
-            OUTPUT.read_text(encoding="ISO-8859-1")))
+        after = kernel_package(json.loads(OUTPUT.read_text(encoding="ISO-8859-1")))
     except (json.JSONDecodeError, OSError) as exc:
         return refuse(f"{OUTPUT.name}: {exc}")
     if after is None:
         return refuse(f"{OUTPUT.name} maps no recipe to {KERNEL_PRODUCT}")
 
     was, now = statuses(kernel), statuses(after)
-    dropped = sum(1 for i in after.get("issue", ())
-                  if i.get("detail") == NOT_COMPILED)
+    dropped = sum(1 for i in after.get("issue", ()) if i.get("detail") == NOT_COMPILED)
 
-    print(f"kernel:   {kernel['name']} {version} "
-          f"(cve-check wrote {kernel.get('version')!r})")
+    print(f"kernel:   {kernel['name']} {version} (cve-check wrote {kernel.get('version')!r})")
     print(f"compiled: {len(files)} source files, agreed by both readers")
     print(f"before:   {tally(was)}")
     print(f"after:    {tally(now)}")
     print(f"filtered: {dropped} findings the config does not compile")
 
     # The filter re-judges every kernel CVE, so the change in Unpatched is wider than the `filtered` yield above.
-    print(f"net:      {was.get('Unpatched', 0)} -> {now.get('Unpatched', 0)} "
-          "Unpatched, from the compiled-sources filter AND the CNA re-judgement")
+    print(
+        f"net:      {was.get('Unpatched', 0)} -> {now.get('Unpatched', 0)} "
+        "Unpatched, from the compiled-sources filter AND the CNA re-judgement"
+    )
     print(f"report:   {OUTPUT}")
     print(f"summary:  {summary.relative_to(top)}")
     print(f"spdx:     {spdx_path.relative_to(top)}")

@@ -8,6 +8,7 @@ manifest counts describe different sets -- every package built, against what the
 image installed -- and are printed side by side, not reconciled. See
 docs/security.md.
 """
+
 import subprocess
 import sys
 from datetime import datetime
@@ -25,9 +26,11 @@ IMAGE_MANIFEST_GLOB = "build/tmp-*/deploy/images/*/*.manifest"
 
 
 def repo_top() -> Path:
-    return Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                               capture_output=True, text=True,
-                               check=True).stdout.strip())
+    return Path(
+        subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    )
 
 
 def newest(top: Path, pattern: str):
@@ -36,8 +39,7 @@ def newest(top: Path, pattern: str):
     By mtime, resolved and de-duplicated; a resolved path that does not exist
     is skipped."""
     unique = {p.resolve() for p in top.glob(pattern)}
-    found = sorted((p for p in unique if p.exists()),
-                   key=lambda p: p.stat().st_mtime, reverse=True)
+    found = sorted((p for p in unique if p.exists()), key=lambda p: p.stat().st_mtime, reverse=True)
     return found[0] if found else None
 
 
@@ -45,14 +47,12 @@ def check() -> int:
     top = repo_top()
     root = newest(top, SPDX_ROOT_GLOB)
     if root is None or not root.is_dir():
-        print(f"SKIPPED: no SPDX output under {SPDX_ROOT_GLOB} "
-              "-- `just build` writes it")
+        print(f"SKIPPED: no SPDX output under {SPDX_ROOT_GLOB} -- `just build` writes it")
         return 0
 
     documents = sorted(root.glob(PACKAGE_GLOB))
     if not documents:
-        print(f"{root} holds no package documents -- refusing to report a pass",
-              file=sys.stderr)
+        print(f"{root} holds no package documents -- refusing to report a pass", file=sys.stderr)
         return 2
 
     per_arch = {}
@@ -65,8 +65,7 @@ def check() -> int:
     archive = newest(top, ARCHIVE_GLOB)
     stamp = archive or max(documents, key=lambda p: p.stat().st_mtime)
     built = datetime.fromtimestamp(stamp.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-    print(f"\n{len(documents)} SPDX package documents, "
-          f"SPDX {root.name}, in {root.relative_to(top)} (built {built})")
+    print(f"\n{len(documents)} SPDX package documents, SPDX {root.name}, in {root.relative_to(top)} (built {built})")
 
     if archive is None:
         # The per-package documents above are the SBOM.
@@ -79,10 +78,8 @@ def check() -> int:
     if manifest is None:
         print(f"no image manifest under {IMAGE_MANIFEST_GLOB}")
     else:
-        installed = sum(1 for line in manifest.read_text(errors="replace").splitlines()
-                        if line.strip())
-        print(f"manifest: {manifest.relative_to(top)} "
-              f"({installed} packages installed in the image)")
+        installed = sum(1 for line in manifest.read_text(errors="replace").splitlines() if line.strip())
+        print(f"manifest: {manifest.relative_to(top)} ({installed} packages installed in the image)")
     return 0
 
 
