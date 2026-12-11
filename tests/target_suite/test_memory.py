@@ -17,7 +17,7 @@ class TestMemory(BoardTest):
     @pytest.mark.parametrize(
         ("period_s", "growth_limit_mb"),
         [
-            pytest.param(30 * 60, 100, id="TST014"),
+            pytest.param(60 * 60, 100, id="TST014", marks=pytest.mark.periodic),
             # `--soak` adds a day's run on top, whose growth is not judged
             pytest.param(24 * 3600, math.inf, id="TST014-soak", marks=pytest.mark.soak),
         ],

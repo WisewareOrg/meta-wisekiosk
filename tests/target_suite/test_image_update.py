@@ -13,6 +13,7 @@ from board import Board
 from board_test import BoardTest, case
 
 
+@pytest.mark.periodic
 @pytest.mark.sends_update
 class TestImageUpdate(BoardTest):
     """An update that cannot start, or cannot join the network, is fallen back from."""

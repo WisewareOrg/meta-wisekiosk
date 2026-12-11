@@ -25,12 +25,18 @@ _HASHED_PATHS = (
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """Add `--soak`, which also runs the tests marked `soak`.
+    """Add `--soak`, which also runs the tests marked `soak`, and `--periodic`, which also runs those marked `periodic`.
 
     Args:
         parser: pytest's option parser.
     """
     parser.addoption("--soak", action="store_true", default=False, help="also run TST014 over its day-long soak")
+    parser.addoption(
+        "--periodic",
+        action="store_true",
+        default=False,
+        help="also run the tests marked `periodic`, which build images or change the one on the board",
+    )
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -103,7 +109,7 @@ def evemu_helpers() -> Iterator[EvemuHelpers]:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Register the `sends_update`, `soak` and `needs_driver` markers.
+    """Register the `sends_update`, `soak`, `periodic` and `needs_driver` markers.
 
     Args:
         config: the run's config.
@@ -111,12 +117,17 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "sends_update: the test sends an image update after the start-of-run install")
     config.addinivalue_line("markers", "soak: a long run on top of the suite, run only under `--soak`")
     config.addinivalue_line(
+        "markers", "periodic: a test that builds an image or changes the board's, run only under `--periodic`"
+    )
+    config.addinivalue_line(
         "markers", "needs_driver(name): the test drives labgrid driver `name`; skipped where the env file has none"
     )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Deselect the tests marked `soak` unless `--soak` is given; run the tests marked `sends_update` last.
+    """Deselect the tests marked `soak` unless `--soak` and those marked `periodic` unless `--periodic` is given.
+
+    The tests marked `sends_update` run last.
 
     A test marked `needs_driver(name)` is skipped when the env file's target `main` configures no driver
     `name`; a run without an env file skips none.
@@ -125,10 +136,11 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         config: the run's config.
         items: the collected tests, filtered and sorted in place.
     """
-    soaks = [] if config.getoption("--soak") else [item for item in items if item.get_closest_marker("soak")]
-    if soaks:
-        config.hook.pytest_deselected(items=soaks)
-    kept = [item for item in items if item not in soaks]
+    off = [name for name, option in (("soak", "--soak"), ("periodic", "--periodic")) if not config.getoption(option)]
+    deselected = [item for item in items if any(item.get_closest_marker(name) for name in off)]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+    kept = [item for item in items if item not in deselected]
     items[:] = sorted(kept, key=lambda item: item.get_closest_marker("sends_update") is not None)
     env = config.stash.get(LABGRID_ENV_KEY, None)
     if env is None:
