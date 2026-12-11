@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_instance_covers_the_panel
   path: tests/target_suite/test_display.py
-  sha: 25517e7c62f6fbb76b64cbe26e6a75408e6399d0c5ee816b99feadb12a82b6c3
+  sha: b75a6c4050192a1f16c53e50fdb27a4cd4e46dee92003d9f0d03f0a412d621c6
   type: file
-reviewed: 6na13ke8aytjRafwcwuiPTc2HAgLktDD610SmkuKqk8=
+reviewed: FiwVqk8WPOK6tYmj9MXc8rVM3V9Tgy0G4NpmbPRid7M=
 status: proposed
 text: |
   With the WiseKiosk instance on the panel, read what the panel is showing. Pass if the instance is

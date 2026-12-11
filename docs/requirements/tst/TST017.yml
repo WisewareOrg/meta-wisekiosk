@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_refuses_an_update
   path: tests/target_suite/test_refused_updates.py
-  sha: a4e518732a5cd364707a673b317698cabfd7f792451eb6df2325237a54514632
+  sha: b3cfc0a230fc0be660e343d7bf1946cdd8b13d18b30c2ac82da4089e45b94e34
   type: file
-reviewed: wU8rdMJZAVbPfQwJh3oZERFr114oA_7I462GCQrwYbI=
+reviewed: _0ernU9W4meD2BJgfSpsdK912d-5WA8HisbA3tnfSnU=
 status: proposed
 text: |
   Offer the appliance an image update signed by a self-signed key none of its operators holds. Pass

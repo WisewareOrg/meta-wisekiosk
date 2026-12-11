@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 342bacba7bc10d784d06557c84e6d638240e67b4b8f684647e7292d9418bf564
+  sha: fbb6f8f828ffa3dde4223e9a63315fe332ce2f0b4404913c05542155e5b64e5f
   type: file
-reviewed: TtFssssZ3Z6x4HAd7iOsaVnl7tT26n2jBEbShylQGJI=
+reviewed: cX3FMzl1qj9_e3v2GseeM0xPPO8tGe15DIocVXE5cNM=
 status: proposed
 text: |
   With nobody at the panel, restart the appliance with the WiseKiosk backend held back from starting

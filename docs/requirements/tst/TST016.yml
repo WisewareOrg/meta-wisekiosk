@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_buildinfo_names_commit
   path: tests/target_suite/test_target_commit.py
-  sha: 7bdb91c56ba3770f308623991658a6bc0568aaec4831d96ca594e7429a77edf5
+  sha: 2b395a47a94497d527ffd5350a5dabf8cd3b18c391c61c9aec2a917f173feb83
   type: file
-reviewed: LnZOe1aCvH2uyvRPGkL7-YAfFyVacBUdtWtg8sniaV8=
+reviewed: VUqeqQKpBteKNAaXckhALzjg-numQRGYbakyFJCz558=
 status: proposed
 text: |
   Install a valid image update over the air, then read which build the running appliance reports.

@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_config_held_across_a_fault
   path: tests/target_suite/test_configuration.py
-  sha: 0d54f3b747855fce30fc1389ddc63a840f5396e1efd7911c36fd20d8f6101783
+  sha: 4c28544a3c5401005d18d0bc67821df5db9cb30131e64ab6196dee545389215d
   type: file
-reviewed: l8J6_yIq0GtZ4LjsQQilaAMMqqHBR8aq3eSAx6SqBV4=
+reviewed: Kxdk_V0yRunefm-Aja0F-gd3uzlZftfaFR-0bXS1s1s=
 status: proposed
 text: |
   With the appliance holding its configuration, cut its power without warning and restore it. Pass

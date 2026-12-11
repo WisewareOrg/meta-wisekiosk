@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_log_kept
   path: tests/target_suite/test_log_kept.py
-  sha: 0fa73b6d1ac9d09c8f1bd8f9abf1111d543820d4b65520a4a0b2c7030e337925
+  sha: 9931e9478e7b0ebe1c5bcf52cfe0efb855a70b7ec1a9a48017ec59dffdac3587
   type: file
-reviewed: GNmyiKQC5kZESpS0HTzx1EZhYZM4K3hDWdrnQZPHbjg=
+reviewed: 2pQ57kXluwaIgJ9QIykWjCxiLAH8J737aGcsToHOaL4=
 status: proposed
 text: |
   Write a marker line to the appliance's log, then install a valid image update over the air. Pass
