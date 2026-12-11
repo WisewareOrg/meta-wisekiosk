@@ -50,8 +50,15 @@ PHASES = [
 ]
 
 
-def journal_windows(sample_path):
-    """Derive per-boot phase edges from the matching -o short-monotonic journal."""
+def journal_windows(sample_path: str):
+    """Derive per-boot phase edges from the matching -o short-monotonic journal.
+
+    Args:
+        sample_path: the sample file; the journal sits beside it.
+
+    Returns:
+        (the (label, start, end) windows, the milestone times by name), or ([], None) with no journal.
+    """
     jpath = Path(str(sample_path).replace(".txt", ".journal.txt"))
     if not jpath.exists():
         return [], None
@@ -73,9 +80,18 @@ def journal_windows(sample_path):
     return windows, marks
 
 
-def load_meta(path):
-    """Header key=value pairs. kiosk-bootprof emits its own CPU cost here, so
-    the instrument's overhead is always visible rather than inferred."""
+def load_meta(path: str):
+    """Header key=value pairs.
+
+    kiosk-bootprof emits its own CPU cost here, so the instrument's overhead is always visible rather
+    than inferred.
+
+    Args:
+        path: the sample file.
+
+    Returns:
+        The pairs.
+    """
     meta = {}
     for line in Path(path).read_text().splitlines():
         if not line.startswith("#"):
@@ -87,7 +103,15 @@ def load_meta(path):
     return meta
 
 
-def load(path):
+def load(path: str):
+    """The sample file's rows, as FIELDS-keyed dicts.
+
+    Args:
+        path: the sample file.
+
+    Returns:
+        The rows; a line with the wrong number of fields is skipped.
+    """
     rows = []
     for line in Path(path).read_text().splitlines():
         if line.startswith("#") or not line.strip():
@@ -102,12 +126,30 @@ def load(path):
     return rows
 
 
-def delta(a, b, key):
+def delta(a: dict[str, float], b: dict[str, float], key: str):
+    """How much one counter moved between two samples.
+
+    Args:
+        a: the earlier sample.
+        b: the later sample.
+        key: the counter.
+
+    Returns:
+        The later value less the earlier.
+    """
     return b[key] - a[key]
 
 
-def summarize(a, b):
-    """CPU and I/O between two samples, as fractions of wall time."""
+def summarize(a: dict[str, float], b: dict[str, float]):
+    """CPU and I/O between two samples, as fractions of wall time.
+
+    Args:
+        a: the earlier sample.
+        b: the later sample.
+
+    Returns:
+        The figures, or None when no wall or CPU time passed between them.
+    """
     wall = b["up"] - a["up"]
     if wall <= 0:
         return None
@@ -131,8 +173,17 @@ def summarize(a, b):
     }
 
 
-def bracket(rows, t0, t1):
-    """Samples straddling [t0, t1); None if the window is not covered."""
+def bracket(rows: list[dict[str, float]], t0: float, t1: float):
+    """Samples straddling [t0, t1); None if the window is not covered.
+
+    Args:
+        rows: the samples.
+        t0: the window's start, in uptime seconds.
+        t1: the window's end, in uptime seconds.
+
+    Returns:
+        The (earlier, later) samples, or (None, None).
+    """
     lo = max((r for r in rows if r["up"] <= t0), key=lambda r: r["up"], default=None)
     hi = min((r for r in rows if r["up"] >= t1), key=lambda r: r["up"], default=None)
     if lo is None:
@@ -142,7 +193,13 @@ def bracket(rows, t0, t1):
     return (lo, hi) if hi["up"] > lo["up"] else (None, None)
 
 
-def report(path, rows):
+def report(path: str, rows: list[dict[str, float]]):
+    """Print one sample file's per-window figures and its boot totals.
+
+    Args:
+        path: the sample file.
+        rows: its samples.
+    """
     windows, marks = journal_windows(path)
     src = "journal" if windows else "none"
     meta = load_meta(path)
@@ -209,6 +266,7 @@ def report(path, rows):
 
 
 def main():
+    """Report each sample file named on the command line; one with fewer than three samples is skipped."""
     for path in sys.argv[1:]:
         rows = load(path)
         if len(rows) < 3:

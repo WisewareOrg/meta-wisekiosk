@@ -26,6 +26,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,7 +74,15 @@ GIT_LOCAL_VARS = frozenset(
 )
 
 
-def clean_env(**extra):
+def clean_env(**extra: str):
+    """The ambient environment with git's repo-local variables removed.
+
+    Args:
+        **extra: variables set on top of it.
+
+    Returns:
+        The environment.
+    """
     env = {k: v for k, v in os.environ.items() if k not in GIT_LOCAL_VARS}
     env.update(extra)
     return env
@@ -84,17 +93,30 @@ _LEFTOVER_WORKDIRS = []
 
 
 def _cleanup_workdirs():
+    """Remove every workdir `fetch_cache` created and not yet removed."""
     while _LEFTOVER_WORKDIRS:
         shutil.rmtree(_LEFTOVER_WORKDIRS.pop(), ignore_errors=True)
 
 
 def refuse(message: str) -> int:
+    """Print a refusal to stderr, so a build input that could not be written never reads as a pass.
+
+    Args:
+        message: why the tool refuses.
+
+    Returns:
+        The exit status, 2.
+    """
     print(f"{message} -- refusing to report a pass", file=sys.stderr)
     return 2
 
 
 def _src_inc_fields():
-    """(url, srcrev) as bitbake reads them from wisekiosk-src.inc."""
+    """(url, srcrev) as bitbake reads them from wisekiosk-src.inc.
+
+    Returns:
+        The clone URL and the pinned commit.
+    """
     text = SRC_INC.read_text()
     srcrev = re.search(r'^SRCREV\s*=\s*"([0-9a-f]{40})"', text, re.M).group(1)
     src_uri = re.search(r'^SRC_URI\s*=\s*"([^"]+)"', text, re.M).group(1)
@@ -105,15 +127,31 @@ def _src_inc_fields():
 
 
 def _escape_module_path(path: str) -> str:
-    """Go's own on-disk module-cache escaping: each ASCII uppercase letter
-    becomes "!" plus its lower-case form. Applied to `go list -json`'s
-    unescaped Module.Path."""
+    """Go's own on-disk module-cache escaping.
+
+    Each ASCII uppercase letter becomes "!" plus its lower-case form. Applied to `go list -json`'s
+    unescaped Module.Path.
+
+    Args:
+        path: the module path.
+
+    Returns:
+        The escaped path.
+    """
     return "".join(f"!{c.lower()}" if "A" <= c <= "Z" else c for c in path)
 
 
-def _escaped_modules(cache_dir: Path):
-    """(escaped, version, ext, file) for every zip/mod file `go mod download`
-    left under cache_dir; `escaped` is read off the directory names as-is."""
+def _escaped_modules(cache_dir: Path) -> Iterator[tuple[str, str, str, Path]]:
+    """(escaped, version, ext, file) for every zip/mod file `go mod download` left under cache_dir.
+
+    `escaped` is read off the directory names as-is.
+
+    Args:
+        cache_dir: the scratch GOMODCACHE.
+
+    Yields:
+        tuple[str, str, str, Path]: (escaped, version, ext, file) for each file.
+    """
     download = Path(cache_dir) / "cache" / "download"
     if not download.is_dir():
         return
@@ -127,6 +165,15 @@ def _escaped_modules(cache_dir: Path):
 
 
 def render_inc(cache_dir: Path, srcrev: str) -> str:
+    """The `.inc` text: one SRC_URI pair per file `go mod download` left under the cache.
+
+    Args:
+        cache_dir: the scratch GOMODCACHE.
+        srcrev: the commit the `.inc` records itself as being for.
+
+    Returns:
+        The file's text.
+    """
     order = {"zip": 0, "mod": 1}
     entries = sorted(_escaped_modules(cache_dir), key=lambda e: (e[0], e[1], order[e[2]]))
 
@@ -144,9 +191,17 @@ def render_inc(cache_dir: Path, srcrev: str) -> str:
 
 
 def _app_go(repo: Path) -> str:
-    """The `go` binary backend/go.mod calls for. GOTOOLCHAIN=auto lets Go
-    download it into the host's own GOMODCACHE, not the scratch one; stderr is
-    left uncaptured."""
+    """The `go` binary backend/go.mod calls for.
+
+    GOTOOLCHAIN=auto lets Go download it into the host's own GOMODCACHE, not the scratch one; stderr is
+    left uncaptured.
+
+    Args:
+        repo: the clone of the pinned commit.
+
+    Returns:
+        The binary's path.
+    """
     goroot = subprocess.run(
         ["go", "env", "GOROOT"],
         cwd=repo / "backend",
@@ -159,8 +214,14 @@ def _app_go(repo: Path) -> str:
 
 
 def current_srcrev(inc_path: Path = INC_PATH):
-    """The WISEKIOSK_GOMODS_SRCREV inc_path already records, or None if the
-    file is missing or carries none."""
+    """Return the WISEKIOSK_GOMODS_SRCREV that inc_path records.
+
+    Args:
+        inc_path: the `.inc`.
+
+    Returns:
+        The commit, or None if the file is missing or carries none.
+    """
     if not Path(inc_path).exists():
         return None
     m = re.search(r'^WISEKIOSK_GOMODS_SRCREV\s*=\s*"([0-9a-f]{40})"', Path(inc_path).read_text(), re.M)
@@ -168,10 +229,17 @@ def current_srcrev(inc_path: Path = INC_PATH):
 
 
 def _deps_modules(list_json: str):
-    """(path, version) for every non-main module that `go list -json=Dir,Module
-    -deps` reports as providing at least one package, deduplicated, in
-    first-seen order. The output is a stream of concatenated JSON objects, so
-    this decodes one object at a time."""
+    """(path, version) for every non-main module that `go list -json=Dir,Module -deps` reports.
+
+    Only modules providing at least one package count, deduplicated, in first-seen order. The output is a
+    stream of concatenated JSON objects, so this decodes one object at a time.
+
+    Args:
+        list_json: the command's output.
+
+    Returns:
+        The (path, version) pairs.
+    """
     decoder = json.JSONDecoder()
     seen, modules = set(), []
     pos, length = 0, len(list_json)
@@ -191,25 +259,49 @@ def _deps_modules(list_json: str):
     return modules
 
 
-def check_complete(modules, cache_dir: Path):
-    """Every (path, version) in `modules` must have its escaped `.zip` under
-    cache_dir. Returns the pairs missing their .zip; empty means complete. A
-    module absent from `modules` may keep a mod-only entry."""
+def check_complete(modules: list[tuple[str, str]], cache_dir: Path):
+    """Every (path, version) in `modules` must have its escaped `.zip` under cache_dir.
+
+    A module absent from `modules` may keep a mod-only entry.
+
+    Args:
+        modules: the (path, version) pairs the build needs.
+        cache_dir: the scratch GOMODCACHE.
+
+    Returns:
+        The pairs missing their .zip; empty means complete.
+    """
     have_zip = {(escaped, version) for escaped, version, ext, _ in _escaped_modules(cache_dir) if ext == "zip"}
     return [(path, version) for path, version in modules if (_escape_module_path(path), version) not in have_zip]
 
 
-def _deps_include_codegen_tool(modules) -> bool:
-    """True if some module in `modules` is the one providing CODEGEN_TOOL: a
-    prefix of it ending at a `/` boundary, or equal to it."""
+def _deps_include_codegen_tool(modules: list[tuple[str, str]]) -> bool:
+    """Whether some module in `modules` is the one providing CODEGEN_TOOL.
+
+    That module's path is a prefix of it ending at a `/` boundary, or equal to it.
+
+    Args:
+        modules: the (path, version) pairs the build needs.
+
+    Returns:
+        True if there is one.
+    """
     return any(path == CODEGEN_TOOL or CODEGEN_TOOL.startswith(path + "/") for path, _ in modules)
 
 
 def fetch_cache(url: str, srcrev: str) -> Path:
-    """Clone the pinned commit and run the one Go command that touches the
-    network: `go list -deps` against oapi-codegen's own import path and the
-    backend package, which downloads exactly the modules they need into a
-    scratch GOMODCACHE."""
+    """Clone the pinned commit and run the one Go command that touches the network.
+
+    That is `go list -deps` against oapi-codegen's own import path and the backend package, which
+    downloads exactly the modules they need into a scratch GOMODCACHE.
+
+    Args:
+        url: the clone URL.
+        srcrev: the pinned commit.
+
+    Returns:
+        The scratch GOMODCACHE.
+    """
     workdir = Path(tempfile.mkdtemp(prefix="go-mods-"))
     _LEFTOVER_WORKDIRS.append(workdir)
     repo = workdir / "repo"
@@ -250,8 +342,20 @@ def fetch_cache(url: str, srcrev: str) -> Path:
 
 
 def _raw_url(url: str, srcrev: str) -> str:
-    """The raw.githubusercontent.com URL for frontend/package-lock.json at
-    srcrev, derived from the git clone URL wisekiosk-src.inc names."""
+    """The raw.githubusercontent.com URL for frontend/package-lock.json at srcrev.
+
+    It is derived from the git clone URL wisekiosk-src.inc names.
+
+    Args:
+        url: the clone URL.
+        srcrev: the pinned commit.
+
+    Returns:
+        The raw URL.
+
+    Raises:
+        ValueError: the URL is not a github.com clone URL.
+    """
     m = re.match(r"https://github\.com/([^/]+)/([^/]+?)(?:\.git)?$", url)
     if not m:
         raise ValueError(f"not a github.com clone URL: {url}")
@@ -260,7 +364,15 @@ def _raw_url(url: str, srcrev: str) -> str:
 
 
 def fetch_lockfile(url: str, srcrev: str) -> bytes:
-    """The pinned commit's own frontend/package-lock.json, verbatim."""
+    """The pinned commit's own frontend/package-lock.json, verbatim.
+
+    Args:
+        url: the clone URL.
+        srcrev: the pinned commit.
+
+    Returns:
+        The file's bytes.
+    """
     try:
         with urllib.request.urlopen(_raw_url(url, srcrev)) as response:
             return response.read()
@@ -269,20 +381,43 @@ def fetch_lockfile(url: str, srcrev: str) -> bytes:
 
 
 def stamp_path_for(path: Path) -> Path:
-    """The gitignored stamp file recording which SRCREV `path` was written
-    for, beside it."""
+    """The gitignored stamp file recording which SRCREV `path` was written for, beside it.
+
+    Args:
+        path: the file the stamp is for.
+
+    Returns:
+        The stamp's path.
+    """
     return path.with_name(path.name + ".srcrev")
 
 
 def is_current(srcrev: str, path: Path = SHRINKWRAP_PATH) -> bool:
-    """True when `path` already holds this srcrev's content: both the file and
-    its stamp must exist, and the stamp must match."""
+    """Whether `path` already holds this srcrev's content.
+
+    Both the file and its stamp must exist, and the stamp must match.
+
+    Args:
+        srcrev: the pinned commit.
+        path: the file to check.
+
+    Returns:
+        True when it does.
+    """
     stamp = stamp_path_for(path)
     return path.exists() and stamp.exists() and stamp.read_text().strip() == srcrev
 
 
 def _write_atomic(path: Path, data: bytes) -> None:
-    """Write `data` to `path` through a sibling temp file and an atomic replace."""
+    """Write `data` to `path` through a sibling temp file and an atomic replace.
+
+    Args:
+        path: the file to write.
+        data: its content.
+
+    Raises:
+        OSError: the replace failed, once the temp file is removed.
+    """
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_bytes(data)
     try:
@@ -293,9 +428,19 @@ def _write_atomic(path: Path, data: bytes) -> None:
 
 
 def write_shrinkwrap(content: bytes, srcrev: str, path: Path = SHRINKWRAP_PATH) -> int:
-    """Validate `content` is JSON and write it verbatim to `path` (atomically),
-    refusing (no write, no stamp) on invalid JSON. The old stamp is removed
-    before the replace; an interruption leaves no stamp, which reads as stale."""
+    """Validate `content` is JSON and write it verbatim to `path` (atomically).
+
+    Invalid JSON is refused, with no write and no stamp. The old stamp is removed before the replace; an
+    interruption leaves no stamp, which reads as stale.
+
+    Args:
+        content: the file's bytes.
+        srcrev: the commit it is for, written to the stamp.
+        path: the file to write.
+
+    Returns:
+        The exit status: 0 when written, 2 on a refusal.
+    """
     try:
         json.loads(content)
     except json.JSONDecodeError as exc:
@@ -309,6 +454,15 @@ def write_shrinkwrap(content: bytes, srcrev: str, path: Path = SHRINKWRAP_PATH) 
 
 
 def run_go_part(url: str, srcrev: str) -> int:
+    """Write the `.inc` for the pinned commit, unless it already records it.
+
+    Args:
+        url: the clone URL.
+        srcrev: the pinned commit.
+
+    Returns:
+        The exit status, 0.
+    """
     if current_srcrev(INC_PATH) == srcrev:
         return 0
 
@@ -324,6 +478,15 @@ def run_go_part(url: str, srcrev: str) -> int:
 
 
 def run_npm_part(url: str, srcrev: str) -> int:
+    """Write the shrinkwrap for the pinned commit, unless it is current.
+
+    Args:
+        url: the clone URL.
+        srcrev: the pinned commit.
+
+    Returns:
+        The exit status: 0 when written or current, 2 on a refusal.
+    """
     if is_current(srcrev):
         return 0
 
@@ -332,6 +495,11 @@ def run_npm_part(url: str, srcrev: str) -> int:
 
 
 def main() -> int:
+    """Write the Go part's `.inc`, then the npm part's shrinkwrap.
+
+    Returns:
+        The exit status: the first part's if it is not 0, else the second's; 2 and the usage on any argument.
+    """
     if sys.argv[1:]:
         print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
         return 2
