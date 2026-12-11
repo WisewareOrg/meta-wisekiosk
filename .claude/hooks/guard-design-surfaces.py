@@ -18,6 +18,12 @@ def relative(path: str) -> str:
     The patterns below are anchored at the repository root, so the absolute path
     the harness passes is made relative to `CLAUDE_PROJECT_DIR`. Outside the
     project, or with no project dir set, the path is returned unchanged.
+
+    Args:
+        path: the path the tool edits, as the harness passes it.
+
+    Returns:
+        The repo-relative path.
     """
     root = os.environ.get("CLAUDE_PROJECT_DIR")
     if not root:
@@ -51,6 +57,14 @@ DESIGN = [
 
 
 def reminder(path: str):
+    """The self-check reminder for an edited path, if it is a generated artifact or a design surface.
+
+    Args:
+        path: the repo-relative path.
+
+    Returns:
+        The reminder, or None for an ordinary file.
+    """
     for pat, how in GENERATED:
         if re.search(pat, path):
             return (
@@ -96,6 +110,11 @@ def reminder(path: str):
 
 
 def main():
+    """Read the hook's input from stdin and inject the reminder for the edited path, if any.
+
+    Returns:
+        The exit status, always 0.
+    """
     try:
         data = json.load(sys.stdin)
         path = relative((data.get("tool_input") or {}).get("file_path", "") or "")

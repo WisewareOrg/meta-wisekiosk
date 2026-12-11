@@ -108,6 +108,14 @@ def partial_rc(allow_partial):
 
 
 def repo_root(argv_root):
+    """The root the scan runs over.
+
+    Args:
+        argv_root: the root named on the command line, or None.
+
+    Returns:
+        That root, resolved, else the repository's top directory.
+    """
     if argv_root:
         return Path(argv_root).resolve()
     top = subprocess.run(
@@ -121,7 +129,8 @@ def map_path(root):
 
     The map under `root` wins when present; otherwise the parent of
     `git rev-parse --git-common-dir` (relative to `root` from the primary tree,
-    absolute from a linked one) is the primary worktree root."""
+    absolute from a linked one) is the primary worktree root.
+    """
     direct = root / MAP_REL
     if direct.exists():
         return direct
@@ -177,6 +186,12 @@ def tracked(root):
 
 
 def main():
+    """Scan the tracked files for identifiers, and report what was found and what could not run.
+
+    Returns:
+        The exit status: 0 when clean, or partial under `--allow-partial`; 1 on a finding, or a partial scan
+        without it; 2 on a usage error.
+    """
     argv = [a for a in sys.argv[1:] if a != "--allow-partial"]
     allow_partial = "--allow-partial" in sys.argv[1:]
 
