@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for tools/kiosk-install.sh, from this host: an install to a place, end to end against a stand-in board.
+# Unit test for tools/kiosk-install.sh, from this host: an install to a place, end to end against a stand-in board.
 #
 #   tools/kiosk-install_test.sh
 #

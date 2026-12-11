@@ -1,6 +1,5 @@
 name: unit-tests
 
-# Every unit test, found by name: `*_test.py` outside tests/ under pytest, `*_test.sh` anywhere under bash.
 on:
   pull_request:
   merge_group:

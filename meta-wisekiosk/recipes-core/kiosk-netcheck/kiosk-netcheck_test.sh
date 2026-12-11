@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for kiosk-netcheck's restart and proof decisions.
+# Unit test for kiosk-netcheck's restart and proof decisions.
 #
 #   meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.sh
 #

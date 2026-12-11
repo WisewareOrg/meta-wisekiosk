@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for the refusals of tools/flash.sh and tools/rotate.sh that need no
+# Unit test for the refusals of tools/flash.sh and tools/rotate.sh that need no
 # board, card or coordinator.
 #
 #   tools/host-refusals_test.sh

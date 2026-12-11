@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for tools/kas-run.sh: the keys directory and the refused container arguments.
+# Unit test for tools/kas-run.sh: the keys directory and the refused container arguments.
 #
 #   tools/kas-run_test.sh
 #

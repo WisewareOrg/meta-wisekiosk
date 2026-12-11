@@ -133,7 +133,8 @@ against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
-`kiosk-screenshot_test.py`, on constructed buffers and no board, runs in CI. `bench test
+The tool's own unit test, `meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot_test.py`, on
+constructed buffers and no board, runs in CI. `bench test
 --board <board> <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
 `test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
 

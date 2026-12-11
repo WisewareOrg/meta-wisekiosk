@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-test for tools/kiosk-ssh.sh: the one way into a board runs `labgrid-client` on the named place.
+# Unit test for tools/kiosk-ssh.sh: the one way into a board runs `labgrid-client` on the named place.
 #
 #   tools/kiosk-ssh_test.sh
 #

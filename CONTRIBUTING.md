@@ -41,8 +41,7 @@ failure shows on its own: the prechecks (the repository-tree rows, including the
 `Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
-scan of the history. The `unit-tests` workflow runs every unit test, each named `<unit>_test.<ext>` and
-beside its unit ([`docs/testing.md`](docs/testing.md) "Unit tests"). Any of them runs by hand with the command the workflow gives. The `lint`
+scan of the history. The `unit-tests` workflow runs every unit test ([`docs/testing.md`](docs/testing.md) "Unit tests"). Any of them runs by hand with the command the workflow gives. The `lint`
 workflow runs shellcheck over every tracked shell script, actionlint over the workflows, and ruff
 (check and format), interrogate and pydoclint over the tests' Python (`tests/*.py` and every
 `*_test.py` beside its unit) — the pins and settings for those four tools are in `pyproject.toml` — and
