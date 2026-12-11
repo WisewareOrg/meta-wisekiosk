@@ -66,11 +66,10 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   method that changes it. Apart from an image update's slots, which the test returns to the
   candidate, and TST036's, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead
   run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
-  every session. TST036's changes are the exception: the board's config set aside as
-  `config.json.aside`, its restore script (`/data/config/tst036-restore`) and counter on `/data`, and
-  its boot unit (`tst036-restore.service`) in `/etc/systemd/system`. They are undone two ways, by one
-  script: at the next boot on the board, and by the bench, through `Config.restore_set_aside`, in the
-  test's cleanup and in `install_candidate`'s clear at the start of every session. While the keyboard test runs, the panel shows the board's text console.
+  every session. TST036's changes are the exception: the board's config set aside, a restore script and counter on
+  `/data`, and a boot unit in `/etc`, undone at the next boot and again by the bench. They persist
+  across reboots, and `Config.boot_without_config` (`tests/board/app/config.py`) says how each is undone.
+  While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
 `--periodic` run needs the checkout's own build tree, and the signing keys the bench host's
