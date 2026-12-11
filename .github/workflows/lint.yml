@@ -1,6 +1,6 @@
 name: lint
 
-# Static analysis of the shell scripts, the workflow files and the tests' Python.
+# Static analysis of the shell scripts, the workflow files and the Python.
 on:
   pull_request:
   merge_group:
@@ -56,7 +56,7 @@ jobs:
         # actionlint runs shellcheck over each workflow's run: blocks.
         run: actionlint -color
 
-  python:
+  check-python:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -68,34 +68,4 @@ jobs:
       - name: Install the pinned dev environment
         run: uv sync --locked
 
-      # The list is written once and tested non-empty: an empty list has judged nothing.
-      - name: List the test files
-        run: |
-          set -euo pipefail
-          git ls-files -- 'tests/*.py' ':(glob)**/*_test.py' | sort -u > "$RUNNER_TEMP/py-files"
-          test -s "$RUNNER_TEMP/py-files"
-          cat "$RUNNER_TEMP/py-files"
-
-      - name: ruff check
-        if: ${{ !cancelled() }}
-        run: |
-          mapfile -t files < "$RUNNER_TEMP/py-files"
-          uv run --locked ruff check --no-cache -- "${files[@]}"
-
-      - name: ruff format
-        if: ${{ !cancelled() }}
-        run: |
-          mapfile -t files < "$RUNNER_TEMP/py-files"
-          uv run --locked ruff format --check --no-cache -- "${files[@]}"
-
-      - name: interrogate
-        if: ${{ !cancelled() }}
-        run: |
-          mapfile -t files < "$RUNNER_TEMP/py-files"
-          uv run --locked interrogate -v -- "${files[@]}"
-
-      - name: pydoclint
-        if: ${{ !cancelled() }}
-        run: |
-          mapfile -t files < "$RUNNER_TEMP/py-files"
-          uv run --locked pydoclint -- "${files[@]}"
+      - uses: WisewareOrg/wise-ci/check-python@2f0a3303050fe5febb0a91132049e03cc6ae02b1

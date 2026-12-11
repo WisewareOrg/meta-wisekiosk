@@ -1,6 +1,6 @@
 name: process-gates
 
-# The org process gates: the branch and its ticket, the pull-request title and the repository floor.
+# The org process gates: the branch and its ticket, the pull-request title, the repository floor and the Python floor.
 on:
   pull_request:
   # On merge_group every job skips, and a skipped job reports its required context as passed.
@@ -36,3 +36,13 @@ jobs:
       contents: read
     steps:
       - uses: WisewareOrg/wise-ci/repo-floor@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+
+  check-python-floor:
+    name: check-python-floor
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: WisewareOrg/wise-ci/check-python-floor@2f0a3303050fe5febb0a91132049e03cc6ae02b1
