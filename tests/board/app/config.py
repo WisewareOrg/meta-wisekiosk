@@ -23,13 +23,14 @@ class Config(Part):
     LIVE_PATH = "/data/config/config.json"
     _ASIDE_PATH = f"{LIVE_PATH}.aside"
     _DEFAULT_PATH = "/usr/share/wisekiosk/config.example.json"
-    _RESTORE = f"/bin/sh {_RESTORE_SCRIPT} {LIVE_PATH} {_ASIDE_PATH} {_RESTORE_COUNTER} {_RESTORE_UNIT_PATH}"
-    # kiosk-provision, which seeds a missing config, is itself outside the default dependencies, in sysinit
+    _RESTORE_CMD = f"/bin/sh {_RESTORE_SCRIPT} {LIVE_PATH} {_ASIDE_PATH} {_RESTORE_COUNTER} {_RESTORE_UNIT_PATH}"
+    # kiosk-provision, which seeds a missing config, is itself outside the default dependencies, in sysinit;
+    # so this unit is too, or its Before=kiosk-provision.service forms an ordering cycle
     _RESTORE_UNIT_TEXT = (
         "[Unit]\\nDescription=TST036: put back the config set aside\\n"
         f"ConditionPathExists={_RESTORE_SCRIPT}\\nDefaultDependencies=no\\nRequiresMountsFor=/data\\n"
         "Before=kiosk-provision.service\\n"
-        f"[Service]\\nType=oneshot\\nExecStart={_RESTORE}\\n"
+        f"[Service]\\nType=oneshot\\nExecStart={_RESTORE_CMD}\\n"
         "[Install]\\nWantedBy=sysinit.target\\n"
     )
 
@@ -115,7 +116,7 @@ class Config(Part):
         board = self._board
         if board.run(f"test -e {_RESTORE_SCRIPT}").returncode != 0:
             return
-        board.run(f"echo 0 > {_RESTORE_COUNTER} && {self._RESTORE}", check=True)
+        board.run(f"echo 0 > {_RESTORE_COUNTER} && {self._RESTORE_CMD}", check=True)
         board.app.kiosk.stop()
         self._restart_backend_and_wait()
         board.app.kiosk.start()
