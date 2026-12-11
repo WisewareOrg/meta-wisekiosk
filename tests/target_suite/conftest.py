@@ -10,7 +10,6 @@ from board import Board
 from board.updates import Installed
 from board_test import BoardTest
 from candidate_bundles import CandidateBundles
-from evemu_helpers import EvemuHelpers
 from labgrid import Target
 from labgrid.factory import target_factory
 from labgrid.pytestplugin.hooks import LABGRID_ENV_KEY
@@ -95,17 +94,6 @@ def refused_offers(target: Target) -> Iterator[RefusedOffers]:
         compatible = board.updates.rauc_status()["compatible"]
     with contextlib.ExitStack() as cleanup:
         yield RefusedOffers.build(cleanup, compatible)
-
-
-@pytest.fixture(scope="session")
-def evemu_helpers() -> Iterator[EvemuHelpers]:
-    """Build evemu-tools and its library once per run, for TST013's mouse and TST027's keyboard.
-
-    Yields:
-        EvemuHelpers: the built files, whose work directory is removed once the run ends.
-    """
-    with contextlib.ExitStack() as cleanup:
-        yield EvemuHelpers.build(cleanup)
 
 
 def pytest_configure(config: pytest.Config) -> None:

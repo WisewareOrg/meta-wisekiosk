@@ -9,8 +9,6 @@
 # `--chord` plays one events file into a new virtual keyboard and removes it.
 dir=$(dirname "$0")
 record=$dir/record
-LD_LIBRARY_PATH=$dir
-export LD_LIBRARY_PATH
 holder=
 node=
 
@@ -81,11 +79,11 @@ finish() {
 }
 
 play() {
-    "$dir/evemu-play" "$node" < "$dir/$1"
+    evemu-play "$node" < "$dir/$1"
 }
 
 start_device() {
-    "$dir/evemu-device" "$dir/keyboard.desc" > "$dir/device.out" &
+    evemu-device "$dir/keyboard.desc" > "$dir/device.out" &
     holder=$!
     wait_for device "$1" || finish 1
 }
