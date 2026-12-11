@@ -129,6 +129,7 @@ def load_pins(top: Path):
         ((entries, the chain's default branch, the files read), None) when the pins read, else
         (None, the reason they do not).
     """
+    assert yaml is not None, "the callers refuse before reading pins without PyYAML"
     root = top / INCLUDES
     files = sorted({p for g in PIN_GLOBS for p in root.rglob(g)}) if root.is_dir() else []
     if not files:
