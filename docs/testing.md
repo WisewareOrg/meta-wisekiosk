@@ -15,11 +15,11 @@ What proves a change is good enough to ship, at each tier.
 A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;
 integration tests live in `tests/`. A test that covers several units (`tools/host-refusals_test.sh`,
 `tools/cve-tools_test.py`) sits beside them, in the directory they share. The `unit-tests` workflow
-finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` outside `tests/`,
-and bash runs every tracked `*_test.sh` anywhere. Adding a unit test needs no CI edit. Nothing rejects
-a misplaced `*_test.sh`, which runs wherever it is, and a unit test misnamed `test_*.py` is not run:
-both rest on review. Every Python unit test is pytest-collectable; a script-style one, such as
-`cve-tools_test.py`, carries a `test_` function that runs its `main()`.
+finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
+tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
+misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` is not run: both rest on
+review. Every Python unit test is pytest-collectable; a script-style one, such as `cve-tools_test.py`,
+carries a `test_` function that runs its `main()`.
 
 ## Running it
 

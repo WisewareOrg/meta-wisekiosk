@@ -28,7 +28,7 @@ jobs:
       - name: Unit tests (pytest)
         run: |
           set -euo pipefail
-          git ls-files -- ':(glob)**/*_test.py' ':!tests/' > "$RUNNER_TEMP/unit-py"
+          git ls-files -- ':(glob)**/*_test.py' > "$RUNNER_TEMP/unit-py"
           test -s "$RUNNER_TEMP/unit-py"
           mapfile -t files < "$RUNNER_TEMP/unit-py"
           uv run --locked pytest --import-mode=importlib -- "${files[@]}"

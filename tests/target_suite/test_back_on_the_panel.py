@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from board import Board
 from board.network import SUSTAINED_LOAD_SECONDS, Link
-from board_test import NEEDS_POWER_SWITCH, BoardTest, case
+from board_base import NEEDS_POWER_SWITCH, BoardTest, case
 
 # what "back" is read as: the instance on the panel; its page served with the browser running; the
 # browser finished loading the instance's page

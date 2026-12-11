@@ -1,7 +1,7 @@
 """Target suite: the replayed page's motion stays within a bound of frame stalls."""
 
 from board.app import STALL_CUTOFF_MS
-from board_test import BoardTest
+from board_base import BoardTest
 from replay import CARDS4_LIVE, replaying
 
 

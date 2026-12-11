@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from board_test import BoardTest
+from board_base import BoardTest
 from replay import CARDS4_LIVE, replaying
 
 # the bound of TST014 Memory over a long run on memory in use, as a share of usable memory

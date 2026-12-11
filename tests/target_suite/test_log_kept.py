@@ -1,6 +1,6 @@
 """Target suite: the board's log keeps a line written before an image update."""
 
-from board_test import BoardTest
+from board_base import BoardTest
 
 
 class TestLogKept(BoardTest):

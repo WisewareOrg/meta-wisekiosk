@@ -6,10 +6,10 @@ from pathlib import Path
 from board.part import Part, invalid_if
 from board.unit import RELOAD_TIMEOUT_SECONDS
 
-_RESTORE_SRC = Path(__file__).resolve().parents[2] / "target_suite" / "tst036-restore.sh"
-_RESTORE_SCRIPT = "/data/config/tst036-restore"
-_RESTORE_COUNTER = "/data/config/tst036-restore.counter"
-_RESTORE_UNIT = "tst036-restore.service"
+_RESTORE_SRC = Path(__file__).resolve().parents[2] / "target_suite" / "config-aside-restore.sh"
+_RESTORE_SCRIPT = "/data/config/config-aside-restore"
+_RESTORE_COUNTER = "/data/config/config-aside-restore.counter"
+_RESTORE_UNIT = "config-aside-restore.service"
 _RESTORE_UNIT_PATH = f"/etc/systemd/system/{_RESTORE_UNIT}"
 
 
@@ -27,7 +27,7 @@ class Config(Part):
     # kiosk-provision, which seeds a missing config, is itself outside the default dependencies, in sysinit;
     # so this unit is too, or its Before=kiosk-provision.service forms an ordering cycle
     _RESTORE_UNIT_TEXT = (
-        "[Unit]\\nDescription=TST036: put back the config set aside\\n"
+        "[Unit]\\nDescription=Put back the config a test set aside\\n"
         f"ConditionPathExists={_RESTORE_SCRIPT}\\nDefaultDependencies=no\\nRequiresMountsFor=/data\\n"
         "Before=kiosk-provision.service\\n"
         f"[Service]\\nType=oneshot\\nExecStart={_RESTORE_CMD}\\n"

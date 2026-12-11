@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board_test import NEEDS_POWER_SWITCH, BoardTest, case
+from board_base import NEEDS_POWER_SWITCH, BoardTest, case
 
 
 class TestConfiguration(BoardTest):

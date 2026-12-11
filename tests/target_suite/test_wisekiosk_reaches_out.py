@@ -2,7 +2,7 @@
 
 import time
 
-from board_test import BoardTest
+from board_base import BoardTest
 from replay import CARDS4_LIVE, replaying
 
 # how long the instance is let fetch its data, from the browser's start

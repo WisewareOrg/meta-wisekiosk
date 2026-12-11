@@ -1,6 +1,6 @@
 """Target suite: a time zone set over the air is the one the board reports local time in."""
 
-from board_test import BoardTest
+from board_base import BoardTest
 
 # two zones with different offsets, so one always differs from the board's
 ZONES = {"Asia/Tokyo": "+0900", "Etc/UTC": "+0000"}

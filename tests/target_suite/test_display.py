@@ -1,7 +1,7 @@
 """Target suite: the panel shows nothing but the instance, at the minimum resolution."""
 
 from board.screen import Plane
-from board_test import BoardTest
+from board_base import BoardTest
 
 # the floor of TST031 Display at the minimum resolution
 MIN_WIDTH, MIN_HEIGHT = 1280, 720
