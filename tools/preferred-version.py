@@ -50,28 +50,64 @@ AMBIGUOUS = "set more than one way at the same strength"
 
 
 def repo_top():
+    """The repository root, or None outside a work tree.
+
+    Returns:
+        The root, or None.
+    """
     run = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     return Path(run.stdout.strip()) if run.returncode == 0 else None
 
 
 def refuse(message: str) -> int:
+    """Print a refusal to stderr, so a check that could not run never reads as a pass.
+
+    Args:
+        message: why the tool refuses.
+
+    Returns:
+        The exit status, 2.
+    """
     print(f"{message} -- refusing to report a pass", file=sys.stderr)
     return 2
 
 
 def version_key(version: str):
-    """A version as a comparable tuple, numeric runs compared as numbers."""
+    """A version as a comparable tuple, numeric runs compared as numbers.
+
+    Args:
+        version: the version as a recipe filename spells it.
+
+    Returns:
+        The tuple, for sorting.
+    """
     return tuple((0, int(part)) if part.isdigit() else (1, part) for part in re.split(r"[._-]", version) if part)
 
 
 def selects(pattern: str, version: str) -> bool:
+    """Whether a PREFERRED_VERSION value selects a recipe version.
+
+    Args:
+        pattern: the value, exact or ending in bitbake's wildcard.
+        version: the recipe's version.
+
+    Returns:
+        True when the pattern selects it.
+    """
     if pattern.endswith(WILDCARD):
         return version.startswith(pattern[:-1].rstrip("._-"))
     return version == pattern
 
 
 def recipes(top: Path):
-    """Every recipe under sources/, as {pn: {version: layer}}, from one walk."""
+    """Every recipe under sources/, as {pn: {version: layer}}, from one walk.
+
+    Args:
+        top: the repository root.
+
+    Returns:
+        The recipes.
+    """
     found = {}
     for layer in sorted((top / SOURCES).iterdir()):
         if not layer.is_dir():
@@ -84,8 +120,14 @@ def recipes(top: Path):
 
 
 def assignments(top: Path):
-    """Every PREFERRED_VERSION set in the tree, as {pn: [(strength, op, value,
-    file)]}."""
+    """Every PREFERRED_VERSION set in the tree, as {pn: [(strength, op, value, file)]}.
+
+    Args:
+        top: the repository root.
+
+    Returns:
+        The assignments.
+    """
     files = {p for root in CONF_ROOTS for g in CONF_GLOBS for p in (top / root).glob(g if root == "." else f"**/{g}")}
     found = {}
     for path in sorted(files):
@@ -104,8 +146,15 @@ def assignments(top: Path):
     return found
 
 
-def resolve(setting):
-    """The assignment bitbake would use, or a reason it cannot be read here."""
+def resolve(setting: list[tuple[int, str, str, str]]):
+    """The assignment bitbake would use, or a reason it cannot be read here.
+
+    Args:
+        setting: one recipe's assignments, as (strength, op, value, file).
+
+    Returns:
+        (the winning assignment, None), or (None, the reason there is none).
+    """
     strongest = min(s for s, _, _, _ in setting)
     winning = [a for a in setting if a[0] == strongest]
     if len({a[2] for a in winning}) > 1:
@@ -114,6 +163,11 @@ def resolve(setting):
 
 
 def check() -> int:
+    """Print the PREFERRED_VERSION settings that select an older recipe than the tree already ships.
+
+    Returns:
+        The exit status: 0 when it reports or sources/ is absent, 2 on a refusal.
+    """
     top = repo_top()
     if top is None:
         return refuse("not inside a git work tree, so sources/ could not be located")
@@ -192,6 +246,11 @@ def check() -> int:
 
 
 def main() -> int:
+    """Run `check`.
+
+    Returns:
+        The command's exit status, or 2 and the usage on any other argument.
+    """
     if len(sys.argv) == 2 and sys.argv[1] == "check":
         return check()
     print(__doc__.strip().split("\n\n")[1], file=sys.stderr)

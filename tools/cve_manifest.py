@@ -8,6 +8,7 @@ See docs/security.md.
 """
 
 import re
+from collections.abc import Iterator
 
 # Every record opens with this key; the fields after it are order-independent.
 RECORD_START = "LAYER"
@@ -39,11 +40,21 @@ class ManifestError(Exception):
     """A manifest line that cannot be attributed to a record."""
 
 
-def complete(rec):
+def complete(rec: dict[str, str]):
     """One record, checked for the keys that identify it.
 
     A prose line starting `LAYER:` splits a record in two; the halves are short
-    of the other required keys, which this checks."""
+    of the other required keys, which this checks.
+
+    Args:
+        rec: the record's `KEY: value` pairs.
+
+    Returns:
+        The record, unchanged.
+
+    Raises:
+        ManifestError: the record is short of a required key.
+    """
     missing = [k for k in REQUIRED if k not in rec]
     if missing:
         raise ManifestError(
@@ -54,12 +65,20 @@ def complete(rec):
     return rec
 
 
-def records(text, hijacks=None):
+def records(text: str, hijacks: list[str] | None = None) -> Iterator[dict[str, str]]:
     """The manifest's `KEY: value` blocks, as dicts.
 
     Split on the LAYER key, not on blank lines. A reserved key repeated inside
     a record keeps its first value and appends a description of the repair to
-    `hijacks`; a record short of a required key raises ManifestError."""
+    `hijacks`; a record short of a required key raises ManifestError.
+
+    Args:
+        text: the manifest's text.
+        hijacks: collects the description of each repair, when given.
+
+    Yields:
+        dict[str, str]: Each record.
+    """
     rec = None
     for line in text.splitlines():
         m = FIELD.match(line)
@@ -83,7 +102,12 @@ def records(text, hijacks=None):
         yield complete(rec)
 
 
-def report_hijacks(hijacks, prefix="parsed:"):
-    """Print each repair the parse made; every tool reading a manifest calls this."""
+def report_hijacks(hijacks: list[str], prefix: str = "parsed:"):
+    """Print each repair the parse made; every tool reading a manifest calls this.
+
+    Args:
+        hijacks: the repairs `records` collected.
+        prefix: opens each printed line.
+    """
     for note in hijacks:
         print(f"{prefix}   {note}")

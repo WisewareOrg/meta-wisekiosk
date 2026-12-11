@@ -26,6 +26,11 @@ IMAGE_MANIFEST_GLOB = "build/tmp-*/deploy/images/*/*.manifest"
 
 
 def repo_top() -> Path:
+    """The repository's top directory, from `git rev-parse --show-toplevel`.
+
+    Returns:
+        The top directory.
+    """
     return Path(
         subprocess.run(
             ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
@@ -37,13 +42,26 @@ def newest(top: Path, pattern: str):
     """The most recently written match for a glob, or None.
 
     By mtime, resolved and de-duplicated; a resolved path that does not exist
-    is skipped."""
+    is skipped.
+
+    Args:
+        top: the directory the glob is relative to.
+        pattern: the glob.
+
+    Returns:
+        The newest match, or None when nothing matches.
+    """
     unique = {p.resolve() for p in top.glob(pattern)}
     found = sorted((p for p in unique if p.exists()), key=lambda p: p.stat().st_mtime, reverse=True)
     return found[0] if found else None
 
 
 def check() -> int:
+    """Print where the build's SBOM is and how many documents and packages it describes.
+
+    Returns:
+        The exit status: 0 when it reports or no SPDX output exists, 2 when the output holds no package document.
+    """
     top = repo_top()
     root = newest(top, SPDX_ROOT_GLOB)
     if root is None or not root.is_dir():
@@ -84,6 +102,11 @@ def check() -> int:
 
 
 def main() -> int:
+    """Run `check`.
+
+    Returns:
+        The command's exit status, or 2 and the usage on any other argument.
+    """
     if len(sys.argv) == 2 and sys.argv[1] == "check":
         return check()
     print(__doc__.strip().split("\n\n")[1], file=sys.stderr)

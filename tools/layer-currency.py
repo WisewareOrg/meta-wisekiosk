@@ -64,22 +64,51 @@ FETCH_TIMEOUT = 300
 
 
 def repo_top():
-    """The repository root, or None outside a work tree."""
+    """The repository root, or None outside a work tree.
+
+    Returns:
+        The root, or None.
+    """
     run = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     return Path(run.stdout.strip()) if run.returncode == 0 else None
 
 
 def refuse(message: str) -> int:
+    """Print a refusal to stderr, so a report that could not be made never reads as a pass.
+
+    Args:
+        message: why the tool refuses.
+
+    Returns:
+        The exit status, 2.
+    """
     print(f"{message} -- refusing to report a pass", file=sys.stderr)
     return 2
 
 
 def tail(stream: str, lines: int = 3) -> str:
+    """The last lines of a process's output, on one line.
+
+    Args:
+        stream: the output.
+        lines: how many trailing lines to keep.
+
+    Returns:
+        The lines joined by ` / `, or `(no output)`.
+    """
     return " / ".join(stream.strip().splitlines()[-lines:]) or "(no output)"
 
 
-def nested(doc, *keys):
-    """A value down a chain of mapping keys, or None if any hop is not one."""
+def nested(doc: object, *keys: str):
+    """A value down a chain of mapping keys, or None if any hop is not one.
+
+    Args:
+        doc: the document to descend into.
+        *keys: the keys to follow, in order.
+
+    Returns:
+        The value reached, or None.
+    """
     for key in keys:
         doc = doc.get(key) if isinstance(doc, dict) else None
     return doc
@@ -88,11 +117,18 @@ def nested(doc, *keys):
 def load_pins(top: Path):
     """Every repo entry under includes/, or a refusal message.
 
-    Returns the entries merged by name, with the branch an entry declaring none
-    inherits, and the files read. Two files setting one repo's url, commit or
-    branch to different values refuse; setting it in one file only, or to the
-    same value, merges. An entry that is not a mapping is carried through
-    unmerged."""
+    The entries are merged by name, with the branch an entry declaring none
+    inherits. Two files setting one repo's url, commit or branch to different
+    values refuse; setting it in one file only, or to the same value, merges.
+    An entry that is not a mapping is carried through unmerged.
+
+    Args:
+        top: the repository root.
+
+    Returns:
+        ((entries, the chain's default branch, the files read), None) when the pins read, else
+        (None, the reason they do not).
+    """
     root = top / INCLUDES
     files = sorted({p for g in PIN_GLOBS for p in root.rglob(g)}) if root.is_dir() else []
     if not files:
@@ -145,14 +181,29 @@ def load_pins(top: Path):
 
 
 def newest_manifest(top: Path):
-    """The most recently written CVE manifest under build/, or None."""
+    """The most recently written CVE manifest under build/, or None.
+
+    Args:
+        top: the repository root.
+
+    Returns:
+        The newest manifest, or None when there is none.
+    """
     unique = {p.resolve() for p in top.glob(MANIFEST_GLOB)}
     found = sorted((p for p in unique if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)
     return found[0] if found else None
 
 
-def manifest_records(manifest: Path, hijacks=None):
-    """The manifest's records, as dicts."""
+def manifest_records(manifest: Path, hijacks: list[str] | None = None):
+    """The manifest's records, as dicts.
+
+    Args:
+        manifest: the CVE manifest.
+        hijacks: collects the repairs the parse made, when given.
+
+    Returns:
+        The records.
+    """
     return list(records(manifest.read_text(errors="replace"), hijacks))
 
 
@@ -160,16 +211,32 @@ def layers_of(name: str, entry: dict):
     """The layer names one repo entry contributes.
 
     A repo declaring no `layers:` block contributes its own directory, so the
-    repo name is the fallback."""
+    repo name is the fallback.
+
+    Args:
+        name: the repo's name.
+        entry: the repo's entry in the pins.
+
+    Returns:
+        The layer names.
+    """
     declared = entry.get("layers")
     return tuple(declared) if isinstance(declared, dict) and declared else (name,)
 
 
-def contribution(by_layer, layers):
+def contribution(by_layer: dict[str, tuple[set[str], int]] | None, layers: tuple[str, ...]):
     """What a repo's layers put in the image, as (phrase, ranking weight).
 
     The phrase counts recipes carrying CVE records; zero is `dependency only`.
-    The weight is unpatched findings, which the ranking uses."""
+    The weight is unpatched findings, which the ranking uses.
+
+    Args:
+        by_layer: each layer's recipes carrying records and its unpatched count, or None with no audit build.
+        layers: the repo's layer names.
+
+    Returns:
+        The (phrase, weight) pair.
+    """
     if by_layer is None:
         return UNKNOWN, -1
     recipes = set().union(*(by_layer[n][0] for n in layers if n in by_layer)) if layers else set()
@@ -193,15 +260,31 @@ GIT_SCOPE = tuple(
 )
 
 
-def git_env(**overrides):
-    """The ambient environment with git's per-invocation scope removed."""
+def git_env(**overrides: str):
+    """The ambient environment with git's per-invocation scope removed.
+
+    Args:
+        **overrides: variables set on top of it.
+
+    Returns:
+        The environment.
+    """
     env = {k: v for k, v in os.environ.items() if k not in GIT_SCOPE}
     env.update(overrides)
     return env
 
 
-def git(path: Path, *args, timeout=30):
-    """One git command in a checkout, or None where it failed."""
+def git(path: Path, *args: str, timeout: float = 30):
+    """One git command in a checkout, or None where it failed.
+
+    Args:
+        path: the checkout.
+        *args: the command and its arguments.
+        timeout: seconds allowed to it.
+
+    Returns:
+        Its trimmed output, or None when it failed or timed out.
+    """
     try:
         run = subprocess.run(
             ["git", "-C", str(path), *args],
@@ -219,7 +302,17 @@ def ancestry(top: Path, entry: dict, pin: str, head: str):
     """How far a pin is behind the head, as a phrase, or None.
 
     Reads sources/ where a clone exists; an absent or unfetched one yields None
-    without fetching."""
+    without fetching.
+
+    Args:
+        top: the repository root.
+        entry: the repo's entry in the pins.
+        pin: the pinned commit.
+        head: the branch head.
+
+    Returns:
+        The phrase, or None.
+    """
     path = entry.get("path")
     if not isinstance(path, str) or not path.strip():
         return None
@@ -242,7 +335,15 @@ def ancestry(top: Path, entry: dict, pin: str, head: str):
 def ls_remote(url: str, branch: str):
     """The head of one branch at a remote, or a refusal message.
 
-    Both git prompts are closed, so a url needing a credential fails."""
+    Both git prompts are closed, so a url needing a credential fails.
+
+    Args:
+        url: the remote.
+        branch: the branch to ask for.
+
+    Returns:
+        (the head's full object name, None) when the remote answers, else (None, the reason it does not).
+    """
     ref = f"refs/heads/{branch}"
     try:
         run = subprocess.run(
@@ -271,6 +372,11 @@ def ls_remote(url: str, branch: str):
 
 
 def check() -> int:
+    """Print each pinned repository as behind its branch head or current, ranked by what a bump could move.
+
+    Returns:
+        The exit status: 0 when it reports, 2 on a refusal.
+    """
     if yaml is None:
         return refuse(
             "python3 has no yaml module, so no pin could be parsed "
@@ -391,7 +497,15 @@ def gap(name: str, fetch: bool) -> int:
     """Which unpatched findings the commits between a pin and its head name.
 
     Offline against the clone kas already made; `--fetch` is the only thing
-    here that writes to sources/."""
+    here that writes to sources/.
+
+    Args:
+        name: the pinned repository.
+        fetch: whether to fetch the branch first.
+
+    Returns:
+        The exit status: 0 when it reports or skips, 2 on a refusal.
+    """
     if yaml is None:
         return refuse(
             "python3 has no yaml module, so no pin could be parsed "
@@ -489,6 +603,11 @@ def gap(name: str, fetch: bool) -> int:
 
 
 def main() -> int:
+    """Run `check`, or `gap <name>` with an optional `--fetch`.
+
+    Returns:
+        The command's exit status, or 2 and the usage on any other arguments.
+    """
     argv = sys.argv[1:]
     if argv == ["check"]:
         return check()

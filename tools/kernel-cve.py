@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 # poky's own script, pinned with the poky pin.
@@ -46,6 +47,11 @@ PV = re.compile(r"^(?:\d+_)?(\d+(?:\.\d+)*)")
 
 
 def repo_top() -> Path:
+    """The repository's top directory, from `git rev-parse --show-toplevel`.
+
+    Returns:
+        The top directory.
+    """
     return Path(
         subprocess.run(
             ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
@@ -54,6 +60,14 @@ def repo_top() -> Path:
 
 
 def refuse(message: str) -> int:
+    """Print a refusal to stderr, so a report that cannot be trusted never reads as a pass.
+
+    Args:
+        message: why the tool refuses.
+
+    Returns:
+        The exit status, 2.
+    """
     print(f"{message} -- refusing to report a pass", file=sys.stderr)
     return 2
 
@@ -62,7 +76,14 @@ def compiled_sources(spdx: dict) -> set:
     """The source files an SPDX document says were compiled.
 
     Mirrors the filter's own read_spdx2/read_spdx3 selection. The leading path
-    component is the package directory and is dropped."""
+    component is the package directory and is dropped.
+
+    Args:
+        spdx: the SPDX document, version 2.2 or 3.
+
+    Returns:
+        The compiled source file names.
+    """
     if spdx.get("spdxVersion") == "SPDX-2.2":
         return {
             f["fileName"][f["fileName"].find("/") + 1 :]
@@ -77,13 +98,27 @@ def compiled_sources(spdx: dict) -> set:
 
 
 def upstream_version(raw: str) -> str:
-    """`1_6.6.63+git` -> `6.6.63`, or "" where no version is readable."""
+    """`1_6.6.63+git` -> `6.6.63`, or "" where no version is readable.
+
+    Args:
+        raw: the version as cve-check writes it.
+
+    Returns:
+        The upstream version.
+    """
     found = PV.match(raw.split("-")[0])
     return found.group(1) if found else ""
 
 
 def kernel_package(summary: dict):
-    """The one recipe in the summary that cve-check maps to the Linux kernel."""
+    """The one recipe in the summary that cve-check maps to the Linux kernel.
+
+    Args:
+        summary: the CVE summary report.
+
+    Returns:
+        The recipe's entry, or None when no recipe maps to the kernel.
+    """
     return next(
         (
             p
@@ -94,20 +129,52 @@ def kernel_package(summary: dict):
     )
 
 
-def newest(paths):
+def newest(paths: Iterable[Path]):
+    """The most recently written file among some paths, by mtime.
+
+    Args:
+        paths: the candidates; those that are not files are skipped.
+
+    Returns:
+        The newest file, or None when there is none.
+    """
     found = sorted({p.resolve() for p in paths if p.is_file()}, key=lambda p: p.stat().st_mtime, reverse=True)
     return found[0] if found else None
 
 
 def statuses(package: dict) -> Counter:
+    """Count a recipe's findings by status.
+
+    Args:
+        package: the recipe's entry in the CVE summary.
+
+    Returns:
+        The counts.
+    """
     return Counter(i.get("status", "(none)") for i in package.get("issue", ()))
 
 
 def tally(counted: Counter) -> str:
+    """A Counter as `N status` pairs, sorted by status.
+
+    Args:
+        counted: the counts.
+
+    Returns:
+        The pairs, comma-separated.
+    """
     return ", ".join(f"{n} {s}" for s, n in sorted(counted.items()))
 
 
-def check(argv=()) -> int:
+def check(argv: Sequence[str] = ()) -> int:
+    """Filter the kernel's findings to the sources its config compiles, and print the effect.
+
+    Args:
+        argv: the options after `check`: `--datadir`.
+
+    Returns:
+        The exit status: 0 when it reports or a build artifact is absent, 2 on a refusal.
+    """
     datadir = DATADIR
     rest = list(argv)
     while rest:
@@ -240,6 +307,11 @@ def check(argv=()) -> int:
 
 
 def main() -> int:
+    """Run `check`.
+
+    Returns:
+        The command's exit status, or 2 and the usage on any other argument.
+    """
     if len(sys.argv) >= 2 and sys.argv[1] == "check":
         return check(sys.argv[2:])
     print("\n\n".join(__doc__.strip().split("\n\n")[:2]), file=sys.stderr)
