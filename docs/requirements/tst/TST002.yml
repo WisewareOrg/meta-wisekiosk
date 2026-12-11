@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 314bdf8d8b84b702c92d969b043c9896c75b7eada50bf3048c5a562fc83cc6ba
+  sha: 93717475b0b6658a1e7f5fb8662503393dd9557f194afc760fe5d5532b3441a0
   type: file
-reviewed: -iIDigTlTLH65iGzcQu-xRysZd90H5QGqD72-Mts63g=
+reviewed: rxVt-Ov_U7RKzfaR7-t1gmOVaiQj-M0QluWrTDurHw0=
 status: proposed
 text: |
   With the appliance serving the WiseKiosk instance's page and the browser running, cut its power

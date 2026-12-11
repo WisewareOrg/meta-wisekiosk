@@ -4,10 +4,11 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py`, `test_gate_wiring.py` and `test_hardware_gated_skip.py` in `tests/prechecks/`; the last holds that a bench without a switched plug skips exactly the power-cut cases and a bench with one skips none); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every prechecks self-test and repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); the `lint` workflow's `python` job passes ruff, interrogate and pydoclint over the tests' Python. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
-| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
+| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
+| Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic`, which build an image or change the one on the board. | Weekly, on `main`; by hand with `bench test --board <board> <ref> -- --periodic`. Its results go to the board's record folder. |
 
 ## Running it
 
@@ -24,7 +25,7 @@ bench test --board <board> --skip-build <ref>  # by hand: the target suite only,
 bench run                                      # on a timer: the CI tick, one job per CI board per merge-queue entry
 ```
 
-`--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> on top of its queue-period run, and does not judge that run's growth bound; `bench run` never passes it.
+`--periodic` (`bench test --board <board> <ref> -- --periodic`) adds the tests marked `periodic` to the selected run; `bench run` never passes it. `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> to the selected run, and does not judge that run's growth bound; `bench run` never passes it. The two are independent.
 
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
 A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
@@ -56,10 +57,9 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   and `install_candidate` clears the backend's runtime drop-ins and mask at the start of every
   session. While the keyboard test runs, the panel shows the board's text console.
 
-The target suite makes its test bundles and builds the virtual mouse's and keyboard's evemu-tools in the
-kas container through `tools/kas-run.sh`, so the bench needs the checkout's own build tree, and the
-signing keys the bench host's environment file names. The refused-update tests' bundles and
-evemu-tools are built under `build/`. The image-update tests' bundles are built in the host's `/tmp`, which
+The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
+`--periodic` run needs the checkout's own build tree, and the signing keys the bench host's environment
+file names. The refused-update tests' bundles are built under `build/`. The image-update tests' bundles are built in the host's `/tmp`, which
 `tools/kas-run.sh` mounts through `KAS_RUN_TMP_DIR`: they are signed by the operator key and carry
 the fleet's `compatible`, so they are kept only in memory (the host's `/tmp`, and the bundle
 server's memory for the length of an install), never in the build tree's deploy output (#252 image
@@ -151,9 +151,10 @@ apart.
 
 ## What no test does
 
-**Nothing is added to the image for testing.** A test works from the host over ssh with what the
-image ships; a helper the image lacks is built outside it and copied to the board's `/tmp` at run
-time, as the evemu tools are.
+**Nothing is added to the image for testing except inert test tools.** A test works from the host over
+ssh with what the image ships; a tool the image lacks is added to it only when it does nothing until a
+test runs it, as `evemu-tools` is. Anything else is built outside the image and copied to the board's
+`/tmp` at run time.
 
 **A host-side suite never touches the real home directory.** Where its code can write to `~/.ssh`,
 `~/.config` or `~/.gitconfig`, an autouse fixture points `HOME` and `XDG_*` at a temporary directory
@@ -174,7 +175,7 @@ each test, the autouse `_board_and_record` in `tests/target_suite/conftest.py` p
 and the test's `Record` on the instance. That Board is built with the test's fixture lookup, and
 reaches what the run builds on demand through `board.fixture(name)` — the update bundles as
 `board.updates.bundles`, the refused offers as `board.updates.refused_offers`, the start-of-run
-install as `board.updates.installed`, the evemu build, and the replay proxy that
+install as `board.updates.installed`, and the replay proxy that
 `@replaying(<recording>)` (`tests/replay/__init__.py`) puts on a test. A board a fixture opens for itself has
 no fixture lookup, and `board.fixture` says so. A class holds test methods and, when every test in
 it starts from the same board state, a `setup_method`; no class writes `teardown_method`, which
@@ -242,4 +243,4 @@ goes.
 **Ordering and selection.** `@pytest.mark.sends_update` is the only ordering rule:
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
-`@pytest.mark.soak` is deselected unless the run passes `--soak`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
+`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
