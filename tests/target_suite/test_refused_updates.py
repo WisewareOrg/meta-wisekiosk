@@ -9,6 +9,7 @@ from board_test import BoardTest, case
 from refused_offers import Offer
 
 
+@pytest.mark.periodic
 @pytest.mark.sends_update
 class TestRefusedUpdates(BoardTest):
     """An update signed by no operator, or meant for other hardware, is refused and changes nothing."""

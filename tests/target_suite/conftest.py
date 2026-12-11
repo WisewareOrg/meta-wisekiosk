@@ -10,7 +10,6 @@ from board import Board
 from board.updates import Installed
 from board_test import BoardTest
 from candidate_bundles import CandidateBundles
-from evemu_helpers import EvemuHelpers
 from labgrid import Target
 from labgrid.factory import target_factory
 from labgrid.pytestplugin.hooks import LABGRID_ENV_KEY
@@ -25,12 +24,18 @@ _HASHED_PATHS = (
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    """Add `--soak`, which also runs the tests marked `soak`.
+    """Add `--soak`, which also runs the tests marked `soak`, and `--periodic`, which also runs those marked `periodic`.
 
     Args:
         parser: pytest's option parser.
     """
     parser.addoption("--soak", action="store_true", default=False, help="also run TST014 over its day-long soak")
+    parser.addoption(
+        "--periodic",
+        action="store_true",
+        default=False,
+        help="also run the tests marked `periodic`",
+    )
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -91,19 +96,8 @@ def refused_offers(target: Target) -> Iterator[RefusedOffers]:
         yield RefusedOffers.build(cleanup, compatible)
 
 
-@pytest.fixture(scope="session")
-def evemu_helpers() -> Iterator[EvemuHelpers]:
-    """Build evemu-tools and its library once per run, for TST013's mouse and TST027's keyboard.
-
-    Yields:
-        EvemuHelpers: the built files, whose work directory is removed once the run ends.
-    """
-    with contextlib.ExitStack() as cleanup:
-        yield EvemuHelpers.build(cleanup)
-
-
 def pytest_configure(config: pytest.Config) -> None:
-    """Register the `sends_update`, `soak` and `needs_driver` markers.
+    """Register the `sends_update`, `soak`, `periodic` and `needs_driver` markers.
 
     Args:
         config: the run's config.
@@ -111,12 +105,17 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "sends_update: the test sends an image update after the start-of-run install")
     config.addinivalue_line("markers", "soak: a long run on top of the suite, run only under `--soak`")
     config.addinivalue_line(
+        "markers", "periodic: a test that builds an image or changes the board's image, run only under `--periodic`"
+    )
+    config.addinivalue_line(
         "markers", "needs_driver(name): the test drives labgrid driver `name`; skipped where the env file has none"
     )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Deselect the tests marked `soak` unless `--soak` is given; run the tests marked `sends_update` last.
+    """Deselect each test marked `soak` or `periodic` unless its option is given.
+
+    The tests marked `sends_update` run last.
 
     A test marked `needs_driver(name)` is skipped when the env file's target `main` configures no driver
     `name`; a run without an env file skips none.
@@ -125,10 +124,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         config: the run's config.
         items: the collected tests, filtered and sorted in place.
     """
-    soaks = [] if config.getoption("--soak") else [item for item in items if item.get_closest_marker("soak")]
-    if soaks:
-        config.hook.pytest_deselected(items=soaks)
-    kept = [item for item in items if item not in soaks]
+    not_given = [
+        name for name, option in (("soak", "--soak"), ("periodic", "--periodic")) if not config.getoption(option)
+    ]
+    deselected = [item for item in items if any(item.get_closest_marker(name) for name in not_given)]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+    kept = [item for item in items if item not in deselected]
     items[:] = sorted(kept, key=lambda item: item.get_closest_marker("sends_update") is not None)
     env = config.stash.get(LABGRID_ENV_KEY, None)
     if env is None:

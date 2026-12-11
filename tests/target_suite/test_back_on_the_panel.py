@@ -39,7 +39,7 @@ class TestBackOnThePanel(BoardTest):
                 lambda board: board.updates.cut_power_while_writing(board.updates.bundles.new_build),
                 UP,
                 60,
-                marks=[*SENDS_UPDATE, NEEDS_POWER_SWITCH],
+                marks=[*SENDS_UPDATE, pytest.mark.periodic, NEEDS_POWER_SWITCH],
             ),
         ],
     )
@@ -68,6 +68,7 @@ class TestBackOnThePanel(BoardTest):
         self.record(back_s=back_s)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
 
+    @pytest.mark.periodic
     @pytest.mark.sends_update
     def test_new_application_build(self) -> None:
         """TST006: install a different WiseKiosk build over the air; the instance is on the panel once restarted.

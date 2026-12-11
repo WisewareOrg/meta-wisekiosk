@@ -5,7 +5,6 @@ from board.virtual_input import VirtualInput
 
 _DIR = "/tmp/test-mouse"
 _UNIT = "test-mouse"
-_EVEMU = f"LD_LIBRARY_PATH={_DIR} {_DIR}/evemu"
 _ATTACH_SECONDS = 1
 
 # an evemu device description, as the keyboard's: three buttons from 0x110, and relative axes `02` x and y
@@ -41,7 +40,7 @@ class Mouse(VirtualInput):
             Where the page last saw the mouse, as `<x>,<y>`.
         """
         self._put(_DIR, {"mouse.desc": _DESC, "mouse.events": _EVENTS})
-        device = f"{_EVEMU}-device {_DIR}/mouse.desc >{_DIR}/device.out"
+        device = f"evemu-device {_DIR}/mouse.desc >{_DIR}/device.out"
         self._board.run_later(_UNIT, _ATTACH_SECONDS, f"/bin/sh -c '{device}'")
         with invalid_if("the page did not see the mouse move"):
             self._board.seconds_until(self._move, reads=2)
@@ -54,5 +53,5 @@ class Mouse(VirtualInput):
             Whether the page saw it move.
         """
         before = self._board.app.mouse_at()
-        self._board.run(f"{_EVEMU}-play $(grep -o '/dev/input/event[0-9]*' {_DIR}/device.out) <{_DIR}/mouse.events")
+        self._board.run(f"evemu-play $(grep -o '/dev/input/event[0-9]*' {_DIR}/device.out) <{_DIR}/mouse.events")
         return self._board.app.mouse_at() not in ("", before)

@@ -14,12 +14,12 @@ ref: ''
 references:
 - keyword: def test_memory_over_a_long_run
   path: tests/target_suite/test_memory.py
-  sha: 6fbe9770631526c17f872db7f5e8a041d90a5ea05de92f1737d6674609daea57
+  sha: b0067d0252d08cc8a62d2cdbfce8904877c469ea32ed56ecbcc27b56c0fa9227
   type: file
-reviewed: w2hcwT2h4qhlP8Dl4JIn6gLY8oESLwMRzlav5EStInM=
+reviewed: T4if4R_NcYm1u4e5Y-NM8gXrMPPrVKj7yp7heBgqRxk=
 status: proposed
 text: |
-  With the WiseKiosk instance on the panel, run the appliance for 30 minutes, sampling its memory
+  With the WiseKiosk instance on the panel, run the appliance for 60 minutes, sampling its memory
   use. Pass if it stays under 80% of usable memory throughout, its use grows by no more than 100 MB
   from the start of the window to its end, and no process is killed for memory. The check is invalid
   if the board restarts without a memory kill, the browser or backend restarts, the page reloads or
