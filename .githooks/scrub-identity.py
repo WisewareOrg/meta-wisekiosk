@@ -65,7 +65,8 @@ PATTERNS = [
             r"|10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
             r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![0-9.])"
         ),
-        "device addresses live in the gitignored local/; the find-board skill (.claude/skills/find-board) discovers one",
+        "device addresses live in the gitignored local/; "
+        "the find-board skill (.claude/skills/find-board) discovers one",
     ),
     (
         "filled-in site value",
@@ -83,7 +84,8 @@ PATTERNS = [
     ),
     (
         "machine-id",
-        # 32 hex only beside the journal path or the word machine-id / KIOSK_MACHINE_ID, case-insensitively; {16,32} hex catches a truncated id.
+        # 32 hex only beside the journal path or the word machine-id / KIOSK_MACHINE_ID, case-insensitively;
+        # {16,32} hex catches a truncated id.
         re.compile(
             r"(?:/var/log/journal/|(?i:machine[-_ ]?id)[^\n]{0,60}?)"
             r"(?<![0-9A-Za-z])[0-9a-f]{16,32}(?![0-9A-Za-z])"

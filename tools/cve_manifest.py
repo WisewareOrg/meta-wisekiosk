@@ -26,7 +26,9 @@ UNPATCHED = "Unpatched"
 # `KEY: value`; the value may hold colons (MORE INFORMATION is a URL).
 FIELD = re.compile(r"^([A-Z][A-Za-z0-9 ]*):[ ]?(.*)$")
 
-# The keys the regex cannot tell from free NVD prose (a kernel stable-commit trailer inside CVE SUMMARY spells `CVE: CVE-...`). cve-check.bbclass writes all six once, before the free-prose fields, so the first write is the record's own value. DETAIL is reserved because cve-delta and cve-report read it.
+# The keys the regex cannot tell from free NVD prose (a kernel stable-commit trailer inside CVE SUMMARY spells
+# `CVE: CVE-...`). cve-check.bbclass writes all six once, before the free-prose fields, so the first write is the
+# record's own value. DETAIL is reserved because cve-delta and cve-report read it.
 RESERVED = (LAYER, PACKAGE, VERSION, CVE, STATUS, DETAIL)
 
 # The keys every record must carry; DETAIL is reserved but optional.

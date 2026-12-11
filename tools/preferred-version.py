@@ -21,7 +21,8 @@ from pathlib import Path
 # Where kas checks the layers out.
 SOURCES = "sources"
 
-# Layer directories hold recipes under recipes-<category>/; anchoring on that keeps the walk off conf, scripts and git objects.
+# Layer directories hold recipes under recipes-<category>/; anchoring on that keeps the walk off conf, scripts and
+# git objects.
 RECIPE_GLOB = "recipes-*/**/*.bb"
 
 # Where a PREFERRED_VERSION is set; kas configs are read as text.

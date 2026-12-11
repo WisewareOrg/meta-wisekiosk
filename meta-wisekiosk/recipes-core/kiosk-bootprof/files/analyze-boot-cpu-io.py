@@ -11,7 +11,24 @@ from pathlib import Path
 
 HZ = 100  # /proc/stat ticks per second
 
-FIELDS = ("up user nice sys idle iowait irq softirq rd_ios rd_ms wr_ios wr_ms inflight io_ticks nrun nproc").split()
+FIELDS = [
+    "up",
+    "user",
+    "nice",
+    "sys",
+    "idle",
+    "iowait",
+    "irq",
+    "softirq",
+    "rd_ios",
+    "rd_ms",
+    "wr_ios",
+    "wr_ms",
+    "inflight",
+    "io_ticks",
+    "nrun",
+    "nproc",
+]
 
 # Boot phase edges, keyed on journal milestones read with `-o short-monotonic`;
 # the [    7.628196] prefix is the anchor.
@@ -79,7 +96,7 @@ def load(path):
         if len(parts) != len(FIELDS):
             continue
         r = {}
-        for k, v in zip(FIELDS, parts):
+        for k, v in zip(FIELDS, parts, strict=True):
             r[k] = float(v) if k == "up" else int(v)
         rows.append(r)
     return rows
