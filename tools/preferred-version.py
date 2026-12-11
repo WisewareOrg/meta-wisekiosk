@@ -173,16 +173,16 @@ def check() -> int:
         return refuse("not inside a git work tree, so sources/ could not be located")
     if not (top / SOURCES).is_dir():
         print(
-            f"SKIPPED: no {SOURCES}/ checkout, so there are no recipes to "
-            "compare a PREFERRED_VERSION against -- `just build` populates it"
+            f"SKIPPED: no {SOURCES}/ checkout, "
+            "so there are no recipes to compare a PREFERRED_VERSION against -- `just build` populates it"
         )
         return 0
 
     available = recipes(top)
     if not available:
         return refuse(
-            f"{SOURCES}/ holds no recipe matching {RECIPE_GLOB}, so "
-            "every PREFERRED_VERSION would report as unresolvable"
+            f"{SOURCES}/ holds no recipe matching {RECIPE_GLOB}, "
+            "so every PREFERRED_VERSION would report as unresolvable"
         )
 
     set_by = assignments(top)
@@ -222,24 +222,19 @@ def check() -> int:
         names = sorted(pn for pn, w, _ in skipped if w == why)
         where = sorted({f for _, w, f in skipped if w == why})
         print(
-            f"unread:   {len(names)} setting"
-            f"{'' if len(names) == 1 else 's'} {why} "
-            f"({', '.join(names[:3])}"
-            f"{f' and {len(names) - 3} more' if len(names) > 3 else ''}"
-            f"; {where[0]}"
+            f"unread:   {len(names)} setting{'' if len(names) == 1 else 's'} {why} ({', '.join(names[:3])}"
+            f"{f' and {len(names) - 3} more' if len(names) > 3 else ''}; {where[0]}"
             f"{f' and {len(where) - 1} other' if len(where) > 1 else ''}"
             f"{' files' if len(where) > 2 else ' file' if len(where) > 1 else ''})"
         )
 
     print(
-        "A setting in a machine conf applies only when that machine is "
-        "built, and this does not read bitbake's override chain: read the "
-        "file named beside a finding before acting on it."
+        "A setting in a machine conf applies only when that machine is built, "
+        "and this does not read bitbake's override chain: read the file named beside a finding before acting on it."
     )
     print(
-        "A newer recipe being present is not a reason to take it: a series "
-        "bump can change a kernel ABI, a device tree or a rebuild cost. This "
-        "reports the choice, it does not make it. See docs/security.md."
+        "A newer recipe being present is not a reason to take it: a series bump can change a kernel ABI, "
+        "a device tree or a rebuild cost. This reports the choice, it does not make it. See docs/security.md."
     )
 
     return 0

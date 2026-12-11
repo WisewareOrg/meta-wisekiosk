@@ -211,8 +211,7 @@ def report(path: str, rows: list[dict[str, float]]):
         self_s = int(meta["self_cpu_us"]) / 1e6
         print(
             f"    instrument: self_cpu={self_s * 1000:.1f}ms  "
-            f"late_samples={meta.get('late', '?')}  "
-            f"first_sample={meta.get('first_sample_s', '?')}s"
+            f"late_samples={meta.get('late', '?')}  first_sample={meta.get('first_sample_s', '?')}s"
         )
     if marks:
         print("    " + "  ".join(f"{k}={v:.1f}" for k, v in sorted(marks.items(), key=lambda kv: kv[1])))
@@ -259,9 +258,8 @@ def report(path: str, rows: list[dict[str, float]]):
     others = [max(0, r["nrun"] - 1) for r in boot_rows]
     deep = sum(1 for o in others if o >= 2)
     print(
-        f"run queue during boot (excluding the sampler): "
-        f"max {max(others)}, mean {sum(others) / len(others):.2f}, "
-        f"{deep}/{len(others)} samples with >=2 other runnable"
+        "run queue during boot (excluding the sampler): "
+        f"max {max(others)}, mean {sum(others) / len(others):.2f}, {deep}/{len(others)} samples with >=2 other runnable"
     )
 
 

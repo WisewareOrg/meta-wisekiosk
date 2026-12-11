@@ -199,10 +199,8 @@ def check(argv: Sequence[str] = ()) -> int:
 
     if not any(datadir.glob("**/CVE-*.json")):
         return refuse(
-            f"{datadir} holds no CVE-*.json records; clone the kernel CNA "
-            "database with\n  git clone --depth=1 "
-            "https://git.kernel.org/pub/scm/linux/security/vulns.git "
-            f"{datadir}"
+            f"{datadir} holds no CVE-*.json records; clone the kernel CNA database with\n  "
+            f"git clone --depth=1 https://git.kernel.org/pub/scm/linux/security/vulns.git {datadir}"
         )
 
     try:
@@ -230,11 +228,9 @@ def check(argv: Sequence[str] = ()) -> int:
     # Without compiled sources the filter returns every finding unchanged and exits 0.
     if not files:
         return refuse(
-            f"{spdx_path.name} lists no compiled sources, so the filter would "
-            "measure nothing; the audit build must set "
-            f"SPDX_INCLUDE_COMPILED_SOURCES:pn-{kernel['name']} (it is in "
-            "includes/cve-audit.yaml) and a build that predates the flag "
-            "cannot supply it from sstate"
+            f"{spdx_path.name} lists no compiled sources, so the filter would measure nothing; "
+            f"the audit build must set SPDX_INCLUDE_COMPILED_SOURCES:pn-{kernel['name']} "
+            "(it is in includes/cve-audit.yaml) and a build that predates the flag cannot supply it from sstate"
         )
 
     # The filter reads the version from the report; the normalisation is applied to a copy.
@@ -296,8 +292,8 @@ def check(argv: Sequence[str] = ()) -> int:
 
     # The filter re-judges every kernel CVE, so the change in Unpatched is wider than the `filtered` yield above.
     print(
-        f"net:      {was.get('Unpatched', 0)} -> {now.get('Unpatched', 0)} "
-        "Unpatched, from the compiled-sources filter AND the CNA re-judgement"
+        f"net:      {was.get('Unpatched', 0)} -> {now.get('Unpatched', 0)} Unpatched, "
+        "from the compiled-sources filter AND the CNA re-judgement"
     )
     print(f"report:   {OUTPUT}")
     print(f"summary:  {summary.relative_to(top)}")

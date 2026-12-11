@@ -332,9 +332,8 @@ def fetch_cache(url: str, srcrev: str) -> Path:
     if not _deps_include_codegen_tool(modules):
         sys.exit(
             refuse(
-                f"go list -deps reported no module providing {CODEGEN_TOOL} -- "
-                "its own module must always appear, so this output cannot be "
-                "trusted"
+                f"go list -deps reported no module providing {CODEGEN_TOOL} -- its own module must always appear, "
+                "so this output cannot be trusted"
             )
         )
     missing = check_complete(modules, gomodcache)

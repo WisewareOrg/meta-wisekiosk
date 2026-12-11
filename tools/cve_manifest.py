@@ -58,9 +58,8 @@ def complete(rec: dict[str, str]):
     missing = [k for k in REQUIRED if k not in rec]
     if missing:
         raise ManifestError(
-            f"a record carries no {', '.join(missing)} (it names "
-            f"{rec.get(CVE) or rec.get(PACKAGE) or 'nothing'}), so free CVE "
-            "prose has been read as the start of a record"
+            f"a record carries no {', '.join(missing)} (it names {rec.get(CVE) or rec.get(PACKAGE) or 'nothing'}), "
+            "so free CVE prose has been read as the start of a record"
         )
     return rec
 

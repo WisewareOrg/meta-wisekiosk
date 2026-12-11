@@ -133,7 +133,7 @@ def load_pins(top: Path):
     root = top / INCLUDES
     files = sorted({p for g in PIN_GLOBS for p in root.rglob(g)}) if root.is_dir() else []
     if not files:
-        return None, (f"{INCLUDES}/ holds no YAML file, so no pin could be read")
+        return None, f"{INCLUDES}/ holds no YAML file, so no pin could be read"
 
     repos, pin_files, defaults, pinned = {}, [], {}, {}
     for path in files:
@@ -163,11 +163,9 @@ def load_pins(top: Path):
     for (repo, key), values in sorted(pinned.items()):
         if len(values) > 1:
             return None, (
-                f"{repo} is given more than one `{key}:` across the "
-                "pin files ("
+                f"{repo} is given more than one `{key}:` across the pin files ("
                 + ", ".join(f"{f} -> {v}" for v, f in sorted(values.items(), key=lambda kv: kv[1]))
-                + "), and which one kas would use is decided by an "
-                "include chain this does not read"
+                + "), and which one kas would use is decided by an include chain this does not read"
             )
 
     # Two chain defaults for one key are not resolved here.
@@ -244,7 +242,7 @@ def contribution(by_layer: dict[str, tuple[set[str], int]] | None, layers: tuple
     unpatched = sum(by_layer[n][1] for n in layers if n in by_layer)
     if not recipes:
         return DEPENDENCY_ONLY, 0
-    return (f"contributes {len(recipes)} recipe{'' if len(recipes) == 1 else 's'}, {unpatched} unpatched"), unpatched
+    return f"contributes {len(recipes)} recipe{'' if len(recipes) == 1 else 's'}, {unpatched} unpatched", unpatched
 
 
 # git's local env vars (`rev-parse --local-env-vars`) unioned with a fixed list; they outrank `git -C <path>`.
@@ -355,20 +353,20 @@ def ls_remote(url: str, branch: str):
             env=git_env(GIT_TERMINAL_PROMPT="0", GIT_ASKPASS=""),
         )
     except subprocess.TimeoutExpired:
-        return None, (f"`git ls-remote {url} {ref}` did not answer within {LS_REMOTE_TIMEOUT}s")
+        return None, f"`git ls-remote {url} {ref}` did not answer within {LS_REMOTE_TIMEOUT}s"
     if run.returncode != 0:
-        return None, (f"`git ls-remote {url} {ref}` failed ({run.returncode}): {tail(run.stderr)}")
+        return None, f"`git ls-remote {url} {ref}` failed ({run.returncode}): {tail(run.stderr)}"
 
     lines = run.stdout.strip().splitlines()
     if not lines:
-        return None, (f"{url} reports no {ref}, so this pin has no branch to be compared against")
+        return None, f"{url} reports no {ref}, so this pin has no branch to be compared against"
     if len(lines) > 1:
-        return None, (f"{url} answers {ref} with {len(lines)} refs, so the head it names is ambiguous")
+        return None, f"{url} answers {ref} with {len(lines)} refs, so the head it names is ambiguous"
 
     # ls-remote matches a ref tail, so the returned ref is compared.
     fields = lines[0].split()
     if len(fields) != 2 or not SHA.match(fields[0]) or fields[1] != ref:
-        return None, (f"{url} answers {ref} with {lines[0]!r}, which is not that ref at a full object name")
+        return None, f"{url} answers {ref} with {lines[0]!r}, which is not that ref at a full object name"
     return fields[0], None
 
 
@@ -380,9 +378,8 @@ def check() -> int:
     """
     if yaml is None:
         return refuse(
-            "python3 has no yaml module, so no pin could be parsed "
-            "-- run uv sync to install PyYAML into the repo "
-            ".venv/bin/python3; see the README prerequisites"
+            "python3 has no yaml module, so no pin could be parsed -- "
+            "run uv sync to install PyYAML into the repo .venv/bin/python3; see the README prerequisites"
         )
     top = repo_top()
     if top is None:
@@ -418,9 +415,8 @@ def check() -> int:
             continue
         if url is None:
             return refuse(
-                f"{name} carries a `commit:` pin but no `url:`, so "
-                "there is no remote to compare it against; the repo "
-                "kas resolves to this repository carries neither"
+                f"{name} carries a `commit:` pin but no `url:`, "
+                "so there is no remote to compare it against; the repo kas resolves to this repository carries neither"
             )
         if not isinstance(url, str) or not url.strip():
             return refuse(f"the {name} entry declares a url of {url!r}, which is not a remote that can be asked")
@@ -428,18 +424,16 @@ def check() -> int:
         if not isinstance(commit, str) or not SHA.match(commit):
             typed = " -- YAML types an unquoted all-digit sha as an integer" if isinstance(commit, int) else ""
             return refuse(
-                f"{name} carries no full-length `commit:` pin "
-                f"({commit!r}){typed}, so nothing could be compared "
-                f"against {url}"
+                f"{name} carries no full-length `commit:` pin ({commit!r}){typed}, "
+                f"so nothing could be compared against {url}"
             )
 
         explicit = entry.get("branch")
         branch = explicit or default_branch
         if not isinstance(branch, str) or not branch.strip():
             return refuse(
-                f"{name} sets no `branch:` and no file under "
-                f"{INCLUDES}/ sets defaults.repos.branch, so no "
-                f"branch could be resolved for {url}"
+                f"{name} sets no `branch:` and no file under {INCLUDES}/ sets defaults.repos.branch, "
+                f"so no branch could be resolved for {url}"
             )
 
         head, why = ls_remote(url, branch)
@@ -453,9 +447,8 @@ def check() -> int:
     # Every entry reading as the self repo would empty the report.
     if len(excluded) > 1:
         return refuse(
-            f"{', '.join(sorted(excluded))} all carry neither `url:` "
-            "nor `commit:`, and only one entry resolves to this "
-            "repository"
+            f"{', '.join(sorted(excluded))} all carry neither `url:` nor `commit:`, "
+            "and only one entry resolves to this repository"
         )
     if not found[BEHIND] and not found[CURRENT]:
         return refuse(f"{INCLUDES}/ pins no upstream repository")
@@ -472,23 +465,21 @@ def check() -> int:
 
     total = len(found[BEHIND]) + len(found[CURRENT])
     print(
-        f"\n{len(found[BEHIND])} of {total} pinned repositories behind the "
-        f"branch head they track, {len(found[CURRENT])} current"
+        f"\n{len(found[BEHIND])} of {total} pinned repositories behind the branch head they track, "
+        f"{len(found[CURRENT])} current"
     )
     if by_layer is None:
         print(f"contribution unknown throughout: no CVE manifest under {MANIFEST_GLOB} -- `just cve-build` writes one")
     if excluded:
         print(
-            f"excluded: {excluded[0]} -- neither `url:` nor `commit:`, so "
-            "kas resolves it to this repository and there is no pin to "
-            "compare"
+            f"excluded: {excluded[0]} -- neither `url:` nor `commit:`, "
+            "so kas resolves it to this repository and there is no pin to compare"
         )
     print(f"pins read from {', '.join(pin_files)}")
     report_hijacks(hijacks)
     print(
-        "`behind` says the head has moved off the pin, not that the pin is "
-        "unsafe; what those commits carry is a separate read. "
-        "See docs/security.md."
+        "`behind` says the head has moved off the pin, "
+        "not that the pin is unsafe; what those commits carry is a separate read. See docs/security.md."
     )
 
     return 0
@@ -509,9 +500,8 @@ def gap(name: str, fetch: bool) -> int:
     """
     if yaml is None:
         return refuse(
-            "python3 has no yaml module, so no pin could be parsed "
-            "-- run uv sync to install PyYAML into the repo "
-            ".venv/bin/python3; see the README prerequisites"
+            "python3 has no yaml module, so no pin could be parsed -- "
+            "run uv sync to install PyYAML into the repo .venv/bin/python3; see the README prerequisites"
         )
     top = repo_top()
     if top is None:
@@ -543,18 +533,16 @@ def gap(name: str, fetch: bool) -> int:
         return refuse(f"{path} has no {ref}, so there is no head to compare the pin against -- re-run with --fetch")
     if git(where, "cat-file", "-e", f"{pin}^{{commit}}") is None:
         return refuse(
-            f"{path} does not hold the pinned commit {pin[:12]}, so "
-            "the range could not be walked -- re-run with --fetch"
+            f"{path} does not hold the pinned commit {pin[:12]}, "
+            "so the range could not be walked -- re-run with --fetch"
         )
 
     # An empty range offline is either nothing upstream or a clone never fetched past the pin.
     if head == pin:
         print(
-            f"SKIPPED: {ref} in {path} sits on the pin itself, so the range "
-            "is empty. That is either an upstream with nothing new or a "
-            "clone never fetched past it, and offline these are the same "
-            "answer -- re-run with --fetch, or ask the remote with "
-            "`layer-currency.py check`"
+            f"SKIPPED: {ref} in {path} sits on the pin itself, so the range is empty. "
+            "That is either an upstream with nothing new or a clone never fetched past it, and offline "
+            "these are the same answer -- re-run with --fetch, or ask the remote with `layer-currency.py check`"
         )
         return 0
 
@@ -568,9 +556,8 @@ def gap(name: str, fetch: bool) -> int:
     manifest = newest_manifest(top)
     if manifest is None:
         print(
-            f"SKIPPED: {commits} commits in the gap naming {len(named)} "
-            f"CVEs, but no CVE manifest under {MANIFEST_GLOB} to intersect "
-            "them against -- `just cve-build` writes one"
+            f"SKIPPED: {commits} commits in the gap naming {len(named)} CVEs, "
+            f"but no CVE manifest under {MANIFEST_GLOB} to intersect them against -- `just cve-build` writes one"
         )
         return 0
 
@@ -584,9 +571,8 @@ def gap(name: str, fetch: bool) -> int:
 
     packages = {r.get(PACKAGE) for r in unpatched}
     print(
-        f"\n{len(unpatched)} unpatched findings across {len(packages)} "
-        f"packages would plausibly close, out of {len(named)} CVEs named "
-        f"across {commits} commits between the pin and {ORIGIN}/{branch}"
+        f"\n{len(unpatched)} unpatched findings across {len(packages)} packages would plausibly close, "
+        f"out of {len(named)} CVEs named across {commits} commits between the pin and {ORIGIN}/{branch}"
     )
     print(
         f"pin:  {pin}\nhead: {head}  ({path}, "
@@ -595,9 +581,8 @@ def gap(name: str, fetch: bool) -> int:
     )
     report_hijacks(hijacks)
     print(
-        "`would plausibly close` is what a commit message NAMES, not what a "
-        "rebuild proves. The authoritative answer is bumping the pin and "
-        "re-running `just cve-build`. See docs/security.md."
+        "`would plausibly close` is what a commit message NAMES, not what a rebuild proves. "
+        "The authoritative answer is bumping the pin and re-running `just cve-build`. See docs/security.md."
     )
 
     return 0
