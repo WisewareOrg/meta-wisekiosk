@@ -64,7 +64,7 @@ journald already covers, the hardware database, every locale but one and every t
 Americas — and keeps keyboard and USB host support for the recovery console.
 
 [`kiosk-bootprof`](../meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) measures a boot, for
-one boot at a time; it is not part of the image.
+one boot at a time; it is part of the image and inert until armed.
 
 ## Network
 

@@ -14,7 +14,6 @@ import subprocess
 import time
 from pathlib import Path
 
-import just_values
 import pytest
 from board import Board
 from labgrid.driver.exception import ExecutionError
@@ -26,13 +25,10 @@ UNIT_SOURCE = Path(__file__).resolve().parent / "kiosk-bootprofile.service"
 # The script's own defaults.
 OUTPUT_DIR = "local"
 WAIT_SECONDS = 180
-BOARD_BINARY_PATH = "/usr/local/bin/kiosk-bootprof"
 
 _UNIT_NAME = "kiosk-bootprofile"
 _UNIT_REMOTE = "/etc/systemd/system/kiosk-bootprofile.service"
 _ENABLE_LINK = f"/etc/systemd/system/sysinit.target.wants/{_UNIT_NAME}.service"
-_BOARD_BIN_DIR = "/usr/local/bin"
-_BOARD_LOCAL_DIR = "/usr/local"
 _RETRY_ATTEMPTS = 6
 _RETRY_INTERVAL_SECONDS = 20
 _CLEANUP_BOUND_SECONDS = 60
@@ -58,8 +54,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
 
     Arms the sampler, reboots, waits out the observer window, pulls the samples and the
     matching journal, and runs the analyzer. Whatever happens, the finalizer below leaves the
-    board with no copied binary, no copied unit, no enable link for it, and neither
-    `/usr/local/bin` nor `/usr/local` -- no image ships either.
+    board with no copied unit and no enable link for it.
 
     Args:
         request: registers the board's cleanup.
@@ -80,8 +75,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
         """
         if not state["rebooted"]:
             board.run(f"systemctl disable --no-reload {_UNIT_NAME}", timeout=None)
-            board.run(f"rm -f {BOARD_BINARY_PATH} {_UNIT_REMOTE}", timeout=None)
-            board.run(f"rmdir {_BOARD_BIN_DIR} {_BOARD_LOCAL_DIR}", timeout=None)
+            board.run(f"rm -f {_UNIT_REMOTE}", timeout=None)
             return
 
         deadline = time.monotonic() + _CLEANUP_BOUND_SECONDS
@@ -89,24 +83,15 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
         while True:
             board.connect()
             active_out = board.run(f"systemctl is-active {_UNIT_NAME}", timeout=None).stdout
-            rc_bin = board.run(f"test -e {BOARD_BINARY_PATH}", timeout=None).returncode
             rc_unit = board.run(f"test -e {_UNIT_REMOTE}", timeout=None).returncode
             rc_link = board.run(f"test -e {_ENABLE_LINK}", timeout=None).returncode
-            rc_bin_dir = board.run(f"test -d {_BOARD_BIN_DIR}", timeout=None).returncode
-            rc_local_dir = board.run(f"test -d {_BOARD_LOCAL_DIR}", timeout=None).returncode
             leftover = []
             if "".join(active_out).strip() == "active":
                 leftover.append(f"{_UNIT_NAME} still active")
-            if rc_bin == 0:
-                leftover.append(BOARD_BINARY_PATH)
             if rc_unit == 0:
                 leftover.append(_UNIT_REMOTE)
             if rc_link == 0:
                 leftover.append(_ENABLE_LINK)
-            if rc_bin_dir == 0:
-                leftover.append(_BOARD_BIN_DIR)
-            if rc_local_dir == 0:
-                leftover.append(_BOARD_LOCAL_DIR)
             if not leftover:
                 return
             if time.monotonic() >= deadline:
@@ -114,8 +99,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
             time.sleep(_CLEANUP_POLL_SECONDS)
 
         board.run(f"systemctl disable --no-reload {_UNIT_NAME}", timeout=None)
-        board.run(f"rm -f {BOARD_BINARY_PATH} {_UNIT_REMOTE}", timeout=None)
-        board.run(f"rmdir {_BOARD_BIN_DIR} {_BOARD_LOCAL_DIR}", timeout=None)
+        board.run(f"rm -f {_UNIT_REMOTE}", timeout=None)
         pytest.fail(f"board was not clean after the profile run: {', '.join(leftover)}")
 
     request.addfinalizer(_cleanup)
@@ -123,10 +107,10 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     # 1. Record the boot id.
     boot_before = _boot_id(board)
 
-    # 2. Arm: copy the binary and the unit, then enable. scp does not create destination directories.
-    board.run(f"mkdir -p {_BOARD_BIN_DIR}", timeout=None, check=True)
-    board.put(str(_REPO_ROOT / just_values.evaluate("deploy-dir") / "kiosk-bootprof"), BOARD_BINARY_PATH)
-    board.run(f"chmod 0755 {BOARD_BINARY_PATH}", timeout=None, check=True)
+    # 2. Arm: the image carries the binary; copy the unit, then enable.
+    assert board.run("command -v kiosk-bootprof", timeout=None).returncode == 0, (
+        "the board's image has no kiosk-bootprof; it predates the profiler"
+    )
     board.put(str(UNIT_SOURCE), "/etc/systemd/system/")
     board.run(f"systemctl daemon-reload && systemctl enable {_UNIT_NAME}", timeout=None, check=True)
 

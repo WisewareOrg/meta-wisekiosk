@@ -8,7 +8,7 @@ header:
 
 build_system: oe
 distro: autonomos
-target: [core-image-base, kiosk-bootprof]
+target: [core-image-base]
 
 local_conf_header:
   standard: |
@@ -64,6 +64,9 @@ local_conf_header:
 
     # The target suite's virtual mouse and keyboard (docs/testing.md §"What no test does").
     IMAGE_INSTALL:append = " evemu-tools"
+
+    # The boot profiler, an appliance application for diagnosing a fault; inert until armed (recipes-core/kiosk-bootprof).
+    IMAGE_INSTALL:append = " kiosk-bootprof"
 
     # Empty, not PACKAGE_EXCLUDE: packagegroup-core-boot RDEPENDS on systemd-serialgetty, which an
     # empty value builds as an empty package.
