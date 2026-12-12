@@ -194,9 +194,10 @@ just build    # kas fetches sources/, applies the patches, builds core-image-bas
 `just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh) under `bench exec build --`, in the builder's
 tree at the committed `HEAD`; uncommitted edits are never built. `kas-run.sh` writes the build inputs derived
 from the tree — the build stamp below, the Go module list and the shrinkwrap — and then runs
-`uv run --locked kas-container`, the launcher of the kas `uv.lock` pins in that tree. Calling `kas-container` directly skips the writers: on a fresh clone BitBake refuses
-to parse, and on a tree that has built before it builds against the previous run's commit, which the
-reproducibility gate then refuses.
+`uv run --locked kas-container`, the launcher of the kas `uv.lock` pins in that tree. Calling
+`kas-container` directly skips the writers: on a fresh clone BitBake refuses to parse, and on a tree
+that has built before it builds against the previous run's commit, which the reproducibility gate
+then refuses.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. Builds on one host take turns through labgrid's place `build`, which `bench exec build --`

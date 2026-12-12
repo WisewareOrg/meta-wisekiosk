@@ -84,8 +84,8 @@ of packages into one document; and `create-spdx` writes CPE references in a long
 silently ignores, so the merge rewrites them. Either step skipped gives a scan that runs clean and
 finds nothing, so the scan refuses when no package carries a CPE Grype will read, and when a scan
 comes back with no matches at all. The scanner is pinned in [`tools/cve-scan.py`](../tools/cve-scan.py),
-and the roll-up unpacks in the kas image of the kas `uv.lock` pins; Grype's database is cached under `~/.cache/grype`
-and refuses to run once it is five days old.
+and the roll-up unpacks in the kas image of the kas `uv.lock` pins; Grype's database is cached
+under `~/.cache/grype` and refuses to run once it is five days old.
 
 ## The kernel's compiled sources
 
