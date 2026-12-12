@@ -207,27 +207,6 @@ class TestCommitHook(InCheckout):
 
         assert run.returncode == 0, output(run)
 
-    def test_the_patterns_alone_refuse_an_address(self) -> None:
-        """With no known values, as in CI where `local/` does not exist, a pattern finding refuses."""
-        self.checkout.stage({"notes.txt": LINE})
-
-        run = self.checkout.scan()
-
-        assert "notes.txt:1" in reported(run), output(run)
-
-    def test_a_known_rule_cannot_replace_a_pattern(self) -> None:
-        """A known-value rule that borrows a pattern's id is refused, and the pattern still fires."""
-        self.checkout.write(
-            "local/identity.toml",
-            f"[[rules]]\nid = \"{PATTERN}\"\ndescription = \"clash\"\nregex = '''(\\Qzz-nothing\\E)'''\n",
-        )
-        self.checkout.stage({"notes.txt": LINE})
-
-        run = self.checkout.scan(self.checkout.root / "local" / "identity.toml")
-
-        assert run.returncode != 0, output(run)
-        assert "identity-private-ipv4" in run.stderr, output(run)
-
     def test_a_value_fixed_only_in_the_working_copy_is_refused(self) -> None:
         """The hook judges what the commit contains, not the working tree."""
         self.checkout.stage({"notes.txt": LINE})
@@ -263,3 +242,28 @@ class TestCommitHook(InCheckout):
 
         assert run.returncode != 0, output(run)
         assert "local/identity.toml" in run.stderr, output(run)
+
+
+class TestScan(InCheckout):
+    """`.githooks/identity-scan.sh` run by itself, as CI and a developer run it."""
+
+    def test_the_patterns_alone_refuse_an_address(self) -> None:
+        """With no known values, as in CI where `local/` does not exist, a pattern finding refuses."""
+        self.checkout.stage({"notes.txt": LINE})
+
+        run = self.checkout.scan()
+
+        assert "notes.txt:1" in reported(run), output(run)
+
+    def test_a_known_rule_cannot_replace_a_pattern(self) -> None:
+        """A known-value rule that borrows a pattern's id is refused,."""
+        self.checkout.write(
+            "local/identity.toml",
+            f"[[rules]]\nid = \"{PATTERN}\"\ndescription = \"clash\"\nregex = '''(\\Qzz-nothing\\E)'''\n",
+        )
+        self.checkout.stage({"notes.txt": LINE})
+
+        run = self.checkout.scan(self.checkout.root / "local" / "identity.toml")
+
+        assert run.returncode != 0, output(run)
+        assert PATTERN in run.stderr, output(run)
