@@ -6,6 +6,8 @@ usage() {
     cat <<'EOF'
 Usage: tools/kas-run.sh [--help] <kas-container args...>
 
+Runs kas-container as `uv run --locked kas-container`, from this checkout's locked dev environment.
+
 Mounts $HOME/.local/share/bitbake-hashserv read-only at /hashserv; refuses to
 run if that directory is missing.
 
@@ -92,4 +94,4 @@ if [ -n "${KAS_RUN_ENV:-}" ]; then
     done
 fi
 
-exec kas-container ${runtime:+--runtime-args "$runtime"} "$@"
+exec uv run --locked kas-container ${runtime:+--runtime-args "$runtime"} "$@"

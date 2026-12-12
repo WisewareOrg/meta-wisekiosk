@@ -59,7 +59,7 @@ shell:
 [group('build')]
 [doc("Clean the build environment")]
 clean:
-    uv run --locked bench exec build -- kas-container purge {{config}}
+    uv run --locked bench exec build -- uv run --locked kas-container purge {{config}}
 
 [group('build')]
 [doc("Remove all build artifacts and sources, and start fresh")]

@@ -5,15 +5,17 @@
 #
 # Runs the SHIPPED script (or the one named by KAS_RUN_UNDER_TEST) from scratch checkouts. LG_COORDINATOR
 # names a port nothing listens on, and recording stand-ins for `uv`, `bench` and `labgrid-client` that fail
-# are first on PATH, so no case can reach a real coordinator or take a place. Stubbed besides are
-# `kas-container`, which records what it saw, and the build-input writers. HOME is a scratch directory;
+# are first on PATH, so no case can reach a real coordinator or take a place. The `uv` stand-in passes exactly
+# `uv run --locked kas-container <args>` to a recording kas-container off PATH; a `kas-container` on PATH fails
+# and records the call. Stubbed besides are the build-input writers. HOME is a scratch directory;
 # nothing touches the host's hashserv directory, Docker or a real build.
 #
 # Cases: a keyed call makes local/keys as the caller before the container starts, with the mount still
 # read-only, and a call naming KAS_RUN_TMP_DIR mounts it read-write at the same path; an unkeyed call makes nothing; a failed mkdir of local/keys stops before the container and names
 # the path; --runtime-args is refused with status 2 and the container never starts; each of SSTATE_DIR and
 # DL_DIR, unset or naming a missing directory or a regular file, stops the run before the writers and the container and names
-# the variable; the script takes no place, so none of uv, bench or labgrid-client is called by any case.
+# the variable; the script takes no place, so none of uv, bench or labgrid-client is called by any case, beyond
+# `uv run --locked kas-container`, and no case runs a kas-container on PATH.
 # Every other case runs with both cache variables naming existing scratch directories.
 #
 # Exit: 0 every case passed; 1 a case failed or it was run as root, where the unwritable directory the
@@ -48,17 +50,27 @@ export LOG=$log
 export LG_COORDINATOR=127.0.0.1:1
 export PLACE_CALLS=$scratch/place-calls
 
-cat > "$scratch/bin/kas-container" <<'STUB'
+export KAS_RECORDER=$scratch/kas-container
+cat > "$KAS_RECORDER" <<'STUB'
 #!/bin/sh
 echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG"
 echo "local=$([ -d local ] && echo yes || echo no) keys_owner=$(stat -c %u local/keys 2>/dev/null || echo none)" >> "$LOG.local"
 echo "$*" >> "$LOG.args"
 STUB
-for tool in uv bench labgrid-client; do
+for tool in uv bench labgrid-client kas-container; do
     # shellcheck disable=SC2016 # the stub expands its own arguments
     printf '#!/bin/sh\necho "%s $*" >> "$PLACE_CALLS"\nexit 99\n' "$tool" > "$scratch/bin/$tool"
 done
-chmod +x "$scratch/bin/"*
+cat > "$scratch/bin/uv" <<'STUB'
+#!/bin/sh
+if [ "$1 $2 $3" = "run --locked kas-container" ]; then
+    shift 3
+    exec "$KAS_RECORDER" "$@"
+fi
+echo "uv $*" >> "$PLACE_CALLS"
+exit 99
+STUB
+chmod +x "$scratch/bin/"* "$KAS_RECORDER"
 export PATH=$scratch/bin:$PATH
 
 mkcheckout() { # a scratch checkout of the script and its stubbed build-input writers
@@ -141,7 +153,7 @@ done
 
 # 6. the script takes no place: it calls none of uv, bench or labgrid-client, so it cannot deadlock under `bench exec build`
 no_place_taken() { [ ! -e "$PLACE_CALLS" ]; }
-check "kas-run.sh calls none of uv, bench or labgrid-client" no_place_taken
+check "kas-run.sh calls none of uv (but uv run --locked kas-container), bench, labgrid-client or a kas-container on PATH" no_place_taken
 
 echo "kas-run: $fails case(s) failed"
 [ "$fails" -eq 0 ]
