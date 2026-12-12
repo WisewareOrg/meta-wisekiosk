@@ -112,11 +112,6 @@ kiosk-install` of the bench's image and crashes the board once rauc reports writ
 when that install's own output carries the reset and the board's pstore read back after it. It crashes the
 board on purpose, so it is run on its own through the driver, never in the queue job.
 
-`tests/diagnostics -k fallback_probe` is the safe check of the slot fallback before any install meant
-to fail: it installs a good copy of the candidate in the slot not booted, zeroes that slot's boot
-attempts and restarts, and passes only when U-Boot boots the other slot. Both slots stay bootable, so
-it strands nothing.
-
 `tests/diagnostics -k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
 and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
