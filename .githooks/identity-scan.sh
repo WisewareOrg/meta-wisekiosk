@@ -19,6 +19,10 @@ config=.githooks/identity.toml
 if [ $# -gt 0 ]; then
     # An [extend] rule with a base rule's id replaces that rule, so a known value may not name one.
     sed -n 's/^id = "\(.*\)"$/\1/p' "$index/.githooks/identity.toml" > "$work/ids"
+    if [ ! -s "$work/ids" ]; then
+        echo "identity-scan: no pattern ids found in .githooks/identity.toml, so the id check cannot run" >&2
+        exit 1
+    fi
     if clash=$(grep -oFf "$work/ids" "$1"); then
         echo "identity-scan: $1 names the pattern id $clash, which replaces the pattern of that id; rename it" >&2
         exit 1
