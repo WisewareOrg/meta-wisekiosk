@@ -9,7 +9,7 @@ pull-request titles, each with the gate that enforces it — is WisewareOrg's
 **This repository is public.** No device address, hostname, SSID, PSK hash, MAC, serial or machine-id
 belongs in a tracked file — not in a doc, not in a test fixture, not in a comment. None of it is
 credential-shaped, so no secret scanner stops it, and together it fingerprints one network. The real
-values live in gitignored `local/device-identity.md` and on the card's boot partition; the
+values live in the gitignored `local/` and on the card's boot partition; the
 tree names no board by address, and finds one at use time with the [find-board](.claude/skills/find-board/SKILL.md) skill.
 
 ## Before you change anything
@@ -35,8 +35,7 @@ just                # the recipe roster, each beside what it does
 just install-hooks  # once per clone: point core.hooksPath at .githooks
 ```
 
-The pre-commit hook runs the identity scan, [`.githooks/scrub-identity.py`](.githooks/scrub-identity.py)
-`--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
+The pre-commit hook runs the identity scan and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: the prechecks (the repository-tree rows, including the one-install-path test; the pytest command is the
 `Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
@@ -57,17 +56,17 @@ wise-ci's `check-branch`, `pr-title`, `repo-floor` and `check-python-floor` on e
 organisation's gates that `PROCESS.md` defines; `check-python-floor` holds the root `pyproject.toml` to the
 org Python floor.
 
-`.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
-configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
-gitignored and therefore absent in CI — so a run there reports PARTIAL, never "clean". A hostname or
-an SSID has no recognisable shape; only the map can catch one, and only where the map exists.
-
-**A PARTIAL scan exits 1.** A run that could not perform half its search must not return the code
-for "nothing found", so the absence of the map is a finding wherever the map could exist. The one
-caller that structurally cannot hold it — CI, which clones without `local/` — passes
-`--allow-partial` and carries the reason in its own step. On a checkout with no map the pre-commit
-hook therefore fails where CI passes: create `local/device-identity.md`, or pass
-`--allow-partial` yourself and know that a hostname or an SSID went unlooked-for.
+The identity scan, [`.githooks/identity-scan.sh`](.githooks/identity-scan.sh), runs gitleaks over a
+copy of what the commit contains.
+The patterns, [`.githooks/identity.toml`](.githooks/identity.toml), recognise a shape with no
+configuration — a MAC, a private IPv4, a filled-in site value, a board serial, a machine-id. A hostname
+or an SSID has no recognisable shape, so only the known values catch one: the gitignored
+`local/identity.toml`, one `[[rules]]` table per value with an `id`, a `description` and
+`regex = '''\Q<value>\E'''`, and nothing else, since the scan adds the patterns itself. The hook
+refuses a commit when that file is missing or holds no rule, or when `gitleaks` is not on `PATH`; CI
+has no `local/`, so it runs the patterns alone. A refusal prints each finding's file, line and
+remedy, and neither a `gitleaks:allow` comment nor a `.gitleaksignore` exempts one. By hand:
+`.githooks/identity-scan.sh local/identity.toml`.
 
 None of the above builds or boots anything — [`docs/testing.md`](docs/testing.md) covers the tiers
 that do, what each one proves, and how the bench runner runs them.
