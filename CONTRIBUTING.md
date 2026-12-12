@@ -180,9 +180,10 @@ close and tags `main` as it stands, then publishes the release with the same nam
 gh api -X PATCH 'repos/{owner}/{repo}/milestones/<number>' -f state=closed
 ```
 
-It cuts nothing, and says why in its run, when the title is not `vX.Y.Z`, when the milestone still has an
-open issue, or when the tag already exists; reopen the milestone and close it again once that is put
-right. The workflow is the same as running `gh release create vX.Y.Z --target main --title vX.Y.Z
+It cuts nothing when the title is not `vX.Y.Z`, since that milestone is not a version, and the run says
+so. It fails, red, with the reason, when a `vX.Y.Z` milestone closes with an open issue or pull request
+or when the tag already exists; reopen the milestone and close it again once that is put right.
+The workflow is the same as running `gh release create vX.Y.Z --target main --title vX.Y.Z
 --generate-notes` by hand, which is the way to cut a version it declined.
 
 `--generate-notes` writes GitHub's "What's Changed" list of the pull requests merged since the

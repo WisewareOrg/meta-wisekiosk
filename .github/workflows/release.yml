@@ -26,12 +26,12 @@ jobs:
             exit 0
           fi
           if [ "$OPEN_ISSUES" != 0 ]; then
-            echo "Nothing cut: milestone $TITLE closed with $OPEN_ISSUES open issue(s)."
-            exit 0
+            echo "::error::Nothing cut: milestone $TITLE closed with $OPEN_ISSUES open issue(s)."
+            exit 1
           fi
           if gh api "repos/${GH_REPO}/git/ref/tags/${TITLE}" --silent 2>/dev/null; then
-            echo "Nothing cut: the tag $TITLE already exists."
-            exit 0
+            echo "::error::Nothing cut: the tag $TITLE already exists."
+            exit 1
           fi
           gh release create "$TITLE" --target main --title "$TITLE" --generate-notes
           echo "Cut $TITLE from main."
