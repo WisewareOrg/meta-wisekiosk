@@ -52,9 +52,8 @@ A measurement is a case in the diagnostics bank, run with `just kiosk-diagnose`;
 [`docs/testing.md`](../../../docs/testing.md) §"Running it" defines the bank.
 
 A diagnostic records what it measured and judges nothing unless a bound already exists; a check
-against a requirement's bound belongs in
-the target suite under that requirement ([`docs/testing.md`](../../../docs/testing.md) §"Writing a
-target-suite test").
+against a requirement's bound belongs in the target suite under that requirement
+([`docs/testing.md`](../../../docs/testing.md) §"Writing a target-suite test").
 
 ## What makes a number an answer
 
