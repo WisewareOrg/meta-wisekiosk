@@ -164,6 +164,24 @@ reproduction against the fix. A check that looks identical passing and failing h
 which is why the CVE and currency tools ship with a unit test,
 [`tools/cve-tools_test.py`](tools/cve-tools_test.py), which CI runs.
 
+## Versions
+
+A version of this repository is a git tag `vX.Y.Z` on `main`, `v` plus semantic versioning, with a
+GitHub release of the same name. Each version has a milestone of the same name, and the version is
+cut when that milestone's last issue closes. The image and the RAUC bundle carry no version: a
+board names the commit it was built from ([`docs/image.md`](docs/image.md) §"What commit an image
+was built from"), and `git tag --contains <sha>` names the versions that hold it.
+
+A version is cut from the commit that closed its milestone's last issue, by hand:
+
+```sh
+gh release create vX.Y.Z --target <sha> --title vX.Y.Z --generate-notes
+gh api -X PATCH repos/WisewareOrg/meta-wisekiosk/milestones/<number> -f state=closed
+```
+
+`--generate-notes` writes GitHub's "What's Changed" list of the pull requests merged since the
+previous tag, or since the first commit for the first version.
+
 ## Review checklist
 
 Each question is an obligation on the author that leaves no artifact, so no check decides it — the
