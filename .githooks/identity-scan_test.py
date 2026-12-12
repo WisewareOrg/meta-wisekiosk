@@ -256,7 +256,7 @@ class TestScan(InCheckout):
         assert "notes.txt:1" in reported(run), output(run)
 
     def test_a_known_rule_cannot_replace_a_pattern(self) -> None:
-        """A known-value rule that borrows a pattern's id is refused,."""
+        """A known-value rule that borrows a pattern's id is refused."""
         self.checkout.write(
             "local/identity.toml",
             f"[[rules]]\nid = \"{PATTERN}\"\ndescription = \"clash\"\nregex = '''(\\Qzz-nothing\\E)'''\n",
