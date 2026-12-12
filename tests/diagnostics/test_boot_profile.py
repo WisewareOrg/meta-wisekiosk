@@ -109,7 +109,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
 
     # 2. Arm: the image carries the binary; copy the unit, then enable.
     assert board.run("command -v kiosk-bootprof", timeout=None).returncode == 0, (
-        "the board's image has no kiosk-bootprof; it predates the profiler"
+        "kiosk-bootprof is not on the board's PATH (`command -v kiosk-bootprof` returned non-zero)."
     )
     board.put(str(UNIT_SOURCE), "/etc/systemd/system/")
     board.run(f"systemctl daemon-reload && systemctl enable {_UNIT_NAME}", timeout=None, check=True)

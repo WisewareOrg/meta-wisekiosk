@@ -18,13 +18,9 @@ def test_the_image_carries_the_boot_profiler(rootfs: Path) -> None:
     assert exec_path.is_absolute(), f"{UNIT.name} ExecStart= names {str(exec_path)!r}, expected an absolute path"
     in_image = rootfs / exec_path.relative_to("/")
 
-    if not in_image.exists():
-        found = "missing"
-    elif not in_image.is_file():
-        found = "not a regular file"
-    else:
-        found = f"mode {stat.filemode(in_image.stat().st_mode)}"
-
-    assert in_image.is_file() and in_image.stat().st_mode & stat.S_IXUSR, (
-        f"{exec_path} in the image is {found}, expected a regular file with the owner-execute bit set"
+    found = "is missing" if not in_image.exists() else "is not a regular file"
+    assert in_image.is_file(), f"{exec_path} in the image {found}, expected a regular file."
+    mode = stat.filemode(in_image.stat().st_mode)
+    assert in_image.stat().st_mode & stat.S_IXUSR, (
+        f"{exec_path} in the image has mode {mode}, expected the owner-execute bit set."
     )
