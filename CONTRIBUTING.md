@@ -174,7 +174,7 @@ no version: a board names the commit it was built from
 `git tag --contains <sha>` names the versions that hold it.
 
 Closing the milestone is the cut. The [`release`](.github/workflows/release.yml) workflow runs on the
-close and tags `main` as it stands, then publishes the release with the same name:
+close and publishes the release, which tags `main` as it stands, under the version's name:
 
 ```sh
 gh api -X PATCH 'repos/{owner}/{repo}/milestones/<number>' -f state=closed

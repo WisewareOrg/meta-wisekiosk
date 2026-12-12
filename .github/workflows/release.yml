@@ -29,8 +29,11 @@ jobs:
             echo "::error::Nothing cut: milestone $TITLE closed with $OPEN_ISSUES open issue(s)."
             exit 1
           fi
-          if gh api "repos/${GH_REPO}/git/ref/tags/${TITLE}" --silent 2>/dev/null; then
+          if out=$(gh api "repos/${GH_REPO}/git/ref/tags/${TITLE}" 2>&1); then
             echo "::error::Nothing cut: the tag $TITLE already exists."
+            exit 1
+          elif [[ "$out" != *"HTTP 404"* ]]; then
+            echo "::error::Could not look up the tag $TITLE: $out"
             exit 1
           fi
           gh release create "$TITLE" --target main --title "$TITLE" --generate-notes
