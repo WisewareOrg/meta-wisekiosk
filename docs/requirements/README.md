@@ -30,8 +30,8 @@ diff, so every run checks every item. `just check-reqs` runs it by hand, with th
 citation rule among them.
 
 The empty `.claude/.doorstop.skip-all` is committed: it keeps Doorstop from walking worktrees under
-`.claude/` as extra roots; the empty `build/.doorstop.skip-all` does the same for the bench's build
-worktrees, and `.gitignore` names it as the one tracked file under `build/`.
+`.claude/` as extra roots; `just check-reqs` creates an untracked `build/.doorstop.skip-all` before it runs, so Doorstop
+skips the bench's build worktrees; `build/` is wholly ignored and nothing in it is committed.
 
 The tree holds the appliance's own needs. The application's requirements stay in the application's
 own tree; no item here realises, cites or tracks one of them.

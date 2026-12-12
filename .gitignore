@@ -1,6 +1,5 @@
 .venv/
-build/*
-!build/.doorstop.skip-all
+build/
 sources/
 .kas_shell_history
 secrets.yaml
