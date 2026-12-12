@@ -281,7 +281,7 @@ class TestScan(InCheckout):
     def test_a_pattern_file_with_no_readable_id_refuses_the_scan(self) -> None:
         """The id check cannot run when the patterns' ids are spelled out of its reach, so the scan refuses."""
         patterns = self.checkout.root / ".githooks" / "identity.toml"
-        respelled = patterns.read_text(encoding="utf-8").replace('id = "', "id = '")
+        respelled = re.sub(r'^id = "(.*)"$', r"id = '\1'", patterns.read_text(encoding="utf-8"), flags=re.MULTILINE)
         self.checkout.stage({".githooks/identity.toml": respelled})
 
         run = self.checkout.scan(self.checkout.root / "local" / "identity.toml")
