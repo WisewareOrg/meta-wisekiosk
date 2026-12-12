@@ -5,13 +5,30 @@ Reports, for each boot phase, whether the single core is busy, idle, or blocked 
 
 Usage: analyze-boot-cpu-io.py <sample-file> [<sample-file> ...]
 """
+
 import sys
 from pathlib import Path
 
 HZ = 100  # /proc/stat ticks per second
 
-FIELDS = ("up user nice sys idle iowait irq softirq "
-          "rd_ios rd_ms wr_ios wr_ms inflight io_ticks nrun nproc").split()
+FIELDS = [
+    "up",
+    "user",
+    "nice",
+    "sys",
+    "idle",
+    "iowait",
+    "irq",
+    "softirq",
+    "rd_ios",
+    "rd_ms",
+    "wr_ios",
+    "wr_ms",
+    "inflight",
+    "io_ticks",
+    "nrun",
+    "nproc",
+]
 
 # Boot phase edges, keyed on journal milestones read with `-o short-monotonic`;
 # the [    7.628196] prefix is the anchor.
@@ -33,12 +50,20 @@ PHASES = [
 ]
 
 
-def journal_windows(sample_path):
-    """Derive per-boot phase edges from the matching -o short-monotonic journal."""
+def journal_windows(sample_path: str):
+    """Derive per-boot phase edges from the matching -o short-monotonic journal.
+
+    Args:
+        sample_path: the sample file; the journal sits beside it.
+
+    Returns:
+        (the (label, start, end) windows, the milestone times by name), or ([], None) with no journal.
+    """
     jpath = Path(str(sample_path).replace(".txt", ".journal.txt"))
     if not jpath.exists():
         return [], None
     import re
+
     text = jpath.read_text(errors="replace")
     marks = {}
     for name, pat in MILESTONES:
@@ -55,9 +80,18 @@ def journal_windows(sample_path):
     return windows, marks
 
 
-def load_meta(path):
-    """Header key=value pairs. kiosk-bootprof emits its own CPU cost here, so
-    the instrument's overhead is always visible rather than inferred."""
+def load_meta(path: str):
+    """Header key=value pairs.
+
+    kiosk-bootprof emits its own CPU cost here, so the instrument's overhead is always visible rather
+    than inferred.
+
+    Args:
+        path: the sample file.
+
+    Returns:
+        The pairs.
+    """
     meta = {}
     for line in Path(path).read_text().splitlines():
         if not line.startswith("#"):
@@ -69,7 +103,15 @@ def load_meta(path):
     return meta
 
 
-def load(path):
+def load(path: str):
+    """The sample file's rows, as FIELDS-keyed dicts.
+
+    Args:
+        path: the sample file.
+
+    Returns:
+        The rows; a line with the wrong number of fields is skipped.
+    """
     rows = []
     for line in Path(path).read_text().splitlines():
         if line.startswith("#") or not line.strip():
@@ -78,23 +120,40 @@ def load(path):
         if len(parts) != len(FIELDS):
             continue
         r = {}
-        for k, v in zip(FIELDS, parts):
+        for k, v in zip(FIELDS, parts, strict=True):
             r[k] = float(v) if k == "up" else int(v)
         rows.append(r)
     return rows
 
 
-def delta(a, b, key):
+def delta(a: dict[str, float], b: dict[str, float], key: str):
+    """How much one counter moved between two samples.
+
+    Args:
+        a: the earlier sample.
+        b: the later sample.
+        key: the counter.
+
+    Returns:
+        The later value less the earlier.
+    """
     return b[key] - a[key]
 
 
-def summarize(a, b):
-    """CPU and I/O between two samples, as fractions of wall time."""
+def summarize(a: dict[str, float], b: dict[str, float]):
+    """CPU and I/O between two samples, as fractions of wall time.
+
+    Args:
+        a: the earlier sample.
+        b: the later sample.
+
+    Returns:
+        The figures, or None when no wall or CPU time passed between them.
+    """
     wall = b["up"] - a["up"]
     if wall <= 0:
         return None
-    jiff = {k: delta(a, b, k) for k in
-            ("user", "nice", "sys", "idle", "iowait", "irq", "softirq")}
+    jiff = {k: delta(a, b, k) for k in ("user", "nice", "sys", "idle", "iowait", "irq", "softirq")}
     total = sum(jiff.values())
     if total <= 0:
         return None
@@ -114,8 +173,17 @@ def summarize(a, b):
     }
 
 
-def bracket(rows, t0, t1):
-    """Samples straddling [t0, t1); None if the window is not covered."""
+def bracket(rows: list[dict[str, float]], t0: float, t1: float):
+    """Samples straddling [t0, t1); None if the window is not covered.
+
+    Args:
+        rows: the samples.
+        t0: the window's start, in uptime seconds.
+        t1: the window's end, in uptime seconds.
+
+    Returns:
+        The (earlier, later) samples, or (None, None).
+    """
     lo = max((r for r in rows if r["up"] <= t0), key=lambda r: r["up"], default=None)
     hi = min((r for r in rows if r["up"] >= t1), key=lambda r: r["up"], default=None)
     if lo is None:
@@ -125,22 +193,32 @@ def bracket(rows, t0, t1):
     return (lo, hi) if hi["up"] > lo["up"] else (None, None)
 
 
-def report(path, rows):
+def report(path: str, rows: list[dict[str, float]]):
+    """Print one sample file's per-window figures and its boot totals.
+
+    Args:
+        path: the sample file.
+        rows: its samples.
+    """
     windows, marks = journal_windows(path)
     src = "journal" if windows else "none"
     meta = load_meta(path)
-    print(f"\n=== {Path(path).name}   {len(rows)} samples, "
-          f"uptime {rows[0]['up']:.1f}-{rows[-1]['up']:.1f}s   (edges from {src})")
+    print(
+        f"\n=== {Path(path).name}   {len(rows)} samples, "
+        f"uptime {rows[0]['up']:.1f}-{rows[-1]['up']:.1f}s   (edges from {src})"
+    )
     if "self_cpu_us" in meta:
         self_s = int(meta["self_cpu_us"]) / 1e6
-        print(f"    instrument: self_cpu={self_s*1000:.1f}ms  "
-              f"late_samples={meta.get('late', '?')}  "
-              f"first_sample={meta.get('first_sample_s', '?')}s")
+        print(
+            f"    instrument: self_cpu={self_s * 1000:.1f}ms  "
+            f"late_samples={meta.get('late', '?')}  first_sample={meta.get('first_sample_s', '?')}s"
+        )
     if marks:
-        print("    " + "  ".join(f"{k}={v:.1f}" for k, v in sorted(
-            marks.items(), key=lambda kv: kv[1])))
-    print(f"{'window':<22}{'wall':>7}{'busy%':>8}{'idle%':>8}{'iowait%':>9}"
-          f"{'idle_s':>8}{'rd_ios':>8}{'rd_ms':>8}{'wr_ios':>8}")
+        print("    " + "  ".join(f"{k}={v:.1f}" for k, v in sorted(marks.items(), key=lambda kv: kv[1])))
+    print(
+        f"{'window':<22}{'wall':>7}{'busy%':>8}{'idle%':>8}{'iowait%':>9}"
+        f"{'idle_s':>8}{'rd_ios':>8}{'rd_ms':>8}{'wr_ios':>8}"
+    )
     for name, t0, t1 in windows:
         a, b = bracket(rows, t0, t1)
         if a is None:
@@ -148,9 +226,11 @@ def report(path, rows):
         s = summarize(a, b)
         if not s:
             continue
-        print(f"{name:<22}{s['wall']:>7.1f}{s['busy_pct']:>8.1f}{s['idle_pct']:>8.2f}"
-              f"{s['iowait_pct']:>9.2f}{s['idle_s']:>8.2f}"
-              f"{s['rd_ios']:>8}{s['rd_ms']:>8}{s['wr_ios']:>8}")
+        print(
+            f"{name:<22}{s['wall']:>7.1f}{s['busy_pct']:>8.1f}{s['idle_pct']:>8.2f}"
+            f"{s['iowait_pct']:>9.2f}{s['idle_s']:>8.2f}"
+            f"{s['rd_ios']:>8}{s['rd_ms']:>8}{s['wr_ios']:>8}"
+        )
     if not windows:
         if marks is None:
             print(f"no phases: {Path(str(path).replace('.txt', '.journal.txt')).name} does not exist")
@@ -158,31 +238,33 @@ def report(path, rows):
             print("no phases: the journal holds no pair of boot milestones")
 
     first, last = rows[0], rows[-1]
-    boot_end = min((r for r in rows if r["up"] >= 60.0),
-                   key=lambda r: r["up"], default=last)
+    boot_end = min((r for r in rows if r["up"] >= 60.0), key=lambda r: r["up"], default=last)
     s = summarize(first, boot_end)
-    print(f"{'-'*77}")
-    print(f"{'BOOT (to 60s)':<22}{s['wall']:>7.1f}{s['busy_pct']:>8.1f}"
-          f"{s['idle_pct']:>8.2f}{s['iowait_pct']:>9.2f}{s['idle_s']:>8.2f}"
-          f"{s['rd_ios']:>8}{s['rd_ms']:>8}{s['wr_ios']:>8}")
+    print(f"{'-' * 77}")
+    print(
+        f"{'BOOT (to 60s)':<22}{s['wall']:>7.1f}{s['busy_pct']:>8.1f}"
+        f"{s['idle_pct']:>8.2f}{s['iowait_pct']:>9.2f}{s['idle_s']:>8.2f}"
+        f"{s['rd_ios']:>8}{s['rd_ms']:>8}{s['wr_ios']:>8}"
+    )
 
     # Headroom is idle plus iowait time: the most that reordering work on one core can reclaim.
     headroom = s["idle_s"] + s["iowait_pct"] / 100.0 * s["wall"]
     cpu_work = s["busy_pct"] / 100.0 * s["wall"]
     print(f"\nCPU work in boot: {cpu_work:.1f}s of {s['wall']:.1f}s wall")
-    print(f"scheduling headroom (idle + iowait): {headroom:.2f}s "
-          f"<- ceiling on any parallelise/reorder change")
+    print(f"scheduling headroom (idle + iowait): {headroom:.2f}s <- ceiling on any parallelise/reorder change")
 
     # nrun counts the sampler itself, so "others" = nrun - 1.
     boot_rows = [r for r in rows if r["up"] <= 60.0]
     others = [max(0, r["nrun"] - 1) for r in boot_rows]
     deep = sum(1 for o in others if o >= 2)
-    print(f"run queue during boot (excluding the sampler): "
-          f"max {max(others)}, mean {sum(others)/len(others):.2f}, "
-          f"{deep}/{len(others)} samples with >=2 other runnable")
+    print(
+        "run queue during boot (excluding the sampler): "
+        f"max {max(others)}, mean {sum(others) / len(others):.2f}, {deep}/{len(others)} samples with >=2 other runnable"
+    )
 
 
 def main():
+    """Report each sample file named on the command line; one with fewer than three samples is skipped."""
     for path in sys.argv[1:]:
         rows = load(path)
         if len(rows) < 3:

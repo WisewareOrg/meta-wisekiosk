@@ -62,6 +62,7 @@ def test_install_reset_capture(board: Board, bench_image: Path) -> None:
         stderr=subprocess.STDOUT,
         text=True,
     )
+    assert install.stdout is not None, "the install is opened with its stdout piped"
     lines = []
     seeded = False
     for line in install.stdout:

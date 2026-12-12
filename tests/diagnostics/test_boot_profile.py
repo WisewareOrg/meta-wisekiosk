@@ -143,7 +143,7 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     for _attempt in range(_RETRY_ATTEMPTS):
         try:
             board.connect()
-        except Exception:  # noqa: BLE001 -- unreachable is "still the old boot", not a failure
+        except Exception:  # unreachable is "still the old boot", not a failure
             time.sleep(_RETRY_INTERVAL_SECONDS)
             continue
         boot_after = _boot_id(board)
@@ -158,6 +158,8 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     assert sample_remote is not None, (
         f"no /data/boot-cpu-io.{boot_after}.txt appeared -- a sample from an earlier boot is not a profile of this one"
     )
+
+    assert boot_after is not None, "a sample is found only on a boot that was read"
 
     # 5. Fetch the samples and the matching journal.
     stem = f"boot-cpu-io.{boot_after}"

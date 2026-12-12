@@ -4,7 +4,7 @@ import re
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from board.app.backend import Backend
 from board.app.config import Config
@@ -27,10 +27,11 @@ _OWN_ORIGINS = ("http://localhost:8080", "http://127.0.0.1:8080")
 PROBE_TITLE = "WK1 "
 # the replayed page complete: four park cards, all live
 _ALL_CARDS_LIVE = "4/4"
+# the probe's declaration of its histogram's edges
+_EDGES_DECLARATION = re.search(r"var EDGES = \[([\d, ]+)\]", _PROBE.read_text())
+assert _EDGES_DECLARATION is not None, f"{_PROBE} sets no EDGES"
 # the edges of the probe's histogram of frame intervals, as the probe itself sets them
-_HISTOGRAM_EDGES_MS = tuple(
-    int(edge) for edge in re.search(r"var EDGES = \[([\d, ]+)\]", _PROBE.read_text())[1].split(",")
-)
+_HISTOGRAM_EDGES_MS = tuple(int(edge) for edge in _EDGES_DECLARATION[1].split(","))
 # TST009 Motion stutter measured: the shortest frame interval counted as a stall
 STALL_CUTOFF_MS = 250
 # TST009
@@ -228,7 +229,7 @@ class App(Part):
         Returns:
             The proxy, which says which of the recording's requests it answered and which it did not.
         """
-        proxy = self._board.fixture("proxy")
+        proxy = cast("Proxy", self._board.fixture("proxy"))
         self.backend.put_behind(proxy, Path(proxy.har).parent / "config.json")
         return proxy
 
@@ -249,7 +250,7 @@ class App(Part):
         Returns:
             The place, as `<x>,<y>`; empty if it has not seen it.
         """
-        return self.inspector.evaluate(_MOUSE_AT)
+        return cast(str, self.inspector.evaluate(_MOUSE_AT))
 
     def wait_until_on_panel(self) -> None:
         """Wait until the instance is on the panel."""

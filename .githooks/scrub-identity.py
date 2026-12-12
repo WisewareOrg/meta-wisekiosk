@@ -23,84 +23,104 @@ and exits nonzero unless `--allow-partial` is given.
 
 Scope is `git ls-files`.
 """
+
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-MAP_REL = 'local/device-identity.md'
+MAP_REL = "local/device-identity.md"
 
 # Keys under this namespace are recorded in the map but not scanned.
-PUBLIC_NS = 'public.'
+PUBLIC_NS = "public."
 
 # A `key = value` line inside the map's ```identity fence; only the fence is parsed.
-FENCE_OPEN = re.compile(r'^```identity\s*$')
-FENCE_CLOSE = re.compile(r'^```\s*$')
-MAP_ROW = re.compile(r'^\s*([A-Za-z0-9_.]+)\s*=\s*(\S.*?)\s*$')
+FENCE_OPEN = re.compile(r"^```identity\s*$")
+FENCE_CLOSE = re.compile(r"^```\s*$")
+MAP_ROW = re.compile(r"^\s*([A-Za-z0-9_.]+)\s*=\s*(\S.*?)\s*$")
 
 # --- the pattern half ------------------------------------------------------
 # Each entry is (label, compiled regex, remedy). A hit is a failure; there are no exemptions.
 PATTERNS = [
     (
-        'MAC address',
+        "MAC address",
         # The all-ff broadcast and all-zero null addresses are excluded.
-        re.compile(r'(?<![0-9A-Fa-f:])(?!(?:ff:){5}ff|(?:00:){5}00)'
-                   r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])', re.I),
-        'a MAC identifies one board and its vendor OUI; keep it in local/',
+        re.compile(
+            r"(?<![0-9A-Fa-f:])(?!(?:ff:){5}ff|(?:00:){5}00)"
+            r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])",
+            re.I,
+        ),
+        "a MAC identifies one board and its vendor OUI; keep it in local/",
     ),
     (
-        'IPv6 link-local',
+        "IPv6 link-local",
         # fe80::/10 with a modified-EUI-64 interface id: the literal ff:fe marker makes it the MAC-embedding form.
-        re.compile(r'(?<![0-9A-Fa-f:])fe80:[0-9A-Fa-f:]*ff:fe[0-9A-Fa-f:]+(?![0-9A-Fa-f:])', re.I),
-        'a link-local IPv6 embeds the interface MAC; keep it in local/',
+        re.compile(r"(?<![0-9A-Fa-f:])fe80:[0-9A-Fa-f:]*ff:fe[0-9A-Fa-f:]+(?![0-9A-Fa-f:])", re.I),
+        "a link-local IPv6 embeds the interface MAC; keep it in local/",
     ),
     (
-        'private IPv4',
-        re.compile(r'(?<![0-9.])(?:192\.168\.\d{1,3}\.\d{1,3}'
-                   r'|10\.\d{1,3}\.\d{1,3}\.\d{1,3}'
-                   r'|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![0-9.])'),
-        'device addresses live in the gitignored local/; the find-board skill (.claude/skills/find-board) discovers one',
+        "private IPv4",
+        re.compile(
+            r"(?<![0-9.])(?:192\.168\.\d{1,3}\.\d{1,3}"
+            r"|10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+            r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![0-9.])"
+        ),
+        "device addresses live in the gitignored local/; "
+        "the find-board skill (.claude/skills/find-board) discovers one",
     ),
     (
-        'filled-in site value',
+        "filled-in site value",
         # An empty pair and a `${VAR}` reference do not match.
-        re.compile(r'\b(?:WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID'
-                   r'|KIOSK_NAMESERVER|MIRROR_HOST)\s*\??=\s*"(?!\s*\$\{)[^"\s][^"]*"'),
-        'site configuration belongs in /boot/config on the card, never in the tree',
+        re.compile(
+            r"\b(?:WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID"
+            r'|KIOSK_NAMESERVER|MIRROR_HOST)\s*\??=\s*"(?!\s*\$\{)[^"\s][^"]*"'
+        ),
+        "site configuration belongs in /boot/config on the card, never in the tree",
     ),
     (
-        'board serial',
-        re.compile(r'\b[Ss]erial\b\s*[:=]\s*`?[0-9a-f]{16}\b'),
-        'a Pi serial identifies one physical unit; keep it in local/',
+        "board serial",
+        re.compile(r"\b[Ss]erial\b\s*[:=]\s*`?[0-9a-f]{16}\b"),
+        "a Pi serial identifies one physical unit; keep it in local/",
     ),
     (
-        'machine-id',
-        # 32 hex only beside the journal path or the word machine-id / KIOSK_MACHINE_ID, case-insensitively; {16,32} hex catches a truncated id.
-        re.compile(r'(?:/var/log/journal/|(?i:machine[-_ ]?id)[^\n]{0,60}?)'
-                   r'(?<![0-9A-Za-z])[0-9a-f]{16,32}(?![0-9A-Za-z])'),
-        'a machine-id identifies one installed unit; keep it in local/ and cite it as <KIOSK_MACHINE_ID>',
+        "machine-id",
+        # 32 hex only beside the journal path or the word machine-id / KIOSK_MACHINE_ID, case-insensitively;
+        # {16,32} hex catches a truncated id.
+        re.compile(
+            r"(?:/var/log/journal/|(?i:machine[-_ ]?id)[^\n]{0,60}?)"
+            r"(?<![0-9A-Za-z])[0-9a-f]{16,32}(?![0-9A-Za-z])"
+        ),
+        "a machine-id identifies one installed unit; keep it in local/ and cite it as <KIOSK_MACHINE_ID>",
     ),
 ]
 
 # This file contains every pattern it searches for, so it is excluded from its own scan.
-SELF = '.githooks/scrub-identity.py'
+SELF = ".githooks/scrub-identity.py"
 
 
 def partial_rc(allow_partial):
     """Exit code for a scan that could not run in full."""
     if allow_partial:
-        print('  (--allow-partial: the caller has declared it cannot hold the map)')
+        print("  (--allow-partial: the caller has declared it cannot hold the map)")
         return 0
-    print(f'  FAILED -- run this where {MAP_REL} exists, or pass --allow-partial to '
-          'accept a pattern-only scan.')
+    print(f"  FAILED -- run this where {MAP_REL} exists, or pass --allow-partial to accept a pattern-only scan.")
     return 1
 
 
 def repo_root(argv_root):
+    """The root the scan runs over.
+
+    Args:
+        argv_root: the root named on the command line, or None.
+
+    Returns:
+        That root, resolved, else the repository's top directory.
+    """
     if argv_root:
         return Path(argv_root).resolve()
-    top = subprocess.run(['git', 'rev-parse', '--show-toplevel'],
-                         capture_output=True, text=True, check=True).stdout.strip()
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
+    ).stdout.strip()
     return Path(top)
 
 
@@ -109,12 +129,12 @@ def map_path(root):
 
     The map under `root` wins when present; otherwise the parent of
     `git rev-parse --git-common-dir` (relative to `root` from the primary tree,
-    absolute from a linked one) is the primary worktree root."""
+    absolute from a linked one) is the primary worktree root.
+    """
     direct = root / MAP_REL
     if direct.exists():
         return direct
-    result = subprocess.run(['git', 'rev-parse', '--git-common-dir'], cwd=root,
-                            capture_output=True, text=True)
+    result = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=root, capture_output=True, text=True)
     shared = result.stdout.strip()
     if result.returncode != 0 or not shared:
         return direct
@@ -127,7 +147,7 @@ def map_path(root):
 def _map_rows(path):
     """[(key, real)] for path's scanned ```identity fence rows."""
     rows, inside = [], False
-    for line in path.read_text(encoding='utf-8').splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not inside:
             if FENCE_OPEN.match(line):
                 inside = True
@@ -154,25 +174,30 @@ def load_map(root):
 
 def tracked(root):
     """(relative path, text) for every tracked file that decodes as UTF-8."""
-    listing = subprocess.run(['git', 'ls-files'], cwd=root,
-                             capture_output=True, text=True, check=True).stdout
+    listing = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
     for name in listing.splitlines():
         if not name:
             continue
         path = root / name
         try:
-            yield name, path.read_text(encoding='utf-8')
+            yield name, path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
 
 
 def main():
-    argv = [a for a in sys.argv[1:] if a != '--allow-partial']
-    allow_partial = '--allow-partial' in sys.argv[1:]
+    """Scan the tracked files for identifiers, and report what was found and what could not run.
 
-    mode = argv[0] if argv else '--check'
-    if mode != '--check':
-        print(f'usage: {SELF} [--check] [--allow-partial] [root]', file=sys.stderr)
+    Returns:
+        The exit status: 0 when clean, or partial under `--allow-partial`; 1 on a finding, or a partial scan
+        without it; 2 on a usage error.
+    """
+    argv = [a for a in sys.argv[1:] if a != "--allow-partial"]
+    allow_partial = "--allow-partial" in sys.argv[1:]
+
+    mode = argv[0] if argv else "--check"
+    if mode != "--check":
+        print(f"usage: {SELF} [--check] [--allow-partial] [root]", file=sys.stderr)
         return 2
 
     root = repo_root(argv[1] if len(argv) > 1 else None)
@@ -181,8 +206,11 @@ def main():
 
     # Reaches stderr for a caller reading only the exit code, which `--allow-partial` makes 0.
     if rows is None:
-        print(f'{SELF}: no {MAP_REL} reachable from {root} -- the KNOWN half '
-              '(hostname, SSID, PSK hash) is INERT for this run.', file=sys.stderr)
+        print(
+            f"{SELF}: no {MAP_REL} reachable from {root} -- the KNOWN half "
+            "(hostname, SSID, PSK hash) is INERT for this run.",
+            file=sys.stderr,
+        )
 
     findings, scanned = [], 0
 
@@ -192,37 +220,40 @@ def main():
         if name != SELF:
             for label, pattern, remedy in PATTERNS:
                 for m in pattern.finditer(text):
-                    line = text.count('\n', 0, m.start()) + 1
-                    findings.append(f'{name}:{line}  {label} -- {remedy}')
+                    line = text.count("\n", 0, m.start()) + 1
+                    findings.append(f"{name}:{line}  {label} -- {remedy}")
 
-        for _key, real in (rows or []):
+        for _key, real in rows or []:
             if name == MAP_REL or real not in text:
                 continue
-            findings.append(f'{name}  known identifier ({text.count(real)}x) from {MAP_REL}')
+            findings.append(f"{name}  known identifier ({text.count(real)}x) from {MAP_REL}")
 
-    half = 'PATTERN + KNOWN' if rows else 'PATTERN only'
-    print(f'{len(PATTERNS)} patterns, {len(rows or [])} known values, '
-          f'{scanned} tracked files scanned ({half})')
+    half = "PATTERN + KNOWN" if rows else "PATTERN only"
+    print(f"{len(PATTERNS)} patterns, {len(rows or [])} known values, {scanned} tracked files scanned ({half})")
 
     if findings:
-        print(f'\nIDENTITY IN A TRACKED FILE ({len(findings)}) -- do not publish:')
+        print(f"\nIDENTITY IN A TRACKED FILE ({len(findings)}) -- do not publish:")
         for f in findings:
-            print(f'  {f}')
+            print(f"  {f}")
         return 1
 
     # A partial scan is not a clean scan.
     if rows is None:
-        print(f'  PARTIAL -- no {MAP_REL}, so the KNOWN half did not run. '
-              'Pattern scan found nothing; a hostname or SSID leak would not be visible here.')
+        print(
+            f"  PARTIAL -- no {MAP_REL}, so the KNOWN half did not run. "
+            "Pattern scan found nothing; a hostname or SSID leak would not be visible here."
+        )
         return partial_rc(allow_partial)
     if not rows:
-        print(f'  PARTIAL -- {MAP_REL} has no usable rows inside its ```identity fence, '
-              'so the KNOWN half scanned nothing.')
+        print(
+            f"  PARTIAL -- {MAP_REL} has no usable rows inside its ```identity fence, "
+            "so the KNOWN half scanned nothing."
+        )
         return partial_rc(allow_partial)
 
-    print('  clean -- no identity in any tracked file')
+    print("  clean -- no identity in any tracked file")
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

@@ -123,6 +123,7 @@ class TestDecoder(unittest.TestCase):
         self.assertEqual(shot.status, 0, shot.reason)
         self.assertEqual(shot.stdout, "wrote panel.png: 50x50 min=0 max=200 mean=83.0\n")
         self.assertRegex(shot.clock, r"^device clock at capture: \d\d:\d\d:\d\d$")
+        assert shot.png is not None, shot.reason
         width, height, drawn = pixels(shot.png)
         self.assertEqual((width, height), (50, 50), "the picture's size")
         wrong = sum(drawn[y * 50 + x] != (x, y, 200) for y in range(50) for x in range(50))
@@ -133,6 +134,7 @@ class TestDecoder(unittest.TestCase):
         shot = self._shoot(_RG16 + b"\xee" * 8)
 
         self.assertEqual(shot.status, 0, shot.reason)
+        assert shot.png is not None, shot.reason
         width, height, drawn = pixels(shot.png)
         self.assertEqual((width, height), (3, 2), "the picture's size")
         self.assertEqual(drawn, [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255), (0, 0, 0), (8, 4, 8)])
@@ -143,6 +145,7 @@ class TestDecoder(unittest.TestCase):
 
         self.assertEqual(shot.status, 1, shot.reason)
         self.assertIn("BLANK", shot.stdout)
+        assert shot.png is not None, shot.reason
         self.assertEqual(pixels(shot.png), (3, 2, [(255, 0, 0)] * 6))
 
     def test_refuses_linear_xr24(self) -> None:

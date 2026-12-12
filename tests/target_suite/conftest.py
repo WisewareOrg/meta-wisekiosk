@@ -159,6 +159,7 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
         None: pytest's own teardown runs, the fixtures' among it.
     """
     try:
+        assert isinstance(item, pytest.Function), "the target suite's items are test functions"
         board = getattr(item.instance, "board", None)
         if board is not None:
             board.cleanup.close()

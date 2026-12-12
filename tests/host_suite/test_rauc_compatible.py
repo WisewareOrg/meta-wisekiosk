@@ -17,7 +17,7 @@ def test_rauc_compatible_is_the_machine(rootfs: Path) -> None:
     """
     expected = "autonomos-" + just_values.evaluate("machine")
     conf = configparser.ConfigParser(strict=True, interpolation=None)
-    conf.optionxform = str
+    conf.optionxform = lambda optionstr: optionstr
     conf.read_string((rootfs / "etc" / "rauc" / "system.conf").read_text())
 
     assert conf.has_option("system", "compatible"), "etc/rauc/system.conf has no [system] compatible"

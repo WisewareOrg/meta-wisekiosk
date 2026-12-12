@@ -9,17 +9,16 @@ import signal
 import subprocess
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import pytest
-from labgrid.driver.exception import ExecutionError
 
 from board.app.config import shows_a_loss
-from board.part import Part, invalid_if
+from board.part import ExecutionError, Part, invalid_if
 
 if TYPE_CHECKING:
-    from candidate_bundles import CandidateBundles
-    from refused_offers import Offer, RefusedOffers
+    from target_suite.candidate_bundles import CandidateBundles
+    from target_suite.refused_offers import Offer, RefusedOffers
 
 
 _INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.sh"
@@ -135,7 +134,7 @@ class Updates(Part):
         Returns:
             The bundles.
         """
-        return self._board.fixture("candidate_bundles")
+        return cast("CandidateBundles", self._board.fixture("candidate_bundles"))
 
     @functools.cached_property
     def refused_offers(self) -> "RefusedOffers":
@@ -144,7 +143,7 @@ class Updates(Part):
         Returns:
             The offers.
         """
-        return self._board.fixture("refused_offers")
+        return cast("RefusedOffers", self._board.fixture("refused_offers"))
 
     @functools.cached_property
     def installed(self) -> Installed:
@@ -153,7 +152,7 @@ class Updates(Part):
         Returns:
             The install.
         """
-        installed = self._board.fixture("install_candidate")
+        installed = cast("Installed | None", self._board.fixture("install_candidate"))
         if installed is None:
             pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
         return installed
@@ -225,7 +224,7 @@ class Updates(Part):
         Raises:
             subprocess.TimeoutExpired: the install ran past `timeout`.
         """
-        test = self._board.fixture("request").node
+        test = cast(pytest.FixtureRequest, self._board.fixture("request")).node
         assert test.get_closest_marker("sends_update"), f"{test.nodeid} sends an update but is not marked sends_update"
         started = time.monotonic()
         tool = subprocess.Popen(
