@@ -1,0 +1,9 @@
+[Unit]
+Description=End the journal's live file once the clock is synchronised
+After=kiosk-journal-flush.service
+
+[Service]
+Type=oneshot
+# Stays active, so the .path does not start it again while the flag exists.
+RemainAfterExit=yes
+ExecStart=/usr/bin/journalctl --rotate
