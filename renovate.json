@@ -8,12 +8,6 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "kas-container and the kas image cve-scan.py unpacks with are one tool at one version; the image has no release timestamp, so both skip the release-age wait and move together.",
-      "matchPackageNames": ["siemens/kas", "ghcr.io/siemens/kas/kas"],
-      "groupName": "kas",
-      "minimumReleaseAge": null
-    },
-    {
       "description": "WebKit's toolchain, libc and build dependencies come from poky and the engine recipe from meta-webkit, so a bump of either invalidates WebKit's build cache; both ride one rebuild instead of two. meta-openembedded reaches WebKit through one leaf, brotli, and moves on its own.",
       "matchFileNames": ["includes/**"],
       "matchDepNames": ["poky", "meta-webkit"],
@@ -74,15 +68,9 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^docs/image\\.md$/"],
-      "matchStrings": ["raw\\.githubusercontent\\.com/(?<depName>siemens/kas)/(?<currentValue>[0-9.]+)/kas-container"],
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": ["/^tools/cve-scan\\.py$/"],
       "matchStrings": [
-        "\"(?<depName>anchore/grype|ghcr\\.io/siemens/kas/kas):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[0-9a-f]{64}))?\""
+        "\"(?<depName>anchore/grype):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[0-9a-f]{64}))?\""
       ],
       "autoReplaceStringTemplate": "\"{{depName}}:{{newValue}}{{#if newDigest}}@{{newDigest}}{{/if}}\"",
       "datasourceTemplate": "docker"
