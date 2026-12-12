@@ -57,7 +57,7 @@ organisation's gates that `PROCESS.md` defines; `check-python-floor` holds the r
 org Python floor.
 
 The identity scan, [`.githooks/identity-scan.sh`](.githooks/identity-scan.sh), runs gitleaks over a
-copy of what the commit contains ([ADR 0003 rev 1](docs/decisions/0003-refuse-site-identity-at-commit-with-gitleaks.md)).
+copy of what the commit contains.
 The patterns, [`.githooks/identity.toml`](.githooks/identity.toml), recognise a shape with no
 configuration — a MAC, a private IPv4, a filled-in site value, a board serial, a machine-id. A hostname
 or an SSID has no recognisable shape, so only the known values catch one: the gitignored

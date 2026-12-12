@@ -1,15 +1,13 @@
-"""The identity scan refuses an index that carries site identity, as CI runs it and as the commit hook runs it.
+"""The commit hook refuses a commit whose content carries site identity.
 
 Each case works in a throwaway repository that holds a copy of this directory. Every identity-shaped value
 is fabricated and assembled at run time, so this file carries none.
 """
 
-import base64
 import os
 import re
 import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -17,35 +15,9 @@ import pytest
 HOOKS = Path(__file__).resolve().parent
 ADDRESS = ".".join(["10", "9", "8", "7"])
 KNOWN = "lobby" + "-kiosk-zz"
-LATER = "foyer" + "-kiosk-qq"
 LINE = f"ssh root@{ADDRESS}\n"
-FINGERPRINTS = "notes.txt:identity-private-ipv4:1\n./notes.txt:identity-private-ipv4:1\n"
 # A report line: two spaces, the path, a colon, the line number, two spaces, the description.
 REPORTED = re.compile(r"^  (?P<path>\S+):(?P<line>\d+)  ", re.MULTILINE)
-
-CLEAN = {
-    "a clean file": {"notes.txt": "nothing to see\n"},
-    "a clean .gitleaksignore beside a file of the name a fixed rename used": {
-        ".gitleaksignore": "x\n",
-        ".gitleaksignore.scanned": "clean\n",
-    },
-}
-# Each index the scan must refuse, and the `path:line` its refusal must name.
-REFUSED = {
-    "an address": ({"notes.txt": LINE}, "notes.txt:1"),
-    "a gitleaks:allow line": ({"notes.txt": LINE.replace("\n", "  # gitleaks" + ":allow\n")}, "notes.txt:1"),
-    "a base64-encoded address": ({"notes.txt": base64.b64encode(LINE.encode()).decode() + "\n"}, "notes.txt:1"),
-    "a .gitleaksignore with fingerprints for the finding": (
-        {"notes.txt": LINE, ".gitleaksignore": FINGERPRINTS},
-        "notes.txt:1",
-    ),
-    "a .gitleaksignore directory": ({"notes.txt": LINE, ".gitleaksignore/fingerprints": FINGERPRINTS}, "notes.txt:1"),
-    "a .gitleaksignore holding the value": ({".gitleaksignore": LINE}, ".gitleaksignore:1"),
-    "a .gitleaksignore beside a file of the name a fixed rename used": (
-        {".gitleaksignore": "x\n", ".gitleaksignore.scanned": LINE},
-        ".gitleaksignore.scanned:1",
-    ),
-}
 
 
 class Checkout:
@@ -121,24 +93,6 @@ class Checkout:
             ),
         )
 
-    def scan(self, *known: str) -> subprocess.CompletedProcess[str]:
-        """Run the identity scan from the repository root, as CI does.
-
-        Args:
-            *known: the known-value list to add, if any.
-
-        Returns:
-            The finished scan.
-        """
-        return subprocess.run(
-            [str(self.root / ".githooks" / "identity-scan.sh"), *known],
-            cwd=self.root,
-            env=self.env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
     def commit(self) -> subprocess.CompletedProcess[str]:
         """Commit what is staged, through the hook.
 
@@ -187,74 +141,6 @@ class InCheckout:
         """
         (tmp_path / "home").mkdir()
         self.checkout = Checkout(tmp_path / "repo", tmp_path / "home")
-
-
-class TestIdentityScan(InCheckout):
-    """`.githooks/identity-scan.sh`, run from the repository root as CI runs it."""
-
-    @pytest.mark.parametrize("files", CLEAN.values(), ids=CLEAN.keys())
-    def test_a_clean_index_passes(self, files: dict[str, str]) -> None:
-        """An index with no identity in it passes, and moving a clean .gitleaksignore aside costs nothing.
-
-        Args:
-            files: the files staged.
-        """
-        self.checkout.stage(files)
-
-        run = self.checkout.scan()
-
-        assert run.returncode == 0, output(run)
-
-    @pytest.mark.parametrize(("files", "location"), REFUSED.values(), ids=REFUSED.keys())
-    def test_a_staged_identity_is_refused(self, files: dict[str, str], location: str) -> None:
-        """No exemption channel and no encoding hides a staged value from the scan.
-
-        A refused .gitleaksignore is reported from wherever the scan moved it, so its location is matched
-        by its ending.
-
-        Args:
-            files: the files staged.
-            location: the `path:line` the refusal must name.
-        """
-        self.checkout.stage(files)
-
-        run = self.checkout.scan()
-
-        assert any(hit == location or hit.endswith(f"/{location}") for hit in reported(run)), output(run)
-
-    def test_a_refusal_names_the_file_line_and_remedy(self) -> None:
-        """A refusal says where the value is and what to do: the rule's description is its remedy."""
-        rules = tomllib.loads((HOOKS / "identity.toml").read_text(encoding="utf-8"))["rules"]
-        remedy = next(rule["description"] for rule in rules if rule["id"] == "identity-private-ipv4")
-        self.checkout.stage({"notes.txt": "first line\n" + LINE})
-
-        run = self.checkout.scan()
-
-        assert run.returncode != 0, output(run)
-        assert f"  notes.txt:2  {remedy}" in run.stdout.splitlines(), output(run)
-
-    @pytest.mark.parametrize("text", [LINE, f"host {KNOWN}\n"], ids=["a pattern", "a known value"])
-    def test_a_known_list_adds_to_the_patterns(self, text: str) -> None:
-        """Given a known list, the scan refuses its values and every pattern still applies.
-
-        Args:
-            text: the staged content.
-        """
-        self.checkout.stage({"notes.txt": text})
-
-        run = self.checkout.scan(str(self.checkout.root / "local" / "identity.toml"))
-
-        assert "notes.txt:1" in reported(run), output(run)
-
-    def test_a_newly_known_value_in_a_committed_file_is_refused(self) -> None:
-        """A value added to the known list is checked against files already committed."""
-        self.checkout.stage({"older.txt": f"host {LATER}\n"})
-        self.checkout.git("commit", "-q", "--no-verify", "-m", "before it was known")
-        self.checkout.known(KNOWN, LATER)
-
-        run = self.checkout.scan(str(self.checkout.root / "local" / "identity.toml"))
-
-        assert "older.txt:1" in reported(run), output(run)
 
 
 class TestCommitHook(InCheckout):

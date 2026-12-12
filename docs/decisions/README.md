@@ -35,7 +35,6 @@ amended, so a number in git history need not mean what it means here.
 |---|---|---|---|
 | [0001](0001-wpe-webkit-on-drm-with-our-own-launcher.md) | 2 | 2026-11-24 | Show the page with WPE WebKit on the kernel's DRM display, from a launcher of our own |
 | [0002](0002-raspberry-pi-3a-plus-builds-as-raspberrypi3-64.md) | 1 | 2026-12-06 | Build the Raspberry Pi 3A+ as the 64-bit machine `raspberrypi3-64` |
-| [0003](0003-refuse-site-identity-at-commit-with-gitleaks.md) | 1 | 2026-12-12 | Refuse site identity at commit with gitleaks and this repository's own rules |
 
 ## Revisions
 
