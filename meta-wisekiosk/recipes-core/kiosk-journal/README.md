@@ -28,8 +28,8 @@ behind. It installs:
   and that file is deleted ahead of older logs.
 - The trigger is a path unit, not `time-sync.target`: `systemd-time-wait-sync` is disabled, so
   `time-sync.target` is reached when the clock is restored from `/data`, not when it is synchronised.
-  The path unit queues no job until the flag appears, so a board without network boots and reaches
-  `boot-complete.target` as before.
+  The path unit queues no job until the flag appears, so a board without network still reaches
+  `boot-complete.target`.
 - The rotate runs after the flush. A soft-reboot keeps `/run`, so the flag already exists when the new
   userspace starts and the path unit fires at once. A rotate that ran before the flush would end only
   the runtime journal, and the flush would then open a persistent live file headed at the early,
