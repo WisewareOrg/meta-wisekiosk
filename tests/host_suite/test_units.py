@@ -18,14 +18,14 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def recipe_units() -> dict[str, list[str]]:
-    """Map each unit/timer file this layer's recipes ship to the `.bb` files of its recipe directory.
+    """Map each service, timer or path file this layer's recipes ship to the `.bb` files of its recipe directory.
 
     Returns:
         Unit basename to `.bb` file names; empty for a directory with only `.bbappend` files.
     """
     layer = ROOT / "meta-wisekiosk"
     units = {}
-    for pattern in ("*.service", "*.timer"):
+    for pattern in ("*.service", "*.timer", "*.path"):
         for match in glob.glob(str(layer / "recipes-*" / "**" / pattern), recursive=True):
             category, recipe = Path(match).relative_to(layer).parts[:2]
             units[Path(match).name] = [bb.name for bb in (layer / category / recipe).glob("*.bb")]

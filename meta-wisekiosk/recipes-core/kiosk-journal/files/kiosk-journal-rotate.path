@@ -1,0 +1,8 @@
+[Unit]
+Description=Rotate the journal once timesyncd has synchronised the clock
+
+[Path]
+PathExists=/run/systemd/timesync/synchronized
+
+[Install]
+WantedBy=paths.target
