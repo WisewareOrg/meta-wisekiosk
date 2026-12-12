@@ -2,6 +2,9 @@ set dotenv-load := true
 
 export PATH := justfile_directory() / ".venv/bin" + ":" + env("PATH")
 
+# PATH without the venv's bin, so the host's bench runs rather than the venv's copy
+host-path := replace(env('PATH'), justfile_directory() / ".venv/bin:", "")
+
 machine := env('BENCH_MACHINE', 'raspberrypi0-wifi')
 
 config := "kiosk-" + machine + ".yaml"
@@ -91,6 +94,12 @@ kiosk-rollback board:
 [positional-arguments]
 rotate *args:
     OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.sh "$@"
+
+[group('board')]
+[doc("Run the diagnostics bank against the board as it is, never building: just kiosk-diagnose <board> [-k <name>] [-rP]")]
+[positional-arguments]
+kiosk-diagnose board *args:
+    shift; PATH={{quote(host-path)}} bench test --board {{quote(board)}} -C {{quote(justfile_directory())}} --skip-build HEAD -- tests/diagnostics --deselect tests/target_suite "$@"
 
 [group('look')]
 [doc("Show whether the kiosk service is active, the booted slot and the boot-order counters")]

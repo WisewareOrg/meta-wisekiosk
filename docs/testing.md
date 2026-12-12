@@ -6,7 +6,7 @@ What proves a change is good enough to ship, at each tier.
 |---|---|---|
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `check-python` job passes wise-ci's `check-python` over every tracked Python file. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
-| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, and the installed `kiosk-seed-config` seeds a non-empty `config.json` into it. | After the build, never under `bench test --skip-build`. |
+| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, and the image carries an executable `kiosk-bootprof`. | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
 
@@ -49,7 +49,7 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
   ship that the build's package manifest lists, so a unit that would strand the board never reaches it either; a third runs the rootfs's
   `kiosk-seed-config` and asserts a `config.json` appears, so an install path and a read path that
-  disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)).
+  disagree never reach it ([`test_seed_config.py`](../tests/host_suite/test_seed_config.py)). Another asserts the image carries the boot profiler ([`test_boot_profiler.py`](../tests/host_suite/test_boot_profiler.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
   through `just kiosk-install` of the bench's image (below) when there is one, and what it found
@@ -94,9 +94,7 @@ update"); an install that cannot reach the host's server fails to fetch the bund
 
 `--skip-build` runs the `precondition` hook and the target suite only — no `build`, no `bundle`, no
 host suite, and `bench_candidate` stays `None` — so it tests a running board without a build and
-installs nothing. `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP` runs this way, against `tests/diagnostics` — see
-[the bootprof README](../meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) for what that run
-does. Whether such a run counts as evidence for a review or an investigation is
+installs nothing. Whether such a run counts as evidence for a review or an investigation is
 [WiseBenchManager's own rule](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md#two-commands),
 not this layer's.
 
@@ -106,21 +104,15 @@ driven outside the driver carries none of its provenance, and its result is not 
 review, an investigation or a PR. Outside the bench driver, a board is only inspected: its state is
 read, and nothing on it changes.
 
-`tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test --board <board> <ref> --
-tests/diagnostics -k install_reset_capture -rP` installs the candidate, then runs a second `just
-kiosk-install` of the bench's image and crashes the board once rauc reports writing the slot, and passes only
-when that install's own output carries the reset and the board's pstore read back after it. It crashes the
-board on purpose, so it is run on its own through the driver, never in the queue job.
+`tests/diagnostics` is the bank of diagnostics for a running board: each case runs against the board as it is,
+without a build, and leaves it as it found it, so any case is safe to run with the rest. `just kiosk-diagnose <board>` runs the whole
+bank, and `just kiosk-diagnose <board> -k <name> -rP` one case; the recipe never builds, and leaves the
+target suite out. A session handed a build is refused before any test.
 
-`tests/diagnostics -k fallback_probe` is the safe check of the slot fallback before any install meant
-to fail: it installs a good copy of the candidate in the slot not booted, zeroes that slot's boot
-attempts and restarts, and passes only when U-Boot boots the other slot. Both slots stay bootable, so
-it strands nothing.
-
-`tests/diagnostics -k radio_under_load` reads the board's radio before and after the network load
+`just kiosk-diagnose <board> -k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
 and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
-runs with `--skip-build` against a running board.
+runs against a running board.
 
 Four diagnostics take TST009<!-- Motion stutter measured -->'s window on the replayed page apart, and
 record what they find without judging it: `-k card_frame_stutter` counts the window's stalls with the
@@ -128,7 +120,7 @@ park cards' frame as built and with it stripped; `-k frame_cpu_profile` records 
 across the window and the page's DOM change count; `-k stall_timeline` records when the page's long
 frames fall against when its DOM changes; and `-k update_cost` splits each long frame into the page's
 own script and the engine's style, layout and paint. Each puts the board behind the replay and turns the
-inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs with `--skip-build`
+inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs
 against a running board.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.

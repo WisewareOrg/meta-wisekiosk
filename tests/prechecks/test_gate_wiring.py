@@ -1,4 +1,4 @@
-"""The install, flash, commit and in-suite build routes each run the check or hold that guards them."""
+"""The install, flash, commit, diagnose and in-suite build routes each run the check or hold that guards them."""
 
 import contextlib
 import importlib.util
@@ -18,6 +18,8 @@ GATE_TREE = r'^[^#]*reproducibility-gate\.sh" --tree'
 GATE_IMAGE = r'^[^#]*reproducibility-gate\.sh" --image'
 SCAN = r"^[^#]*scrub-identity\.py --check"
 SCAN_PARTIAL = r"^[^#]*scrub-identity\.py --check --allow-partial"
+DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
+DIAGNOSE_DESELECTS_TARGET = r"^[^#]*bench test .* -- tests/diagnostics .*--deselect tests/target_suite([[:space:]]|$)"
 
 
 class TestGateWiring:
@@ -59,6 +61,21 @@ class TestGateWiring:
         hits = self.repo.grep(SCAN_PARTIAL, ".github/workflows/guards.yml")
 
         assert hits, "guards.yml no longer runs scrub-identity.py --check --allow-partial on a non-comment line"
+
+    def test_kiosk_diagnose_never_builds(self) -> None:
+        """`--skip-build` is a runner flag, so it sits before `--`; a diagnose run that builds installs to the board."""
+        hits = self.repo.grep(DIAGNOSE_SKIPS_BUILD, "Justfile")
+
+        assert hits, "the Justfile has no non-comment `bench test ... --skip-build ... -- tests/diagnostics` line"
+
+    def test_kiosk_diagnose_leaves_out_the_target_suite(self) -> None:
+        """Without the deselect, the bank runs the target suite's crash and power-cut cases on the board."""
+        hits = self.repo.grep(DIAGNOSE_DESELECTS_TARGET, "Justfile")
+
+        assert hits, (
+            "the Justfile has no non-comment `bench test ... -- tests/diagnostics ... --deselect tests/target_suite` "
+            "line (spelled relative to the root, with a space, not `--deselect=`)"
+        )
 
 
 class _BuildStarted(Exception):

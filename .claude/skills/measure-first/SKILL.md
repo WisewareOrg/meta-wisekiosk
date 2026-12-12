@@ -22,7 +22,7 @@ replaces looking at the panel with reading something definite. The ordered loop 
 ## A look, or a measurement
 
 A **look** reads state and changes nothing, so it is a `just` recipe. A **measurement** is a number
-something is acted on, so it is a pytest case under `tests/diagnostics` run through the bench driver:
+something is acted on, so it is a pytest case under `tests/diagnostics` run with `just kiosk-diagnose`:
 outside the driver a board is only inspected, as [`docs/testing.md`](../../../docs/testing.md)
 §"Running it" says.
 
@@ -33,7 +33,7 @@ outside the driver a board is only inspected, as [`docs/testing.md`](../../../do
 | Is the browser fetching the page, and did its scripts run? | A new case under `tests/diagnostics` |
 | The board does not answer and its address is unknown | the [find-board](../find-board/SKILL.md) skill |
 | Is memory flat or climbing over hours? | TST014 in `tests/target_suite/test_memory.py`, run with `--periodic` for its 60 minutes and `--soak` for the day-long run |
-| Where is boot time going? | `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP`, which runs [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
+| Where is boot time going? | `just kiosk-diagnose <board> -k boot_profile -rP`, which runs [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
 | Any other number | A new case under `tests/diagnostics` |
 
 Reach for the cheapest instrument that can *fail*: a look costs seconds, a boot profile costs a boot
@@ -46,10 +46,14 @@ read as [the kiosk-soak README](../../../meta-wisekiosk/recipes-core/kiosk-soak/
 A number taken through an ad hoc script or an ssh one-liner carries no provenance and is not
 evidence; the runner's record names the board and the commit. The test reaches the board through
 `tests/board/`: `board.app.turn_the_inspector_on` and `board.app.inspector.evaluate` run script in the
-page, and the board's cleanup undoes every change a part makes. A diagnostic records what it measured
-and judges nothing unless a bound already exists; a check against a requirement's bound belongs in
-the target suite under that requirement ([`docs/testing.md`](../../../docs/testing.md) §"Writing a
-target-suite test").
+page, and the board's cleanup undoes every change a part makes.
+
+A measurement is a case in the diagnostics bank, run with `just kiosk-diagnose`;
+[`docs/testing.md`](../../../docs/testing.md) §"Running it" defines the bank.
+
+A diagnostic records what it measured and judges nothing unless a bound already exists; a check
+against a requirement's bound belongs in the target suite under that requirement
+([`docs/testing.md`](../../../docs/testing.md) §"Writing a target-suite test").
 
 ## What makes a number an answer
 

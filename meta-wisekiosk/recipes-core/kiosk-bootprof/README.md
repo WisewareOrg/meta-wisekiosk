@@ -4,15 +4,14 @@ A boot profiler: a small C sampler (`files/kiosk-bootprof.c`, built by `kiosk-bo
 an analyzer (`files/analyze-boot-cpu-io.py`). From early boot the sampler reads `/proc/stat`,
 `/sys/block/mmcblk0/stat`, `/proc/loadavg` and `/proc/modules` on an absolute `CLOCK_MONOTONIC`
 grid and writes `/data/boot-cpu-io.<boot_id>.txt` once at the end. The analyzer turns that file
-into per-window CPU and I/O figures. The recipe deploys the binary beside the image and never
-installs it into the rootfs.
+into per-window CPU and I/O figures. The recipe installs the binary at `/usr/bin/kiosk-bootprof` in the image.
 
 ## How it fits
 
-- `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP` runs the whole cycle through
-  `tests/diagnostics/test_boot_profile.py` on that board: copy the binary and the
-  unit onto the board, enable, reboot, wait out the observer window, pull the samples and the
-  matching journal, run the analyzer. The unit's `ExecStopPost=` removes the binary and the unit
+- `just kiosk-diagnose <board> -k boot_profile -rP` runs the whole cycle through
+  `tests/diagnostics/test_boot_profile.py` on that board: copy the unit onto
+  the board (the image carries the binary), enable, reboot, wait out the observer window, pull the samples and the
+  matching journal, run the analyzer. The unit's `ExecStopPost=` removes the unit
   when it stops.
 - The analyzer reads the journal (`-o short-monotonic`) for phase edges: wlan0 expected, local
   filesystems, basic system, wlan0 found, network online, kiosk browser started.

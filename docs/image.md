@@ -60,7 +60,7 @@ Priority settles conflicts only; every enabled upstream layer still does its wor
    `layers:` key contributes its own root as one layer.
 5. **Writes `build/conf/local.conf`** from `machine:`, `distro:` and every `local_conf_header:`
    block, concatenated — ordinary BitBake assignments.
-6. **Runs `bitbake core-image-base kiosk-bootprof`**, the `target:`.
+6. **Runs `bitbake core-image-base`**, the `target:`.
 
 `kas-container checkout kiosk-<machine>.yaml` stops after the fifth step, which is the fast way to see
 what a config change produced.
@@ -193,7 +193,7 @@ container.
 ## Building
 
 ```sh
-just build    # kas fetches sources/, applies the patches, builds core-image-base and kiosk-bootprof
+just build    # kas fetches sources/, applies the patches, builds core-image-base
 ```
 
 `just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh) under `bench exec build --`, in the builder's
