@@ -85,7 +85,7 @@ This is the only index of the repository's documents.
 
 | Document | What it answers |
 |---|---|
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change the repository: the checks, the conventions, and how a change merges |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change the repository: the checks, the conventions, how a change merges, and how a version is cut |
 | [`CLAUDE.md`](CLAUDE.md) | The rules an AI agent works under here |
 | [`docs/image.md`](docs/image.md) | How the image is built: kas, layers and pins, the build host, the build stamp and the reproducibility gate |
 | [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
