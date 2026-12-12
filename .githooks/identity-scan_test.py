@@ -15,6 +15,7 @@ import pytest
 HOOKS = Path(__file__).resolve().parent
 ADDRESS = ".".join(["10", "9", "8", "7"])
 KNOWN = "lobby" + "-kiosk-zz"
+PATTERN = "identity-private-ipv4"
 LINE = f"ssh root@{ADDRESS}\n"
 # A report line: two spaces, the path, a colon, the line number, two spaces, the description.
 REPORTED = re.compile(r"^  (?P<path>\S+):(?P<line>\d+)  ", re.MULTILINE)
@@ -93,6 +94,18 @@ class Checkout:
             ),
         )
 
+    def scan(self, known: Path | None = None) -> subprocess.CompletedProcess[str]:
+        """Run the identity scan over the index, as CI does.
+
+        Args:
+            known: a known-value file, or None for the patterns alone.
+
+        Returns:
+            The finished scan.
+        """
+        args = [str(self.root / ".githooks" / "identity-scan.sh")] + ([str(known)] if known else [])
+        return subprocess.run(args, cwd=self.root, env=self.env, capture_output=True, text=True, check=False)
+
     def commit(self) -> subprocess.CompletedProcess[str]:
         """Commit what is staged, through the hook.
 
@@ -154,18 +167,66 @@ class TestCommitHook(InCheckout):
 
         assert run.returncode == 0, output(run)
 
-    @pytest.mark.parametrize("text", [LINE, f"host {KNOWN}\n"], ids=["a pattern", "a known value"])
-    def test_a_staged_identity_is_refused(self, text: str) -> None:
-        """The hook scans with the patterns and the primary worktree's known values together.
+    @pytest.mark.parametrize(
+        "files",
+        [
+            {"notes.txt": LINE},
+            {"notes.txt": f"host {KNOWN}\n"},
+            {"notes.txt": LINE, ".gitleaksignore": f"notes.txt:{PATTERN}:1\n"},
+            {"sub/notes.txt": LINE, "sub/.gitleaksignore": f"sub/notes.txt:{PATTERN}:1\n"},
+            {"notes.txt": f"{LINE.rstrip()} # gitleaks:allow\n"},
+            {"notes.txt": "nothing to see\n", ".gitleaksignore": "", ".gitleaksignore.bak": LINE},
+        ],
+        ids=[
+            "a pattern",
+            "a known value",
+            "a root .gitleaksignore",
+            "a nested .gitleaksignore",
+            "a gitleaks:allow line",
+            "a file named beside the root .gitleaksignore",
+        ],
+    )
+    def test_a_staged_identity_is_refused(self, files: dict[str, str]) -> None:
+        """The hook scans with the patterns and the primary worktree's known values together, and no
+        committed file exempts a finding.
 
         Args:
-            text: the staged content.
+            files: the staged content.
         """
-        self.checkout.stage({"notes.txt": text})
+        self.checkout.stage(files)
 
         run = self.checkout.commit()
 
+        assert reported(run) & {f"{name}:1" for name, text in files.items() if "10.9" in text or KNOWN in text}, output(run)
+
+    def test_an_ignore_file_beside_clean_content_commits(self) -> None:
+        """A committed `.gitleaksignore` that exempts nothing in a clean change does not refuse it."""
+        self.checkout.stage({"notes.txt": "nothing to see\n", ".gitleaksignore": f"notes.txt:{PATTERN}:1\n"})
+
+        run = self.checkout.commit()
+
+        assert run.returncode == 0, output(run)
+
+    def test_the_patterns_alone_refuse_an_address(self) -> None:
+        """With no known values, as in CI where `local/` does not exist, a pattern finding refuses."""
+        self.checkout.stage({"notes.txt": LINE})
+
+        run = self.checkout.scan()
+
         assert "notes.txt:1" in reported(run), output(run)
+
+    def test_a_known_rule_cannot_replace_a_pattern(self) -> None:
+        """A known-value rule that borrows a pattern's id is refused, and the pattern still fires."""
+        self.checkout.write(
+            "local/identity.toml",
+            f"[[rules]]\nid = \"{PATTERN}\"\ndescription = \"clash\"\nregex = '''(\\Qzz-nothing\\E)'''\n",
+        )
+        self.checkout.stage({"notes.txt": LINE})
+
+        run = self.checkout.scan(self.checkout.root / "local" / "identity.toml")
+
+        assert run.returncode != 0, output(run)
+        assert "identity-private-ipv4" in run.stderr, output(run)
 
     def test_a_value_fixed_only_in_the_working_copy_is_refused(self) -> None:
         """The hook judges what the commit contains, not the working tree."""
