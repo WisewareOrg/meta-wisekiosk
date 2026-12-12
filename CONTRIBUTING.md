@@ -168,15 +168,17 @@ which is why the CVE and currency tools ship with a unit test,
 
 A version of this repository is a git tag `vX.Y.Z` on `main`, `v` plus semantic versioning, with a
 GitHub release of the same name. Each version has a milestone of the same name, and the version is
-cut when that milestone's last issue closes. The image and the RAUC bundle carry no version: a
-board names the commit it was built from ([`docs/image.md`](docs/image.md) §"What commit an image
-was built from"), and `git tag --contains <sha>` names the versions that hold it.
+cut when that milestone closes, once its last issue has closed. The image and the RAUC bundle carry
+no version: a board names the commit it was built from
+([`docs/image.md`](docs/image.md) §"What commit an image was built from"), and
+`git tag --contains <sha>` names the versions that hold it.
 
-A version is cut from the commit that closed its milestone's last issue, by hand:
+A version is cut by hand. Close its milestone, whose number is the last part of its URL, then tag
+`main` as it stands:
 
 ```sh
-gh release create vX.Y.Z --target <sha> --title vX.Y.Z --generate-notes
-gh api -X PATCH repos/WisewareOrg/meta-wisekiosk/milestones/<number> -f state=closed
+gh api -X PATCH 'repos/{owner}/{repo}/milestones/<number>' -f state=closed
+gh release create vX.Y.Z --target main --title vX.Y.Z --generate-notes
 ```
 
 `--generate-notes` writes GitHub's "What's Changed" list of the pull requests merged since the
