@@ -8,10 +8,6 @@ if ! command -v gitleaks > /dev/null 2>&1; then
     exit 1
 fi
 
-rule_ids() {
-    sed -n "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\\([^\"']*\\)[\"'][[:space:]]*\(#.*\)\{0,1\}\$/\\1/p" "$1"
-}
-
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 index="$work/index"
@@ -21,14 +17,12 @@ git checkout-index --all --prefix="$index/"
 # values extend the staged patterns, not the working tree's.
 config=.githooks/identity.toml
 if [ $# -gt 0 ]; then
-    # An [extend] rule with a base rule's id replaces that rule, so a known value may not take one.
-    ids=$(rule_ids "$index/.githooks/identity.toml")
-    for id in $(rule_ids "$1"); do
-        if printf '%s\n' "$ids" | grep -qxF -- "$id"; then
-            echo "identity-scan: $1 gives a known value the id $id, which replaces the pattern of that id; rename it" >&2
-            exit 1
-        fi
-    done
+    # An [extend] rule with a base rule's id replaces that rule, so a known value may not name one.
+    sed -n 's/^id = "\(.*\)"$/\1/p' "$index/.githooks/identity.toml" > "$work/ids"
+    if clash=$(grep -oFf "$work/ids" "$1"); then
+        echo "identity-scan: $1 names the pattern id $clash, which replaces the pattern of that id; rename it" >&2
+        exit 1
+    fi
     config="$work/identity.toml"
     { printf '[extend]\npath = ".githooks/identity.toml"\n'; cat "$1"; } > "$config"
 fi
