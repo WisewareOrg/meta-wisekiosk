@@ -7,7 +7,7 @@ counters' deltas across the window, or why there are none. It judges nothing.
 Outside the regression suite: it reads the board and loads its network, and changes nothing on it, so
 it runs by hand on a running board, through the bench driver:
 
-    bench test --board <board> --skip-build <ref> -- tests/diagnostics -k radio_under_load -rP
+    just kiosk-diagnose <board> -k radio_under_load -rP
 """
 
 from collections.abc import Callable

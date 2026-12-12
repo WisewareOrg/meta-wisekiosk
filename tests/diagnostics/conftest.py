@@ -1,4 +1,7 @@
-"""Diagnostics setup: the start-of-run install, and a board for each diagnostic."""
+"""Diagnostics setup: a run handed a build is refused before any test.
+
+The board's commit is printed, and each diagnostic gets a board.
+"""
 
 from collections.abc import Iterator
 
@@ -7,21 +10,33 @@ from board import Board
 from labgrid import Target
 
 
-@pytest.fixture(scope="session", autouse=True)
-def _install_candidate(bench_candidate: str | None, request: pytest.FixtureRequest, target: Target) -> None:
-    """Activate `install_candidate` (tests/conftest.py) for every test in this suite, when there is a build.
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Refuse a session handed a build.
 
-    Under `--skip-build` there is no candidate, so nothing is cleared and nothing is installed; the
-    board's commit is still printed as `board_commit=<sha>`.
+    Runs once collection ends and before any fixture, so it comes ahead of the target suite's install,
+    which the runner puts first. Reads the option with no default, so a renamed option raises instead of
+    reading as "no build".
 
     Args:
-        bench_candidate: the commit under test, or None outside a build.
-        request: the pytest request, which activates `install_candidate`.
+        session: the pytest session.
+
+    Raises:
+        pytest.UsageError: the runner handed this session a candidate build.
+    """
+    if session.config.getoption("--bench-candidate") is not None:
+        raise pytest.UsageError(
+            "the diagnostics run against the board as it is, never on a build: "
+            "run them with `just kiosk-diagnose <board>`"
+        )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _board_commit(target: Target) -> None:
+    """Print the board's commit as `board_commit=<sha>`, installing and clearing nothing.
+
+    Args:
         target: the board's labgrid target.
     """
-    if bench_candidate is not None:
-        request.getfixturevalue("install_candidate")
-        return
     with Board(target) as board:
         print(f"board_commit={board.updates.build_commit()}")
 

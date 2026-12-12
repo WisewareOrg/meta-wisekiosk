@@ -94,7 +94,7 @@ update"); an install that cannot reach the host's server fails to fetch the bund
 
 `--skip-build` runs the `precondition` hook and the target suite only — no `build`, no `bundle`, no
 host suite, and `bench_candidate` stays `None` — so it tests a running board without a build and
-installs nothing. `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP` runs this way, against `tests/diagnostics` — see
+installs nothing. `just kiosk-diagnose <board> -k boot_profile -rP` runs this way, against `tests/diagnostics` — see
 [the bootprof README](../meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) for what that run
 does. Whether such a run counts as evidence for a review or an investigation is
 [WiseBenchManager's own rule](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md#two-commands),
@@ -105,6 +105,11 @@ Every dedicated test on a board is a pytest case under `tests/`, run through the
 driven outside the driver carries none of its provenance, and its result is not evidence for a
 review, an investigation or a PR. Outside the bench driver, a board is only inspected: its state is
 read, and nothing on it changes.
+
+`tests/diagnostics` is the bank of diagnostics for a running board: each case reads the board as it is,
+runs without a build, and is safe to run with the rest. `just kiosk-diagnose <board>` runs the whole
+bank, and `just kiosk-diagnose <board> -k <name> -rP` one case; the recipe never builds, and leaves the
+target suite out. A session handed a build is refused before any test.
 
 `tests/diagnostics -k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge

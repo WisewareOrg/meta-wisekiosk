@@ -11,7 +11,7 @@ and the board is not read inside the window.
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
 TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
 
-    bench test --board <board> --skip-build <ref> -- tests/diagnostics -k frame_cpu_profile -rP
+    just kiosk-diagnose <board> -k frame_cpu_profile -rP
 """
 
 import json

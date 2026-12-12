@@ -8,7 +8,7 @@ into per-window CPU and I/O figures. The recipe installs the binary at `/usr/bin
 
 ## How it fits
 
-- `bench test --board <board> --skip-build HEAD -- tests/diagnostics -k boot_profile -rP` runs the whole cycle through
+- `just kiosk-diagnose <board> -k boot_profile -rP` runs the whole cycle through
   `tests/diagnostics/test_boot_profile.py` on that board: copy the unit onto
   the board (the image carries the binary), enable, reboot, wait out the observer window, pull the samples and the
   matching journal, run the analyzer. The unit's `ExecStopPost=` removes the unit
