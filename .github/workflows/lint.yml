@@ -68,4 +68,4 @@ jobs:
       - name: Install the pinned dev environment
         run: uv sync --locked
 
-      - uses: WisewareOrg/wise-ci/check-python@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+      - uses: WisewareOrg/wise-ci/check-python@41910698bb7ae7174953461a5af603fa0e077771
