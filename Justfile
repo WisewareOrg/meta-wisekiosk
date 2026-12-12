@@ -111,6 +111,11 @@ kiosk-status board:
 screenshot board out=(justfile_directory() / "local/kiosk-" + datetime("%Y%m%d-%H%M%S") + ".png"):
     uv run --locked bench exec {{board}} -- python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{board}} {{absolute_path(out)}}
 
+[group('check')]
+[doc("Run wise-ci's check-reqs over docs/requirements, citation stage included, the same run as CI's guards job")]
+check-reqs:
+    uv run --locked check-reqs --root docs/requirements
+
 [group('audit')]
 [doc("Report the CVE findings from the last audit build (skips if unbuilt); --layer/--exclude/--min-cvss narrow the detail")]
 cve *args:
