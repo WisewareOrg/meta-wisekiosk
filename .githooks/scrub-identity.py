@@ -21,7 +21,11 @@ Two halves:
 When the map is absent the run reports PARTIAL, names the half that did not run,
 and exits nonzero unless `--allow-partial` is given.
 
-Scope is `git ls-files`.
+Scope is `git ls-files`, and the content scanned is the blob the index holds for
+that path, not the working tree: the commit hook judges what the commit will
+contain, so a file staged with an identifier and then edited or deleted in the
+working tree is still a failure. CI, which scans a clone's tip, gets the same
+answer because a clean tree and a clean index hold the same bytes.
 """
 
 import re
@@ -173,15 +177,47 @@ def load_map(root):
 
 
 def tracked(root):
-    """(relative path, text) for every tracked file that decodes as UTF-8."""
+    """(relative path, text) for every tracked file that decodes as UTF-8, read from the index.
+
+    `git ls-files` names the paths and `git cat-file --batch` returns the blob the
+    index holds for each, so the scan sees what the commit would contain. Reading
+    the working tree instead lets a staged identifier pass by editing the copy back
+    to clean, or by deleting the file from the working tree.
+    """
     listing = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
-    for name in listing.splitlines():
-        if not name:
+    names = [name for name in listing.splitlines() if name]
+    if not names:
+        return
+    batch = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=root,
+        input="".join(f":{name}\n" for name in names).encode(),
+        capture_output=True,
+        check=False,
+    )
+    if batch.returncode != 0:
+        raise SystemExit(
+            f"scrub-identity.py: git cat-file --batch failed in {root}: "
+            f"{batch.stderr.decode('utf-8', 'replace').strip()}"
+        )
+    out, pos = batch.stdout, 0
+    for name in names:
+        end = out.find(b"\n", pos)
+        if end < 0:
+            return
+        header = out[pos:end].split()
+        pos = end + 1
+        if len(header) != 3:
+            # `<path> missing` or `<path> ambiguous`: nothing staged under that name.
             continue
-        path = root / name
+        size = int(header[2])
+        body = out[pos : pos + size]
+        pos += size + 1
+        if header[1] != b"blob":
+            continue
         try:
-            yield name, path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
+            yield name, body.decode("utf-8")
+        except UnicodeDecodeError:
             continue
 
 
