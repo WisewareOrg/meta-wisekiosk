@@ -1,5 +1,5 @@
 # The identity patterns: shapes never legitimate in this public repository, refused by the commit
-# hook and CI. The gitignored local/identity.toml extends this file with the known values.
+# hook and CI. The commit hook's scan adds the known values in the gitignored local/identity.toml.
 # The MAC rule lists every address except the broadcast and null ones.
 
 [[rules]]

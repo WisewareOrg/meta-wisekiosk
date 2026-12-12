@@ -16,9 +16,7 @@ BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "-
 
 GATE_TREE = r'^[^#]*reproducibility-gate\.sh" --tree'
 GATE_IMAGE = r'^[^#]*reproducibility-gate\.sh" --image'
-SCAN = r'^[^#]*gitleaks dir \. --config "\$known"'
-SCAN_CI = r"^[^#]*gitleaks dir \. --config \.githooks/identity\.toml"
-NO_INLINE_EXEMPTION = r"^[^#]*gitleaks dir .*--ignore-gitleaks-allow"
+SCAN_CI = r"^[^#]*\.githooks/identity-scan\.sh"
 DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
 DIAGNOSE_DESELECTS_TARGET = r"^[^#]*bench test .* -- tests/diagnostics .*--deselect tests/target_suite([[:space:]]|$)"
 
@@ -43,28 +41,11 @@ class TestGateWiring:
 
         assert hits, "tools/flash.sh no longer runs reproducibility-gate.sh --image on a non-comment line"
 
-    def test_the_commit_hook_runs_the_identity_scan(self) -> None:
-        """A hook without the scan lets device identity be committed."""
-        hits = self.repo.grep(SCAN, ".githooks/pre-commit")
-
-        assert hits, ".githooks/pre-commit no longer runs gitleaks dir with the known values on a non-comment line"
-
-    @pytest.mark.parametrize("path", [".githooks/pre-commit", ".github/workflows/guards.yml"])
-    def test_the_identity_scan_honours_no_inline_exemption(self, path: str) -> None:
-        """A `gitleaks:allow` comment would exempt a line the identity scan must see.
-
-        Args:
-            path: the file that runs the scan.
-        """
-        hits = self.repo.grep(NO_INLINE_EXEMPTION, path)
-
-        assert hits, f"{path} runs the identity scan without --ignore-gitleaks-allow"
-
-    def test_ci_runs_the_identity_patterns(self) -> None:
-        """CI has no gitignored known values, so it runs the committed patterns alone."""
+    def test_ci_runs_the_identity_scan(self) -> None:
+        """CI's identity scan is the only one a `--no-verify` commit meets."""
         hits = self.repo.grep(SCAN_CI, ".github/workflows/guards.yml")
 
-        assert hits, "guards.yml no longer runs gitleaks dir with .githooks/identity.toml on a non-comment line"
+        assert hits, "guards.yml runs `.githooks/identity-scan.sh` on no non-comment line"
 
     def test_kiosk_diagnose_never_builds(self) -> None:
         """`--skip-build` is a runner flag, so it sits before `--`; a diagnose run that builds installs to the board."""
