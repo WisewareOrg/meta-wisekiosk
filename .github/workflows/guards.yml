@@ -57,10 +57,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: gitleaks detect --config .gitleaks.toml --no-banner --redact --exit-code 1
 
-      - uses: WisewareOrg/wise-ci/check-reqs@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+      - uses: WisewareOrg/wise-ci/check-reqs@41910698bb7ae7174953461a5af603fa0e077771
         if: ${{ !cancelled() }}
         with:
           root: docs/requirements
 
-      - uses: WisewareOrg/wise-ci/check-adrs@2f0a3303050fe5febb0a91132049e03cc6ae02b1
+      - uses: WisewareOrg/wise-ci/check-adrs@41910698bb7ae7174953461a5af603fa0e077771
         if: ${{ !cancelled() }}
