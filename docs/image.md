@@ -62,8 +62,8 @@ Priority settles conflicts only; every enabled upstream layer still does its wor
    block, concatenated — ordinary BitBake assignments.
 6. **Runs `bitbake core-image-base`**, the `target:`.
 
-`kas-container checkout kiosk-<machine>.yaml` stops after the fifth step, which is the fast way to see
-what a config change produced.
+`uv run --locked kas-container checkout kiosk-<machine>.yaml` stops after the fifth step, which is the fast way
+to see what a config change produced.
 
 **kas merges `local_conf_header` by block name, and the top-level file wins.** A block named the
 same as one in another file of the chain is discarded with no warning, and its variables never reach
