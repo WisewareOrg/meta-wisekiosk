@@ -26,8 +26,8 @@ description = "filled-in site value: site configuration belongs in /boot/config 
 regex = '''\b(?:WIFI_SSID|WIFI_PSK_HASH|KIOSK_URL|KIOSK_HOSTNAME|KIOSK_MACHINE_ID|KIOSK_NAMESERVER|MIRROR_HOST)\s*\??=\s*"([^"\s][^"]*)"'''
 secretGroup = 1
 [[rules.allowlists]]
-description = "a ${VAR} build-input reference"
-regexes = ['''^\$\{''']
+description = "a ${VAR} build-input reference, or a $VAR or $1 reference as the whole value"
+regexes = ['''^\$\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+)\}(?:/.*)?$''', '''^\$(?:[A-Za-z_][A-Za-z0-9_]*|[0-9])$''']
 
 [[rules]]
 id = "identity-board-serial"
