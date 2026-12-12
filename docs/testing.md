@@ -106,12 +106,6 @@ driven outside the driver carries none of its provenance, and its result is not 
 review, an investigation or a PR. Outside the bench driver, a board is only inspected: its state is
 read, and nothing on it changes.
 
-`tests/diagnostics` also holds the check that a reset mid-install is caught: `bench test --board <board> <ref> --
-tests/diagnostics -k install_reset_capture -rP` installs the candidate, then runs a second `just
-kiosk-install` of the bench's image and crashes the board once rauc reports writing the slot, and passes only
-when that install's own output carries the reset and the board's pstore read back after it. It crashes the
-board on purpose, so it is run on its own through the driver, never in the queue job.
-
 `tests/diagnostics -k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
 and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
