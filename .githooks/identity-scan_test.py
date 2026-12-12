@@ -187,8 +187,7 @@ class TestCommitHook(InCheckout):
         ],
     )
     def test_a_staged_identity_is_refused(self, files: dict[str, str]) -> None:
-        """The hook scans with the patterns and the primary worktree's known values together, and no
-        committed file exempts a finding.
+        """The hook scans with the patterns and the known values together, and no committed file exempts one.
 
         Args:
             files: the staged content.
@@ -197,7 +196,8 @@ class TestCommitHook(InCheckout):
 
         run = self.checkout.commit()
 
-        assert reported(run) & {f"{name}:1" for name, text in files.items() if "10.9" in text or KNOWN in text}, output(run)
+        held = {f"{name}:1" for name, text in files.items() if ADDRESS in text or KNOWN in text}
+        assert reported(run) & held, output(run)
 
     def test_an_ignore_file_beside_clean_content_commits(self) -> None:
         """A committed `.gitleaksignore` that exempts nothing in a clean change does not refuse it."""
