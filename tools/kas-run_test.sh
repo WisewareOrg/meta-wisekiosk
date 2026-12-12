@@ -57,7 +57,7 @@ echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >
 echo "local=$([ -d local ] && echo yes || echo no) keys_owner=$(stat -c %u local/keys 2>/dev/null || echo none)" >> "$LOG.local"
 echo "$*" >> "$LOG.args"
 STUB
-for tool in uv bench labgrid-client kas-container; do
+for tool in bench labgrid-client kas-container; do
     # shellcheck disable=SC2016 # the stub expands its own arguments
     printf '#!/bin/sh\necho "%s $*" >> "$PLACE_CALLS"\nexit 99\n' "$tool" > "$scratch/bin/$tool"
 done
@@ -151,7 +151,7 @@ for var in SSTATE_DIR DL_DIR; do
     done
 done
 
-# 6. the script takes no place: it calls none of uv, bench or labgrid-client, so it cannot deadlock under `bench exec build`
+# 6. the script takes no place: it calls only `uv run --locked kas-container`, never bench or labgrid-client, so it cannot deadlock under `bench exec build`
 no_place_taken() { [ ! -e "$PLACE_CALLS" ]; }
 check "kas-run.sh calls none of uv (but uv run --locked kas-container), bench, labgrid-client or a kas-container on PATH" no_place_taken
 
