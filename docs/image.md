@@ -89,8 +89,8 @@ serves HTTP and HTTPS only and refuses the `git://` port.
 ### Bumping a pin
 
 1. Edit the `commit:` in its include file.
-2. `kas-container checkout kiosk-<machine>.yaml`. kas re-clones and re-applies every patch; a patch that
-   does not apply fails here, which means upstream touched a patched file.
+2. `uv run --locked kas-container checkout kiosk-<machine>.yaml`. kas re-clones and re-applies every
+   patch; a patch that does not apply fails here, which means upstream touched a patched file.
 3. Regenerate such a patch against the new upstream commit with `git format-patch` into
    `patches/<repo>/`, keeping its header's reason and upstream status.
 
@@ -134,20 +134,15 @@ Node.js the frontend build runs on is
 
 `kas-container` runs the build in a container, so a working Docker is the first prerequisite. The
 flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. The repository's own
-Python tooling — PyYAML for the currency reports and pytest for the prechecks — installs with
-`uv sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and `uv.lock`. The Justfile
-and the pre-commit hook use that `.venv` when it exists, since neither `just` nor a git hook reads a
-shell startup file; each tool refuses rather than skips when its prerequisite is missing.
+Python tooling — PyYAML for the currency reports, pytest for the prechecks, and kas with its
+`kas-container` — installs with `uv sync` into `.venv/` at the repository root, pinned in
+`pyproject.toml` and `uv.lock`. The Justfile and the pre-commit hook use that `.venv` when it exists,
+since neither `just` nor a git hook reads a shell startup file; each tool refuses rather than skips
+when its prerequisite is missing.
 
-```sh
-curl -L -o ~/bin/kas-container https://raw.githubusercontent.com/siemens/kas/5.4/kas-container
-chmod +x ~/bin/kas-container
-```
-
-The version in that URL is the kas the build uses; `just build` runs whatever `kas-container` sits
-in `~/bin`. Renovate proposes a kas release like any other pin; when one merges, re-run the `curl`
-and a full build, because a new kas is a new build container. `kas-container --version` shows what
-is installed.
+The kas in `uv.lock` is the kas the build uses: its `kas-container` runs the kas image of its own
+version. Renovate proposes a kas release like any other locked dependency; a new kas is a new build
+container, so a kas bump is proven with a full build.
 
 **The shared sstate cache and downloads.** Every build on a host shares one `SSTATE_DIR` and one
 `DL_DIR`, which the bench's `bench.env` names and `bench exec build --` sets for every build recipe.
@@ -199,9 +194,10 @@ just build    # kas fetches sources/, applies the patches, builds core-image-bas
 `just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh) under `bench exec build --`, in the builder's
 tree at the committed `HEAD`; uncommitted edits are never built. `kas-run.sh` writes the build inputs derived
 from the tree — the build stamp below, the Go module list and the shrinkwrap — and then runs
-`kas-container`. Calling `kas-container` directly skips the writers: on a fresh clone BitBake refuses
-to parse, and on a tree that has built before it builds against the previous run's commit, which the
-reproducibility gate then refuses.
+`uv run --locked kas-container`, the launcher of the kas `uv.lock` pins in that tree. Calling
+`kas-container` directly skips the writers: on a fresh clone BitBake refuses to parse, and on a tree
+that has built before it builds against the previous run's commit, which the reproducibility gate
+then refuses.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. Builds on one host take turns through labgrid's place `build`, which `bench exec build --`

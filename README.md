@@ -167,7 +167,7 @@ these files.
 
 ## Quick start
 
-Set up the build host once — Docker, `kas-container`, the repository's Python tools and the shared
+Set up the build host once — Docker, the repository's Python tools (kas among them) and the shared
 hash-equivalence server — as [`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
 
 ```sh

@@ -59,7 +59,7 @@ shell:
 [group('build')]
 [doc("Clean the build environment")]
 clean:
-    uv run --locked bench exec build -- kas-container purge {{config}}
+    uv run --locked bench exec build -- uv run --locked kas-container purge {{config}}
 
 [group('build')]
 [doc("Remove all build artifacts and sources, and start fresh")]
@@ -129,7 +129,7 @@ sbom:
 [group('audit')]
 [doc("Second-source findings the CVE manifest does not carry (skips if unbuilt)")]
 cve-scan:
-    uv run --locked bench exec build -- python3 tools/cve-scan.py check
+    uv run --locked bench exec build -- uv run --locked python3 tools/cve-scan.py check
 
 [group('audit')]
 [doc("Report what changed in the CVE picture since the previous audit build (skips if <2)")]
