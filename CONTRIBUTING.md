@@ -56,20 +56,17 @@ wise-ci's `check-branch`, `pr-title`, `repo-floor` and `check-python-floor` on e
 organisation's gates that `PROCESS.md` defines; `check-python-floor` holds the root `pyproject.toml` to the
 org Python floor.
 
-The identity scan is gitleaks, run over a copy of what the commit contains, with this repository's
-own rules ([ADR 0003 rev 1](docs/decisions/0003-refuse-site-identity-at-commit-with-gitleaks.md)). It has
-two halves. The patterns, [`.githooks/identity.toml`](.githooks/identity.toml), recognise a shape with
-no configuration — a MAC, a private IPv4, a filled-in site value, a board serial, a machine-id — and run
-everywhere. The known values are the gitignored `local/identity.toml`: an `[extend]` table whose
-`path = ".githooks/identity.toml"`, then one `[[rules]]` table per value with an `id` and
-`regex = '''\Q<value>\E'''`. A hostname or an SSID has no recognisable shape, so
-only that list catches one, and only where it exists. A refusal prints each finding's file, line and
-remedy. The hook runs the `gitleaks` on `PATH`; CI installs the version its workflows pin.
-
-**The hook refuses a commit it cannot scan in full.** With no `gitleaks` on `PATH`, or no rule in
-`local/identity.toml`, it fails rather than scan the patterns alone. CI clones without `local/`, so
-its step runs the patterns only. No finding is exempt: the scan ignores `gitleaks:allow` comments,
-and a committed `.gitleaksignore` is scanned like any other file, never obeyed.
+The identity scan, [`.githooks/identity-scan.sh`](.githooks/identity-scan.sh), runs gitleaks over a
+copy of what the commit contains ([ADR 0003 rev 1](docs/decisions/0003-refuse-site-identity-at-commit-with-gitleaks.md)).
+The patterns, [`.githooks/identity.toml`](.githooks/identity.toml), recognise a shape with no
+configuration — a MAC, a private IPv4, a filled-in site value, a board serial, a machine-id. A hostname
+or an SSID has no recognisable shape, so only the known values catch one: the gitignored
+`local/identity.toml`, one `[[rules]]` table per value with an `id`, a `description` and
+`regex = '''\Q<value>\E'''`, and nothing else, since the scan adds the patterns itself. The hook
+refuses a commit when that file is missing or holds no rule, or when `gitleaks` is not on `PATH`; CI
+has no `local/`, so it runs the patterns alone. A refusal prints each finding's file, line and
+remedy, and neither a `gitleaks:allow` comment nor a `.gitleaksignore` exempts one. By hand:
+`.githooks/identity-scan.sh local/identity.toml`.
 
 None of the above builds or boots anything — [`docs/testing.md`](docs/testing.md) covers the tiers
 that do, what each one proves, and how the bench runner runs them.
