@@ -9,7 +9,7 @@ if ! command -v gitleaks > /dev/null 2>&1; then
 fi
 
 rule_ids() {
-    sed -n "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\\(.*\\)[\"'][[:space:]]*\$/\\1/p" "$1"
+    sed -n "s/^[[:space:]]*id[[:space:]]*=[[:space:]]*[\"']\\([^\"']*\\)[\"'][[:space:]]*\(#.*\)\{0,1\}\$/\\1/p" "$1"
 }
 
 work=$(mktemp -d)

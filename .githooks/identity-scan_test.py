@@ -1,4 +1,4 @@
-"""The commit hook refuses a commit whose content carries site identity.
+"""The commit hook and the identity scan it runs refuse site identity.
 
 Each case works in a throwaway repository that holds a copy of this directory. Every identity-shaped value
 is fabricated and assembled at run time, so this file carries none.
@@ -255,15 +255,25 @@ class TestScan(InCheckout):
 
         assert "notes.txt:1" in reported(run), output(run)
 
-    def test_a_known_rule_cannot_replace_a_pattern(self) -> None:
-        """A known-value rule that borrows a pattern's id is refused."""
+    @pytest.mark.parametrize(
+        "id_line",
+        [f'id = "{PATTERN}"', f"id = '{PATTERN}'", f'id="{PATTERN}"', f'id = "{PATTERN}"  # copied'],
+        ids=["double-quoted", "single-quoted", "no spaces", "trailing comment"],
+    )
+    def test_a_known_rule_cannot_replace_a_pattern(self, id_line: str) -> None:
+        """A known-value rule that borrows a pattern's id is refused, however the id line is spelled.
+
+        Args:
+            id_line: the known rule's `id` line.
+        """
+        known = self.checkout.root / "local" / "identity.toml"
         self.checkout.write(
             "local/identity.toml",
-            f"[[rules]]\nid = \"{PATTERN}\"\ndescription = \"clash\"\nregex = '''(\\Qzz-nothing\\E)'''\n",
+            f"[[rules]]\n{id_line}\ndescription = \"clash\"\nregex = '''(\\Qzz-nothing\\E)'''\n",
         )
         self.checkout.stage({"notes.txt": LINE})
 
-        run = self.checkout.scan(self.checkout.root / "local" / "identity.toml")
+        run = self.checkout.scan(known)
 
         assert run.returncode != 0, output(run)
-        assert PATTERN in run.stderr, output(run)
+        assert "replaces the pattern" in run.stderr, output(run)
