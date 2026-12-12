@@ -173,13 +173,17 @@ no version: a board names the commit it was built from
 ([`docs/image.md`](docs/image.md) §"What commit an image was built from"), and
 `git tag --contains <sha>` names the versions that hold it.
 
-A version is cut by hand. Close its milestone, whose number is the last part of its URL, then tag
-`main` as it stands:
+Closing the milestone is the cut. The [`release`](.github/workflows/release.yml) workflow runs on the
+close and tags `main` as it stands, then publishes the release with the same name:
 
 ```sh
 gh api -X PATCH 'repos/{owner}/{repo}/milestones/<number>' -f state=closed
-gh release create vX.Y.Z --target main --title vX.Y.Z --generate-notes
 ```
+
+It cuts nothing, and says why in its run, when the title is not `vX.Y.Z`, when the milestone still has an
+open issue, or when the tag already exists; reopen the milestone and close it again once that is put
+right. The workflow is the same as running `gh release create vX.Y.Z --target main --title vX.Y.Z
+--generate-notes` by hand, which is the way to cut a version it declined.
 
 `--generate-notes` writes GitHub's "What's Changed" list of the pull requests merged since the
 previous tag, or since the first commit for the first version.
