@@ -26,10 +26,12 @@ recorded as context in the run record, and this tree never asserts them.
 The gate — [`wise-ci`](https://github.com/WisewareOrg/wise-ci)'s shared `check-reqs`, run by
 the CI `guards` job at the commit pinned in `.github/workflows/guards.yml`, and installed for the
 local item validator at the commit pinned in `pyproject.toml`/`uv.lock` — it reviews the whole tree, not a
-diff, so every run checks every item.
+diff, so every run checks every item. `just check-reqs` runs it by hand, with the same stages, the
+citation rule among them.
 
 The empty `.claude/.doorstop.skip-all` is committed: it keeps Doorstop from walking worktrees under
-`.claude/` as extra roots.
+`.claude/` as extra roots; `just check-reqs` creates an untracked `build/.doorstop.skip-all` before it runs, so Doorstop
+skips the bench's build worktrees; `build/` is wholly ignored and nothing in it is committed.
 
 The tree holds the appliance's own needs. The application's requirements stay in the application's
 own tree; no item here realises, cites or tracks one of them.

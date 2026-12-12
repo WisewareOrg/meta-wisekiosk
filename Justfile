@@ -59,7 +59,7 @@ shell:
 [group('build')]
 [doc("Clean the build environment")]
 clean:
-    uv run --locked bench exec build -- kas-container purge {{config}}
+    uv run --locked bench exec build -- uv run --locked kas-container purge {{config}}
 
 [group('build')]
 [doc("Remove all build artifacts and sources, and start fresh")]
@@ -111,6 +111,12 @@ kiosk-status board:
 screenshot board out=(justfile_directory() / "local/kiosk-" + datetime("%Y%m%d-%H%M%S") + ".png"):
     uv run --locked bench exec {{board}} -- python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{board}} {{absolute_path(out)}}
 
+[group('check')]
+[doc("Run wise-ci's check-reqs over docs/requirements, citation stage included")]
+check-reqs:
+    mkdir -p build && touch build/.doorstop.skip-all
+    uv run --locked check-reqs --root docs/requirements
+
 [group('audit')]
 [doc("Report the CVE findings from the last audit build (skips if unbuilt); --layer/--exclude/--min-cvss narrow the detail")]
 cve *args:
@@ -124,7 +130,7 @@ sbom:
 [group('audit')]
 [doc("Second-source findings the CVE manifest does not carry (skips if unbuilt)")]
 cve-scan:
-    uv run --locked bench exec build -- python3 tools/cve-scan.py check
+    uv run --locked bench exec build -- uv run --locked python3 tools/cve-scan.py check
 
 [group('audit')]
 [doc("Report what changed in the CVE picture since the previous audit build (skips if <2)")]

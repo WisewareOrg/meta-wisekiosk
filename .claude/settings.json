@@ -35,8 +35,7 @@
   },
   "permissions": {
     "allow": [
-      "Bash(just --list)",
-      "Bash(.githooks/scrub-identity.py --check)"
+      "Bash(just --list)"
     ]
   }
 }

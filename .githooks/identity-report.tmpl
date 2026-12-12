@@ -1,0 +1,4 @@
+{{- if . }}IDENTITY IN A TRACKED FILE ({{ len . }}) -- do not publish:
+{{ end -}}
+{{- range . }}  {{ .File }}:{{ .StartLine }}  {{ .Description }}
+{{ end -}}

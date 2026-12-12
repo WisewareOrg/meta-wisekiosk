@@ -1,0 +1,40 @@
+name: release
+
+# Closing a milestone titled vX.Y.Z cuts that version: the tag on main and a release of the same name (CONTRIBUTING.md, "Versions").
+on:
+  milestone:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the tag and the release
+    steps:
+      - name: Cut the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ github.event.milestone.title }}
+          OPEN_ISSUES: ${{ github.event.milestone.open_issues }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TITLE" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Nothing cut: the milestone title '$TITLE' is not vX.Y.Z."
+            exit 0
+          fi
+          if [ "$OPEN_ISSUES" != 0 ]; then
+            echo "::error::Nothing cut: milestone $TITLE closed with $OPEN_ISSUES open issue(s)."
+            exit 1
+          fi
+          if out=$(gh api "repos/${GH_REPO}/git/ref/tags/${TITLE}" 2>&1); then
+            echo "::error::Nothing cut: the tag $TITLE already exists."
+            exit 1
+          elif [[ "$out" != *"HTTP 404"* ]]; then
+            echo "::error::Could not look up the tag $TITLE: $out"
+            exit 1
+          fi
+          gh release create "$TITLE" --target main --title "$TITLE" --generate-notes
+          echo "Cut $TITLE from main."
