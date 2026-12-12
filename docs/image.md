@@ -136,8 +136,8 @@ Node.js the frontend build runs on is
 flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. The repository's own
 Python tooling — PyYAML for the currency reports, pytest for the prechecks, and kas with its
 `kas-container` — installs with `uv sync` into `.venv/` at the repository root, pinned in
-`pyproject.toml` and `uv.lock`. The Justfile and the pre-commit hook use that `.venv` when it exists,
-since neither `just` nor a git hook reads a shell startup file; each tool refuses rather than skips
+`pyproject.toml` and `uv.lock`. The Justfile uses that `.venv` when it exists,
+since `just` reads no shell startup file; each tool refuses rather than skips
 when its prerequisite is missing.
 
 The kas in `uv.lock` is the kas the build uses: its `kas-container` runs the kas image of its own

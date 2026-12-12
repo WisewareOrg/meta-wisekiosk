@@ -59,10 +59,11 @@ org Python floor.
 The identity scan, [`.githooks/identity-scan.sh`](.githooks/identity-scan.sh), runs gitleaks over a
 copy of what the commit contains.
 The patterns, [`.githooks/identity.toml`](.githooks/identity.toml), recognise a shape with no
-configuration — a MAC, a private IPv4, a filled-in site value, a board serial, a machine-id. A hostname
+configuration; they are the one list of what is recognised. A hostname
 or an SSID has no recognisable shape, so only the known values catch one: the gitignored
 `local/identity.toml`, one `[[rules]]` table per value with an `id`, a `description` and
-`regex = '''\Q<value>\E'''`, and nothing else, since the scan adds the patterns itself. The hook
+`regex = '''\Q<value>\E'''`, and nothing else, since the scan adds the patterns itself; a known file that names a pattern's `id`
+is refused. The hook
 refuses a commit when that file is missing or holds no rule, or when `gitleaks` is not on `PATH`; CI
 has no `local/`, so it runs the patterns alone. A refusal prints each finding's file, line and
 remedy, and neither a `gitleaks:allow` comment nor a `.gitleaksignore` exempts one. By hand:
