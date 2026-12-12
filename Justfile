@@ -2,6 +2,7 @@ set dotenv-load := true
 
 export PATH := justfile_directory() / ".venv/bin" + ":" + env("PATH")
 
+# PATH without the venv's bin, so the host's bench runs rather than the venv's copy
 host-path := replace(env('PATH'), justfile_directory() / ".venv/bin:", "")
 
 machine := env('BENCH_MACHINE', 'raspberrypi0-wifi')
