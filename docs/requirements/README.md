@@ -28,6 +28,9 @@ the CI `guards` job at the commit pinned in `.github/workflows/guards.yml`, and 
 local item validator at the commit pinned in `pyproject.toml`/`uv.lock` — it reviews the whole tree, not a
 diff, so every run checks every item.
 
+The empty `.claude/.doorstop.skip-all` is committed: it keeps Doorstop from walking worktrees under
+`.claude/` as extra roots.
+
 The tree holds the appliance's own needs. The application's requirements stay in the application's
 own tree; no item here realises, cites or tracks one of them.
 
