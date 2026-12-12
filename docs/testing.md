@@ -253,3 +253,5 @@ goes.
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
 `@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
+
+Seeded citation: TST016 has no header here.
