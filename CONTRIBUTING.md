@@ -38,7 +38,7 @@ just install-hooks  # once per clone: point core.hooksPath at .githooks
 The pre-commit hook runs the identity scan and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: the prechecks (the repository-tree rows, including the one-install-path test; the pytest command is the
 `Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
-`check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
+`check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md); by hand, `just check-reqs`),
 `check-adrs` over [`docs/decisions/`](docs/decisions/README.md) and every ADR citation, and a gitleaks
 scan of the history. The `unit-tests` workflow runs every unit test ([`docs/testing.md`](docs/testing.md) "Unit tests"). Any of them runs by hand with the command the workflow gives. The `lint`
 workflow runs shellcheck over every tracked shell script, actionlint over the workflows, and,
@@ -122,8 +122,9 @@ relative links resolve from the citing file's own directory, and a leading `/` f
 - **The Justfile carries no comments.** `[doc()]` is the documentation, and a fact a reader needs goes
   in the doc text or in the document that owns it. `help` stays ungrouped at the top of the list
   and `default` is `[private]`.
-- **Groups** are setup, build, card, board, look and audit. `card` holds what writes a card; `board`
-  holds whatever changes a running board; `look` holds the reads that leave it as they found it.
+- **Groups** are setup, build, card, board, look, check and audit. `card` holds what writes a card; `board`
+  holds whatever changes a running board; `look` holds the reads that leave it as they found it; `check`
+  holds checks over the repository's own files.
 - **A recipe that reaches a board takes the board as a required first argument**, after its subcommand for `rotate`, the name of its
   labgrid place, and runs its tool under `uv run --locked bench exec <board> --`; a recipe called without one is
   refused, because a default would let the environment pick the board for a keyring change.
