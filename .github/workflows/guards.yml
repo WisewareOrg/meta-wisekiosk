@@ -47,11 +47,22 @@ jobs:
           test -s "$RUNNER_TEMP/tracked-md"
           docker run --rm -i -v "$PWD:/repo:ro" -w /repo lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d --offline --no-progress --include-fragments --files-from - < "$RUNNER_TEMP/tracked-md"
 
-      # The known-value half of the identity scan reads gitignored local/device-identity.md,
-      # which a clone lacks, so --allow-partial.
+      # The identity patterns over a copy of the index. The known values are gitignored, so this is the
+      # pattern half only; the commit hook runs both. A .gitleaksignore below the root is scanned, not obeyed.
       - name: Scan for device identity
         if: ${{ !cancelled() }}
-        run: python3 .githooks/scrub-identity.py --check --allow-partial
+        run: |
+          set -euo pipefail
+          tree=$(mktemp -d -p "$RUNNER_TEMP")
+          git checkout-index --all --prefix="$tree/"
+          if [ -e "$tree/.gitleaksignore" ] || [ -L "$tree/.gitleaksignore" ]; then
+            held=$(mktemp -d "$tree/.gitleaksignore.XXXXXX")
+            mv "$tree/.gitleaksignore" "$held/"
+          fi
+          cd "$tree"
+          gitleaks dir . --config .githooks/identity.toml --ignore-gitleaks-allow --no-banner --redact \
+            --log-level error --report-path - --report-format template \
+            --report-template .githooks/identity-report.tmpl
 
       - name: Scan the history for secrets
         if: ${{ !cancelled() }}

@@ -9,7 +9,7 @@ pull-request titles, each with the gate that enforces it — is WisewareOrg's
 **This repository is public.** No device address, hostname, SSID, PSK hash, MAC, serial or machine-id
 belongs in a tracked file — not in a doc, not in a test fixture, not in a comment. None of it is
 credential-shaped, so no secret scanner stops it, and together it fingerprints one network. The real
-values live in gitignored `local/device-identity.md` and on the card's boot partition; the
+values live in the gitignored `local/` and on the card's boot partition; the
 tree names no board by address, and finds one at use time with the [find-board](.claude/skills/find-board/SKILL.md) skill.
 
 ## Before you change anything
@@ -35,8 +35,7 @@ just                # the recipe roster, each beside what it does
 just install-hooks  # once per clone: point core.hooksPath at .githooks
 ```
 
-The pre-commit hook runs the identity scan, [`.githooks/scrub-identity.py`](.githooks/scrub-identity.py)
-`--check`, and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
+The pre-commit hook runs the identity scan and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: the prechecks (the repository-tree rows, including the one-install-path test; the pytest command is the
 `Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
 `check-reqs` over the requirements tree ([`docs/requirements/README.md`](docs/requirements/README.md)),
@@ -57,17 +56,20 @@ wise-ci's `check-branch`, `pr-title`, `repo-floor` and `check-python-floor` on e
 organisation's gates that `PROCESS.md` defines; `check-python-floor` holds the root `pyproject.toml` to the
 org Python floor.
 
-`.githooks/scrub-identity.py --check` has two halves and says which ran. The pattern half needs no
-configuration and runs everywhere. The known-value half reads `local/device-identity.md`, which is
-gitignored and therefore absent in CI — so a run there reports PARTIAL, never "clean". A hostname or
-an SSID has no recognisable shape; only the map can catch one, and only where the map exists.
+The identity scan is gitleaks, run over a copy of what the commit contains, with this repository's
+own rules ([ADR 0003 rev 1](docs/decisions/0003-refuse-site-identity-at-commit-with-gitleaks.md)). It has
+two halves. The patterns, [`.githooks/identity.toml`](.githooks/identity.toml), recognise a shape with
+no configuration — a MAC, a private IPv4, a filled-in site value, a board serial, a machine-id — and run
+everywhere. The known values are the gitignored `local/identity.toml`: an `[extend]` table whose
+`path = ".githooks/identity.toml"`, then one `[[rules]]` table per value with an `id` and
+`regex = '''\Q<value>\E'''`. A hostname or an SSID has no recognisable shape, so
+only that list catches one, and only where it exists. A refusal prints each finding's file, line and
+remedy. The hook runs the `gitleaks` on `PATH`; CI installs the version its workflows pin.
 
-**A PARTIAL scan exits 1.** A run that could not perform half its search must not return the code
-for "nothing found", so the absence of the map is a finding wherever the map could exist. The one
-caller that structurally cannot hold it — CI, which clones without `local/` — passes
-`--allow-partial` and carries the reason in its own step. On a checkout with no map the pre-commit
-hook therefore fails where CI passes: create `local/device-identity.md`, or pass
-`--allow-partial` yourself and know that a hostname or an SSID went unlooked-for.
+**The hook refuses a commit it cannot scan in full.** With no `gitleaks` on `PATH`, or no rule in
+`local/identity.toml`, it fails rather than scan the patterns alone. CI clones without `local/`, so
+its step runs the patterns only. No finding is exempt: the scan ignores `gitleaks:allow` comments,
+and a committed `.gitleaksignore` is scanned like any other file, never obeyed.
 
 None of the above builds or boots anything — [`docs/testing.md`](docs/testing.md) covers the tiers
 that do, what each one proves, and how the bench runner runs them.

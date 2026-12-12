@@ -16,8 +16,9 @@ BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "-
 
 GATE_TREE = r'^[^#]*reproducibility-gate\.sh" --tree'
 GATE_IMAGE = r'^[^#]*reproducibility-gate\.sh" --image'
-SCAN = r"^[^#]*scrub-identity\.py --check"
-SCAN_PARTIAL = r"^[^#]*scrub-identity\.py --check --allow-partial"
+SCAN = r'^[^#]*gitleaks dir \. --config "\$known"'
+SCAN_CI = r"^[^#]*gitleaks dir \. --config \.githooks/identity\.toml"
+NO_INLINE_EXEMPTION = r"^[^#]*gitleaks dir .*--ignore-gitleaks-allow"
 DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
 DIAGNOSE_DESELECTS_TARGET = r"^[^#]*bench test .* -- tests/diagnostics .*--deselect tests/target_suite([[:space:]]|$)"
 
@@ -46,21 +47,24 @@ class TestGateWiring:
         """A hook without the scan lets device identity be committed."""
         hits = self.repo.grep(SCAN, ".githooks/pre-commit")
 
-        assert hits, ".githooks/pre-commit no longer runs scrub-identity.py --check on a non-comment line"
+        assert hits, ".githooks/pre-commit no longer runs gitleaks dir with the known values on a non-comment line"
 
-    def test_the_commit_hook_scan_is_strict(self) -> None:
-        """`--allow-partial` skips the known-value half, which only a clone lacks; the hook has the file."""
-        self.repo.assert_pathspec_matches(".githooks/pre-commit")
+    @pytest.mark.parametrize("path", [".githooks/pre-commit", ".github/workflows/guards.yml"])
+    def test_the_identity_scan_honours_no_inline_exemption(self, path: str) -> None:
+        """A `gitleaks:allow` comment would exempt a line the identity scan must see.
 
-        hits = self.repo.grep(r"--allow-partial", ".githooks/pre-commit")
+        Args:
+            path: the file that runs the scan.
+        """
+        hits = self.repo.grep(NO_INLINE_EXEMPTION, path)
 
-        assert hits == [], "the commit hook weakens the identity scan:\n" + "\n".join(hits)
+        assert hits, f"{path} runs the identity scan without --ignore-gitleaks-allow"
 
-    def test_ci_runs_the_identity_scan_with_allow_partial(self) -> None:
-        """CI has no gitignored identity file, so it must pass `--allow-partial` or the scan can never go green."""
-        hits = self.repo.grep(SCAN_PARTIAL, ".github/workflows/guards.yml")
+    def test_ci_runs_the_identity_patterns(self) -> None:
+        """CI has no gitignored known values, so it runs the committed patterns alone."""
+        hits = self.repo.grep(SCAN_CI, ".github/workflows/guards.yml")
 
-        assert hits, "guards.yml no longer runs scrub-identity.py --check --allow-partial on a non-comment line"
+        assert hits, "guards.yml no longer runs gitleaks dir with .githooks/identity.toml on a non-comment line"
 
     def test_kiosk_diagnose_never_builds(self) -> None:
         """`--skip-build` is a runner flag, so it sits before `--`; a diagnose run that builds installs to the board."""

@@ -2,10 +2,6 @@
 # Runs the global gitleaks hook and the identity scan. Install with: just install-hooks
 rc=0
 
-# Uses the repo .venv python when present, else python3.
-py=python3
-[ -x ".venv/bin/python3" ] && py="$PWD/.venv/bin/python3"
-
 # This repo's core.hooksPath overrides the global one, so the global gitleaks pre-commit is run
 # explicitly; an armed global hook that is missing fails the commit.
 global_dir=$(git config --global core.hooksPath 2>/dev/null)
@@ -23,5 +19,25 @@ if [ -n "$global_dir" ]; then
     fi
 fi
 
-"$py" .githooks/scrub-identity.py --check || rc=1
+# The identity scan: gitleaks over a copy of the index, with .githooks/identity.toml extended by the
+# primary worktree's gitignored known values.
+known="$(git rev-parse --path-format=absolute --git-common-dir)/../local/identity.toml"
+if ! command -v gitleaks > /dev/null 2>&1; then
+    echo "pre-commit: gitleaks is not on PATH, so the identity scan cannot run" >&2
+    exit 1
+fi
+if ! grep -q '^\[\[rules\]\]' "$known" 2> /dev/null; then
+    echo "pre-commit: local/identity.toml is missing or holds no rule, so the identity scan cannot look for a known value; see CONTRIBUTING.md" >&2
+    exit 1
+fi
+index=$(mktemp -d) || exit 1
+trap 'rm -rf "$index"' EXIT
+git checkout-index --all --prefix="$index/" || exit 1
+# gitleaks obeys a .gitleaksignore only at the root of the directory it scans; below it, the file is scanned.
+if [ -e "$index/.gitleaksignore" ] || [ -L "$index/.gitleaksignore" ]; then
+    held=$(mktemp -d "$index/.gitleaksignore.XXXXXX") && mv "$index/.gitleaksignore" "$held/" || exit 1
+fi
+(cd "$index" && gitleaks dir . --config "$known" --ignore-gitleaks-allow --no-banner --redact \
+    --log-level error --report-path - --report-format template \
+    --report-template .githooks/identity-report.tmpl) || rc=1
 exit $rc
