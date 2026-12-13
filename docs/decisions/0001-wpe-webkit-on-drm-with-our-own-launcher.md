@@ -220,10 +220,7 @@ server and patches to another project's browser, for a page that needs none of t
 - **Given up:** sites whose `KIOSK_URL` page uses audio, video or WebGL, which the engine is built
   without. The checks that read the panel from X; the suite runs on one stack and not the other, so
   the two cannot be measured side by side.
-- **The vulnerability scan does not see the engine.** The pinned `wpewebkit` recipe sets no
-  `CVE_PRODUCT`, so the scan looks for it under the recipe's name, and the build's NVD
-  snapshot files WPE's CVEs under `wpe_webkit`. No CVEs for it is then not a finding of none, as
-  [`../security.md`](../security.md) §"Reading the CVE report" says of any such recipe.
+- **The scan sees the engine under its two NVD products.** The engine's recipe names the two products NVD files its CVEs under ([`../security.md`](../security.md) §"Reading the CVE report"). The CVEs NVD files only under Apple's names stay unmatched, so a clean scan says nothing of them ([`../security.md`](../security.md) §"What is not covered").
 - **The motion and memory bounds were set on `surf` and stand as they are**, per the cutover plan.
 - **One more pin to track.** `meta-webkit` joins the pins, and its bump rebuilds the engine, as
   poky's does ([`../image.md`](../image.md) §"What a rebuild costs").

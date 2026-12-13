@@ -54,9 +54,9 @@ confirmed open finding from an unjudged one. Fields carry commas and newlines, s
 CSV-aware tool.
 
 A recipe whose CVE name does not match NVD's shows no findings, and no findings then does not mean
-none. The engine is the known case: NVD files WPE's CVEs under `wpe_webkit` and the shared
-`webkitgtk`, and the pinned `wpewebkit` recipe names neither
-([ADR 0001 rev 2](decisions/0001-wpe-webkit-on-drm-with-our-own-launcher.md)).
+none. The engine's recipe names both products NVD files its CVEs under
+([`recipes-browser/wpewebkit`](../meta-wisekiosk/recipes-browser/wpewebkit/README.md)); what stays
+unmatched is under "What is not covered".
 
 Nothing here ranks risk. A count of open CVEs is not a risk assessment for a board that shows one
 page on a LAN; triage is a person reading the list.
@@ -88,7 +88,8 @@ section. The last row exits 0 and reads clean.
 
 ## What is not covered
 
-- The engine's Apple-only CVEs (#449 engine CVEs).
+- The engine's CVEs NVD files only under Apple's names, covered by staying on the latest WPE stable
+  release, which Renovate tracks through the `meta-webkit` pin.
 - Recipes whose CVE name does not match NVD's ("Reading the CVE report").
 - GitHub's advisory database.
 - The Raspberry Pi kernel fork's version ranges.

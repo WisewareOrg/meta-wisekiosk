@@ -225,8 +225,8 @@ BitBake rebuilds every task whose signature a change reaches, and WPE WebKit is 
 of them. So what a change costs is decided by whether it reaches WebKit's dependency closure —
 WebKit itself or anything it builds against. The common cases:
 
-- **WebKit alone**: a change to webkit's `PACKAGECONFIG`, to a WebKit recipe, or a bump of the
-  `meta-webkit` pin.
+- **WebKit alone**: a change to webkit's `PACKAGECONFIG`, to a WebKit recipe that its build tasks
+  read, or a bump of the `meta-webkit` pin.
 - **WebKit and what it builds against**: a change to `DISTRO_FEATURES` or `MACHINE_FEATURES`; a
   bump of the `poky` pin, which carries WebKit's toolchain, C library and build dependencies; a
   change to systemd, which WebKit links for its journald logging (so a `systemd_%.bbappend` is never
@@ -235,9 +235,15 @@ WebKit itself or anything it builds against. The common cases:
   [`renovate.json`](../renovate.json) groups the `poky` and `meta-webkit` bumps into one pull request
   so the two ride one rebuild; `meta-openembedded` reaches WebKit through one leaf, `brotli`, and
   moves on its own.
+- **The SBOM and vulnerability tasks alone**: a change only they read, such as `CVE_PRODUCT` on
+  `wpewebkit`
+  ([`recipes-browser/wpewebkit`](../meta-wisekiosk/recipes-browser/wpewebkit/README.md)). No WebKit
+  build task reads it, so WebKit does not rebuild; the recipe's SBOM and VEX tasks
+  rerun, and the image's `do_rootfs` and every task after it; the rebuilt bundle reaches a board only
+  when it is installed.
 
-Either is a rebuild of hours on a build host, so it is decided before starting, not discovered
-afterwards. `includes/kiosk.yaml` holds WebKit's own build levers: no debug information
+The first two are a rebuild of hours on a build host, so each is decided before starting, not
+discovered afterwards. `includes/kiosk.yaml` holds WebKit's own build levers: no debug information
 (`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE`.
 
 Cheap to rebuild is not the same as reaching a board. The `config.txt` knobs (`GPU_MEM`, HDMI,
