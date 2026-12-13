@@ -91,7 +91,7 @@ This is the only index of the repository's documents.
 | [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
 | [`docs/updates.md`](docs/updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation |
 | [`docs/device.md`](docs/device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in |
-| [`docs/security.md`](docs/security.md) | What the image is made of, which packages carry published vulnerabilities, and how far the pins have fallen behind |
+| [`docs/security.md`](docs/security.md) | What the image is made of, and which packages carry published vulnerabilities |
 | [`docs/testing.md`](docs/testing.md) | What each testing tier proves, how the bench runner runs it, and how a test is written |
 | [`docs/requirements/README.md`](docs/requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each |
 | [`docs/decisions/README.md`](docs/decisions/README.md) | Which choices took a trade study, what was rejected, and why |
@@ -144,7 +144,6 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── kiosk.yaml                 the image every entry point includes
 │   ├── base.yaml                  every repo + commit, incl. meta-autonomos and its patches
 │   ├── rauc.yaml
-│   ├── cve-audit.yaml             opt-in cve-check overlay, joined on by `just cve-build`
 │   └── platforms/
 │       └── raspberrypi.yaml
 ├── patches/<repo>/                patches kas applies to upstream checkouts
@@ -154,7 +153,7 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   └── recipes-*/
 ├── Justfile                       build, card, board and audit commands
 ├── tools/                         flashing a card, bundle delivery, key
-│                                  rotation, the board lock, the CVE tools and the
+│                                  rotation, the board lock and the
 │                                  reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;

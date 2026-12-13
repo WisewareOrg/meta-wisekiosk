@@ -36,7 +36,7 @@ local_conf_header:
     CMDLINE_SERIAL = "console=tty1"
 
   # Firmware KMS, a config.txt line (docs/display.md §"Firmware KMS"). mesa is held at poky's
-  # version, which `just preferred-version` reports behind (docs/display.md §"The panel").
+  # version (docs/display.md §"The panel").
   graphics: |
     VC4DTBO = "vc4-fkms-v3d"
     PREFERRED_VERSION_mesa = "24.0.7"
@@ -83,8 +83,15 @@ local_conf_header:
     # IMAGE_CLASSES, not INHERIT: the deferred inherit lands after image.bbclass's vardeps append.
     IMAGE_CLASSES += "kiosk-buildinfo-cachesafe"
 
-    # Named here as well as inherited through the distro (docs/security.md §"The two artifacts").
+    # Named here as well as inherited through the distro (docs/security.md §"What is scanned and where").
     INHERIT += "create-spdx"
+
+    # The CVE_STATUS manifest the scan reads.
+    INHERIT += "vex"
+
+    # The kernel's SPDX source list: compiled files only with kernel debug info, otherwise the whole
+    # tree (docs/security.md §"What is scanned and where").
+    SPDX_INCLUDE_COMPILED_SOURCES:pn-linux-raspberrypi = "1"
 
   # update-bundle.bb defaults to another image and assigns both with a plain "=", which a bare
   # local.conf value does not override; the :pn- override applies after the recipe parses.

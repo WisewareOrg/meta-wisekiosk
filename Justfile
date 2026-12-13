@@ -19,6 +19,12 @@ rootfs-tarball := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.tar.b
 
 rootfs-manifest := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.manifest"
 
+spdx-archive := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.spdx.tar.zst"
+
+vex-manifest := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.json"
+
+cve-csv := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.cve.csv"
+
 fleet-key := "kiosk-2027"
 
 keys-root := justfile_directory() / "local/keys"
@@ -118,54 +124,13 @@ check-reqs:
     uv run --locked check-reqs --root docs/requirements
 
 [group('audit')]
-[doc("Report the CVE findings from the last audit build (skips if unbuilt); --layer/--exclude/--min-cvss narrow the detail")]
-cve *args:
-    uv run --locked bench exec build -- python3 tools/cve-report.py check {{args}}
-
-[group('audit')]
-[doc("Report the SBOM the last build emitted (skips if unbuilt)")]
-sbom:
-    uv run --locked bench exec build -- python3 tools/sbom-report.py check
-
-[group('audit')]
-[doc("Second-source findings the CVE manifest does not carry (skips if unbuilt)")]
-cve-scan:
-    uv run --locked bench exec build -- uv run --locked python3 tools/cve-scan.py check
-
-[group('audit')]
-[doc("Report what changed in the CVE picture since the previous audit build (skips if <2)")]
-cve-delta:
-    uv run --locked bench exec build -- python3 tools/cve-delta.py check
-
-[group('audit')]
-[doc("Re-judge the kernel's CVE findings against the sources this config compiles (skips if unbuilt)")]
-kernel-cve *args:
-    uv run --locked bench exec build -- python3 tools/kernel-cve.py check {{args}}
-
-[group('audit')]
-[doc("Report which pinned upstream repos have fallen behind their branch head (needs network)")]
-currency:
-    uv run --locked bench exec build -- python3 tools/layer-currency.py check
-
-[group('audit')]
-[doc("Report where a PREFERRED_VERSION selects an older recipe than the pinned layer already ships (offline)")]
-preferred-version:
-    uv run --locked bench exec build -- python3 tools/preferred-version.py check
-
-[group('audit')]
-[doc("Report which unpatched CVEs bumping one pin would plausibly close (offline; --fetch to update sources/)")]
-gap repo *args:
-    uv run --locked bench exec build -- python3 tools/layer-currency.py gap {{repo}} {{args}}
-
-[group('audit')]
-[doc("Build with cve-check inherited: CVE manifest beside the image, snapshot in ~/.cache/wisekiosk")]
-cve-build:
-    uv run --locked bench exec build -- just _cve-build
+[doc("Scan the last bench build's SBOM for CVEs: summary to stdout, full CSV beside the SBOM (needs network and git)")]
+audit:
+    uv run --locked bench exec build -- just _audit
 
 [private]
-_cve-build:
-    tools/kas-run.sh build {{config}}:includes/cve-audit.yaml
-    python3 tools/cve-delta.py snapshot
+_audit:
+    mise exec -- uv run --locked sbom-cve-check --sbom-path {{spdx-archive}} --yocto-vex-manifest {{vex-manifest}} --export-type summary --export-path - --export-type csv --export-path {{cve-csv}}
 
 [private]
 _fetch-image dest: build

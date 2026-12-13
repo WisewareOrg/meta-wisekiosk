@@ -1,7 +1,7 @@
 [project]
 name = "meta-wisekiosk"
 version = "0.1.0"
-description = "Python tooling pinned for this repository's tests and CVE/currency scripts"
+description = "Python tooling pinned for this repository's tests and build host"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -17,6 +17,7 @@ dev = [
     "pytest>=9.2.0",
     "python-kasa",
     "rust-just>=1.59,<1.60",
+    "sbom-cve-check>=1.4,<1.5",
     "tenacity",
     "websocket-client>=1.9.2",
     "wisebench",

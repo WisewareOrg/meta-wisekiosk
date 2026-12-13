@@ -75,7 +75,11 @@ Every upstream repository is pinned by commit: a floating branch would make a re
 unattributable. The pins live in three files — most in `includes/base.yaml`, meta-rauc in
 `includes/rauc.yaml`, and meta-raspberrypi, meta-lts-mixins and meta-rauc-community in
 `includes/platforms/raspberrypi.yaml`; `grep -rn 'commit:' includes/` lists them. Renovate proposes
-each bump ([`security.md`](security.md) §"Pin currency" says how, and how far behind a pin is).
+each bump: [`renovate.json`](../renovate.json) reads the `commit:` pins, and the app's `SRCREV` in
+`wisekiosk-src.inc`, by regex for the self-hosted Renovate in `WisewareOrg/wise-renovate`, which keeps
+one pull request per pin that is behind. Those pull requests merge through the merge queue, gated by
+the bench's build of the queued commit ([`testing.md`](testing.md)); the `poky` and `meta-webkit`
+pins share one ([What a rebuild costs](#what-a-rebuild-costs)).
 
 `meta-autonomos` supplies the `autonomos` distro (systemd as init, the ext4 sizing), the
 `autonomos-rauc.bbclass` that sets the RAUC *compatible* string, the RAUC bundle recipe, and the
@@ -133,8 +137,9 @@ Node.js the frontend build runs on is
 ## Setting up a build host
 
 `kas-container` runs the build in a container, so a working Docker is the first prerequisite. The
-flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. The repository's own
-Python tooling — PyYAML for the currency reports, pytest for the prechecks, and kas with its
+flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. What the CVE scan
+needs is [`security.md`](security.md) §"What is scanned and where". The repository's own
+Python tooling — PyYAML and pytest for the prechecks, and kas with its
 `kas-container` — installs with `uv sync` into `.venv/` at the repository root, pinned in
 `pyproject.toml` and `uv.lock`. The Justfile uses that `.venv` when it exists,
 since `just` reads no shell startup file; each tool refuses rather than skips

@@ -1003,6 +1003,7 @@ dev = [
     { name = "pytest" },
     { name = "python-kasa" },
     { name = "rust-just" },
+    { name = "sbom-cve-check" },
     { name = "tenacity" },
     { name = "websocket-client" },
     { name = "wisebench" },
@@ -1020,6 +1021,7 @@ dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "python-kasa", git = "https://github.com/python-kasa/python-kasa?rev=a1a6c3854ace705b21357b357354d4ae8b6307b4" },
     { name = "rust-just", specifier = ">=1.59,<1.60" },
+    { name = "sbom-cve-check", specifier = ">=1.4,<1.5" },
     { name = "tenacity" },
     { name = "websocket-client", specifier = ">=1.9.2" },
     { name = "wisebench", git = "https://github.com/WisewareOrg/WiseBenchManager?tag=v0.9.0" },
@@ -1749,6 +1751,18 @@ wheels = [
 ]
 
 [[package]]
+name = "sbom-cve-check"
+version = "1.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "spdx-python-model" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d6/dc/883d2b3642c719a11e14f1f73de339fa27d08997c5031cabebe9c1a99dfa/sbom_cve_check-1.4.0.tar.gz", hash = "sha256:b0dfd6a60c715d7b4694897fdde5dddac0524e9bb25bc6736160712ce1d91e86", size = 207847, upload-time = "2026-11-02T10:26:51.212Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/8c/13/0ea3bf7ec53ee0bd4117203175e1c0c2017f633b3843fc34a40789b51bc3/sbom_cve_check-1.4.0-py3-none-any.whl", hash = "sha256:299bc39a7afc13009f726d3d396724ccad770615d27dd0f7cabaea322ce2a5f5", size = 181406, upload-time = "2026-11-02T10:26:49.389Z" },
+]
+
+[[package]]
 name = "six"
 version = "1.17.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1764,6 +1778,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1f/ea/49c993d6dfdd7338c9b1000a0f36817ed7ec84577ae2e52f890d1a4ff909/smmap-5.0.3.tar.gz", hash = "sha256:4d9debb8b99007ae47165abc08670bd74cb74b5227dda7f643eccc4e9eb5642c", size = 22506, upload-time = "2026-03-09T03:43:26.1Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/d4/59e74daffcb57a07668852eeeb6035af9f32cbfd7a1d2511f17d2fe6a738/smmap-5.0.3-py3-none-any.whl", hash = "sha256:c106e05d5a61449cf6ba9a1e650227ecfb141590d2a98412103ff35d89fc7b2f", size = 24390, upload-time = "2026-03-09T03:43:24.361Z" },
+]
+
+[[package]]
+name = "spdx-python-model"
+version = "0.0.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/f3/c56b238b37de47f490d3e543ac64d648c460c4e83c41fbf90bc14d676c29/spdx_python_model-0.0.6.tar.gz", hash = "sha256:f1938eb08d08218278122849bba123b8993a0171e9b4f5ea6af7aeb71f3204d7", size = 91713, upload-time = "2026-06-23T16:02:10.067Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5b/1c/c3b3e131f97f21b55438161758f3d6b922889ae33746cf6059569f3265d2/spdx_python_model-0.0.6-py3-none-any.whl", hash = "sha256:dd793ce0176e53af05f9c0d8624196f38da45bc263ccee5ee532b1812b3113e2", size = 78235, upload-time = "2026-06-23T16:02:08.679Z" },
 ]
 
 [[package]]

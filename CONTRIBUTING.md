@@ -141,9 +141,9 @@ relative links resolve from the citing file's own directory, and a leading `/` f
   place. A recipe reaches a board through that helper or through a `tools/` script that uses it.
 - **The Justfile puts `.venv/bin` first on `PATH`**, so a recipe runs `python3` and every tool the
   dev environment pins from the repository's venv.
-- **Names are kebab-case and say what the operator gets.** Families share a prefix: `kiosk-` for one
-  board's state, plus `cve-`. A new wrapped tool takes the recipe's name. Existing names
-  stand, because tests and docs call them.
+- **Names are kebab-case and say what the operator gets.** Recipes for one board's state share the
+  prefix `kiosk-`. A new wrapped tool takes the recipe's name. Existing names stand, because tests and
+  docs call them.
 
 ## Tickets, branches and pull requests
 
@@ -162,8 +162,7 @@ CI, not only a local run, and walk the checklist below against the diff.
 **A gate is not verified until you have watched it fail.** Seed the defect *and* the
 spelled-differently-but-valid variant, confirm the seed landed, and re-run the finding's own
 reproduction against the fix. A check that looks identical passing and failing has measured nothing —
-which is why the CVE and currency tools ship with a unit test,
-[`tools/cve-tools_test.py`](tools/cve-tools_test.py), which CI runs.
+which is why the host tools carry unit tests beside them (`tools/*_test.sh`), which CI runs.
 
 ## Versions
 

@@ -14,11 +14,6 @@
       "groupName": "webkit-closure pins"
     },
     {
-      "description": "Its own branch, so its digest pin never joins the pin-dependencies branch that the Actions pins share.",
-      "matchPackageNames": ["anchore/grype"],
-      "groupName": "grype"
-    },
-    {
       "description": "Pinned to python-kasa/python-kasa PR 1592's commit for the bench plug's TPAP login; move to a release that carries TPAP.",
       "matchDepNames": ["python-kasa"],
       "enabled": false
@@ -65,15 +60,6 @@
       ],
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^tools/cve-scan\\.py$/"],
-      "matchStrings": [
-        "\"(?<depName>anchore/grype):(?<currentValue>[^\"@]+)(?:@(?<currentDigest>sha256:[0-9a-f]{64}))?\""
-      ],
-      "autoReplaceStringTemplate": "\"{{depName}}:{{newValue}}{{#if newDigest}}@{{newDigest}}{{/if}}\"",
-      "datasourceTemplate": "docker"
     },
     {
       "customType": "regex",
