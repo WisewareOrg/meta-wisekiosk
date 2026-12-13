@@ -31,9 +31,8 @@ A scan needs:
 
 - the network, for the first clone and each refresh;
 - `git`;
-- room for the CVE-data cache: 9.2 GB at `~/.cache/sbom_cve_check/databases` of the user running
-  the job, shared by both boards and overridable with `SBOM_CVE_CHECK_DATABASES_DIR`. A cold scan,
-  which includes the download, takes about 13.5 minutes; a warm one takes about 47 seconds;
+- room for the CVE-data cache at `~/.cache/sbom_cve_check/databases` of the user running the job,
+  shared by both boards and overridable with `SBOM_CVE_CHECK_DATABASES_DIR`;
 - `zstd`, which the first audit on a fresh host installs, with `mitmproxy`, through mise.
 
 **The kernel's compiled sources.** `SPDX_INCLUDE_COMPILED_SOURCES`, set for the kernel in
