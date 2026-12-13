@@ -54,11 +54,9 @@ confirmed open finding from an unjudged one. Fields carry commas and newlines, s
 CSV-aware tool.
 
 A recipe whose CVE name does not match NVD's shows no findings, and no findings then does not mean
-none. The engine's recipe names both products NVD files its CVEs under, `wpewebkit:wpe_webkit` and
-`webkitgtk:webkitgtk`
-([`recipes-browser/wpewebkit`](../meta-wisekiosk/recipes-browser/wpewebkit/README.md)); the CVEs NVD
-files only under Apple's names stay unmatched
-([ADR 0001 rev 3](decisions/0001-wpe-webkit-on-drm-with-our-own-launcher.md)).
+none. The engine's recipe names both products NVD files its CVEs under
+([`recipes-browser/wpewebkit`](../meta-wisekiosk/recipes-browser/wpewebkit/README.md)); what stays
+unmatched is under "What is not covered".
 
 Nothing here ranks risk. A count of open CVEs is not a risk assessment for a board that shows one
 page on a LAN; triage is a person reading the list.

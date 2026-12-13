@@ -221,10 +221,10 @@ server and patches to another project's browser, for a page that needs none of t
 - **Given up:** sites whose `KIOSK_URL` page uses audio, video or WebGL, which the engine is built
   without. The checks that read the panel from X; the suite runs on one stack and not the other, so
   the two cannot be measured side by side.
-- **The scan sees the engine under both of NVD's names.** The engine's recipe is matched as
-  `wpewebkit:wpe_webkit` and `webkitgtk:webkitgtk`, the two products NVD files its CVEs under. The
-  CVEs NVD files only under Apple's names stay unmatched, and no CVEs for them is not a finding of
-  none; staying on the latest WPE stable release covers them
+- **The scan sees the engine under both of NVD's names.** The engine's recipe names the two products
+  NVD files its CVEs under
+  ([`recipes-browser/wpewebkit`](../../meta-wisekiosk/recipes-browser/wpewebkit/README.md)). The CVEs
+  NVD files only under Apple's names stay unmatched, and no CVEs for them is not a finding of none
   ([`../security.md`](../security.md) §"What is not covered").
 - **The motion and memory bounds were set on `surf` and stand as they are**, per the cutover plan.
 - **One more pin to track.** `meta-webkit` joins the pins, and its bump rebuilds the engine, as
