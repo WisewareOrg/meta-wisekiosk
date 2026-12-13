@@ -137,8 +137,8 @@ Node.js the frontend build runs on is
 ## Setting up a build host
 
 `kas-container` runs the build in a container, so a working Docker is the first prerequisite. The
-flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. The CVE scan also needs `git` and the network, and what else it needs is
-[`security.md`](security.md) §"What is scanned and where". The repository's own
+flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. What the CVE scan
+needs is [`security.md`](security.md) §"What is scanned and where". The repository's own
 Python tooling — PyYAML and pytest for the prechecks, and kas with its
 `kas-container` — installs with `uv sync` into `.venv/` at the repository root, pinned in
 `pyproject.toml` and `uv.lock`. The Justfile uses that `.venv` when it exists,

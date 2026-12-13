@@ -6,8 +6,7 @@ ageing at its own pace. Static analysis of this repository's own scripts sees no
 document is how the image's contents are matched against published vulnerabilities
 ([ADR 0003 rev 1](decisions/0003-scan-the-image-with-sbom-cve-check.md)).
 
-A scan is read by a person and decides nothing on its own: it exits 0 whatever it finds, and exits
-non-zero when it cannot complete, so a scan that measured nothing never reads as a clean one.
+A scan is read by a person and decides nothing on its own; "Measured nothing" says when it fails.
 
 ## What is scanned and where
 
@@ -18,10 +17,10 @@ itself, so a bump of the distro or poky that stopped inheriting them would not s
 
 `just audit` scans the build of the board named by `BENCH_MACHINE` with `sbom-cve-check`, pinned in
 `uv.lock`. It runs in the bench's builder checkout, so it scans that checkout's build, and it takes
-the build place like any other build recipe. The bench's host suite runs the recipe's body, `just _audit`,
-on every build ([`testing.md`](testing.md)). While a bench job may be running, run `just audit`, not
-`_audit` or the host-suite test by hand. The summary goes to stdout and lists the findings still
-open; the full CSV is written beside the SBOM as `.rootfs.cve.csv`.
+the build place like any other build recipe. The bench's host suite runs the recipe's body,
+`just _audit`, on every build ([`testing.md`](testing.md)). `_audit` does not take the build place,
+so do not run it by hand while a bench job may hold it. The summary goes to stdout and lists the
+findings still open; the full CSV is written beside the SBOM as `.rootfs.cve.csv`.
 
 The tool matches the SBOM against two git mirrors, the FKIE NVD mirror and cvelistV5. Read from its
 source, it refreshes a mirror when the clone's newest commit is 20 hours old, measured from that
