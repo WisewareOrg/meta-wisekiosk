@@ -12,15 +12,16 @@ A scan is read by a person and decides nothing on its own; "Measured nothing" sa
 
 Every build writes the **SBOM**, a SPDX 2.2 archive (`.rootfs.spdx.tar.zst`), and the **VEX manifest**
 (`.rootfs.json`), which carries the `CVE_STATUS` judgements, into
-`build/tmp-<machine>/deploy/images/<machine>/`. `includes/kiosk.yaml` names `create-spdx` and `vex`
-itself, so a bump of the distro or poky that stopped inheriting them would not silently drop either.
+`build/tmp-<machine>/deploy/images/<machine>/`. `includes/kiosk.yaml` is the only place `vex` is
+inherited. It also names `create-spdx`, which the distro inherits, so a bump of the distro or poky that stopped
+inheriting it would not silently drop the SBOM.
 
 `just audit` scans the build of the board named by `BENCH_MACHINE` with `sbom-cve-check`, pinned in
 `uv.lock`. It runs in the bench's builder checkout, so it scans that checkout's build, and it takes
 the build place like any other build recipe. The bench's host suite runs the recipe's body,
 `just _audit`, on every build ([`testing.md`](testing.md)). `_audit` does not take the build place,
-so do not run it by hand while a bench job may hold it. The summary goes to stdout and lists the
-findings still open; the full CSV is written beside the SBOM as `.rootfs.cve.csv`.
+so do not run it by hand while a bench job may hold it. The summary goes to stdout; the full CSV is
+written beside the SBOM as `.rootfs.cve.csv`.
 
 The tool matches the SBOM against two git mirrors, the FKIE NVD mirror and cvelistV5. Read from its
 source, it refreshes a mirror when the clone's newest commit is 20 hours old, measured from that
@@ -40,8 +41,9 @@ A scan needs:
 kernel's debugsources. That list is filled only when the kernel is built with debug information
 (`CONFIG_DEBUG_KERNEL`, `CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT` and `CONFIG_DEBUG_INFO`). Both
 boards build with `CONFIG_DEBUG_INFO_NONE=y`, so the list is empty, the kernel's SPDX carries the
-whole source tree, and the tool's kernel filter, which crosses each CVE's affected files with the
-compiled ones, has nothing to narrow by. The kernel's findings are the unfiltered ones.
+whole source tree, and the tool's kernel filter, which drops a CVE whose affected files are none of
+the listed ones, drops only CVEs that name files outside the whole tree. The kernel's findings are
+not narrowed to the code this kernel compiles.
 
 ## Reading the CVE report
 
