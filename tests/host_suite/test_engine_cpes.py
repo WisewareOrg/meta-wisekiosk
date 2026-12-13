@@ -9,7 +9,11 @@ import pytest
 
 
 class TestEngineCpes:
-    """The `wpewebkit` recipe's SECURITY references in the image's SPDX archive."""
+    """The `wpewebkit` recipe's SECURITY references in the image's SPDX archive.
+
+    Attributes:
+        locators: the `referenceLocator` of every external reference on the recipe's SPDX packages.
+    """
 
     locators: list[str]
 
