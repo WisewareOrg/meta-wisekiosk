@@ -86,6 +86,12 @@ local_conf_header:
     # Named here as well as inherited through the distro (docs/security.md §"The two artifacts").
     INHERIT += "create-spdx"
 
+    # The CVE_STATUS manifest the scan reads.
+    INHERIT += "vex"
+
+    # The kernel's compiled source files, which the scan's kernel filter reads.
+    SPDX_INCLUDE_COMPILED_SOURCES:pn-linux-raspberrypi = "1"
+
   # update-bundle.bb defaults to another image and assigns both with a plain "=", which a bare
   # local.conf value does not override; the :pn- override applies after the recipe parses.
   rauc: |

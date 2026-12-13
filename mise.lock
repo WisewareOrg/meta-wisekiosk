@@ -2,6 +2,23 @@
 
 lockfile_version = 5
 
+[conda-packages.linux-x64."libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f"]
+url = "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda"
+checksum = "sha256:0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3"
+
+[[tools."conda:zstd"]]
+version = "1.6.0"
+backend = "conda:zstd"
+specifiers = ["1.6.0"]
+
+[tools."conda:zstd".options]
+channel = "conda-forge"
+
+[tools."conda:zstd"."platforms.linux-x64"]
+checksum = "sha256:9be09472e95d66a2785b4cea74e7705b3da1e31202d5fcf6127aaa4d8557eb61"
+url = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.6.0-h5c3369b_0.conda"
+conda_deps = ["libzlib-1.3.2-hc0fcb76_4@5ccb58a007fe5626d5765256a0c18b6f"]
+
 [[tools.mitmproxy]]
 version = "12.3.1"
 backend = "pypi:mitmproxy"

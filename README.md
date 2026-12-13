@@ -144,7 +144,6 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── kiosk.yaml                 the image every entry point includes
 │   ├── base.yaml                  every repo + commit, incl. meta-autonomos and its patches
 │   ├── rauc.yaml
-│   ├── cve-audit.yaml             opt-in cve-check overlay, joined on by `just cve-build`
 │   └── platforms/
 │       └── raspberrypi.yaml
 ├── patches/<repo>/                patches kas applies to upstream checkouts
