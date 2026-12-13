@@ -83,7 +83,7 @@ local_conf_header:
     # IMAGE_CLASSES, not INHERIT: the deferred inherit lands after image.bbclass's vardeps append.
     IMAGE_CLASSES += "kiosk-buildinfo-cachesafe"
 
-    # Named here as well as inherited through the distro (docs/security.md §"The two artifacts").
+    # Named here as well as inherited through the distro (docs/security.md §"What is scanned and where").
     INHERIT += "create-spdx"
 
     # The CVE_STATUS manifest the scan reads.

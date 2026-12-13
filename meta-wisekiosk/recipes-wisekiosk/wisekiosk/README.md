@@ -27,7 +27,7 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
   beside the shrinkwrap). Each recipe fails the parse when its file is missing or stale for `SRCREV`.
 - `nodejs-binary-native` supplies node at build time ([`recipes-devtools/nodejs`](../../recipes-devtools/nodejs/README.md)).
 - `SRCREV` follows the app's `main` through Renovate; see
-  [`docs/security.md`](../../../docs/security.md).
+  [`docs/image.md`](../../../docs/image.md) §"The pinned repositories".
 
 Part of [the image](../../../docs/image.md).
 
