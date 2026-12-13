@@ -141,9 +141,9 @@ relative links resolve from the citing file's own directory, and a leading `/` f
   place. A recipe reaches a board through that helper or through a `tools/` script that uses it.
 - **The Justfile puts `.venv/bin` first on `PATH`**, so a recipe runs `python3` and every tool the
   dev environment pins from the repository's venv.
-- **Names are kebab-case and say what the operator gets.** Families share a prefix: `kiosk-` for one
-  board's state. A new wrapped tool takes the recipe's name. Existing names
-  stand, because tests and docs call them.
+- **Names are kebab-case and say what the operator gets.** Recipes for one board's state share the
+  prefix `kiosk-`. A new wrapped tool takes the recipe's name. Existing names stand, because tests and
+  docs call them.
 
 ## Tickets, branches and pull requests
 
