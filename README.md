@@ -153,7 +153,7 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   └── recipes-*/
 ├── Justfile                       build, card, board and audit commands
 ├── tools/                         flashing a card, bundle delivery, key
-│                                  rotation, the board lock, the CVE tools and the
+│                                  rotation, the board lock and the
 │                                  reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;

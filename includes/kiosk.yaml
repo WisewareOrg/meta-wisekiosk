@@ -36,7 +36,7 @@ local_conf_header:
     CMDLINE_SERIAL = "console=tty1"
 
   # Firmware KMS, a config.txt line (docs/display.md §"Firmware KMS"). mesa is held at poky's
-  # version, which `just preferred-version` reports behind (docs/display.md §"The panel").
+  # version (docs/display.md §"The panel").
   graphics: |
     VC4DTBO = "vc4-fkms-v3d"
     PREFERRED_VERSION_mesa = "24.0.7"
