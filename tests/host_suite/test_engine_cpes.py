@@ -19,7 +19,11 @@ class TestEngineCpes:
 
     @classmethod
     def setup_class(cls) -> None:
-        """Read the SECURITY reference locators of the `wpewebkit` recipe package from the SPDX archive."""
+        """Read the SECURITY reference locators of the `wpewebkit` recipe package from the SPDX archive.
+
+        The read is class-scoped because extracting the SPDX member scans a whole zstd stream,
+        so it runs once for both cases.
+        """
         archive = just_values.evaluate("spdx-archive")
         assert Path(archive).is_file(), f"no SPDX archive at {archive}; the suite runs after the build"
         member = subprocess.run(
@@ -38,6 +42,10 @@ class TestEngineCpes:
     @pytest.mark.parametrize(("vendor", "product"), [("wpewebkit", "wpe_webkit"), ("webkitgtk", "webkitgtk")])
     def test_sbom_names_engine_as_product(self, vendor: str, product: str) -> None:
         """Some SECURITY reference carries the vendor and product, whatever the version.
+
+        The pairs are declared here on purpose: they copy `CVE_PRODUCT` in
+        `meta-wisekiosk/recipes-browser/wpewebkit/wpewebkit_%.bbappend` to catch drift, and the
+        test outlives that bbappend once upstream carries the same value.
 
         Args:
             vendor: the NVD vendor the engine is filed under.
