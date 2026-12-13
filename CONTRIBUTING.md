@@ -162,8 +162,7 @@ CI, not only a local run, and walk the checklist below against the diff.
 **A gate is not verified until you have watched it fail.** Seed the defect *and* the
 spelled-differently-but-valid variant, confirm the seed landed, and re-run the finding's own
 reproduction against the fix. A check that looks identical passing and failing has measured nothing —
-which is why the host tools ship with a unit test,
-[`tools/host-refusals_test.sh`](tools/host-refusals_test.sh), which CI runs.
+which is why the host tools carry unit tests beside them (`tools/*_test.sh`), which CI runs.
 
 ## Versions
 
