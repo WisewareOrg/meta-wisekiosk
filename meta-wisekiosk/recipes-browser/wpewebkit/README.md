@@ -15,7 +15,7 @@ under.
   [`docs/security.md`](../../../docs/security.md) §"Reading the CVE report".
 - The bbappend is deleted once the pinned `meta-webkit` sets the same `CVE_PRODUCT`.
 
-Part of [the display](../../../docs/display.md).
+Part of [vulnerabilities in the image](../../../docs/security.md).
 
 ## Knobs
 

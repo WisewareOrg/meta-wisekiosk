@@ -190,7 +190,7 @@ figures.
 | 4 | Not met: three patches | Not met: one inherent patch | Met: no patch, two recipes more | Met: no patch, one launcher file; plus a screen reader and a screenshot tool |
 | 5 | Kept by definition | Not checked; crashed at each stop | Not checked; would carry the console switch | Differences are under Consequences |
 | 6 | Within the bounds | Not measured | Not measured | Within the bounds |
-| 7 | Met: the recipe names its product | Met: the layer names the recipe's products | Met: the same names | Met: the same names |
+| 7 | Met: the recipe names its product | Met: this layer's bbappend names the recipe's products | Met: the same names | Met: the same names |
 
 **What decides it.** Structure, not a figure: the chosen stack is the only one that meets criteria
 2, 3 and 4. Criterion 6 decides nothing, and no record
@@ -221,10 +221,10 @@ server and patches to another project's browser, for a page that needs none of t
 - **Given up:** sites whose `KIOSK_URL` page uses audio, video or WebGL, which the engine is built
   without. The checks that read the panel from X; the suite runs on one stack and not the other, so
   the two cannot be measured side by side.
-- **The scan sees the engine under both of NVD's names.** The engine's recipe names the two products
+- **The scan sees the engine under its two NVD products.** The engine's recipe names the two products
   NVD files its CVEs under
   ([`recipes-browser/wpewebkit`](../../meta-wisekiosk/recipes-browser/wpewebkit/README.md)). The CVEs
-  NVD files only under Apple's names stay unmatched, and no CVEs for them is not a finding of none
+  NVD files only under Apple's names stay unmatched, so a clean scan says nothing of them
   ([`../security.md`](../security.md) §"What is not covered").
 - **The motion and memory bounds were set on `surf` and stand as they are**, per the cutover plan.
 - **One more pin to track.** `meta-webkit` joins the pins, and its bump rebuilds the engine, as
