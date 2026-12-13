@@ -2,7 +2,7 @@
 
 The kiosk shows one page, full screen, taking no input. WPE WebKit draws it straight to the kernel's
 DRM display; there is no display server, compositor or toolkit. Why this stack and not another is
-[ADR 0001 rev 3](decisions/0001-wpe-webkit-on-drm-with-our-own-launcher.md).
+[ADR 0001 rev 2](decisions/0001-wpe-webkit-on-drm-with-our-own-launcher.md).
 
 ```mermaid
 flowchart LR
