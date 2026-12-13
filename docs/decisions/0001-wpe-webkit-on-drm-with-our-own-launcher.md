@@ -2,10 +2,11 @@
 
 **Status:** accepted
 **Decided:** 2026-11-24 (the cutover plan on #185 Evaluate WPE WebKit)
-**Rev:** 2
+**Rev:** 3
 
 ## Revisions
 
+- **rev 3** — 2026-12-13 — the scan sees the engine: criterion 7 is met by the engine's recipe naming both products NVD files its CVEs under, and the stated gap is the CVEs NVD files only under Apple's names (#449 The image audit reports the WPE engine's CVEs).
 - **rev 2** — 2026-11-25 — a frozen page's recovery is stated as the restart delay and the browser's start, not a fixed 10 s (#383 The page and the service come back sooner after a crash).
 - **rev 1** — 2026-11-25 — first written (#185 Evaluate WPE WebKit).
 
@@ -109,7 +110,7 @@ two that recover a page live in its main loop. `meta-webkit` carries a newer Web
   frames.
 
 Rejected on criteria 3 and 4. What staying offers and the decision gives up: the behaviour under
-Consequences, scan coverage of the engine, and the checks that read the panel from X.
+Consequences and the checks that read the panel from X.
 
 **WPE WebKit under cog, the stock launcher.** Named first by #185 Evaluate WPE WebKit: a stock
 launcher that drives DRM directly, so less code of ours on paper. It runs WPE on libwpe, through
@@ -189,10 +190,10 @@ figures.
 | 4 | Not met: three patches | Not met: one inherent patch | Met: no patch, two recipes more | Met: no patch, one launcher file; plus a screen reader and a screenshot tool |
 | 5 | Kept by definition | Not checked; crashed at each stop | Not checked; would carry the console switch | Differences are under Consequences |
 | 6 | Within the bounds | Not measured | Not measured | Within the bounds |
-| 7 | Met: the recipe names its product | Not met: it names none | Not met: the same recipe | Not met: the same recipe |
+| 7 | Met: the recipe names its product | Met: the layer names the recipe's products | Met: the same names | Met: the same names |
 
 **What decides it.** Structure, not a figure: the chosen stack is the only one that meets criteria
-2, 3 and 4, and criterion 7 is the one it loses to staying. Criterion 6 decides nothing, and no record
+2, 3 and 4. Criterion 6 decides nothing, and no record
 shows that headroom or the stutter is better. Staying fails no check; its cost is a toolkit, a display
 server and patches to another project's browser, for a page that needs none of them.
 
@@ -220,10 +221,11 @@ server and patches to another project's browser, for a page that needs none of t
 - **Given up:** sites whose `KIOSK_URL` page uses audio, video or WebGL, which the engine is built
   without. The checks that read the panel from X; the suite runs on one stack and not the other, so
   the two cannot be measured side by side.
-- **The vulnerability scan does not see the engine.** The pinned `wpewebkit` recipe sets no
-  `CVE_PRODUCT`, so the scan looks for it under the recipe's name, and the build's NVD
-  snapshot files WPE's CVEs under `wpe_webkit`. No CVEs for it is then not a finding of none, as
-  [`../security.md`](../security.md) §"Reading the CVE report" says of any such recipe.
+- **The scan sees the engine under both of NVD's names.** The engine's recipe is matched as
+  `wpewebkit:wpe_webkit` and `webkitgtk:webkitgtk`, the two products NVD files its CVEs under. The
+  CVEs NVD files only under Apple's names stay unmatched, and no CVEs for them is not a finding of
+  none; staying on the latest WPE stable release covers them
+  ([`../security.md`](../security.md) §"What is not covered").
 - **The motion and memory bounds were set on `surf` and stand as they are**, per the cutover plan.
 - **One more pin to track.** `meta-webkit` joins the pins, and its bump rebuilds the engine, as
   poky's does ([`../image.md`](../image.md) §"What a rebuild costs").
