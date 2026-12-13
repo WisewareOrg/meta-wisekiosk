@@ -79,10 +79,10 @@ a missing `zstd` each exit non-zero, observed on the pinned tool:
 | VEX manifest path missing | 2 |
 | CVE data cannot be downloaded | 1 |
 | `zstd` not on `PATH` | 1 |
+| SBOM whose documents list no packages | 0, with an empty summary and a CSV of only its header |
 
 The host-suite test rests on that exit status, so a release of the tool that changes it reopens this
-section. One case exits 0 and reads clean: an SBOM with no products, which has no producer in this
-build.
+section. The last row exits 0 and reads clean.
 
 ## What is not covered
 
