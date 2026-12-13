@@ -89,8 +89,8 @@ local_conf_header:
     # The CVE_STATUS manifest the scan reads.
     INHERIT += "vex"
 
-    # The kernel's SPDX lists only compiled files, filled only with kernel debug info
-    # (docs/security.md §"What is scanned and where").
+    # The kernel's SPDX source list: compiled files only with kernel debug info, otherwise the whole
+    # tree (docs/security.md §"What is scanned and where").
     SPDX_INCLUDE_COMPILED_SOURCES:pn-linux-raspberrypi = "1"
 
   # update-bundle.bb defaults to another image and assigns both with a plain "=", which a bare
