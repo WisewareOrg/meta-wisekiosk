@@ -37,13 +37,12 @@ A scan needs:
 - `zstd`, which the first audit on a fresh host installs, with `mitmproxy`, through mise.
 
 **The kernel's compiled sources.** `SPDX_INCLUDE_COMPILED_SOURCES`, set for the kernel in
-`includes/kiosk.yaml`, makes the kernel's SPDX list only the files that were compiled, taken from the
-kernel's debugsources. That list is filled only when the kernel is built with debug information
-(`CONFIG_DEBUG_KERNEL`, `CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT` and `CONFIG_DEBUG_INFO`). Both
-boards build with `CONFIG_DEBUG_INFO_NONE=y`, so the list is empty, the kernel's SPDX carries the
-whole source tree, and the tool's kernel filter, which drops a CVE whose affected files are none of
-the listed ones, drops only CVEs that name files outside the whole tree. The kernel's findings are
-not narrowed to the code this kernel compiles.
+`includes/kiosk.yaml`, makes the kernel's SPDX list only the sources the kernel's debugsources names.
+Every other file, such as Makefiles, Kconfig and documentation, keeps being listed by poky's extension
+rule. The kernel and every module are built with debug information, so the list covers vmlinux and each
+shipped module ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md) for how, [ADR 0004 rev 1](decisions/0004-narrow-the-kernels-cve-findings-to-compiled-code.md) for the choice). The tool's kernel filter marks a CVE `not_affected` ("Source code not
+compiled by config") when none of the files the kernel CNA names for it (cvelistV5 `programFiles`) is
+listed.
 
 ## Reading the CVE report
 
@@ -91,6 +90,11 @@ section. The last row exits 0 and reads clean.
 - The engine's CVEs NVD files only under Apple's names, covered by staying on the latest WPE stable
   release, which Renovate tracks through the `meta-webkit` pin.
 - Recipes whose CVE name does not match NVD's ("Reading the CVE report").
+- A kernel CVE whose affected files are only sources that leave no kernel debug information reads
+  `not_affected` although the code is built: headers that leave no debug information, such as macros or
+  code under a disabled `#if`, and code built outside the kernel's own debug information, such as the
+  zImage decompressor, the EFI stub, the vDSO, `.c` files that only `#include` another, and
+  tracepoint-definition files.
 - GitHub's advisory database.
 - The Raspberry Pi kernel fork's version ranges.
 - The application's own dependencies, which WiseKiosk's own CI scans.
