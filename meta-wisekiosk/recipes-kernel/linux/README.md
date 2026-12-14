@@ -34,9 +34,8 @@ Config fragments:
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `board.cfg` leaves NETFILTER to meta-autonomos's `k3s-netfilter.cfg`, keeps SND and SND_SOC (DRM_VC4
   depends on them), and sets no symbol that something else selects, since such a line has no effect.
-- ccache rewrites gcc's assembler (`.S`) source argument to a path relative to the build directory, and
-  gcc passes that path on to gas, which maps no relative path. `KAFLAGS` in the bbappend gives gas the map
-  that turns it into `/usr/src/kernel/`, which poky rewrites into the kernel's SPDX names.
+- `KAFLAGS` in the bbappend maps the assembler (`.S`) source path that ccache relativises, so poky's
+  kernel SPDX names it; the bbappend's comment gives the mechanism.
 - Changing a fragment rebuilds the kernel and its modules.
 
 Part of [the device](../../../docs/device.md).

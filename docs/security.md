@@ -38,11 +38,12 @@ A scan needs:
 
 **The kernel's compiled sources.** `SPDX_INCLUDE_COMPILED_SOURCES`, set for the kernel in
 `includes/kiosk.yaml`, makes the kernel's SPDX list only the sources the kernel's debugsources names.
-Every other file, such as Makefiles, Kconfig and documentation, keeps being listed by poky's extension
-rule. The kernel and every module are built with debug information, so the list covers vmlinux and each
-shipped module ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md) for how, [ADR 0004 rev 1](decisions/0004-narrow-the-kernels-cve-findings-to-compiled-code.md) for the choice). The tool's kernel filter marks a CVE `not_affected` ("Source code not
-compiled by config") when none of the files the kernel CNA names for it (cvelistV5 `programFiles`) is
-listed.
+Every other file, such as Makefiles, Kconfig and documentation, is listed by poky's extension rule.
+The kernel and every module are built with debug information, so the list covers vmlinux and each
+shipped module ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md) for how,
+[ADR 0004 rev 1](decisions/0004-narrow-the-kernels-cve-findings-to-compiled-code.md) for the choice).
+The tool's kernel filter marks a CVE `not_affected` ("Source code not compiled by config") when none of
+the files the kernel CNA names for it (cvelistV5 `programFiles`) is listed.
 
 ## Reading the CVE report
 
