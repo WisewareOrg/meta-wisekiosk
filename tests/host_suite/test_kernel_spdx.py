@@ -27,8 +27,8 @@ def compiled_type(path: str) -> str:
 def kernel_spdx_paths(read_spdx_recipe: Callable[[str], dict]) -> set[str]:
     """Read the kernel's listed source paths from the SPDX archive.
 
-    The read is module-scoped because extracting the SPDX member scans a whole zstd stream and the
-    document lists about 32,000 files, so it runs once for all cases.
+    The read is module-scoped because extracting the SPDX member scans a whole zstd stream, so it
+    runs once for all cases.
 
     Args:
         read_spdx_recipe: reads one recipe's SPDX document from the build's archive.
@@ -76,9 +76,9 @@ class TestKernelSpdx:
     def test_lists_assembler_sources(self) -> None:
         """Some listed file has poky's type `S`.
 
-        A compiled assembler source whose debug path poky does not rewrite drops every one of them,
-        while the linker scripts (`*.lds.S`, type `lds.S`) stay, so the count is by poky's type and
-        not by the suffix.
+        poky filters type `S` once any debugsources path has it, and keeps a `.S` file only if its tree
+        path is listed, so assembler paths gas recorded unrewritten list none, while the linker
+        scripts (`*.lds.S`, type `lds.S`) stay, so the count is by poky's type and not by the suffix.
         """
         assembler = [path for path in self.paths if compiled_type(path) == "S"]
         suffixed_other = [path for path in self.paths if path.endswith(".S") and compiled_type(path) != "S"]
