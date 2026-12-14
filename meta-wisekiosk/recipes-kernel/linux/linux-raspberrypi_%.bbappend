@@ -22,3 +22,11 @@ do_configure:prepend() {
 
 # Subsystems this board has no device or user for, and fewer devices at coldplug.
 SRC_URI += " file://board.cfg"
+
+# Kernel debug information, with modules installed uncompressed.
+SRC_URI += " file://debug-info.cfg"
+
+# ccache rewrites each assembler source to a path relative to B, which gcc passes to gas;
+# this maps that path to KERNEL_SRC_PATH, as KERNEL_CC's prefix maps do for C.
+KIOSK_KERNEL_SRC_FROM_B = "${@os.path.relpath(d.getVar('STAGING_KERNEL_DIR'), d.getVar('B'))}"
+KERNEL_EXTRA_ARGS += "KAFLAGS=-Wa,--debug-prefix-map=${KIOSK_KERNEL_SRC_FROM_B}=${KERNEL_SRC_PATH}"

@@ -1,6 +1,6 @@
 # linux
 
-`linux-raspberrypi_%.bbappend` adds a patch set and kernel config fragments to the Raspberry Pi kernel.
+`linux-raspberrypi_%.bbappend` adds a patch set, kernel config fragments and an assembler path map to the Raspberry Pi kernel.
 `FILESEXTRAPATHS:prepend` points at `files/`, and each item is a `SRC_URI` entry.
 
 Patches (upstream format, not edited here):
@@ -15,6 +15,11 @@ Config fragments:
 - `panel-mode.cfg`: embeds `panel-mode.bconf` in the kernel as its bootconfig (`CONFIG_BOOT_CONFIG_EMBED`, which
   forces it on every boot). The file holds `kernel.video = "HDMI-A-1:1280x720@60"`, the kernel's `video=`
   parameter, and the bbappend installs it into the kernel source tree, where the fragment names it by a relative path.
+- `debug-info.cfg`: turns on DWARF debug information at the toolchain default and turns module
+  compression off, so the modules ship uncompressed. `do_package` strips them, so no debug information
+  reaches the image or the bundle: it stays in `kernel-dbg`, which no image installs, in deploy's
+  `modules-<m>.tgz`, which holds the modules as installed and before stripping, and in sstate. The purpose
+  is the compiled-sources list ([`docs/security.md`](../../../docs/security.md) §"What is scanned and where").
 - `board.cfg`: switches off subsystems this board has no device or user for (media, Bluetooth, CAN,
   MTD, USB serial and storage, most filesystems, NFS and CIFS, mac80211 and non-Broadcom WLAN vendors,
   most traffic-control schedulers and classifiers, ram disks) and presets no loop devices.
@@ -29,6 +34,8 @@ Config fragments:
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `board.cfg` leaves NETFILTER to meta-autonomos's `k3s-netfilter.cfg`, keeps SND and SND_SOC (DRM_VC4
   depends on them), and sets no symbol that something else selects, since such a line has no effect.
+- `KAFLAGS` in the bbappend maps the assembler (`.S`) source path that ccache relativises, so poky's
+  kernel SPDX names it; the bbappend's comment gives the mechanism.
 - Changing a fragment rebuilds the kernel and its modules.
 
 Part of [the device](../../../docs/device.md).
