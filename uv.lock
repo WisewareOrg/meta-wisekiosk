@@ -422,6 +422,18 @@ wheels = [
 ]
 
 [[package]]
+name = "colorlog"
+version = "6.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8c/55/ba79756cb90c8d69d599d57785398ac87bba7b19c80e87f4e8a562197c93/colorlog-6.12.0.tar.gz", hash = "sha256:2a7924c1dadf18b22a0eb8b06d1c7b01d5341707ec1641eb6fcc4fde0c3e8e5f", size = 18151, upload-time = "2026-07-23T13:40:40.71Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d4/19/0b6647bf5e331521e55d2b63bfbdc210bd9cd605189273f03614a05f702d/colorlog-6.12.0-py3-none-any.whl", hash = "sha256:30d392604e9110045a2c2aeefc27d7a017abbab63f3a8aee594eac0801df784e", size = 12239, upload-time = "2026-07-23T13:40:39.562Z" },
+]
+
+[[package]]
 name = "cryptography"
 version = "51.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -782,17 +794,18 @@ wheels = [
 
 [[package]]
 name = "kas"
-version = "5.4"
+version = "5.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "colorlog" },
     { name = "distro" },
     { name = "gitpython" },
     { name = "jsonschema" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/be/42/4c492db21778eb99c33febf1ec5c8369d885825b412c6ba016299098c396/kas-5.4.tar.gz", hash = "sha256:446c087382a01c4c543c981e0204c7933f525ac92fafc00c9973c8ba0da0990a", size = 87144, upload-time = "2026-06-24T12:59:40.233Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/eb/3a/9f60008561f0a0020570b2a06afbfa2c885db2ffb56c0904e5b56b5cc122/kas-5.5.tar.gz", hash = "sha256:ae6b7be8d4396dabcbbef9f7d4fb3d4516b9f5038920cc7914d86e3ebe2ef687", size = 88617, upload-time = "2026-08-21T15:03:26.767Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/1f/ad0c236e92fc866d4b0d44db10ad9be8aa1f0dbfee53a937bac3506de71f/kas-5.4-py3-none-any.whl", hash = "sha256:f63a964068c1db73075faf10185b0ab5386d6876e8ff5f28560354075e8890f1", size = 95750, upload-time = "2026-06-24T12:59:39.111Z" },
+    { url = "https://files.pythonhosted.org/packages/56/39/32d29d2a07468f6586d9e1ce1e67e5a8789937e2829656b6d0671f22cc9d/kas-5.5-py3-none-any.whl", hash = "sha256:93e5f49295fa3c6f3348d66ff2189dc7a13638c5fc1669aad7db001cf4fc254d", size = 96534, upload-time = "2026-08-21T15:03:25.159Z" },
 ]
 
 [[package]]
@@ -1017,7 +1030,7 @@ dev = [
     { name = "check-adrs", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-adrs&rev=41910698bb7ae7174953461a5af603fa0e077771" },
     { name = "check-python", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-python&rev=41910698bb7ae7174953461a5af603fa0e077771" },
     { name = "check-reqs", git = "https://github.com/WisewareOrg/wise-ci?subdirectory=check-reqs&rev=41910698bb7ae7174953461a5af603fa0e077771" },
-    { name = "kas", specifier = ">=5.4,<5.5" },
+    { name = "kas", specifier = ">=5.5,<5.6" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "python-kasa", git = "https://github.com/python-kasa/python-kasa?rev=a1a6c3854ace705b21357b357354d4ae8b6307b4" },
     { name = "rust-just", specifier = ">=1.59,<1.60" },
