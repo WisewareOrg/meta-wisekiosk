@@ -1,31 +1,24 @@
 """Host suite: the build's SBOM names the WPE engine under both NVD products the CVE scan matches on."""
 
-import json
-import subprocess
-from pathlib import Path
+from collections.abc import Callable
 
-import just_values
 import pytest
 
 
 @pytest.fixture(scope="module")
-def engine_cpes() -> list[str]:
+def engine_cpes(read_spdx_recipe: Callable[[str], dict]) -> list[str]:
     """Read the SECURITY reference locators of the `wpewebkit` recipe package from the SPDX archive.
 
     The read is module-scoped because extracting the SPDX member scans a whole zstd stream,
     so it runs once for both cases.
 
+    Args:
+        read_spdx_recipe: reads one recipe's SPDX document from the build's archive.
+
     Returns:
         The `referenceLocator` of every SECURITY external reference on the recipe's SPDX packages.
     """
-    archive = just_values.evaluate("spdx-archive")
-    assert Path(archive).is_file(), f"no SPDX archive at {archive}; the suite runs after the build"
-    member = subprocess.run(
-        ["mise", "exec", "--", "tar", "--zstd", "-xOf", archive, "--wildcards", "*recipe-wpewebkit.spdx.json"],
-        stdout=subprocess.PIPE,
-        check=True,
-    )
-    document = json.loads(member.stdout)
+    document = read_spdx_recipe("wpewebkit")
     return [
         reference["referenceLocator"]
         for package in document["packages"]
