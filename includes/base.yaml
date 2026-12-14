@@ -64,7 +64,7 @@ repos:
 
   meta-virtualization:
     url: "https://git.yoctoproject.org/meta-virtualization"
-    commit: aba8c0f4e1a7251e80aabeac261cc5825de9a760
+    commit: d14f92df630ea4d7e77b1fc0504c837db9c72611
     path: "sources/meta-virtualization"
 
   # The Go the backend builds with; its conf/layer.conf sets GOVERSION. meta-lts-mixins carries one
