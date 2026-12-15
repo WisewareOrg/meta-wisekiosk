@@ -7,11 +7,17 @@ from repo_tree import ROOT
 
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 MISE_STEP = "uses: jdx/mise-action@"
-OWN_INSTALL = re.compile(r"astral-sh/setup-uv|curl\b.*/releases/download/")
+OWN_INSTALL = re.compile(
+    r"uses: [\w.-]+/setup-[\w-]+@|\b(curl|wget)\b.*/releases/download/|\b(apt-get|apt|pip3?) install\b"
+)
 
 
 def test_no_workflow_installs_a_tool_of_its_own() -> None:
-    """A tool a workflow fetches itself runs at a version `mise.toml` does not pin."""
+    """A tool a workflow fetches itself runs at a version `mise.toml` does not pin.
+
+    Recognised: a `setup-*` action, a `curl` or `wget` of a release download, and an `apt`, `apt-get` or `pip`
+    install. A pinned container image run with `docker run` is not a tool install.
+    """
     own = [
         f"{path.name}:{number}: {line.strip()}"
         for path in WORKFLOWS
@@ -23,7 +29,11 @@ def test_no_workflow_installs_a_tool_of_its_own() -> None:
 
 
 def test_renovate_reads_the_mise_version_of_every_mise_step() -> None:
-    """A mise-action step the Renovate pattern misses keeps its mise version forever."""
+    """A mise-action step the Renovate pattern misses keeps its mise version forever.
+
+    Renovate's pattern is a JavaScript regex; its `(?<name>` groups are rewritten to Python's `(?P<name>`, which
+    holds while the pattern has no lookbehind.
+    """
     managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]
     [pattern] = next(m for m in managers if m.get("depNameTemplate") == "jdx/mise")["matchStrings"]
     renovate = re.compile(pattern.replace("(?<", "(?P<"))
