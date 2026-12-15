@@ -31,19 +31,32 @@ def _first_after(lines: list[str], t0: float, test: Callable[[list[str]], bool])
     return None
 
 
-@pytest.mark.parametrize("repeat", range(_REPEATS))
-def test_outage_trace(board: Board, record_property: Callable[[str, object], None], repeat: int) -> None:
+@pytest.mark.parametrize(
+    ("power_save", "repeat"), [(arm, n) for n in range(_REPEATS) for arm in ("on", "off")], ids=str
+)
+def test_outage_trace(
+    board: Board, record_property: Callable[[str, object], None], power_save: str, repeat: int
+) -> None:
     """One 60 s outage; the record's traces after the restore, and the times read from them.
+
+    The arms interleave Wi-Fi power save on and off, so the board's drift falls on both.
 
     Args:
         board: the board under diagnosis.
         record_property: records the shell's return, the record's lines, and the two split times.
+        power_save: wlan0's power save through the outage, `on` or `off`; set, then read back.
         repeat: the repeat's index.
     """
+    board.cleanup.callback(board.run, "iw dev wlan0 set power_save on")
+    board.run(f"iw dev wlan0 set power_save {power_save}", check=True)
+    landed = board.run("iw dev wlan0 get power_save", check=True).stdout[0]
+    record_property("power_save", landed)
+    assert landed == f"Power save: {power_save}", f"power save did not land: {landed}"
     pid = board.run(f"iw event -t -f > {_EVENTS} 2>&1 & echo $!", check=True).stdout[0]
     board.cleanup.callback(board.run, f"kill {pid}; rm -f {_EVENTS}")
     since = board.network.cut_off(seconds=60)
     record_property("shell_back_s", board.seconds_until(board.opens_a_shell, since=since))
+    record_property("power_save_after", board.run("iw dev wlan0 get power_save", check=True).stdout[0])
     record = board.network.outage.read_record()
     assert record.restored is not None, f"no t0 in the record: {record.lines}"
     t0 = record.restored
