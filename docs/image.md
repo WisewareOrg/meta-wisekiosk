@@ -143,10 +143,11 @@ tooling — PyYAML and pytest for the prechecks, and kas with its `kas-container
 sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and `uv.lock`. `just`, `uv`
 and the prebuilt Python the `.venv` is built on come from mise, for build hosts and CI alike, pinned
 in `mise.toml` and locked in `mise.lock`, so a build host needs mise, activated or with its shims
-first on `PATH`, and runs `mise install` in the checkout once. uv prefers a Python it manages itself
-over the one on `PATH`, so on a host that holds one, `uv python list` names it and `uv python
-uninstall` removes it before `uv sync`. The Justfile uses that `.venv` when it exists, since `just`
-reads no shell startup file; each tool refuses rather than skips when its prerequisite is missing.
+first on `PATH`, and runs `mise trust` then `mise install` in the checkout once. uv prefers a Python
+it manages itself over the one on `PATH`, so on a host that holds one, `uv python list` names it and
+`uv python uninstall` removes it before `uv sync`. The Justfile uses that `.venv` when it exists,
+since `just` reads no shell startup file; each tool refuses rather than skips when its prerequisite
+is missing.
 
 The kas in `uv.lock` is the kas the build uses: its `kas-container` runs the kas image of its own
 version. Renovate proposes a kas release like any other locked dependency; a new kas is a new build
