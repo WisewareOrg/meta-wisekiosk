@@ -244,38 +244,60 @@ class TestCraftingSwapCostLocal(BoardTest):
         assert all(a["same_page"] for a in arms), "INVALID: the page reloaded during the arms"
 
 
-# during warm-up, each photo the page loads is redrawn once at the size its box covers and kept as a JPEG
-# object URL; in a `small` arm a src swap to a kept photo is replaced by its small copy before it can paint
+# each photo blob the app turns into an object URL is keyed by its type and size, and redrawn once, off the
+# swap, at the size its box covers, kept as a JPEG; in a `small` arm the img's own src setter and setAttribute
+# hand the native setter the small copy instead, so the full-size photo is never set
 _SMALL_INSTALL = """(() => {
   const img = document.querySelector('[data-crafting-photo]');
-  window.__small = new Map(); window.__smallOn = false; window.__swaps = {mapped: 0, unmapped: 0};
-  const smalls = new Set();
-  img.addEventListener('load', () => {
-    const src = img.getAttribute('src');
-    if (smalls.has(src) || window.__small.has(src) || !img.naturalWidth || !img.clientWidth) return;
-    const dpr = window.devicePixelRatio || 1;
-    const scale = Math.max(img.clientWidth * dpr / img.naturalWidth, img.clientHeight * dpr / img.naturalHeight);
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    window.__small.set(src, null);
-    c.toBlob((b) => {
-      const u = URL.createObjectURL(b); smalls.add(u); window.__small.set(src, u);
-    }, 'image/jpeg', 0.85);
+  const dpr = window.devicePixelRatio || 1;
+  const W = img.clientWidth * dpr, H = img.clientHeight * dpr;
+  const keyOf = new Map(), small = new Map(), pending = new Set(), smallURLs = new Set();
+  window.__smImg = img;
+  window.__sm = {on: false, mapped: 0, unmapped: 0, made: 0, keys: 0};
+  const create = URL.createObjectURL.bind(URL);
+  const make = (key, url) => {
+    if (small.has(key) || pending.has(key)) return;
+    pending.add(key); window.__sm.keys++;
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob((b) => {
+        const u = create(b); smallURLs.add(u); small.set(key, u); window.__sm.made++;
+      }, 'image/jpeg', 0.85);
+    };
+    im.src = url;
+  };
+  URL.createObjectURL = (obj) => {
+    const u = create(obj);
+    if (obj instanceof Blob && obj.type.startsWith('image/')) {
+      const key = obj.type + ':' + obj.size; keyOf.set(u, key); make(key, u);
+    }
+    return u;
+  };
+  const sub = (v) => {
+    if (!window.__sm.on || smallURLs.has(v)) return v;
+    const s = small.get(keyOf.get(v));
+    if (s) { window.__sm.mapped++; return s; }
+    window.__sm.unmapped++; return v;
+  };
+  const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(img, 'src', {
+    configurable: true, get() { return d.get.call(img); }, set(v) { d.set.call(img, sub(v)); },
   });
-  new MutationObserver(() => {
-    const src = img.getAttribute('src');
-    if (!window.__smallOn || smalls.has(src)) return;
-    const u = window.__small.get(src);
-    if (u) { window.__swaps.mapped++; img.setAttribute('src', u); } else { window.__swaps.unmapped++; }
-  }).observe(img, {attributes: true, attributeFilter: ['src']});
-  return true;
+  const setAttr = img.setAttribute.bind(img);
+  img.setAttribute = (n, v) => setAttr(n, n === 'src' ? sub(v) : v);
+  return [W, H];
 })()"""
 _SMALL_STATE = """(() => {
   const img = document.querySelector('[data-crafting-photo]');
-  return {kept: [...window.__small.values()].filter(Boolean).length, swaps: {...window.__swaps},
+  return {...window.__sm, same_img: img === window.__smImg,
           now: [img.naturalWidth, img.naturalHeight, img.clientWidth, img.clientHeight]};
 })()"""
+# one full read of the module, every photo through the wrapper, before the arms
+_WARM_UP_SECONDS = 330
 
 
 class TestCraftingSmallPhotoLocal(BoardTest):
@@ -286,16 +308,20 @@ class TestCraftingSmallPhotoLocal(BoardTest):
         self.record(requirement="diagnostic-local:small-photo")
         app = self.board.app
         _run_crafting_page_to_complete(self.board, app)
-        app.inspector.evaluate(_SMALL_INSTALL)
+        self.record(box_px=app.inspector.evaluate(_SMALL_INSTALL))
         warm_start = app.report()
-        time.sleep(200)
-        warm = app._page_time_reached(warm_start, 200)
-        self.record(warm_up=app.inspector.evaluate(_SMALL_STATE))
+        time.sleep(_WARM_UP_SECONDS)
+        warm = app._page_time_reached(warm_start, _WARM_UP_SECONDS)
+        warm_state = app.inspector.evaluate(_SMALL_STATE)
+        self.record(warm_up=warm_state)
+        assert warm_state["made"] > 0 and warm_state["made"] == warm_state["keys"], (
+            f"warm-up made no copies: {warm_state}"
+        )
         cut = _HISTOGRAM_EDGES_MS.index(STALL_CUTOFF_MS) + 1
 
         arms = []
         for arm in ["baseline", "small", "baseline", "small", "baseline", "small"]:
-            app.inspector.evaluate(f"window.__smallOn = {'true' if arm == 'small' else 'false'}; true")
+            app.inspector.evaluate(f"window.__sm.on = {'true' if arm == 'small' else 'false'}; true")
             before = app.inspector.evaluate(_SMALL_STATE)
             start = app._page_time_reached(app.report(), 2)
             time.sleep(_ARM_SECONDS)
@@ -311,10 +337,15 @@ class TestCraftingSmallPhotoLocal(BoardTest):
                     "mapped": after["swaps"]["mapped"] - before["swaps"]["mapped"],
                     "unmapped": after["swaps"]["unmapped"] - before["swaps"]["unmapped"],
                     "photo_at_end": after["now"],
+                    "same_img": after["same_img"],
+                    "new_copies": after["made"] - before["made"],
                 }
             )
 
         self.record(arms=arms)
         assert all(a["same_page"] for a in arms), "INVALID: the page reloaded during the arms"
         small = [a for a in arms if a["arm"] == "small"]
-        assert all(a["mapped"] > 0 for a in small), f"a small arm swapped in no small photo: {small}"
+        assert all(a["same_img"] for a in arms), "INVALID: the photo element was replaced, taking the hook with it"
+        assert all(a["mapped"] > 0 and a["unmapped"] == 0 for a in small), (
+            f"a small arm showed a full-size photo: {small}"
+        )
