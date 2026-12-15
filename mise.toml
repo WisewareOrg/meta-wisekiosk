@@ -11,3 +11,7 @@ actionlint = "1.7.12"
 shellcheck = "0.12.0"
 mitmproxy = "12.3.1"
 "conda:zstd" = "1.6.0"
+
+[env]
+# Without it, uv builds the .venv on a Python it finds itself, and keeps one built on another, around the pin.
+UV_PYTHON = { value = "{{ exec(command='command -v python3') }}", tools = true }

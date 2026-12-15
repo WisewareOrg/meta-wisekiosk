@@ -1,4 +1,4 @@
-"""CI takes every tool the checks run from `mise.toml`, and Renovate can move the mise each workflow installs."""
+"""No workflow installs a tool by a route these checks recognise, and Renovate can move the mise each workflow installs."""
 
 import json
 import re
