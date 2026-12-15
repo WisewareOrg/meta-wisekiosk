@@ -7,7 +7,7 @@ from repo_tree import ROOT
 
 
 def test_the_venv_runs_the_pinned_python() -> None:
-    """A `.venv` on another Python loads wheels the pinned prebuilt Python was chosen to load."""
+    """A `.venv` on another Python can fail to load the compiled wheels the pinned prebuilt Python loads."""
     pinned = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]["python"]
 
     assert platform.python_version() == pinned, (
