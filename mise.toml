@@ -2,5 +2,6 @@
 lockfile = true
 
 [tools]
+uv = "0.13.15"
 mitmproxy = "12.3.1"
 "conda:zstd" = "1.6.0"

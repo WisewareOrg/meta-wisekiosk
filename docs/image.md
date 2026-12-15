@@ -141,7 +141,9 @@ flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. W
 needs is [`security.md`](security.md) §"What is scanned and where". The repository's own
 Python tooling — PyYAML and pytest for the prechecks, and kas with its
 `kas-container` — installs with `uv sync` into `.venv/` at the repository root, pinned in
-`pyproject.toml` and `uv.lock`. The Justfile uses that `.venv` when it exists,
+`pyproject.toml` and `uv.lock`. `uv` itself comes from mise, pinned in `mise.toml` and locked in
+`mise.lock`, so a build host needs mise, activated or with its shims first on `PATH`, and runs
+`mise install` in the checkout once. The Justfile uses that `.venv` when it exists,
 since `just` reads no shell startup file; each tool refuses rather than skips
 when its prerequisite is missing.
 
