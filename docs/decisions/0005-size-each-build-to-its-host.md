@@ -38,8 +38,9 @@ the CPU busy, and ran 1.68 times slower than at one job per core.
 **Set each host's count in its environment or a host-local file, with no default computed.**
 Rejected as the primary mechanism: every new host would need tuning by hand before its first good
 build. Poky's defaults stand aside for a host that sets `BB_NUMBER_THREADS` or `PARALLEL_MAKE`, which
-kas passes through from the environment; these are standing host settings, not the per-run values
-WisewareOrg/WiseBenchManager#148 bench passes run values as arguments keeps out of the environment.
+kas passes through from the environment. WisewareOrg/WiseBenchManager#148 bench passes run values as
+arguments keeps each run's values out of the environment; these are a host's standing settings, not
+a run's.
 
 **Size WebKit with its own ninja pools** (`WEBKIT_NINJA_COMPILE_MAX`, `WEBKIT_NINJA_LINK_MAX`).
 Rejected: each is a fixed size read from the environment when WebKit configures, so it is a fixed count
@@ -70,5 +71,6 @@ budget across tasks.
   `PARALLEL_MAKE` is outside them, so no host's count costs sstate.
 - A build host's swap counts towards WebKit's memory, so a host whose resident memory is busy, rather
   than idle, can stall where the rule allows a job.
-- On a host whose CPU the replaced 6 tasks / `-j6` already kept busy, poky's defaults buy nothing for
-  the recipes before WebKit: on the 8-core host the whole build's gain was WebKit's.
+- On a host whose CPU the replaced 6 tasks / `-j6` already kept busy, poky's defaults showed no gain
+  for the recipes before WebKit: on the 8-core host the whole build's gain was WebKit's, and one run of
+  each cannot rule out that phase running up to a tenth slower.

@@ -61,6 +61,7 @@ class Host:
         cgroup: The build's cgroup, as `/proc/self/cgroup` names it.
         limits: The files to write in each cgroup directory, by cgroup path.
         meminfo: `/proc/meminfo`'s text in place of one built from `ram` and `swap`.
+        membership: `/proc/self/cgroup`'s text in place of one naming `cgroup`.
     """
 
     siblings: dict[int, str]
@@ -70,6 +71,7 @@ class Host:
     cgroup: str = "/"
     limits: dict[str, dict[str, str]] = field(default_factory=dict)
     meminfo: str | None = None
+    membership: str | None = None
 
     def write(self, root: Path) -> None:
         """Write this host's `/proc` and `/sys` under `root`.
@@ -82,7 +84,8 @@ class Host:
             topology.mkdir(parents=True)
             (topology / "core_cpus_list").write_text(shared + "\n")
         (root / "proc/self").mkdir(parents=True)
-        (root / "proc/self/cgroup").write_text(f"0::{self.cgroup}\n")
+        membership = f"0::{self.cgroup}\n" if self.membership is None else self.membership
+        (root / "proc/self/cgroup").write_text(membership)
         meminfo = f"MemTotal: {self.ram // 1024} kB\nSwapTotal: {self.swap // 1024} kB\nHugePages_Total: 0\n"
         (root / "proc/meminfo").write_text(meminfo if self.meminfo is None else self.meminfo)
         for path, files in self.limits.items():
@@ -155,6 +158,26 @@ CASES = {
         ),
         7,
     ),
+    "a CPU quota on an ancestor cgroup bounds the cores": (
+        Host(
+            _smt(16),
+            ram=64 * GIB,
+            swap=0,
+            cgroup="/docker/build",
+            limits={"/docker": {"cpu.max": "200000 100000"}, "/docker/build": {"cpu.max": "max 100000"}},
+        ),
+        2,
+    ),
+    "a host without cgroup v2 applies no cgroup limit": (
+        Host(
+            _smt(8),
+            ram=64 * GIB,
+            swap=0,
+            membership="1:memory:/build\n",
+            limits={"/": {"memory.max": str(2 * GIB), "cpu.max": "100000 100000"}},
+        ),
+        8,
+    ),
     "a CPU quota bounds the cores": (
         Host(_smt(16), ram=64 * GIB, swap=0, cgroup="/build", limits={"/build": {"cpu.max": "400000 100000"}}),
         4,
@@ -199,9 +222,10 @@ def test_this_process_affinity_is_the_default(tmp_path: Path) -> None:
     ("limits", "meminfo", "error"),
     [
         ({"/": {"memory.max": "lots"}}, None, ValueError),
+        ({"/": {"cpu.max": "400000"}}, None, ValueError),
         ({}, "SwapTotal: 0 kB\n", KeyError),
     ],
-    ids=["an unreadable cgroup limit", "a meminfo without MemTotal"],
+    ids=["an unreadable cgroup limit", "a malformed cpu.max", "a meminfo without MemTotal"],
 )
 def test_an_unreadable_host_fails_the_parse(
     tmp_path: Path, limits: dict[str, dict[str, str]], meminfo: str | None, error: type[Exception]

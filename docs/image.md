@@ -261,13 +261,15 @@ Each build host sizes its own build when bitbake parses; no tracked file names a
 - **WebKit** runs one compile job per real core its build may use, fewer when RAM plus swap cannot
   hold `WEBKIT_RAM_PER_JOB` for each, and never fewer than one. Bitbake's memory check does not reach
   these jobs: they run inside one task. A hyperthread is not counted: past one job per core, WebKit's
-  compile gains little and its memory grows. Memory already in use is not subtracted; idle resident
-  memory pages out to swap.
+  compile gains little and its memory grows. Swap counts as room for jobs, and memory already in use is
+  not subtracted: on the 8-core build host the rule was measured on, the compile ran without stalling
+  while the host's idle resident memory sat in swap. A host whose resident memory is busy can stall
+  where the rule allows a job.
 - **The cores and memory are the build's own.** Cores are counted within the CPU affinity, from each
   CPU's `core_cpus_list`, and no more than the CPU quota (`cpu.max`) allows. RAM and swap are
-  `/proc/meminfo`'s, capped by every `memory.max` and `memory.swap.max` on the build's cgroup and its
-  ancestors, so a build in a container or a resource-limited slice is sized to its limits.
-  [`meta-wisekiosk/lib/wisekiosk`](../meta-wisekiosk/lib/wisekiosk/README.md) holds the rule.
+  `/proc/meminfo`'s, capped by every `memory.max` and `memory.swap.max` on the build's cgroup and the
+  ancestors it can see, so a build in a container or a resource-limited slice is sized to its limits.
+  [`meta-wisekiosk/lib/wisekiosk`](../meta-wisekiosk/lib/wisekiosk/README.md) computes it.
 
 `WEBKIT_RAM_PER_JOB` is what one WebKit compile job adds at the compile's peak: from a cold build's
 buildstats, the highest memory plus swap in use during WebKit's `do_compile`, less what was in use
