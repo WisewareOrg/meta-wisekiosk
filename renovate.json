@@ -19,6 +19,11 @@
       "enabled": false
     },
     {
+      "description": "mise.toml pins the build host's uv and the workflows pin CI's; one pull request moves both.",
+      "matchPackageNames": ["astral-sh/uv"],
+      "groupName": "uv"
+    },
+    {
       "description": "nginx's stable releases have even minor versions; the odd ones are mainline.",
       "matchPackageNames": ["nginx"],
       "allowedVersions": "/^1\\.\\d*[02468]\\.\\d+-alpine$/"
