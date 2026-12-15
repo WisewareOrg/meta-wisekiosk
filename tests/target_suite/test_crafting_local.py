@@ -1,9 +1,10 @@
 """Local, not for merge: TST009's and TST014's methods and bounds on the live crafting page."""
 
+import time
 from pathlib import Path
 
 import pytest
-from board.app import STALL_CUTOFF_MS
+from board.app import _HISTOGRAM_EDGES_MS, STALL_CUTOFF_MS
 from board_base import BoardTest
 
 _CONFIG = Path(__file__).resolve().parent / "crafting_local" / "config.json"
@@ -57,9 +58,28 @@ class TestCraftingLocal(BoardTest):
         self.record(requirement="TST009-crafting-local")
         self._run_crafting_page_to_complete()
 
-        stalls = self.board.app.motion_window_stalls()
+        app = self.board.app
+        complete = app.complete_report()
+        assert complete is not None, "the crafting page was not complete when the window was to be timed"
+        start = app._page_time_reached(complete, 40)
+        time.sleep(320)
+        end = app._page_time_reached(start, 320)
 
-        self.record(stalls=stalls)
+        delta = {key: int(end[key]) - int(start[key]) for key in ("ticks", "moving", "frames", "isum")}
+        hist = [int(e) - int(s) for s, e in zip(start["hist"].split(","), end["hist"].split(","), strict=True)]
+        stalls = sum(hist[_HISTOGRAM_EDGES_MS.index(STALL_CUTOFF_MS) + 1 :])
+        same_page = end["load"] == start["load"] == complete["load"]
+        same_state = end["changes"] == start["changes"] == complete["changes"]
+        self.record(
+            stalls=stalls,
+            hist=hist,
+            frames=delta["frames"],
+            mean_frame_ms=delta["isum"] / max(delta["frames"], 1),
+            motion_share=delta["moving"] / max(delta["ticks"], 1),
+            same_page=same_page,
+            same_state=same_state,
+        )
+        assert same_page and same_state, "INVALID: the page reloaded or changed state around the window"
         assert stalls <= 24, f"{stalls} frame intervals of {STALL_CUTOFF_MS} ms or longer; TST009's bound is 24"
 
     @pytest.mark.parametrize("period_s", [60 * 60], ids=["TST014-crafting-local"])
