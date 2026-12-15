@@ -27,7 +27,8 @@ def test_renovate_reads_the_mise_version_of_every_mise_step() -> None:
     managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]
     [pattern] = next(m for m in managers if m.get("depNameTemplate") == "jdx/mise")["matchStrings"]
     renovate = re.compile(pattern.replace("(?<", "(?P<"))
-    counts = {path.name: (path.read_text().count(MISE_STEP), len(renovate.findall(path.read_text()))) for path in WORKFLOWS}
+    texts = {path.name: path.read_text() for path in WORKFLOWS}
+    counts = {name: (text.count(MISE_STEP), len(renovate.findall(text))) for name, text in texts.items()}
 
     assert sum(steps for steps, _ in counts.values()), "no workflow installs its tools with jdx/mise-action"
     missed = {name: c for name, c in counts.items() if c[0] != c[1]}
