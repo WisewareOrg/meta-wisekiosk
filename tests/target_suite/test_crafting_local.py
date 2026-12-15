@@ -176,3 +176,69 @@ class TestCraftingDiagnosticsLocal(BoardTest):
         kwargs = {"repeat": 0} if diagnostic == "test_frame_cpu_profile" else {}
 
         test(board=self.board, record_property=lambda name, value: self.record(**{name: value}), **kwargs)
+
+
+# each arm's injection on the crafting photo, and the read that proves it is in place
+_ARMS = {
+    "baseline": ("img.style.removeProperty('display'); img.removeAttribute('decoding')", "true"),
+    "photo-hidden": (
+        "img.removeAttribute('decoding'); img.style.setProperty('display', 'none', 'important')",
+        "getComputedStyle(img).display === 'none'",
+    ),
+    "decoding-async": (
+        "img.style.removeProperty('display'); img.setAttribute('decoding', 'async')",
+        "img.decoding === 'async' && getComputedStyle(img).display !== 'none'",
+    ),
+}
+_ARM_ORDER = ["baseline", "photo-hidden", "decoding-async", "baseline", "photo-hidden", "decoding-async"]
+_ARM_SECONDS = 110
+_SIZES = """(() => {
+  const img = document.querySelector('[data-crafting-photo]');
+  if (!window.__sizes) {
+    window.__sizes = [];
+    img.addEventListener('load', () => window.__sizes.push(
+      [img.naturalWidth, img.naturalHeight, img.clientWidth, img.clientHeight]));
+  }
+  return [img.naturalWidth, img.naturalHeight, img.clientWidth, img.clientHeight];
+})()"""
+
+
+class TestCraftingSwapCostLocal(BoardTest):
+    """Which part of crafting's rotation swap costs the long frames: the photo, its decode, or the rest."""
+
+    def test_crafting_swap_cost(self) -> None:
+        """Interleaved arms on one page load; each records its stall count and frame histogram. Judges nothing."""
+        self.record(requirement="diagnostic-local:swap-cost")
+        app = self.board.app
+        _run_crafting_page_to_complete(self.board, app)
+        self.record(photo_at_start=app.inspector.evaluate(_SIZES))
+        before = app._page_time_reached(app.report(), 40)
+        cut = _HISTOGRAM_EDGES_MS.index(STALL_CUTOFF_MS) + 1
+
+        arms = []
+        for arm in _ARM_ORDER:
+            apply, landed = _ARMS[arm]
+            check = f"(() => {{ const img = document.querySelector('[data-crafting-photo]'); return {landed}; }})()"
+            app.inspector.evaluate(
+                f"(() => {{ const img = document.querySelector('[data-crafting-photo]'); {apply}; }})()"
+            )
+            landed_at_start = app.inspector.evaluate(check)
+            start = app._page_time_reached(app.report(), 2)
+            time.sleep(_ARM_SECONDS)
+            end = app._page_time_reached(start, _ARM_SECONDS)
+            landed_at_end = app.inspector.evaluate(check)
+            hist = [int(e) - int(s) for s, e in zip(start["hist"].split(","), end["hist"].split(","), strict=True)]
+            arms.append(
+                {
+                    "arm": arm,
+                    "landed": [landed_at_start, landed_at_end],
+                    "same_page": end["load"] == start["load"] == before["load"],
+                    "page_s": (int(end["el"]) - int(start["el"])) / 1000,
+                    "stalls": sum(hist[cut:]),
+                    "hist": hist,
+                }
+            )
+
+        self.record(arms=arms, photo_sizes=app.inspector.evaluate("window.__sizes"))
+        assert all(a["landed"] == [True, True] for a in arms), f"an injection did not hold: {arms}"
+        assert all(a["same_page"] for a in arms), "INVALID: the page reloaded during the arms"
