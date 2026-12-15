@@ -62,16 +62,6 @@
     },
     {
       "customType": "regex",
-      "description": "Release tarballs the workflows install by version.",
-      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
-      "matchStrings": [
-        "VER=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\n\\s*curl -sSfL \"https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/"
-      ],
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.*)$"
-    },
-    {
-      "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/guards\\.yml$/"],
       "matchStrings": ["lycheeverse/lychee:(?<currentValue>[0-9.]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "depNameTemplate": "lycheeverse/lychee",
