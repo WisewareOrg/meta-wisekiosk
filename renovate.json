@@ -19,11 +19,6 @@
       "enabled": false
     },
     {
-      "description": "mise.toml pins the build host's uv and the workflows pin CI's; one pull request moves both.",
-      "matchPackageNames": ["astral-sh/uv"],
-      "groupName": "uv"
-    },
-    {
       "description": "nginx's stable releases have even minor versions; the odd ones are mainline.",
       "matchPackageNames": ["nginx"],
       "allowedVersions": "/^1\\.\\d*[02468]\\.\\d+-alpine$/"
@@ -36,6 +31,15 @@
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/.*\\.ya?ml$/"],
+      "matchStrings": ["uses: jdx/mise-action@[0-9a-f]{40}[^\\n]*\\n\\s+with:\\n\\s+version: (?<currentValue>[0-9.]+)"],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "versioningTemplate": "semver"
+    },
     {
       "customType": "regex",
       "description": "kas layer pins. An entry naming no branch inherits defaults.repos.branch in includes/base.yaml; the template's fallback is that value.",
