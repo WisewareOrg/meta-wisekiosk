@@ -37,6 +37,7 @@ amended, so a number in git history need not mean what it means here.
 | [0002](0002-raspberry-pi-3a-plus-builds-as-raspberrypi3-64.md) | 1 | 2026-12-06 | Build the Raspberry Pi 3A+ as the 64-bit machine `raspberrypi3-64` |
 | [0003](0003-scan-the-image-with-sbom-cve-check.md) | 1 | 2026-12-12 | Scan the image with `sbom-cve-check`, against the SBOM and `CVE_STATUS` of every build, on every bench build |
 | [0004](0004-narrow-the-kernels-cve-findings-to-compiled-code.md) | 1 | 2026-12-13 | Narrow the kernel's CVE findings to the code it compiles, from the kernel's own debug information |
+| [0005](0005-size-each-build-to-its-host.md) | 1 | 2026-12-15 | Size each build to the host it runs on, from the host's own cores and memory |
 
 ## Revisions
 

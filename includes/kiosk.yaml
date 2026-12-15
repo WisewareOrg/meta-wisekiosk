@@ -136,17 +136,15 @@ local_conf_header:
 
     IMAGE_LINGUAS = "en-us"
 
-  # WEBKIT_RAM_PER_JOB: the most memory one WPE WebKit compile job needs, 2.25 GiB, from four
-  # concurrent WebCore unified sources in a cold build. WebKit's jobs are one per that much of the
-  # build host's RAM, at most one per CPU, so each host's count comes from its own RAM; PARALLEL_MAKE is
-  # outside the task hashes, so no host's count costs sstate.
+  # Each build host sizes its own build (docs/image.md §"How many jobs a build runs"): no task or job
+  # count is set here, so poky's per-CPU defaults hold for every recipe but WebKit.
+  # WEBKIT_RAM_PER_JOB: the most memory one WPE WebKit compile job needs, 2.25 GiB. WebKit runs one job
+  # per real core, fewer when RAM and swap cannot hold that much for each (meta-wisekiosk/lib/wisekiosk/jobs.py).
   # BB_PRESSURE_MAX_MEMORY: bitbake starts no new task while memory stall exceeds this many
   # microseconds per second.
   parallel: |
-    BB_NUMBER_THREADS = "6"
-    PARALLEL_MAKE = "-j6"
     WEBKIT_RAM_PER_JOB = "2415919104"
-    PARALLEL_MAKE:pn-wpewebkit = "-j ${@oe.utils.cpu_count(at_most=os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE') // int(d.getVar('WEBKIT_RAM_PER_JOB')))}"
+    PARALLEL_MAKE:pn-wpewebkit = "-j ${@wisekiosk.jobs.host_jobs(int(d.getVar('WEBKIT_RAM_PER_JOB')))}"
     # Strips -g and -g1 from wpewebkit's DEBUG_FLAGS; DEBUG_PREFIX_MAP stays.
     DEBUG_FLAGS:remove:pn-wpewebkit = "-g -g1"
     BB_PRESSURE_MAX_MEMORY = "20000"

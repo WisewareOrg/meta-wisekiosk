@@ -244,7 +244,29 @@ WebKit itself or anything it builds against. The common cases:
 
 The first two are a rebuild of hours on a build host, so each is decided before starting, not
 discovered afterwards. `includes/kiosk.yaml` holds WebKit's own build levers: no debug information
-(`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE`.
+(`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE`, below.
+
+## How many jobs a build runs
+
+Each build host sizes its own build when bitbake parses; no tracked file names a task or job count.
+
+- **Every recipe but WebKit** takes poky's defaults: `BB_NUMBER_THREADS` tasks at once, each running
+  `PARALLEL_MAKE` jobs, both the CPU count bitbake's process may use (`bitbake.conf`). Bitbake starts no
+  new task while memory stall exceeds `BB_PRESSURE_MAX_MEMORY` (`includes/kiosk.yaml`).
+- **WebKit** runs one compile job per real core its build may use, fewer when RAM and swap cannot hold
+  `WEBKIT_RAM_PER_JOB`, the peak of WebKit's heaviest job, for each. Bitbake's memory check does not
+  reach these jobs: they run inside one task. A hyperthread is not counted: past one job per core,
+  WebKit's compile gains little and its memory grows.
+- **Inside a container**, the cores are those of the container's CPU affinity, and RAM and swap are the
+  smaller of the host's and the container's cgroup limits, so builds sharing one host are each sized
+  to their own share. [`meta-wisekiosk/lib/wisekiosk`](../meta-wisekiosk/lib/wisekiosk/README.md) holds
+  the rule.
+
+`PARALLEL_MAKE` is outside every task hash, so a host's count never costs it sstate. A host that needs
+another count sets it outside the tree: kas passes `BB_NUMBER_THREADS` and `PARALLEL_MAKE` through
+from the environment, and these defaults then stand aside. WebKit's own count has no such override.
+Why the counts are computed rather than set, and the measurements behind them, is
+[ADR 0005 rev 1](decisions/0005-size-each-build-to-its-host.md).
 
 Cheap to rebuild is not the same as reaching a board. The `config.txt` knobs (`GPU_MEM`, HDMI,
 overscan, UART) and the kernel's `PREFERRED_VERSION` are outside WebKit's dependency closure and
