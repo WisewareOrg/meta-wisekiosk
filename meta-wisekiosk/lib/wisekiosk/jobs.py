@@ -1,31 +1,29 @@
-"""How many compile jobs one recipe runs on the build host bitbake is on.
+"""How many compile jobs one recipe runs on the build host bitbake is on."""
 
-One job per real core, fewer when the host's memory and swap cannot hold a job's peak for each. Both
-are read inside whatever limits the build runs under: the process's CPU affinity and its cgroup v2
-memory caps, so a container on a shared host is sized to its own share.
-"""
-
+import math
 import os
 from pathlib import Path
 
 
 def host_jobs(ram_per_job: int, cpus: set[int] | None = None, root: Path = Path("/")) -> int:
-    """Return the job count for a recipe whose every job may need `ram_per_job` bytes at its peak.
+    """Return the job count for a recipe whose every job may add `ram_per_job` bytes at the build's peak.
+
+    The rule is [`docs/image.md`](../../../docs/image.md) §"How many jobs a build runs".
 
     Args:
-        ram_per_job: The most memory one job of the recipe needs, in bytes.
+        ram_per_job: The memory one job adds, in bytes.
         cpus: The CPUs the build may use; None reads this process's affinity.
         root: The directory standing for `/`, from which `/proc` and `/sys` are read.
 
     Returns:
-        The smaller of the real cores and the jobs memory and swap hold, never fewer than one.
+        The job count, never fewer than one.
     """
     allowed = os.sched_getaffinity(0) if cpus is None else cpus
-    cores = _real_cores(allowed, root)
+    cgroups = _cgroup_chain(root)
+    cores = min([_real_cores(allowed, root), *_cpu_quotas(cgroups)])
     meminfo = _meminfo(root)
-    cgroup = root / "sys/fs/cgroup"
-    ram = _capped(meminfo["MemTotal"], cgroup / "memory.max")
-    swap = _capped(meminfo["SwapTotal"], cgroup / "memory.swap.max")
+    ram = min([meminfo["MemTotal"], *_limits(cgroups, "memory.max")])
+    swap = min([meminfo["SwapTotal"], *_limits(cgroups, "memory.swap.max")])
     return max(1, min(cores, (ram + swap) // ram_per_job))
 
 
@@ -47,7 +45,7 @@ def _real_cores(cpus: set[int], root: Path) -> int:
 
 
 def _cpu_list(text: str) -> frozenset[int]:
-    """Return the CPUs a kernel CPU list such as `0,8` or `0-1` names.
+    """Return the CPUs a kernel CPU list such as `0,8` or `0-1,8-9` names.
 
     Args:
         text: The list as the kernel writes it.
@@ -62,33 +60,69 @@ def _cpu_list(text: str) -> frozenset[int]:
     return frozenset(named)
 
 
-def _meminfo(root: Path) -> dict[str, int]:
-    """Return `/proc/meminfo`'s kB fields, in bytes.
+def _cgroup_chain(root: Path) -> list[Path]:
+    """Return this process's cgroup v2 directory and each of its ancestors; empty without cgroup v2.
 
     Args:
         root: The directory standing for `/`.
 
     Returns:
-        Each field's value in bytes, by name.
+        The directories, innermost first.
+    """
+    membership = root / "proc/self/cgroup"
+    for line in membership.read_text().splitlines() if membership.exists() else []:
+        if line.startswith("0::"):
+            top = root / "sys/fs/cgroup"
+            own = top / line[3:].strip().lstrip("/")
+            return [own, *own.parents[: len(own.relative_to(top).parts)]]
+    return []
+
+
+def _limits(cgroups: list[Path], name: str) -> list[int]:
+    """Return every byte limit named `name` set in `cgroups`; `max` sets none.
+
+    Args:
+        cgroups: The cgroup directories that bound this process.
+        name: The limit file, such as `memory.max`.
+
+    Returns:
+        The limits, in bytes.
+    """
+    values = [(cgroup / name).read_text().strip() for cgroup in cgroups if (cgroup / name).exists()]
+    return [int(value) for value in values if value != "max"]
+
+
+def _cpu_quotas(cgroups: list[Path]) -> list[int]:
+    """Return the CPUs' worth of time each `cpu.max` in `cgroups` allows, rounded up; `max` sets none.
+
+    Args:
+        cgroups: The cgroup directories that bound this process.
+
+    Returns:
+        The quotas, in whole CPUs.
+    """
+    quotas = []
+    for cgroup in cgroups:
+        if (cgroup / "cpu.max").exists():
+            quota, period = (cgroup / "cpu.max").read_text().split()
+            if quota != "max":
+                quotas.append(math.ceil(int(quota) / int(period)))
+    return quotas
+
+
+def _meminfo(root: Path) -> dict[str, int]:
+    """Return `/proc/meminfo`'s fields in kB, converted to bytes.
+
+    Args:
+        root: The directory standing for `/`.
+
+    Returns:
+        Each such field's value in bytes, by name.
     """
     fields = {}
     for line in (root / "proc/meminfo").read_text().splitlines():
         name, _, value = line.partition(":")
-        fields[name] = int(value.split()[0]) * 1024
+        parts = value.split()
+        if len(parts) == 2 and parts[1] == "kB":
+            fields[name] = int(parts[0]) * 1024
     return fields
-
-
-def _capped(host: int, limit: Path) -> int:
-    """Return `host` bytes, or the cgroup limit in `limit` when it is set and smaller.
-
-    Args:
-        host: The host's own amount, in bytes.
-        limit: A cgroup v2 limit file, which reads a byte count or `max`.
-
-    Returns:
-        The amount this build may use, in bytes.
-    """
-    if not limit.exists():
-        return host
-    value = limit.read_text().strip()
-    return host if value == "max" else min(host, int(value))

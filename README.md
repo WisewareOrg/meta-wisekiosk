@@ -149,9 +149,10 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   └── platforms/
 │       └── raspberrypi.yaml
 ├── patches/<repo>/                patches kas applies to upstream checkouts
-├── meta-wisekiosk/                <- THE LAYER: recipes, bbappends, classes
+├── meta-wisekiosk/                <- THE LAYER: recipes, bbappends, classes, Python
 │   ├── conf/layer.conf
 │   ├── classes/
+│   ├── lib/wisekiosk/             the layer's Python for bitbake
 │   └── recipes-*/
 ├── Justfile                       build, card, board and audit commands
 ├── tools/                         flashing a card, bundle delivery, key

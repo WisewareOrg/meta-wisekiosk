@@ -136,10 +136,8 @@ local_conf_header:
 
     IMAGE_LINGUAS = "en-us"
 
-  # Each build host sizes its own build (docs/image.md §"How many jobs a build runs"): no task or job
-  # count is set here, so poky's per-CPU defaults hold for every recipe but WebKit.
-  # WEBKIT_RAM_PER_JOB: the most memory one WPE WebKit compile job needs, 2.25 GiB. WebKit runs one job
-  # per real core, fewer when RAM and swap cannot hold that much for each (meta-wisekiosk/lib/wisekiosk/jobs.py).
+  # How many tasks and jobs each build host runs: docs/image.md §"How many jobs a build runs".
+  # WEBKIT_RAM_PER_JOB: bytes; what it measures is in that section.
   # BB_PRESSURE_MAX_MEMORY: bitbake starts no new task while memory stall exceeds this many
   # microseconds per second.
   parallel: |

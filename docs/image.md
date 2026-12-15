@@ -244,7 +244,12 @@ WebKit itself or anything it builds against. The common cases:
 
 The first two are a rebuild of hours on a build host, so each is decided before starting, not
 discovered afterwards. `includes/kiosk.yaml` holds WebKit's own build levers: no debug information
-(`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE`, below.
+(`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE` (§"How many jobs a build runs").
+
+Cheap to rebuild is not the same as reaching a board. The `config.txt` knobs (`GPU_MEM`, HDMI,
+overscan, UART) and the kernel's `PREFERRED_VERSION` are outside WebKit's dependency closure and
+rebuild quickly, but `config.txt` sits on the partition an update never writes:
+[`updates.md`](updates.md) §"The shared /boot".
 
 ## How many jobs a build runs
 
@@ -253,25 +258,28 @@ Each build host sizes its own build when bitbake parses; no tracked file names a
 - **Every recipe but WebKit** takes poky's defaults: `BB_NUMBER_THREADS` tasks at once, each running
   `PARALLEL_MAKE` jobs, both the CPU count bitbake's process may use (`bitbake.conf`). Bitbake starts no
   new task while memory stall exceeds `BB_PRESSURE_MAX_MEMORY` (`includes/kiosk.yaml`).
-- **WebKit** runs one compile job per real core its build may use, fewer when RAM and swap cannot hold
-  `WEBKIT_RAM_PER_JOB`, the peak of WebKit's heaviest job, for each. Bitbake's memory check does not
-  reach these jobs: they run inside one task. A hyperthread is not counted: past one job per core,
-  WebKit's compile gains little and its memory grows.
-- **Inside a container**, the cores are those of the container's CPU affinity, and RAM and swap are the
-  smaller of the host's and the container's cgroup limits, so builds sharing one host are each sized
-  to their own share. [`meta-wisekiosk/lib/wisekiosk`](../meta-wisekiosk/lib/wisekiosk/README.md) holds
-  the rule.
+- **WebKit** runs one compile job per real core its build may use, fewer when RAM plus swap cannot
+  hold `WEBKIT_RAM_PER_JOB` for each, and never fewer than one. Bitbake's memory check does not reach
+  these jobs: they run inside one task. A hyperthread is not counted: past one job per core, WebKit's
+  compile gains little and its memory grows. Memory already in use is not subtracted; idle resident
+  memory pages out to swap.
+- **The cores and memory are the build's own.** Cores are counted within the CPU affinity, from each
+  CPU's `core_cpus_list`, and no more than the CPU quota (`cpu.max`) allows. RAM and swap are
+  `/proc/meminfo`'s, capped by every `memory.max` and `memory.swap.max` on the build's cgroup and its
+  ancestors, so a build in a container or a resource-limited slice is sized to its limits.
+  [`meta-wisekiosk/lib/wisekiosk`](../meta-wisekiosk/lib/wisekiosk/README.md) holds the rule.
+
+`WEBKIT_RAM_PER_JOB` is what one WebKit compile job adds at the compile's peak: from a cold build's
+buildstats, the highest memory plus swap in use during WebKit's `do_compile`, less what was in use
+when it started, divided by its job count. That is less than WebKit's largest single compiler process,
+because the heaviest jobs do not all peak at once. It is a property of WebKit's code, remeasured when a
+WebKit bump changes its heaviest sources.
 
 `PARALLEL_MAKE` is outside every task hash, so a host's count never costs it sstate. A host that needs
 another count sets it outside the tree: kas passes `BB_NUMBER_THREADS` and `PARALLEL_MAKE` through
 from the environment, and these defaults then stand aside. WebKit's own count has no such override.
 Why the counts are computed rather than set, and the measurements behind them, is
 [ADR 0005 rev 1](decisions/0005-size-each-build-to-its-host.md).
-
-Cheap to rebuild is not the same as reaching a board. The `config.txt` knobs (`GPU_MEM`, HDMI,
-overscan, UART) and the kernel's `PREFERRED_VERSION` are outside WebKit's dependency closure and
-rebuild quickly, but `config.txt` sits on the partition an update never writes:
-[`updates.md`](updates.md) §"The shared /boot".
 
 ## What commit an image was built from
 

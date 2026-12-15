@@ -1,16 +1,23 @@
 """Unit test for jobs.py: a recipe's job count comes from the build host's real cores and memory.
 
-Each host case is a constructed `/proc` and `/sys` tree under a temporary root, so the count is checked
-for a host shape no CI runner has: hyperthreaded cores, a CPU affinity mask, a container memory cap.
+Each host is a constructed `/proc` and `/sys` tree under a temporary root, so the count is checked for
+host shapes no CI runner has: hyperthreaded cores, an affinity mask, cgroup limits on the build's own
+cgroup or an ancestor.
 """
 
+import importlib
 import importlib.util
+import os
+import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
 GIB = 1 << 30
+JOB = 2 * GIB
+PACKAGE = Path(__file__).parent
 
 
 def _load_jobs() -> ModuleType:
@@ -19,7 +26,7 @@ def _load_jobs() -> ModuleType:
     Returns:
         The `jobs` module.
     """
-    spec = importlib.util.spec_from_file_location("jobs", Path(__file__).with_name("jobs.py"))
+    spec = importlib.util.spec_from_file_location("jobs", PACKAGE / "jobs.py")
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -30,42 +37,8 @@ def _load_jobs() -> ModuleType:
 jobs = _load_jobs()
 
 
-def _host(
-    root: Path,
-    siblings: dict[int, str],
-    mem_total: int,
-    swap_total: int,
-    memory_max: str | None = None,
-    swap_max: str | None = None,
-) -> None:
-    """Write a host's topology, `/proc/meminfo` and, when given, its cgroup v2 limits under `root`.
-
-    Args:
-        root: The directory standing for `/`.
-        siblings: Each CPU's `core_cpus_list`, the CPUs that share its core.
-        mem_total: `MemTotal` in bytes.
-        swap_total: `SwapTotal` in bytes.
-        memory_max: The cgroup's `memory.max`, or None for no cgroup file.
-        swap_max: The cgroup's `memory.swap.max`, or None for no cgroup file.
-    """
-    for cpu, shared in siblings.items():
-        topology = root / f"sys/devices/system/cpu/cpu{cpu}/topology"
-        topology.mkdir(parents=True)
-        (topology / "core_cpus_list").write_text(shared + "\n")
-    (root / "proc").mkdir()
-    (root / "proc/meminfo").write_text(
-        f"MemTotal:       {mem_total // 1024} kB\nMemFree:        1024 kB\nSwapTotal:      {swap_total // 1024} kB\n"
-    )
-    cgroup = root / "sys/fs/cgroup"
-    cgroup.mkdir(parents=True)
-    if memory_max is not None:
-        (cgroup / "memory.max").write_text(memory_max + "\n")
-    if swap_max is not None:
-        (cgroup / "memory.swap.max").write_text(swap_max + "\n")
-
-
 def _smt(cores: int) -> dict[int, str]:
-    """Return the topology of `cores` hyperthreaded cores numbered the Linux way: CPU n and n + cores share a core.
+    """Return the topology of `cores` hyperthreaded cores numbered the Linux way: CPU n and n + cores share one.
 
     Args:
         cores: The number of real cores.
@@ -76,95 +49,189 @@ def _smt(cores: int) -> dict[int, str]:
     return {cpu: f"{cpu % cores},{cpu % cores + cores}" for cpu in range(2 * cores)}
 
 
-def test_one_job_per_real_core_when_memory_holds_them(tmp_path: Path) -> None:
-    """Eight hyperthreaded cores with memory for thirteen jobs run eight: a hyperthread is not a core.
+@dataclass
+class Host:
+    """A build host as `host_jobs` reads it: topology, memory, the build's cgroup and the limits set on it.
+
+    Attributes:
+        siblings: Each CPU's `core_cpus_list`.
+        ram: `MemTotal`, in bytes.
+        swap: `SwapTotal`, in bytes.
+        cpus: The CPUs the build may use; None for every CPU in `siblings`.
+        cgroup: The build's cgroup, as `/proc/self/cgroup` names it.
+        limits: The files to write in each cgroup directory, by cgroup path.
+        meminfo: `/proc/meminfo`'s text in place of one built from `ram` and `swap`.
+    """
+
+    siblings: dict[int, str]
+    ram: int
+    swap: int
+    cpus: set[int] | None = None
+    cgroup: str = "/"
+    limits: dict[str, dict[str, str]] = field(default_factory=dict)
+    meminfo: str | None = None
+
+    def write(self, root: Path) -> None:
+        """Write this host's `/proc` and `/sys` under `root`.
+
+        Args:
+            root: The directory standing for `/`.
+        """
+        for cpu, shared in self.siblings.items():
+            topology = root / f"sys/devices/system/cpu/cpu{cpu}/topology"
+            topology.mkdir(parents=True)
+            (topology / "core_cpus_list").write_text(shared + "\n")
+        (root / "proc/self").mkdir(parents=True)
+        (root / "proc/self/cgroup").write_text(f"0::{self.cgroup}\n")
+        meminfo = f"MemTotal: {self.ram // 1024} kB\nSwapTotal: {self.swap // 1024} kB\nHugePages_Total: 0\n"
+        (root / "proc/meminfo").write_text(meminfo if self.meminfo is None else self.meminfo)
+        for path, files in self.limits.items():
+            cgroup = root / "sys/fs/cgroup" / path.lstrip("/")
+            cgroup.mkdir(parents=True, exist_ok=True)
+            for name, value in files.items():
+                (cgroup / name).write_text(value + "\n")
+
+    def jobs(self, root: Path) -> int:
+        """Return `host_jobs` for this host, written under `root`, with jobs of `JOB` bytes.
+
+        Args:
+            root: The directory standing for `/`.
+
+        Returns:
+            The job count.
+        """
+        self.write(root)
+        cpus = set(self.siblings) if self.cpus is None else self.cpus
+        return jobs.host_jobs(JOB, cpus=cpus, root=root)
+
+
+CASES = {
+    "one job per real core when memory holds more": (Host(_smt(8), ram=32 * GIB, swap=0), 8),
+    "memory below the cores bounds the count": (Host(_smt(8), ram=12 * GIB, swap=2 * GIB), 7),
+    "swap counts towards memory": (Host(_smt(8), ram=8 * GIB, swap=4 * GIB), 6),
+    "only cores in the affinity mask count": (
+        Host(_smt(8), ram=64 * GIB, swap=0, cpus={0, 1, 2, 3, 8, 9, 10, 11}),
+        4,
+    ),
+    "a CPU with no topology is its own core": (Host({}, ram=64 * GIB, swap=0, cpus={0, 1, 2}), 3),
+    "a range core_cpus_list is one core": (Host({0: "0-1", 1: "0-1"}, ram=64 * GIB, swap=0), 1),
+    "a list core_cpus_list is one core": (Host({0: "0,1", 1: "0,1"}, ram=64 * GIB, swap=0), 1),
+    "a multi-part core_cpus_list is one core": (
+        Host({cpu: "0-1,8-9" for cpu in (0, 1, 8, 9)}, ram=64 * GIB, swap=0),
+        1,
+    ),
+    "memory.max below the host's RAM bounds it": (
+        Host(_smt(16), ram=64 * GIB, swap=0, cgroup="/build", limits={"/build": {"memory.max": str(6 * GIB)}}),
+        3,
+    ),
+    # With no caps this host runs 40 jobs; with the two caps applied the other way round, 9.
+    "memory.max above the host's RAM leaves it, memory.swap.max caps swap": (
+        Host(
+            _smt(48),
+            ram=64 * GIB,
+            swap=16 * GIB,
+            cgroup="/build",
+            limits={"/build": {"memory.max": str(100 * GIB), "memory.swap.max": str(2 * GIB)}},
+        ),
+        33,
+    ),
+    "a limit on an ancestor cgroup bounds the build": (
+        Host(
+            _smt(16),
+            ram=64 * GIB,
+            swap=0,
+            cgroup="/user.slice/session.scope",
+            limits={"/user.slice": {"memory.max": str(8 * GIB)}, "/user.slice/session.scope": {"memory.max": "max"}},
+        ),
+        4,
+    ),
+    "limits reading max leave the host's memory and cores": (
+        Host(
+            _smt(8),
+            ram=12 * GIB,
+            swap=2 * GIB,
+            cgroup="/build",
+            limits={"/build": {"memory.max": "max", "memory.swap.max": "max", "cpu.max": "max 100000"}},
+        ),
+        7,
+    ),
+    "a CPU quota bounds the cores": (
+        Host(_smt(16), ram=64 * GIB, swap=0, cgroup="/build", limits={"/build": {"cpu.max": "400000 100000"}}),
+        4,
+    ),
+    "a fractional CPU quota rounds up": (
+        Host(_smt(16), ram=64 * GIB, swap=0, cgroup="/build", limits={"/build": {"cpu.max": "250000 100000"}}),
+        3,
+    ),
+    "a memory.max of zero still runs one job": (
+        Host(_smt(8), ram=64 * GIB, swap=0, cgroup="/build", limits={"/build": {"memory.max": "0"}}),
+        1,
+    ),
+    "less memory than one job still runs one": (Host(_smt(4), ram=GIB, swap=0), 1),
+}
+
+
+@pytest.mark.parametrize(("host", "expected"), CASES.values(), ids=CASES.keys())
+def test_host_jobs(tmp_path: Path, host: Host, expected: int) -> None:
+    """Each constructed host gets the job count its cores, memory and cgroup limits allow.
+
+    Args:
+        tmp_path: The directory standing for `/`.
+        host: The host to construct.
+        expected: Its job count.
+    """
+    counted = host.jobs(tmp_path)
+    assert counted == expected, f"{host} ran {counted} jobs"
+
+
+def test_this_process_affinity_is_the_default(tmp_path: Path) -> None:
+    """Without `cpus`, the count is one job per CPU this process may run on, on a host with no topology.
 
     Args:
         tmp_path: The directory standing for `/`.
     """
-    _host(tmp_path, _smt(8), mem_total=int(14.4 * GIB), swap_total=16 * GIB)
-    assert jobs.host_jobs(int(2.25 * GIB), cpus=set(range(16)), root=tmp_path) == 8
+    Host({}, ram=1024 * GIB, swap=0).write(tmp_path)
+    allowed = len(os.sched_getaffinity(0))
+    assert jobs.host_jobs(GIB, root=tmp_path) == allowed, f"expected one job per CPU of {allowed}"
 
 
-def test_memory_bounds_the_count_below_the_cores(tmp_path: Path) -> None:
-    """Eight cores with 12 GiB of RAM and 2 GiB of swap hold six jobs of 2.25 GiB.
-
-    Args:
-        tmp_path: The directory standing for `/`.
-    """
-    _host(tmp_path, _smt(8), mem_total=12 * GIB, swap_total=2 * GIB)
-    assert jobs.host_jobs(int(2.25 * GIB), cpus=set(range(16)), root=tmp_path) == 6
-
-
-def test_only_cores_in_the_affinity_mask_count(tmp_path: Path) -> None:
-    """A process allowed CPUs 0-3 and their siblings 8-11 has four cores, however many the host has.
-
-    Args:
-        tmp_path: The directory standing for `/`.
-    """
-    _host(tmp_path, _smt(8), mem_total=64 * GIB, swap_total=0)
-    assert jobs.host_jobs(GIB, cpus={0, 1, 2, 3, 8, 9, 10, 11}, root=tmp_path) == 4
-
-
-def test_a_container_memory_cap_bounds_the_count(tmp_path: Path) -> None:
-    """A container capped at 8 GiB of memory and 1 GiB of swap on a 64 GiB host holds four jobs of 2.25 GiB.
+@pytest.mark.parametrize(
+    ("limits", "meminfo", "error"),
+    [
+        ({"/": {"memory.max": "lots"}}, None, ValueError),
+        ({}, "SwapTotal: 0 kB\n", KeyError),
+    ],
+    ids=["an unreadable cgroup limit", "a meminfo without MemTotal"],
+)
+def test_an_unreadable_host_fails_the_parse(
+    tmp_path: Path, limits: dict[str, dict[str, str]], meminfo: str | None, error: type[Exception]
+) -> None:
+    """A host whose limits or memory cannot be read raises, so bitbake's parse fails rather than guessing a count.
 
     Args:
         tmp_path: The directory standing for `/`.
+        limits: The cgroup files to write.
+        meminfo: `/proc/meminfo`'s text, or None for a well-formed one.
+        error: The exception the read raises.
     """
-    _host(
-        tmp_path,
-        _smt(16),
-        mem_total=64 * GIB,
-        swap_total=16 * GIB,
-        memory_max=str(8 * GIB),
-        swap_max=str(1 * GIB),
+    host = Host(_smt(4), ram=64 * GIB, swap=0, limits=limits, meminfo=meminfo)
+    with pytest.raises(error):
+        host.jobs(tmp_path)
+
+
+def test_bitbake_imports_the_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The package loads as `addpylib` loads it, and every module `BBIMPORTS` names exposes its functions.
+
+    Args:
+        monkeypatch: Restores `sys.modules` afterwards.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "wisekiosk", PACKAGE / "__init__.py", submodule_search_locations=[str(PACKAGE)]
     )
-    assert jobs.host_jobs(int(2.25 * GIB), cpus=set(range(32)), root=tmp_path) == 4
-
-
-def test_an_unlimited_cgroup_leaves_the_host_memory(tmp_path: Path) -> None:
-    """A cgroup whose limits read `max` is bounded by the host's memory alone.
-
-    Args:
-        tmp_path: The directory standing for `/`.
-    """
-    _host(tmp_path, _smt(8), mem_total=12 * GIB, swap_total=2 * GIB, memory_max="max", swap_max="max")
-    assert jobs.host_jobs(int(2.25 * GIB), cpus=set(range(16)), root=tmp_path) == 6
-
-
-def test_a_cpu_without_topology_is_its_own_core(tmp_path: Path) -> None:
-    """A host that exposes no core topology counts each allowed CPU as a core.
-
-    Args:
-        tmp_path: The directory standing for `/`.
-    """
-    _host(tmp_path, {}, mem_total=64 * GIB, swap_total=0)
-    assert jobs.host_jobs(GIB, cpus={0, 1, 2}, root=tmp_path) == 3
-
-
-@pytest.mark.parametrize("listing", ["0-1", "0,1"])
-def test_both_spellings_of_a_core_cpus_list_name_one_core(tmp_path: Path, listing: str) -> None:
-    """`core_cpus_list` writes a sibling pair as a range or a list; either is one core.
-
-    Args:
-        tmp_path: The directory standing for `/`.
-        listing: The sibling pair as `core_cpus_list` writes it.
-    """
-    _host(tmp_path, {0: listing, 1: listing}, mem_total=64 * GIB, swap_total=0)
-    assert jobs.host_jobs(GIB, cpus={0, 1}, root=tmp_path) == 1
-
-
-def test_never_fewer_than_one_job(tmp_path: Path) -> None:
-    """A host with less memory than one job still runs one.
-
-    Args:
-        tmp_path: The directory standing for `/`.
-    """
-    _host(tmp_path, _smt(4), mem_total=GIB, swap_total=0)
-    assert jobs.host_jobs(4 * GIB, cpus=set(range(8)), root=tmp_path) == 1
-
-
-def test_this_host_gets_at_least_one_job() -> None:
-    """On the real host, with its own `/proc` and `/sys`, the count is a positive integer."""
-    assert jobs.host_jobs(int(2.25 * GIB)) >= 1
+    assert spec is not None
+    assert spec.loader is not None
+    package = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "wisekiosk", package)
+    spec.loader.exec_module(package)
+    imported = {name: importlib.import_module(f"wisekiosk.{name}") for name in package.BBIMPORTS}
+    assert callable(imported["jobs"].host_jobs), "wisekiosk.jobs exposes no host_jobs"
