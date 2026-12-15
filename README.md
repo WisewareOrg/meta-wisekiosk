@@ -105,6 +105,7 @@ Each module of the layer has a README: what it puts on the image, how it fits, a
 | Module | What it is |
 |---|---|
 | [`classes`](meta-wisekiosk/classes/README.md) | The build stamp's cache-safety class and the static `/etc/resolv.conf` |
+| [`lib/wisekiosk`](meta-wisekiosk/lib/wisekiosk/README.md) | How many compile jobs WebKit runs, from the build host's cores and memory |
 | [`recipes-browser/wpewebkit`](meta-wisekiosk/recipes-browser/wpewebkit/README.md) | The engine's CVE names, for the vulnerability scan |
 | [`recipes-bsp/bootfiles`](meta-wisekiosk/recipes-bsp/bootfiles/README.md) | Firmware HDMI settings in `config.txt` |
 | [`recipes-bsp/u-boot`](meta-wisekiosk/recipes-bsp/u-boot/README.md) | U-Boot with no boot delay |
