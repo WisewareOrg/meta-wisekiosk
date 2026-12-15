@@ -5,14 +5,14 @@ import re
 
 from repo_tree import ROOT
 
-WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+WORKFLOWS = sorted(p for p in (ROOT / ".github" / "workflows").iterdir() if p.suffix in {".yml", ".yaml"})
 MISE_STEP = "uses: jdx/mise-action@"
 OWN_INSTALL = re.compile(
     r"uses: [\w.-]+/setup-[\w-]+@|\b(curl|wget)\b.*/releases/download/|\b(apt-get|apt|pip3?) install\b"
 )
 
 
-def test_no_workflow_installs_a_tool_of_its_own() -> None:
+def test_no_workflow_installs_a_tool_by_a_recognised_route() -> None:
     """A tool a workflow fetches itself runs at a version `mise.toml` does not pin.
 
     Recognised: a `setup-*` action, a `curl` or `wget` of a release download, and an `apt`, `apt-get` or `pip`

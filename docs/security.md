@@ -34,7 +34,7 @@ A scan needs:
 - `git`;
 - room for the CVE-data cache at `~/.cache/sbom_cve_check/databases` of the user running the job,
   shared by both boards and overridable with `SBOM_CVE_CHECK_DATABASES_DIR`;
-- `zstd`, which the first audit on a fresh host installs, with `mitmproxy`, through mise.
+- `zstd`, which `mise install` puts on the host with the rest of the toolchain ([`image.md`](image.md) §"Setting up a build host").
 
 **The kernel's compiled sources.** `SPDX_INCLUDE_COMPILED_SOURCES`, set for the kernel in
 `includes/kiosk.yaml`, makes the kernel's SPDX list a file of a type the debugsources holds, such as `.c`, `.h` or `.S`, only
