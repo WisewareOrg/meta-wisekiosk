@@ -5,5 +5,6 @@ python.compile = false
 [tools]
 python = "3.15.3"
 uv = "0.13.13"
+just = "1.59.0"
 mitmproxy = "12.3.1"
 "conda:zstd" = "1.6.0"
