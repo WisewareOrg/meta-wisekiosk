@@ -287,7 +287,9 @@ class TestCraftingSmallPhotoLocal(BoardTest):
         app = self.board.app
         _run_crafting_page_to_complete(self.board, app)
         app.inspector.evaluate(_SMALL_INSTALL)
-        warm = app._page_time_reached(app.report(), 200)
+        warm_start = app.report()
+        time.sleep(200)
+        warm = app._page_time_reached(warm_start, 200)
         self.record(warm_up=app.inspector.evaluate(_SMALL_STATE))
         cut = _HISTOGRAM_EDGES_MS.index(STALL_CUTOFF_MS) + 1
 
