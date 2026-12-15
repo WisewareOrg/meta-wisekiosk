@@ -1,4 +1,4 @@
-"""No workflow installs a tool by a route these checks recognise, and Renovate can move the mise each workflow installs."""
+"""No workflow installs a tool by a recognised route, and Renovate can move the mise each workflow installs."""
 
 import json
 import re
