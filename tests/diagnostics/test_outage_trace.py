@@ -1,9 +1,10 @@
 """Diagnostics: where the time goes between TST029's network returning and the board being back.
 
-Cuts the board off as TST029 does, with `iw event` logging each auth and association attempt, then keeps `outage.sh`'s per-second record, which TST029's cleanup
-deletes: after the restore (`t0`), each trace holds wpa_supplicant's state and whether wlan0 has an IPv4
-address, so the wait splits into rejoining Wi-Fi (state short of COMPLETED) and getting an address
-(COMPLETED, no address). It records the remote shell's return the way TST029 reads it, and judges nothing.
+Cuts the board off as TST029 does, with `iw event` logging each auth and association attempt and its
+status, then keeps `outage.sh`'s per-second record, which TST029's cleanup deletes: after the restore
+(`t0`), each trace holds wpa_supplicant's state and whether wlan0 has an IPv4 address, so the wait
+splits into rejoining Wi-Fi (state short of COMPLETED) and getting an address (COMPLETED, no address).
+It records the remote shell's return the way TST029 reads it, and judges nothing.
 
 Runs by hand on a running board, through the bench driver:
 
