@@ -4,7 +4,7 @@ header: |
   Falls back from an image update that cuts it off
 level: 2.5
 links:
-- SYS002: i3d4SHG3aY_ANSTfx8AMKVFDymJY1DyAzlPVqi-lQNk=
+- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 normative: true
 rationale: |
   Settles fallback from an image update that cannot start and from one that starts but cannot join

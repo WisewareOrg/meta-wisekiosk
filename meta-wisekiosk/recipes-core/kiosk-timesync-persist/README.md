@@ -6,10 +6,30 @@
 `BindPaths=` that directory onto `/var/lib/systemd/timesync`, so timesyncd's saved clock lives on
 `/data`.
 
+It also installs `kiosk-clock-epoch-save.service`, run by `kiosk-clock-epoch-save.timer` a minute after
+boot and every 15 minutes and by `kiosk-clock-epoch-save.path` whenever the journal starts a new file,
+and `kiosk-clock-epoch-shutdown.service`, which runs at shutdown. Each dates `/usr/lib/clock-epoch` with
+the clock.
+
 ## How it fits
 
-- timesyncd restores the saved clock within seconds of starting, long before NTP sync, so a slot an
-  update has just written boots with a real clock; why that matters is
+- PID 1 sets the clock at its start, before journald writes anything, to `/usr/lib/clock-epoch`'s
+  modification time when the file exists and to its built-in epoch, systemd's reproducible source
+  date many months behind, when it does not; it does not read timesyncd's saved clock. A boot's
+  journal is headed with that start time, and cap cleanup deletes files by it
+  ([`recipes-core/kiosk-journal`](../kiosk-journal/README.md)), so a start at the built-in epoch puts
+  a boot's logs first in line. Dated `clock-epoch` keeps the logs of how each start went, from its
+  first entry, in turn (SRS020<!-- A start's logs deleted no sooner than older ones -->).
+- The saves date the file with the clock whether or not timesyncd has synchronised it, so a board
+  that never reaches a time server still starts each boot where the last one left off. A power cut
+  skips the shutdown save, so the next boot starts at the last save: up to 15 minutes back, but never
+  before the newest journal file, whose start the path unit saves.
+- `/usr/lib/clock-epoch` is on the slot; the bundle's post-install hook dates the slot it has just
+  written ([`recipes-core/bundles`](../bundles/README.md)).
+- A board powered off for days starts that far behind, until timesyncd reaches a time server
+  (SRS007<!-- Corrects a wrong clock -->).
+- timesyncd restores its own saved clock from `/data` seconds after it starts, and moves the clock
+  forward when that is later; why the clock a new slot boots with matters is
   [`docs/updates.md`](../../../docs/updates.md) §"What a new slot carries".
 - timesyncd runs under `ProtectSystem=strict`, so the directory is bound with `BindPaths=`; a write
   through a symlink to `/data` fails read-only. The leading `-` skips the bind when the source is

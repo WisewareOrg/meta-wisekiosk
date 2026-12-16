@@ -16,9 +16,11 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
 
     Works through a board of its own. What a dead run can leave goes first: in `/run`, a bind mount over
     the live config, and the backend's runtime drop-ins and mask; then a config
-    `Config.boot_without_config` set aside is put back (`Config.restore_set_aside`). Before the install,
-    it reads the live config's sha256 and writes a uuid marker line to the board's log, then reads the log until
-    the line is there, for as long as `Board.seconds_until` waits. It installs `bench_image` with
+    `Config.boot_without_config` set aside is put back (`Config.restore_set_aside`); and the early-marker unit
+    and journal snapshot of `System.restart_logging_marker` and `System.cleanup_order` are removed
+    (`System.remove_start_marker_files`).
+    Before the install, it reads the live config's sha256 and writes a uuid marker line to the board's log, then
+    reads the log until the line is there, for as long as `Board.seconds_until` waits. It installs `bench_image` with
     `just kiosk-install`, restarts the board (`Board.restart`), and reads the live config's sha256 again, and the
     new image's default's. Either way, it prints the board's meta-wisekiosk commit as `board_commit=<sha>`.
 
@@ -35,6 +37,7 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
         board.unmount_if_mounted(board.app.config.LIVE_PATH)
         board.app.backend.clear_runtime_changes()
         board.app.config.restore_set_aside()
+        board.system.remove_start_marker_files()
         if bench_candidate is not None:
             config_before = board.app.config.sha256()
             marker = str(uuid.uuid4())

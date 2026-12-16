@@ -1,18 +1,31 @@
 """The board's operating system: its clock and the network time that corrects it, its time zone, memory and log."""
 
-import json
+import tempfile
 import time
+import uuid
 from typing import TYPE_CHECKING
 
 from board.part import ExecutionError, Part, invalid_if
+from board.system import start_logs
 from board.system.memory import Memory
+from board.system.start_logs import CleanupOrder, StartMarker
+from board.unit import Unit
 
 if TYPE_CHECKING:
     from board import Board
 
+# how long the cleanup of a snapshot of the whole journal may take on the board
+_CLEANUP_ORDER_TIMEOUT_SECONDS = 900
+
+# how long before a power cut TST038 puts the last clock save, short of the period of kiosk-clock-epoch-save.timer
+_LAST_SAVE_BEHIND_SECONDS = 300
+
 # the clock timesyncd restores at boot
 _CLOCK_FILE = "/data/systemd-timesync/clock"
-# how far back TST015 Clock set wrong sets the clock, and how near that timesyncd's first entry must show it
+# the clock PID 1 starts a boot at, no earlier than its modification time
+_EPOCH_FILE = "/usr/lib/clock-epoch"
+# how far back TST015 Clock set wrong sets the clock, and how far from that the clock at timesyncd's
+# start may be for the restart to have come up still wrong
 _CLOCK_WRONG_BY_SECONDS = 3 * 24 * 3600
 _STILL_WRONG_WITHIN_SECONDS = 24 * 3600
 # the clock agrees with the network's time this close to the host's
@@ -40,11 +53,13 @@ class System(Part):
         self.memory = Memory(board)
 
     def restart_with_clock_wrong(self) -> float:
-        """Set the clock three days back where timesyncd restores it from, and restart the board.
+        """Set the clock and both recorded clocks three days back, and restart the board.
 
-        timesyncd is stopped first, so it cannot put the clock right before the restart; when the test
-        ends the clock is set to the host's and timesyncd started again. The check is invalid if the
-        clock is not still wrong after the restart, as timesyncd's first entry of the new boot shows it.
+        The recorded clocks are what three days powered off leave: the one PID 1 starts the boot at and
+        the one timesyncd restores. timesyncd is stopped first, so it cannot put the clock right before
+        the restart; when the test ends the clocks are set to the host's and timesyncd started again. The
+        check is invalid if the clock did not come up still wrong, as the clock at timesyncd's start shows; a
+        timesyncd that never starts fails it.
 
         Returns:
             The host `time.monotonic()` at which the board started up again, taken from before the uptime
@@ -57,8 +72,8 @@ class System(Part):
         self._board.restart()
         read_at = time.monotonic()
         started_up = read_at - self._board.uptime_s()
+        behind_s = self.clock_at_timesyncd_start_behind_s()
         with invalid_if("the clock was not still wrong after the restart"):
-            behind_s = self._first_sync_entry_behind_s()
             assert abs(behind_s - _CLOCK_WRONG_BY_SECONDS) < _STILL_WRONG_WITHIN_SECONDS, f"{behind_s:.0f} s behind"
         return started_up
 
@@ -94,6 +109,137 @@ class System(Part):
         if journal.returncode != 0:
             raise ExecutionError("journalctl -t kiosk-log-marker", journal.stdout, journal.stderr)
         return journal.stdout
+
+    def restart_logging_marker(self, *, power_cut: bool) -> StartMarker:
+        """Restart the board, with the start that follows logging a marker before its journal is flushed.
+
+        The next start is armed first (`_arm_marker`). The board is then restarted cleanly, or, for
+        `power_cut`, has its power cut through the bench's plug. Once the board answers, the wait is for
+        the journal's live file to be ended by the first synchronisation (`kiosk-journal-rotate.service`).
+        The check is invalid unless the board is in a new boot and the marker is proven logged in it, by
+        the kernel log, before `kiosk-journal-flush.service` started; or if the rotate did not run.
+
+        Args:
+            power_cut: cut the power instead of restarting; needs the bench's switched plug.
+
+        Returns:
+            The marker and the boot it was logged in.
+        """
+        board = self._board
+        marker = str(uuid.uuid4())
+        old_boot = board.boot_id()
+        board.cleanup.callback(self.remove_start_marker_files)
+        self._arm_marker(marker)
+        if power_cut:
+            board.cut_power()
+        else:
+            board.restart()
+        boot_id = board.boot_id()
+        lines = board.run(
+            f"cat {start_logs.MARKER_RECORD_PATH} 2>/dev/null; dmesg | grep -F {marker} | sed 's/^/kmsg /'; "
+            "systemctl show -p ExecMainStartTimestampMonotonic kiosk-journal-flush.service",
+            check=True,
+        ).stdout
+        logged_at = next((float(line.split()[1]) for line in lines if line.startswith("marker ")), None)
+        flush = next((int(line.split("=", 1)[1]) / 1e6 for line in lines if line.startswith("ExecMain")), 0.0)
+        with invalid_if(f"the start did not log the marker before the journal flush: {lines}"):
+            assert boot_id != old_boot, "the board is not in a new boot"
+            assert logged_at is not None, "the marker unit did not run"
+            assert any(line.startswith("kmsg ") for line in lines), "the marker is not in the kernel log"
+            assert flush > 0, "the journal flush did not run"
+            assert logged_at < flush, f"the marker was logged at {logged_at} s, the flush started at {flush} s"
+        with invalid_if("the journal's live file was not ended after the clock was synchronised"):
+            board.seconds_until(Unit(board, "kiosk-journal-rotate.service").is_active)
+        return StartMarker(marker, boot_id)
+
+    def save_clock_behind_newest_log(self) -> None:
+        """Leave the newest journal file newer than the last scheduled save of the clock.
+
+        Stops `kiosk-clock-epoch-save.timer`, puts the saved clock's time `_LAST_SAVE_BEHIND_SECONDS` back, then
+        has the journal start a new file. The timer is started again when the test ends.
+        """
+        board = self._board
+        board.cleanup.callback(board.run, "systemctl start kiosk-clock-epoch-save.timer")
+        board.run("systemctl stop kiosk-clock-epoch-save.timer", check=True)
+        board.run(f"touch -d @{int(time.time()) - _LAST_SAVE_BEHIND_SECONDS} {_EPOCH_FILE}", check=True)
+        board.run("journalctl --rotate", check=True)
+
+    def cleanup_order(self, start: StartMarker) -> CleanupOrder:
+        """Read the order in which the board's own cleanup deletes its archived journal files.
+
+        Hard-links the archived files into a snapshot on `/data`, and deletes them from it one at a time with
+        `journalctl --vacuum-files`, the call journald's own cleanup makes; the board's journal is left as it
+        was. The snapshot is removed when the test ends. A marker the snapshot does not hold is not invalid: the
+        board's cleanup had already deleted it, so it went before any older log. The check is invalid only if
+        the snapshot holds no log of another boot.
+
+        Args:
+            start: the marker and the boot it was logged in.
+
+        Returns:
+            The order, step by step.
+        """
+        board = self._board
+        board.put(start_logs.SCRIPT_SRC, start_logs.SCRIPT_PATH)
+        journald_boot_id = start.boot_id.replace("-", "")
+        printed = board.run(
+            f"/bin/sh {start_logs.SCRIPT_PATH} {start_logs.SNAPSHOT_DIR} {start.marker} {journald_boot_id}",
+            check=True,
+            timeout=_CLEANUP_ORDER_TIMEOUT_SECONDS,
+        ).stdout
+        order = CleanupOrder.parse(printed)
+        before = order.steps[0]
+        with invalid_if(f"the snapshot could not show the order: {before}"):
+            assert before.older_boots > 0, "no log of an earlier boot is in an archived file"
+        return order
+
+    def remove_start_marker_files(self) -> None:
+        """Remove the marker unit, its enable link and record, and the journal snapshot with its script, if present."""
+        self._board.run(
+            f"systemctl disable {start_logs.MARKER_UNIT} 2>/dev/null; "
+            f"rm -rf {start_logs.SNAPSHOT_DIR} {start_logs.SCRIPT_PATH} {start_logs.MARKER_UNIT_PATH} "
+            f"{start_logs.MARKER_LINK_PATH} {start_logs.MARKER_RECORD_PATH}",
+            check=True,
+        )
+
+    def _arm_marker(self, marker: str) -> None:
+        """Have the next start log `marker` before its journal is flushed, until the test ends.
+
+        Puts a one-shot unit in `/etc`, enabled for `sysinit.target`, ordered after journald and before
+        `kiosk-journal-flush.service`. It logs `marker` under `kiosk-log-marker` into the runtime journal,
+        which the flush then moves to `/data`. It also writes it to the kernel log, which the journal's cleanup
+        cannot delete, as proof the start logged it. It records its uptime in `/run`, and removes itself. It holds
+        nothing on `/data`. `restart_logging_marker` removes it when the test ends (`remove_start_marker_files`),
+        and `install_candidate` removes what a dead run left.
+
+        Args:
+            marker: the line the start logs.
+        """
+        board = self._board
+        # `$$` is systemd's literal `$`
+        command = (
+            f"echo {marker} | systemd-cat -t kiosk-log-marker; echo {marker} > /dev/kmsg; "
+            f'read up _ < /proc/uptime; echo "marker $$up" > {start_logs.MARKER_RECORD_PATH}'
+        )
+        unit = (
+            "[Unit]\n"
+            "DefaultDependencies=no\n"
+            "After=systemd-journald.service\n"
+            "Before=kiosk-journal-flush.service\n"
+            "[Service]\n"
+            "Type=oneshot\n"
+            f"ExecStart=/bin/sh -c '{command}'\n"
+            f"ExecStartPost=-/bin/rm -f {start_logs.MARKER_UNIT_PATH} {start_logs.MARKER_LINK_PATH}\n"
+            "[Install]\n"
+            "WantedBy=sysinit.target\n"
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".service") as local:
+            local.write(unit)
+            local.flush()
+            board.put(local.name, start_logs.MARKER_UNIT_PATH)
+        board.run(
+            f"chmod 644 {start_logs.MARKER_UNIT_PATH} && systemctl enable {start_logs.MARKER_UNIT} && sync", check=True
+        )
 
     def utc_offset(self) -> str:
         """Read the local time's offset from UTC, as `date +%z` prints it.
@@ -145,29 +291,47 @@ class System(Part):
         assert restored == localtime, f"/etc/localtime is {restored}, expected {localtime}"
 
     def _set_clock(self, epoch: int) -> None:
-        """Set the clock to `epoch`, and record it as the clock timesyncd restores at boot.
+        """Set the clock to `epoch`, and record it as the clock PID 1 and timesyncd start the next boot at.
 
         Args:
             epoch: seconds since the epoch.
         """
-        self._board.run(f"date -s @{epoch} && touch {_CLOCK_FILE}", check=True)
+        self._board.run(f"date -s @{epoch} && touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
 
     def _put_clock_right(self) -> None:
-        """Set the clock to the host's, unless it already agrees."""
+        """Set the clock to the host's, unless it already agrees, and record it."""
         if not self.clock_agrees():
-            self._set_clock(int(time.time()))
+            self._board.run(f"date -s @{int(time.time())}", check=True)
+        self._board.run(f"touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
 
-    def _first_sync_entry_behind_s(self) -> float:
-        """How far timesyncd's first entry this boot is behind the host's clock.
+    def clock_at_timesyncd_start_behind_s(self) -> float:
+        """How far the clock was behind the host's when timesyncd started this boot.
 
-        timesyncd restores the recorded clock at its own start, before it logs anything, so its earliest
-        entry this boot carries the restored clock. The read filters on the syslog identifier, not the
-        unit, which would also match systemd's own earlier entries.
+        timesyncd starts before it can reach a time server, so the clock then is the one the restart
+        brought up. PID 1 keeps the start's wall-clock and monotonic times, so the read does not depend
+        on the journal, whose cap cleanup can delete a boot's first file. The shell can answer before
+        timesyncd starts, so the read waits for its start.
 
         Returns:
             The seconds behind.
         """
-        journal = self._board.run("journalctl -q -b SYSLOG_IDENTIFIER=systemd-timesyncd -o json --no-pager", check=True)
-        entries = [line for line in journal.stdout if line.startswith("{")]
-        assert entries, "timesyncd logged nothing this boot"
-        return time.time() - int(json.loads(entries[0])["__REALTIME_TIMESTAMP"]) / 1e6
+
+        def started() -> dict[str, str] | None:
+            """Read timesyncd's start times.
+
+            Returns:
+                The fields, None until timesyncd has started.
+            """
+            shown = self._board.run(
+                "systemctl show --timestamp=unix -p ExecMainStartTimestamp -p ExecMainStartTimestampMonotonic "
+                "systemd-timesyncd",
+                check=True,
+            ).stdout
+            fields = dict(line.split("=", 1) for line in shown if "=" in line)
+            return fields if fields.get("ExecMainStartTimestampMonotonic", "0") != "0" else None
+
+        fields = self._board.wait_for(started)
+        started_wall = float(fields["ExecMainStartTimestamp"].lstrip("@"))
+        started_mono = int(fields["ExecMainStartTimestampMonotonic"]) / 1e6
+        host_at_start = time.time() - (self._board.uptime_s() - started_mono)
+        return host_at_start - started_wall

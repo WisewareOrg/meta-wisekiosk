@@ -1,0 +1,10 @@
+[Unit]
+Description=Date /usr/lib/clock-epoch soon after boot and every 15 minutes
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/15
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
