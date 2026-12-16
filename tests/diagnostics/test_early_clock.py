@@ -1,11 +1,11 @@
 """Diagnostics: whether PID 1 starts a boot's clock from a saved clock on the root filesystem.
 
-systemd's PID 1 advances the clock at its start, before journald writes anything, to the newest of its
-built-in epoch and the modification times of `/usr/lib/clock-epoch` and `/var/lib/systemd/timesync/clock`,
-and says which in the kernel log. The image keeps timesyncd's saved clock only on `/data`, so the root
-filesystem holds neither file. Each arm restarts the board with that file absent, or present and dated
-now, and records PID 1's clock lines and how far the boot's start, as the clock then read it, is from the
-host's. It judges nothing.
+systemd's PID 1 advances the clock at its start, before journald writes anything, to the newer of its
+built-in epoch and the modification time of `/usr/lib/clock-epoch`, and says so in the kernel log. The
+image ships no `/usr/lib/clock-epoch`, and timesyncd keeps its saved clock on `/data`, which PID 1 does
+not read, so the root filesystem holds no recent time. Each arm restarts the board with that file
+absent, or present and dated now, and records PID 1's clock lines and how far the boot's start, as the
+clock then read it, is from the host's. It judges nothing.
 
 Runs by hand on a running board, through the bench driver:
 
@@ -18,7 +18,7 @@ from collections.abc import Callable
 import pytest
 from board import Board
 
-_CLOCK = "/var/lib/systemd/timesync/clock"
+_CLOCK = "/usr/lib/clock-epoch"
 # PID 1's lines on setting the clock at its start, as systemd 255 words them
 _PID1_CLOCK = r"systemd\[1\]: .*([Ss]ystem time|clock)"
 
