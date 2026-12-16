@@ -1,6 +1,5 @@
 """The board's operating system: its clock and the network time that corrects it, its time zone, memory and log."""
 
-import json
 import time
 from typing import TYPE_CHECKING
 
@@ -12,7 +11,9 @@ if TYPE_CHECKING:
 
 # the clock timesyncd restores at boot
 _CLOCK_FILE = "/data/systemd-timesync/clock"
-# how far back TST015 Clock set wrong sets the clock, and how near that timesyncd's first entry must show it
+# the clock PID 1 starts a boot at, no earlier than its modification time
+_EPOCH_FILE = "/usr/lib/clock-epoch"
+# how far back TST015 Clock set wrong sets the clock, and how near that the restart must bring it up
 _CLOCK_WRONG_BY_SECONDS = 3 * 24 * 3600
 _STILL_WRONG_WITHIN_SECONDS = 24 * 3600
 # the clock agrees with the network's time this close to the host's
@@ -40,11 +41,12 @@ class System(Part):
         self.memory = Memory(board)
 
     def restart_with_clock_wrong(self) -> float:
-        """Set the clock three days back where timesyncd restores it from, and restart the board.
+        """Set the clock and both recorded clocks three days back, and restart the board.
 
-        timesyncd is stopped first, so it cannot put the clock right before the restart; when the test
-        ends the clock is set to the host's and timesyncd started again. The check is invalid if the
-        clock is not still wrong after the restart, as timesyncd's first entry of the new boot shows it.
+        The recorded clocks are what three days powered off leave: the one PID 1 starts the boot at and
+        the one timesyncd restores. timesyncd is stopped first, so it cannot put the clock right before
+        the restart; when the test ends the clocks are set to the host's and timesyncd started again. The
+        check is invalid if the clock did not come up still wrong, as the clock at timesyncd's start shows.
 
         Returns:
             The host `time.monotonic()` at which the board started up again, taken from before the uptime
@@ -58,7 +60,7 @@ class System(Part):
         read_at = time.monotonic()
         started_up = read_at - self._board.uptime_s()
         with invalid_if("the clock was not still wrong after the restart"):
-            behind_s = self._first_sync_entry_behind_s()
+            behind_s = self._clock_at_timesyncd_start_behind_s()
             assert abs(behind_s - _CLOCK_WRONG_BY_SECONDS) < _STILL_WRONG_WITHIN_SECONDS, f"{behind_s:.0f} s behind"
         return started_up
 
@@ -145,29 +147,38 @@ class System(Part):
         assert restored == localtime, f"/etc/localtime is {restored}, expected {localtime}"
 
     def _set_clock(self, epoch: int) -> None:
-        """Set the clock to `epoch`, and record it as the clock timesyncd restores at boot.
+        """Set the clock to `epoch`, and record it as the clock PID 1 and timesyncd start the next boot at.
 
         Args:
             epoch: seconds since the epoch.
         """
-        self._board.run(f"date -s @{epoch} && touch {_CLOCK_FILE}", check=True)
+        self._board.run(f"date -s @{epoch} && touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
 
     def _put_clock_right(self) -> None:
-        """Set the clock to the host's, unless it already agrees."""
-        if not self.clock_agrees():
+        """Set the clock to the host's, unless it already agrees, and record it."""
+        if self.clock_agrees():
+            self._board.run(f"touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
+        else:
             self._set_clock(int(time.time()))
 
-    def _first_sync_entry_behind_s(self) -> float:
-        """How far timesyncd's first entry this boot is behind the host's clock.
+    def _clock_at_timesyncd_start_behind_s(self) -> float:
+        """How far the clock was behind the host's when timesyncd started this boot.
 
-        timesyncd restores the recorded clock at its own start, before it logs anything, so its earliest
-        entry this boot carries the restored clock. The read filters on the syslog identifier, not the
-        unit, which would also match systemd's own earlier entries.
+        timesyncd starts before it can reach a time server, so the clock then is the one the restart
+        brought up. PID 1 keeps the start's wall-clock and monotonic times, so the read does not depend
+        on the journal, whose cap cleanup can delete a boot's first file.
 
         Returns:
             The seconds behind.
         """
-        journal = self._board.run("journalctl -q -b SYSLOG_IDENTIFIER=systemd-timesyncd -o json --no-pager", check=True)
-        entries = [line for line in journal.stdout if line.startswith("{")]
-        assert entries, "timesyncd logged nothing this boot"
-        return time.time() - int(json.loads(entries[0])["__REALTIME_TIMESTAMP"]) / 1e6
+        shown = self._board.run(
+            "systemctl show --timestamp=unix -p ExecMainStartTimestamp -p ExecMainStartTimestampMonotonic "
+            "systemd-timesyncd",
+            check=True,
+        ).stdout
+        fields = dict(line.split("=", 1) for line in shown if "=" in line)
+        started_wall = float(fields["ExecMainStartTimestamp"].lstrip("@"))
+        started_mono = int(fields["ExecMainStartTimestampMonotonic"]) / 1e6
+        assert started_mono > 0, f"timesyncd has not started this boot: {shown}"
+        host_at_start = time.time() - (self._board.uptime_s() - started_mono)
+        return host_at_start - started_wall
