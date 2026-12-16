@@ -280,7 +280,7 @@ WebKit bump changes its heaviest sources.
 `PARALLEL_MAKE` is outside every task hash, so a host's count never costs it sstate. A host that needs
 another count sets it outside the tree: kas passes `BB_NUMBER_THREADS` and `PARALLEL_MAKE` through
 from the environment, and these defaults then stand aside. WebKit's own count has no such override.
-Why the counts are computed rather than set, and the measurements behind them, is
+Why the counts are computed rather than set, and the alternatives weighed, is
 [ADR 0005 rev 1](decisions/0005-size-each-build-to-its-host.md).
 
 ## What commit an image was built from

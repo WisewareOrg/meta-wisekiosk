@@ -1,4 +1,4 @@
-# 0005 — Size each build to the host it runs on, from the host's own cores and memory
+# 0005 — Size each build's parallelism to its host: CPU count for every recipe, a memory budget for a memory-bound one
 
 **Status:** accepted
 **Decided:** 2026-12-15 (#519 each build host's build uses its own capacity)
@@ -10,67 +10,79 @@
 
 ## Context
 
-The image is built on hosts of very different size, and each should use what it has. A task and job
-count fixed in a tracked file fits one host: it leaves a larger host idle and can run a smaller one
-out of memory. A count that fits the smallest host throttles every other.
+The image is built on hosts that differ widely in cores and memory, and each build should use what
+its host has. Bitbake parallelizes at two levels: tasks at once (`BB_NUMBER_THREADS`) and jobs inside
+each task (`PARALLEL_MAKE`). Most recipes are bound by CPU. WPE WebKit is not: its compile is one task
+whose heaviest jobs each need gigabytes, so on a host with less memory than cores, memory bounds how
+many of its jobs can run. A count that fits one host leaves a larger host idle or runs a smaller one
+out of memory.
 
-WPE WebKit's compile dominates a cold build and runs as one bitbake task, so bitbake's task-level
-controls cannot reach its compile jobs. Each WebKit compile job adds about 2.25 GiB at the compile's
-peak, so on a small host memory, not cores, bounds how many run. The measurements are in PR #520 each
-build host sizes its own build.
+The choice was weighed against four criteria:
+
+1. **No host count in the tree.** A new host is sized without a tree edit.
+2. **Memory bounds a memory-bound recipe's jobs**, not only CPU.
+3. **It reaches jobs inside one task**, where WebKit's compile runs.
+4. **It works on the pinned toolchain**: bitbake 2.8 and the ninja poky ships (1.11.1).
 
 ## Decision
 
-1. **No tracked file sets a task or job count.** Every recipe but WebKit takes poky's own per-CPU
-   defaults for `BB_NUMBER_THREADS` and `PARALLEL_MAKE`, which bitbake computes on each host when it
-   parses. Bitbake's memory-pressure check, `BB_PRESSURE_MAX_MEMORY`, holds back new tasks when memory
-   stalls.
-2. **WebKit's job count is computed from the host: one job per real core, fewer when RAM and swap
-   cannot hold each job's share.** The tree states the code's cost, `WEBKIT_RAM_PER_JOB`; the host
-   supplies the cores and memory, read within the build's own CPU and memory limits.
+1. **Every recipe takes the build system's per-host CPU count.** Poky computes `BB_NUMBER_THREADS` and
+   `PARALLEL_MAKE` from the CPUs bitbake may use; the tree sets neither. Bitbake's memory-pressure gate,
+   `BB_PRESSURE_MAX_MEMORY`, holds back new tasks while memory stalls.
+2. **A memory-bound recipe's job count is a memory budget computed on the host:** one job per real
+   core, fewer when the host's memory cannot hold the recipe's per-job cost for each. The tree states
+   the cost, a property of the recipe's code; the host supplies cores and memory. WebKit is the one
+   such recipe.
 
 ## Alternatives considered
 
-**Keep a fixed count in the tree, sized for the smallest host.** Rejected: it throttles every larger
-host. On an 8-core, 14.4 GiB build host, WebKit's compile at the replaced fixed `-j4` kept a quarter of
-the CPU busy, and ran 1.68 times slower than at one job per core.
+| Option | Where it is practice | 1 No tree count | 2 Memory | 3 In-task | 4 Toolchain |
+|---|---|---|---|---|---|
+| Fixed count in the tree | common in layers and makefiles | no | by hand | yes | yes |
+| Per-host count set outside the tree | Yocto `site.conf`, Gentoo `make.conf`, Debian `DEB_BUILD_OPTIONS=parallel=` | yes, per host by hand | by hand | yes | yes |
+| **CPU-count default** | poky `bitbake.conf`, ninja, Chromium `autoninja` | **yes** | no | yes | **yes** |
+| **Memory budget per job** | RPM `%_smp_tasksize_proc` and `%constrain_build -m`, LLVM `LLVM_RAM_PER_COMPILE_JOB`, Gentoo's one job per 2 GiB | **yes** | **yes** | **yes** | **yes** |
+| Resource-declaring scheduler | Bazel `--local_resources` | yes | yes | yes | no |
+| Load or pressure admission | `make -l`, `ninja -l`, bitbake `BB_PRESSURE_MAX_*`, `BB_LOADFACTOR_MAX` | yes | pressure only | load only | yes |
+| Shared jobserver | GNU make; ninja from 1.13 | yes | no | yes | no |
+| Build-system job pools | WebKit `WEBKIT_NINJA_COMPILE_MAX`, LLVM `LLVM_PARALLEL_COMPILE_JOBS` | no | by hand | yes | yes |
 
-**Set each host's count in its environment or a host-local file, with no default computed.**
-Rejected as the primary mechanism: every new host would need tuning by hand before its first good
-build. Poky's defaults stand aside for a host that sets `BB_NUMBER_THREADS` or `PARALLEL_MAKE`, which
-kas passes through from the environment. WisewareOrg/WiseBenchManager#148 bench passes run values as
-arguments keeps each run's values out of the environment; these are a host's standing settings, not
-a run's.
+**Fixed count in the tree.** Rejected: it fits one host, so it fails criterion 1.
 
-**Size WebKit with its own ninja pools** (`WEBKIT_NINJA_COMPILE_MAX`, `WEBKIT_NINJA_LINK_MAX`).
-Rejected: each is a fixed size read from the environment when WebKit configures, so it is a fixed count
-by another name, and with no compile pool set ninja already runs `PARALLEL_MAKE` compile jobs.
+**Per-host count set outside the tree, with no computed default.** Rejected as the mechanism: every
+new host needs tuning by hand before its first good build. It stays as an override, since kas passes
+`BB_NUMBER_THREADS` and `PARALLEL_MAKE` through from the environment and poky's defaults then stand
+aside.
 
-**Size WebKit by memory alone: one job per `WEBKIT_RAM_PER_JOB` of physical RAM.** Rejected: on the
-8-core host it gave 6 jobs where 8 ran 15% faster, its memory stall peaking at 7% and 15% in two runs. Idle
-resident memory moves to swap without stalling the compile, so swap counts towards the memory term.
+**CPU-count default alone.** Chosen for every recipe, rejected for WebKit: it is blind to memory, so on
+a host with less memory than WebKit's jobs need per core it runs that host out of memory.
 
-**Size WebKit by every logical CPU, as poky's default does.** Rejected: on the 8-core host,
-hyperthreads added at most 23% more compile throughput past one job per real core, while every extra
-WebKit job adds its share of memory.
+**Memory budget per job.** Chosen for WebKit. It is the shape RPM and LLVM use: the code states what one
+job costs, the host's memory divides it, and the CPU count caps it. The CPU term counts real cores, not
+logical CPUs: a second compile job on a hyperthread shares its core's execution units, so it adds
+little throughput for a whole job's memory.
 
-**Make WebKit's jobs cost less memory, by compiling smaller unified-source bundles.** Rejected: one
-WebCore source file alone reached the bundle's peak, and compiling the bundle's files separately took
-2.4 times the CPU time.
+**Resource-declaring scheduler.** Rejected: it packs each action against declared CPU and memory, which
+needs a scheduler that sees every job. Bitbake schedules tasks, not the jobs inside them.
 
-**Limit WebKit's jobs by load or memory pressure while they run** (`ninja -l`, a jobserver).
-Rejected: ninja's load limit knows nothing of memory, and bitbake offers no jobserver to share one
-budget across tasks.
+**Load or pressure admission.** Kept as a backstop, rejected as the mechanism. Load limits know nothing
+of memory. Bitbake's pressure gates act only on starting a task, so they cannot reach WebKit's jobs
+inside its one task, and they react after memory is already contended.
+
+**Shared jobserver.** Rejected: it caps total jobs across tasks without regard to memory, and the
+pinned toolchain has none: bitbake serves no jobserver, and poky's ninja predates jobserver support.
+
+**Build-system job pools.** Rejected: each pool is a fixed size read when the build configures, a
+fixed count by another name.
 
 ## Consequences
 
-- A new or larger build host is sized by the same rule with no edit to the tree.
-- `WEBKIT_RAM_PER_JOB` is a property of WebKit's code and is remeasured when a WebKit bump changes
-  what its heaviest sources need.
-- Each host's build parallelism varies with its hardware, so build time does too. Task hashes do not:
-  `PARALLEL_MAKE` is outside them, so no host's count costs sstate.
-- A build host's swap counts towards WebKit's memory, so a host whose resident memory is busy, rather
-  than idle, can stall where the rule allows a job.
-- On a host whose CPU the replaced 6 tasks / `-j6` already kept busy, poky's defaults showed no gain
-  for the recipes before WebKit: on the 8-core host the whole build's gain was WebKit's, and one run of
-  each cannot rule out that phase running up to a tenth slower.
+- A host of any size is sized by the same rules, with no edit to the tree.
+- Build time varies with the host; task hashes do not, since `PARALLEL_MAKE` is outside them.
+- The per-job cost belongs to the recipe's code and is remeasured when a version changes what its
+  heaviest jobs need.
+- The memory budget is an estimate made when bitbake parses. A host whose memory is busy at build time
+  can stall where the budget allowed a job; the pressure gate then holds back other tasks only.
+- A recipe that becomes memory-bound takes the CPU-count default until it is given a cost of its own.
+- A jobserver in bitbake, with a ninja that joins it, would offer one budget across every task and job,
+  and reopens this decision.
