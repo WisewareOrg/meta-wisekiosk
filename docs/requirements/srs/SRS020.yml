@@ -1,20 +1,20 @@
 active: true
 derived: false
 header: |
-  Logs of each start deleted oldest first
+  A start's logs deleted no sooner than older ones
 level: 2.12
 links:
 - SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 normative: true
 rationale: |
-  The logs of a start are the operator's account of how the appliance came up after a restart or a
-  power cut, and of what went wrong if it did not. If they were deleted ahead of older logs, that
-  account would be the first thing lost.
+  The logs a start writes are the operator's account of how the appliance came up after a restart or
+  a power cut, and of what went wrong if it did not. Deleted ahead of older logs, that account would
+  be the first thing lost.
 ref: ''
-reviewed: kwn5wSjTJVFssfQwULEB3ZqwMnNNaHwWLP9nn5O-_v0=
+reviewed: AdUASnrg6s6eEBR6x598R-ZfwuRE7wmeyic8zVAYKAM=
 status: proposed
 text: |
-  The appliance's logs of how each of its starts went shall be deleted no sooner than any older log.
+  The logs a start of the appliance writes shall be deleted no sooner than any older log.
 verification-justification: |
   Test. Each check beneath it exercises the capability directly and reads whether it worked, so the
   result needs no judgement.

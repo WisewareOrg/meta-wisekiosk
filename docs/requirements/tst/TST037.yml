@@ -4,7 +4,7 @@ header: |
   Logs of a start after a clean restart
 level: 2.12.1
 links:
-- SRS020: yO5Uqvww0SGpQv5eo23UxG0PpI2joNnwtm7WR4Wm_l8=
+- SRS020: POpPm5vr0P2yrpIVv33n3_L4JYBho8pk28ouPypeYLo=
 normative: true
 rationale: |
   A clean restart is the usual way a start of the appliance comes about, so its logs are the ones the
@@ -13,18 +13,15 @@ ref: ''
 references:
 - keyword: def test_start_marker_deleted_no_sooner_than_older_logs
   path: tests/target_suite/test_start_logs_deleted_in_order.py
-  sha: dcfbc9b601f3f273267d802ba37f010665350c352eb70a16fd77ac28c058a72f
+  sha: 6226fb90267fa1ebca49801795486f5e1db39a221a7073b12c88e5279dfd0abf
   type: file
-reviewed: hs1DqQmNwCfyP_FDLevpQFzUrewLI1eeqSC6CDt_8Is=
+reviewed: WGf6ZNhM8YRvvcl0_U0FMxnkae9XrPFZNoeyi6pqzLU=
 status: proposed
 text: |
-  Restart the appliance cleanly, and log a marker early in the start that follows, before the
-  appliance's logs reach its persistent storage. Pass if, as the appliance's cap cleanup deletes its
-  logs, the marker is deleted no sooner than any log older than it.
+  Restart the appliance cleanly, and log a marker early in the start that follows. Pass if, as the
+  appliance's cap cleanup deletes its logs, the marker is deleted no sooner than any log older than it.
 verification-justification: |
-  Test. It restarts the appliance cleanly and reads the order in which its own cleanup deletes the
-  logs, so the pass condition needs no judgement. Unproven: a start whose saved clock is itself behind
-  every older log, as on a new card or an appliance that has never synchronised; the logs a start
-  writes after they reach persistent storage; and that the clock is saved unconditionally, since no
-  check reliably catches a regression of it.
+  Test. It restarts the appliance cleanly and reads the order its own cleanup deletes the logs in, so
+  the pass condition needs no judgement. Unproven: the logs a start writes later on; and that the clock
+  is saved whether or not it was synchronised, which no check reliably catches regressing.
 verification-method: test

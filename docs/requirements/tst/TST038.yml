@@ -4,7 +4,7 @@ header: |
   Logs of a start after a power cut
 level: 2.12.2
 links:
-- SRS020: yO5Uqvww0SGpQv5eo23UxG0PpI2joNnwtm7WR4Wm_l8=
+- SRS020: POpPm5vr0P2yrpIVv33n3_L4JYBho8pk28ouPypeYLo=
 normative: true
 rationale: |
   Power at a site fails without warning, and the start that follows is one whose logs the operator
@@ -13,19 +13,17 @@ ref: ''
 references:
 - keyword: def test_start_marker_deleted_no_sooner_than_older_logs
   path: tests/target_suite/test_start_logs_deleted_in_order.py
-  sha: dcfbc9b601f3f273267d802ba37f010665350c352eb70a16fd77ac28c058a72f
+  sha: 6226fb90267fa1ebca49801795486f5e1db39a221a7073b12c88e5279dfd0abf
   type: file
-reviewed: vXhOAT7ngMSEui_ldvEvXPY0BpYZ4NdVDSqv7zALAIM=
+reviewed: Fn97WDLSi21Vttzd7FMyTZZgTYRoxRsLPiLjvtjFXR4=
 status: proposed
 text: |
-  Cut the appliance's power without warning at a time when its newest log file is newer than the last
-  scheduled save of its clock, then restore it, and log a marker early in the start that follows,
-  before the appliance's logs reach its persistent storage. Pass if, as the appliance's cap cleanup
-  deletes its logs, the marker is deleted no sooner than any log older than it.
+  Cut the appliance's power without warning just after it starts a new log file, then restore it, and
+  log a marker early in the start that follows. Pass if, as the appliance's cap cleanup deletes its
+  logs, the marker is deleted no sooner than any log older than it.
 verification-justification: |
-  Test. It cuts the appliance's power and reads the order in which its own cleanup deletes the logs, so
-  the pass condition needs no judgement. Unproven: a start whose saved clock is itself behind every
-  older log; the logs a start writes after they reach persistent storage; that the clock is saved
-  unconditionally, since no check reliably catches a regression of it; and the clean restart, which
-  TST037<!-- Logs of a start after a clean restart --> checks.
+  Test. It cuts the appliance's power and reads the order its own cleanup deletes the logs in, so the
+  pass condition needs no judgement. Unproven: the logs a start writes later on; that the clock is
+  saved whether or not it was synchronised, which no check reliably catches regressing; and the clean
+  restart, which TST037<!-- Logs of a start after a clean restart --> checks.
 verification-method: test

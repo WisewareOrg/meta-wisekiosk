@@ -11,7 +11,7 @@ MARKER_LINK_PATH = f"/etc/systemd/system/sysinit.target.wants/{MARKER_UNIT}"
 MARKER_RECORD_PATH = "/run/test-early-marker.record"
 SNAPSHOT_DIR = "/data/test-journal-snapshot"
 _STEP = re.compile(r"^step (\d+) files=(\d+) marker=([01]) older=(\d+)$")
-SCRIPT_SRC = str(Path(__file__).resolve().parents[2] / "target_suite" / "cleanup-order.sh")
+SCRIPT_SRC = str(Path(__file__).resolve().parent / "cleanup-order.sh")
 
 
 class StartMarker(NamedTuple):
@@ -32,7 +32,8 @@ class CleanupStep(NamedTuple):
     Attributes:
         deleted: how many files the cleanup has deleted.
         files: how many files remain.
-        marker_readable: whether the marker is readable.
+        marker_readable: whether the marker is still readable in the snapshot; False once cleanup has deleted the
+            file that held it.
         older_boots: how many boots other than the marker's remain readable.
     """
 
