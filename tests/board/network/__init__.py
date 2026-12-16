@@ -7,12 +7,14 @@ import re
 import subprocess
 import threading
 import time
+import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from board.network.outage import Outage
 from board.part import Part, invalid_if
+from board.unit import Unit
 
 if TYPE_CHECKING:
     from board import Board
@@ -39,6 +41,18 @@ _RADIO_READ = (
 _RADIO_READ_TIMEOUT_SECONDS = 10
 # how far the station's connected time may fall short of the host's window before it counts as a reconnect
 _RECONNECT_SLACK_SECONDS = 2
+
+
+class CutOffBoot(NamedTuple):
+    """A boot that started cut off from the network, and the marker logged in it.
+
+    Attributes:
+        marker: the line logged in that boot while it was cut off.
+        boot_id: the kernel's boot id of that boot.
+    """
+
+    marker: str
+    boot_id: str
 
 
 class Link(NamedTuple):
@@ -278,6 +292,52 @@ class Network(Part):
             assert record.cut is not None and record.restored is not None
             assert record.offline_at((record.cut + record.restored) / 2)
         return read_at - (uptime_s - record.restored)
+
+    def restart_cut_off(self, *, power_cut: bool) -> CutOffBoot:
+        """Cut the board off the site network, take it down, and have the next boot log a marker while still cut off.
+
+        The next boot is armed first (`Outage.arm_next_boot`): its network is cut from wpa_supplicant's start,
+        it logs a uuid marker once its journal is flushed, and it restores the network after
+        `Outage.BOOT_HOLD_SECONDS`. The board is cut off now and goes down `Outage.RESTART_LEAD_SECONDS` later:
+        restarted cleanly by itself, or, for `power_cut`, with its power cut through the bench's plug. Once
+        the board answers again, the wait is for the journal's live file to be ended by the first
+        synchronisation (`kiosk-journal-rotate.service`). The check is invalid unless the board's record shows
+        the boot the marker was logged in: the one now running, with no address and an unsynchronised clock
+        at the marker, cut off and then restored; or if the rotate did not run.
+
+        Args:
+            power_cut: cut the power instead of restarting; needs the bench's switched plug.
+
+        Returns:
+            The boot and its marker.
+        """
+        board = self._board
+        marker = str(uuid.uuid4())
+        old_boot = board.boot_id()
+        self.outage.arm_next_boot(marker)
+        cut_off = self.outage.cut_off_restart_command(then_restart=not power_cut)
+        if power_cut:
+            board.cleanup.callback(board.reconnect)
+            board.run(cut_off, check=True)
+            time.sleep(Outage.RESTART_LEAD_SECONDS)
+            with invalid_if("the board was not cut off the network before its power was"):
+                assert not board.opens_a_shell()
+            board.cut_power(boot_id=old_boot)
+        else:
+            board.restart_with(cut_off)
+        boot_id = board.boot_id()
+        _uptime_s, record = self.outage.uptime_and_record()
+        with invalid_if(f"the record does not show the boot the marker was logged in cut off and back: {record.lines}"):
+            assert boot_id != old_boot and record.boot == boot_id, "the board is not in the boot that was cut off"
+            assert record.marker is not None, "the marker was not logged"
+            assert not record.marker.has_ipv4, "the board had an address when the marker was logged"
+            assert not record.marker.synchronized, "the clock was synchronised when the marker was logged"
+            assert record.cut is not None and record.restored is not None, "the network was not cut and restored"
+            assert record.cut < record.marker.uptime < record.restored, "the marker was logged outside the cut-off"
+            assert record.offline_at(record.marker.uptime), "the record does not show the board without an address"
+        with invalid_if("the journal's live file was not ended after the clock was synchronised"):
+            board.seconds_until(Unit(board, "kiosk-journal-rotate.service").is_active)
+        return CutOffBoot(marker, boot_id)
 
     def link(self) -> "Link | str":
         """Read the board's link once; `iw` exiting non-zero, or output with no tx bitrate, is returned as why.

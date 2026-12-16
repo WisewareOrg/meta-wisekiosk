@@ -1,24 +1,28 @@
 active: false
 derived: false
 header: |
-  Pending: Logs of a start cut off from the network
+  Pending: Logs of a clean restart while cut off from the network
 level: 2.12.1
 links:
 - SRS020: b2HZbNF-MIGW4z_mJULHHtB-aWTl7z_JVd8fsymq_uE=
 normative: true
 rationale: |
-  A start made while the site network is down is the one whose logs the operator needs to explain
-  the outage. Waits on its test.
+  A restart made while the site network is down is the one whose logs the operator needs to explain
+  the outage, and a clean one is the usual way a start comes about. Waits on its test.
 ref: ''
 references: []
 reviewed: EEm98A_auf91Mt0CNHMIUDFO4Yl7UKkz_HBMcRfB5sU=
 status: proposed
 text: |
-  With the journal at its cap, cut the appliance off the site network at the appliance itself, then
-  restart it and log a marker while it is still cut off. Restore the network, and let the appliance
-  log until cap cleanup has deleted logs written before the network was cut. Pass if the marker is
-  still readable by the operator for as long as any log written before the network was cut remains.
+  Cut the appliance off the site network at the appliance itself, then restart it cleanly and log a
+  marker while it is still cut off. Restore the network. Pass if, as the appliance's cap cleanup
+  deletes its logs, the marker is deleted no sooner than any log older than it.
 verification-justification: |
-  Test. It injects the outage and reads the outcome from the appliance's own logs; the pass condition
-  needs no judgement.
+  Test. It restarts the appliance cleanly and reads the order in which its own cleanup deletes the
+  logs, so the pass condition needs no judgement.
+  It does not reach a start whose saved clock is itself behind every earlier log, such as a new card
+  or an appliance that has never synchronised. It does not reach a site whose network is up but whose
+  time servers are not, nor a second restart while still cut off. That the clock is saved
+  unconditionally is unproven: no check reliably catches a regression of it, because the two
+  cut-off starts it would order differ by too little to tell apart.
 verification-method: test

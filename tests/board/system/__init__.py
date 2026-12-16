@@ -4,10 +4,16 @@ import time
 from typing import TYPE_CHECKING
 
 from board.part import ExecutionError, Part, invalid_if
+from board.system import cleanup_order
+from board.system.cleanup_order import CleanupOrder
 from board.system.memory import Memory
 
 if TYPE_CHECKING:
     from board import Board
+    from board.network import CutOffBoot
+
+# how long the cleanup of a snapshot of the whole journal may take on the board
+_CLEANUP_ORDER_TIMEOUT_SECONDS = 900
 
 # the clock timesyncd restores at boot
 _CLOCK_FILE = "/data/systemd-timesync/clock"
@@ -61,7 +67,7 @@ class System(Part):
         read_at = time.monotonic()
         started_up = read_at - self._board.uptime_s()
         with invalid_if("the clock was not still wrong after the restart"):
-            behind_s = self._clock_at_timesyncd_start_behind_s()
+            behind_s = self.clock_at_timesyncd_start_behind_s()
             assert abs(behind_s - _CLOCK_WRONG_BY_SECONDS) < _STILL_WRONG_WITHIN_SECONDS, f"{behind_s:.0f} s behind"
         return started_up
 
@@ -97,6 +103,40 @@ class System(Part):
         if journal.returncode != 0:
             raise ExecutionError("journalctl -t kiosk-log-marker", journal.stdout, journal.stderr)
         return journal.stdout
+
+    def cleanup_order(self, boot: "CutOffBoot") -> CleanupOrder:
+        """Read the order in which the board's own cleanup deletes its archived journal files.
+
+        Hard-links the archived files into a snapshot on `/data`, and deletes them from it one at a time with
+        `journalctl --vacuum-files`, the call journald's own cleanup makes; the board's journal is left as it
+        was. The snapshot is removed when the test ends. The check is invalid if, before any deletion, the
+        snapshot does not hold the marker, or holds no log of another boot.
+
+        Args:
+            boot: the boot the marker was logged in, and the marker.
+
+        Returns:
+            The order, step by step.
+        """
+        board = self._board
+        board.put(cleanup_order.SCRIPT_SRC, cleanup_order.SCRIPT_PATH)
+        board.cleanup.callback(self.discard_snapshot)
+        journald_boot_id = boot.boot_id.replace("-", "")
+        printed = board.run(
+            f"/bin/sh {cleanup_order.SCRIPT_PATH} {cleanup_order.SNAPSHOT_DIR} {boot.marker} {journald_boot_id}",
+            check=True,
+            timeout=_CLEANUP_ORDER_TIMEOUT_SECONDS,
+        ).stdout
+        order = CleanupOrder.parse(printed)
+        before = order.steps[0]
+        with invalid_if(f"the snapshot could not show the order: {before}"):
+            assert before.marker_readable, "the marker is not in an archived file"
+            assert before.older_boots > 0, "no log of an earlier boot is in an archived file"
+        return order
+
+    def discard_snapshot(self) -> None:
+        """Remove the journal snapshot `cleanup_order` made, and its script, if the board holds them."""
+        self._board.run(f"rm -rf {cleanup_order.SNAPSHOT_DIR} {cleanup_order.SCRIPT_PATH}", check=True)
 
     def utc_offset(self) -> str:
         """Read the local time's offset from UTC, as `date +%z` prints it.
@@ -161,7 +201,7 @@ class System(Part):
             self._board.run(f"date -s @{int(time.time())}", check=True)
         self._board.run(f"touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
 
-    def _clock_at_timesyncd_start_behind_s(self) -> float:
+    def clock_at_timesyncd_start_behind_s(self) -> float:
         """How far the clock was behind the host's when timesyncd started this boot.
 
         timesyncd starts before it can reach a time server, so the clock then is the one the restart
