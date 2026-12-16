@@ -1,0 +1,10 @@
+[Unit]
+Description=Date /usr/lib/clock-epoch with the clock, where PID 1 starts the next boot's clock
+# The path unit triggers it on every new journal file; a burst must not stop it for the boot.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/bin/touch /usr/lib/clock-epoch
+# Committed before a power cut can drop it.
+ExecStartPost=/bin/sync

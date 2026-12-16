@@ -77,9 +77,9 @@ cannot reach the network falls back ([`updates.md`](updates.md) §"Falling back"
 
 ## Time
 
-The board has no clock that survives power-off. `systemd-timesyncd` keeps its saved time on `/data`
-([`kiosk-timesync-persist`](../meta-wisekiosk/recipes-core/kiosk-timesync-persist/README.md)) and
-corrects it from NTP once the network is up. The time zone is set in the image by
+The board has no clock that survives power-off. Each boot starts at the time the appliance last
+saved, and `systemd-timesyncd` corrects it from NTP once the network is up
+([`kiosk-timesync-persist`](../meta-wisekiosk/recipes-core/kiosk-timesync-persist/README.md)). The time zone is set in the image by
 `DEFAULT_TIMEZONE`, because a setting made on the board would not survive an update.
 
 ## Logs and crash records
