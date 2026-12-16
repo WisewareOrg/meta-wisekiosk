@@ -4,7 +4,7 @@ header: |
   Configuration changed over the air
 level: 2.3
 links:
-- SYS002: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
+- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 normative: true
 rationale: |
   Settles that the configuration the appliance holds is unchanged across an image update, a restart

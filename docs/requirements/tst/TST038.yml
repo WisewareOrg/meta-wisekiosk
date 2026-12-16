@@ -1,17 +1,21 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Logs of a start after a power cut
+  Logs of a start after a power cut
 level: 2.12.2
 links:
-- SRS020: b2HZbNF-MIGW4z_mJULHHtB-aWTl7z_JVd8fsymq_uE=
+- SRS020: yO5Uqvww0SGpQv5eo23UxG0PpI2joNnwtm7WR4Wm_l8=
 normative: true
 rationale: |
   Power at a site fails without warning, and the start that follows is one whose logs the operator
-  needs to learn how the appliance came back. Waits on its test.
+  needs to learn how the appliance came back.
 ref: ''
-references: []
-reviewed: null
+references:
+- keyword: def test_start_marker_deleted_no_sooner_than_older_logs
+  path: tests/target_suite/test_start_logs_deleted_in_order.py
+  sha: dcfbc9b601f3f273267d802ba37f010665350c352eb70a16fd77ac28c058a72f
+  type: file
+reviewed: vXhOAT7ngMSEui_ldvEvXPY0BpYZ4NdVDSqv7zALAIM=
 status: proposed
 text: |
   Cut the appliance's power without warning at a time when its newest log file is newer than the last
@@ -23,5 +27,5 @@ verification-justification: |
   the pass condition needs no judgement. Unproven: a start whose saved clock is itself behind every
   older log; the logs a start writes after they reach persistent storage; that the clock is saved
   unconditionally, since no check reliably catches a regression of it; and the clean restart, which
-  TST037<!-- Pending: Logs of a start after a clean restart --> checks.
+  TST037<!-- Logs of a start after a clean restart --> checks.
 verification-method: test

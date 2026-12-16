@@ -4,7 +4,7 @@ header: |
   Logs survive a repeating fault
 level: 2.11
 links:
-- SYS002: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
+- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 normative: true
 rationale: |
   A fault that repeats writes the same lines again and again. If they push out what came before, the

@@ -15,7 +15,7 @@ rationale: |
   Keeping its logs through a repeating fault has no bound set. Unproven: any way of losing the
   operator's access that its checks do not induce.
 ref: ''
-reviewed: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
+reviewed: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 status: proposed
 text: |
   Once provisioned, the appliance shall be configured and maintained by its operator, primarily over

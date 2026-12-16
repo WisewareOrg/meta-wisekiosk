@@ -4,14 +4,14 @@ header: |
   Logs of each start deleted oldest first
 level: 2.12
 links:
-- SYS002: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
+- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 normative: true
 rationale: |
   The logs of a start are the operator's account of how the appliance came up after a restart or a
   power cut, and of what went wrong if it did not. If they were deleted ahead of older logs, that
   account would be the first thing lost.
 ref: ''
-reviewed: PaMGKW1SPYM0k_ELl4c1icpZgxleM6OCwjcroLVMo-s=
+reviewed: kwn5wSjTJVFssfQwULEB3ZqwMnNNaHwWLP9nn5O-_v0=
 status: proposed
 text: |
   The appliance's logs of how each of its starts went shall be deleted no sooner than any older log.

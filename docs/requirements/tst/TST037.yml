@@ -1,17 +1,21 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Logs of a start after a clean restart
+  Logs of a start after a clean restart
 level: 2.12.1
 links:
-- SRS020: b2HZbNF-MIGW4z_mJULHHtB-aWTl7z_JVd8fsymq_uE=
+- SRS020: yO5Uqvww0SGpQv5eo23UxG0PpI2joNnwtm7WR4Wm_l8=
 normative: true
 rationale: |
   A clean restart is the usual way a start of the appliance comes about, so its logs are the ones the
-  operator most often has to read. Waits on its test.
+  operator most often has to read.
 ref: ''
-references: []
-reviewed: EEm98A_auf91Mt0CNHMIUDFO4Yl7UKkz_HBMcRfB5sU=
+references:
+- keyword: def test_start_marker_deleted_no_sooner_than_older_logs
+  path: tests/target_suite/test_start_logs_deleted_in_order.py
+  sha: dcfbc9b601f3f273267d802ba37f010665350c352eb70a16fd77ac28c058a72f
+  type: file
+reviewed: hs1DqQmNwCfyP_FDLevpQFzUrewLI1eeqSC6CDt_8Is=
 status: proposed
 text: |
   Restart the appliance cleanly, and log a marker early in the start that follows, before the
