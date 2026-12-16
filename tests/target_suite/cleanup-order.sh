@@ -3,7 +3,7 @@
 # Usage: cleanup-order.sh SNAPSHOT_DIR MARKER BOOT_ID
 # Hard-links the archived files into SNAPSHOT_DIR, which must be on the journal's filesystem, then
 # deletes them from the snapshot one at a time with `journalctl --vacuum-files`, which runs the same
-# cleanup as the cap's. BOOT_ID is the cut-off boot's, as journald writes it: 32 hex digits.
+# cleanup as the cap's. BOOT_ID is the marker's boot, as journald writes it: 32 hex digits.
 # One line a step: `step DELETED files=N marker=0|1 older=N`, `older` counting the boots in the
 # snapshot other than BOOT_ID. It stops once neither the marker nor an older boot is left, or one
 # file is left: --vacuum-files=0 deletes nothing.

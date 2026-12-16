@@ -438,15 +438,11 @@ class Board:
         """
         return self.restart_with("echo c > /proc/sysrq-trigger")
 
-    def cut_power(self, boot_id: str | None = None) -> float:
+    def cut_power(self) -> float:
         """Cut the board's power through the bench's switched plug, restore it, and reconnect in a new boot.
 
         Power is switched back on when the test ends. The run exits if the plug fails, or if the board
         answers in the same boot after the power was off.
-
-        Args:
-            boot_id: the board's boot id, read before the board was cut off the network, so that it need not
-                answer now; read now when None.
 
         Returns:
             The host `time.monotonic()` at which the `on` command started; power returns no earlier,
@@ -454,7 +450,7 @@ class Board:
         """
         power = self._target.get_driver(self.POWER_SWITCH)
         self.cleanup.callback(power.on)
-        old_boot_id = boot_id if boot_id is not None else self.boot_id()
+        old_boot_id = self.boot_id()
         self.disconnect()
         try:
             power.off()

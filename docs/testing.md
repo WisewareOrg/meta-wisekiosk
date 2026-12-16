@@ -73,9 +73,9 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
   every session. The exception is `Config.boot_without_config` (`tests/board/app/config.py`): the
   board's config set aside, a restore script and counter on `/data`, and a boot unit in `/etc`,
-  undone at the next boot and again by the bench. `Outage.arm_next_boot` (`tests/board/network/outage.py`)
-  puts a drop-in on `wpa_supplicant.service` in `/etc` and a script on `/data`, and `System.cleanup_order`
-  (`tests/board/system/__init__.py`) hard-links the journal's archived files into a snapshot on `/data`;
+  undone at the next boot and again by the bench. `System.restart_logging_marker`
+  (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
+  arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
   `install_candidate` removes what a dead run left of either. They persist across reboots, and each
   docstring says how it is undone.
   While the keyboard test runs, the panel shows the board's text console.
@@ -153,7 +153,7 @@ why it is pinned.
 The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
 
 A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
-TST021<!-- Configuration held across a power cut --> and TST038<!-- Logs of a power cut while cut off from the network -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
+TST021<!-- Configuration held across a power cut --> and TST038<!-- Pending: Logs of a start after a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what

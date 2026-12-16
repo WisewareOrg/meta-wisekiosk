@@ -1,19 +1,24 @@
 """The board's operating system: its clock and the network time that corrects it, its time zone, memory and log."""
 
+import tempfile
 import time
+import uuid
 from typing import TYPE_CHECKING
 
 from board.part import ExecutionError, Part, invalid_if
-from board.system import cleanup_order
-from board.system.cleanup_order import CleanupOrder
+from board.system import start_logs
 from board.system.memory import Memory
+from board.system.start_logs import CleanupOrder, StartMarker
+from board.unit import Unit
 
 if TYPE_CHECKING:
     from board import Board
-    from board.network import CutOffBoot
 
 # how long the cleanup of a snapshot of the whole journal may take on the board
 _CLEANUP_ORDER_TIMEOUT_SECONDS = 900
+
+# how long before a power cut TST038 puts the last periodic clock save, within the save timer's 15 minutes
+_LAST_SAVE_BEHIND_SECONDS = 300
 
 # the clock timesyncd restores at boot
 _CLOCK_FILE = "/data/systemd-timesync/clock"
@@ -104,7 +109,56 @@ class System(Part):
             raise ExecutionError("journalctl -t kiosk-log-marker", journal.stdout, journal.stderr)
         return journal.stdout
 
-    def cleanup_order(self, boot: "CutOffBoot") -> CleanupOrder:
+    def restart_logging_marker(self, *, power_cut: bool) -> StartMarker:
+        """Restart the board, with the start that follows logging a marker before its journal is flushed.
+
+        The next start is armed first (`_arm_marker`). The board is then restarted cleanly, or, for
+        `power_cut`, has its power cut through the bench's plug. Once the board answers, the wait is for
+        the journal's live file to be ended by the first synchronisation (`kiosk-journal-rotate.service`).
+        The check is invalid unless the board is in a new boot, logged the marker, and logged it before
+        `kiosk-journal-flush.service` started; or if the rotate did not run.
+
+        Args:
+            power_cut: cut the power instead of restarting; needs the bench's switched plug. The periodic
+                clock save is stopped and its last save put `_LAST_SAVE_BEHIND_SECONDS` back, then the
+                journal starts a new file, so the power cut comes after a journal file the last periodic
+                save predates. The save timer is started again when the test ends.
+
+        Returns:
+            The marker and the boot it was logged in.
+        """
+        board = self._board
+        marker = str(uuid.uuid4())
+        old_boot = board.boot_id()
+        self._arm_marker(marker)
+        if power_cut:
+            board.cleanup.callback(board.run, "systemctl start kiosk-clock-epoch-save.timer")
+            board.run(
+                "systemctl stop kiosk-clock-epoch-save.timer || true; "
+                f"touch -d @{int(time.time()) - _LAST_SAVE_BEHIND_SECONDS} {_EPOCH_FILE} && journalctl --rotate",
+                check=True,
+            )
+            board.cut_power()
+        else:
+            board.restart()
+        boot_id = board.boot_id()
+        lines = board.run(
+            f"cat {start_logs.MARKER_RECORD_PATH} 2>/dev/null; "
+            "systemctl show -p ExecMainStartTimestampMonotonic kiosk-journal-flush.service",
+            check=True,
+        ).stdout
+        logged_at = next((float(line.split()[1]) for line in lines if line.startswith("marker ")), None)
+        flush = next((int(line.split("=", 1)[1]) / 1e6 for line in lines if line.startswith("ExecMain")), 0.0)
+        with invalid_if(f"the start did not log the marker before the journal flush: {lines}"):
+            assert boot_id != old_boot, "the board is not in a new boot"
+            assert logged_at is not None, "the marker was not logged"
+            assert flush > 0, "the journal flush did not run"
+            assert logged_at < flush, f"the marker was logged at {logged_at} s, the flush started at {flush} s"
+        with invalid_if("the journal's live file was not ended after the clock was synchronised"):
+            board.seconds_until(Unit(board, "kiosk-journal-rotate.service").is_active)
+        return StartMarker(marker, boot_id)
+
+    def cleanup_order(self, start: StartMarker) -> CleanupOrder:
         """Read the order in which the board's own cleanup deletes its archived journal files.
 
         Hard-links the archived files into a snapshot on `/data`, and deletes them from it one at a time with
@@ -113,17 +167,17 @@ class System(Part):
         snapshot does not hold the marker, or holds no log of another boot.
 
         Args:
-            boot: the boot the marker was logged in, and the marker.
+            start: the marker and the boot it was logged in.
 
         Returns:
             The order, step by step.
         """
         board = self._board
-        board.put(cleanup_order.SCRIPT_SRC, cleanup_order.SCRIPT_PATH)
+        board.put(start_logs.SCRIPT_SRC, start_logs.SCRIPT_PATH)
         board.cleanup.callback(self.discard_snapshot)
-        journald_boot_id = boot.boot_id.replace("-", "")
+        journald_boot_id = start.boot_id.replace("-", "")
         printed = board.run(
-            f"/bin/sh {cleanup_order.SCRIPT_PATH} {cleanup_order.SNAPSHOT_DIR} {boot.marker} {journald_boot_id}",
+            f"/bin/sh {start_logs.SCRIPT_PATH} {start_logs.SNAPSHOT_DIR} {start.marker} {journald_boot_id}",
             check=True,
             timeout=_CLEANUP_ORDER_TIMEOUT_SECONDS,
         ).stdout
@@ -135,8 +189,50 @@ class System(Part):
         return order
 
     def discard_snapshot(self) -> None:
-        """Remove the journal snapshot `cleanup_order` made, and its script, if the board holds them."""
-        self._board.run(f"rm -rf {cleanup_order.SNAPSHOT_DIR} {cleanup_order.SCRIPT_PATH}", check=True)
+        """Remove the journal snapshot `cleanup_order` made and the unit `_arm_marker` left, if the board holds them."""
+        self._board.run(
+            f"systemctl disable {start_logs.MARKER_UNIT} 2>/dev/null; "
+            f"rm -rf {start_logs.SNAPSHOT_DIR} {start_logs.SCRIPT_PATH} {start_logs.MARKER_UNIT_PATH} "
+            f"{start_logs.MARKER_LINK_PATH} {start_logs.MARKER_RECORD_PATH}",
+            check=True,
+        )
+
+    def _arm_marker(self, marker: str) -> None:
+        """Have the next start log `marker` before its journal is flushed, until the test ends.
+
+        Puts a one-shot unit in `/etc`, enabled for `sysinit.target`, ordered after journald and before
+        `kiosk-journal-flush.service`. It logs `marker` under `kiosk-log-marker` into the runtime journal,
+        which the flush then moves to `/data`, records its uptime in `/run`, and removes itself. It holds
+        nothing on `/data`. When the test ends it is removed (`discard_snapshot`), as is what a dead run
+        left, by `install_candidate`.
+
+        Args:
+            marker: the line the start logs.
+        """
+        board = self._board
+        # `$$` is systemd's literal `$`
+        command = (
+            f"echo {marker} | systemd-cat -t kiosk-log-marker; "
+            f'read up _ < /proc/uptime; echo "marker $$up" > {start_logs.MARKER_RECORD_PATH}'
+        )
+        unit = (
+            "[Unit]\n"
+            "DefaultDependencies=no\n"
+            "After=systemd-journald.service\n"
+            "Before=kiosk-journal-flush.service\n"
+            "[Service]\n"
+            "Type=oneshot\n"
+            f"ExecStart=/bin/sh -c '{command}'\n"
+            f"ExecStartPost=-/bin/rm -f {start_logs.MARKER_UNIT_PATH} {start_logs.MARKER_LINK_PATH}\n"
+            "[Install]\n"
+            "WantedBy=sysinit.target\n"
+        )
+        board.cleanup.callback(self.discard_snapshot)
+        with tempfile.NamedTemporaryFile("w", suffix=".service") as local:
+            local.write(unit)
+            local.flush()
+            board.put(local.name, start_logs.MARKER_UNIT_PATH)
+        board.run(f"systemctl enable {start_logs.MARKER_UNIT} && sync", check=True)
 
     def utc_offset(self) -> str:
         """Read the local time's offset from UTC, as `date +%z` prints it.

@@ -1,13 +1,29 @@
-"""The order in which the board's own cleanup deletes its archived journal files, read from a hard-linked snapshot."""
+"""A marker logged early in a start, and the order in which the board's own cleanup deletes the logs after it."""
 
 import re
 from pathlib import Path
 from typing import NamedTuple
 
 SCRIPT_PATH = "/tmp/test-cleanup-order.sh"
+MARKER_UNIT = "test-early-marker.service"
+MARKER_UNIT_PATH = f"/etc/systemd/system/{MARKER_UNIT}"
+MARKER_LINK_PATH = f"/etc/systemd/system/sysinit.target.wants/{MARKER_UNIT}"
+MARKER_RECORD_PATH = "/run/test-early-marker.record"
 SNAPSHOT_DIR = "/data/test-journal-snapshot"
 _STEP = re.compile(r"^step (\d+) files=(\d+) marker=([01]) older=(\d+)$")
 SCRIPT_SRC = str(Path(__file__).resolve().parents[2] / "target_suite" / "cleanup-order.sh")
+
+
+class StartMarker(NamedTuple):
+    """A marker logged early in a start, before the journal's flush to `/data`.
+
+    Attributes:
+        marker: the line logged.
+        boot_id: the kernel's boot id of the start it was logged in.
+    """
+
+    marker: str
+    boot_id: str
 
 
 class CleanupStep(NamedTuple):
@@ -17,7 +33,7 @@ class CleanupStep(NamedTuple):
         deleted: how many files the cleanup has deleted.
         files: how many files remain.
         marker_readable: whether the marker is readable.
-        older_boots: how many boots other than the cut-off boot remain readable.
+        older_boots: how many boots other than the marker's remain readable.
     """
 
     deleted: int
@@ -72,7 +88,7 @@ class CleanupOrder(NamedTuple):
 
     @property
     def older_logs_gone_at(self) -> int | None:
-        """The first step at which no boot but the cut-off boot was readable; None if one always was."""
+        """The first step at which no boot but the marker's was readable; None if one always was."""
         return next((step.deleted for step in self.steps if step.older_boots == 0), None)
 
     def marker_outlasts_older_logs(self) -> bool:

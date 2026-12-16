@@ -9,11 +9,11 @@ rationale: |
   Its checks settle that the operator can install an image update, change the configuration and set
   the timezone over the air, that the appliance refuses an image update not meant for it, that the
   operator can open a remote shell or, as a last resort, use a keyboard attached to it, that its
-  logs survive an image update, that it rejoins the site network after an outage, that what it logs
-  while cut off from the network stays readable, and that it falls back from an image update that
-  cuts the operator off. Falling back from a configuration change has no bound set. Keeping its logs
-  through a repeating fault has no bound set. Unproven: any way of losing the operator's access that
-  its checks do not induce.
+  logs survive an image update, that it rejoins the site network after an outage, that the logs of
+  how each start went are deleted no sooner than any older log, and that it falls back from an image
+  update that cuts the operator off. Falling back from a configuration change has no bound set.
+  Keeping its logs through a repeating fault has no bound set. Unproven: any way of losing the
+  operator's access that its checks do not induce.
 ref: ''
 reviewed: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
 status: proposed

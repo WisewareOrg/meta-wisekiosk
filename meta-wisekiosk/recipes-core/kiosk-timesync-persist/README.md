@@ -18,8 +18,8 @@ the clock.
   date many months behind, when it does not; it does not read timesyncd's saved clock. A boot's
   journal is headed with that start time, and cap cleanup deletes files by it
   ([`recipes-core/kiosk-journal`](../kiosk-journal/README.md)), so a start at the built-in epoch puts
-  a boot's logs first in line. Dated `clock-epoch` keeps what a boot logs before reaching a time
-  server, as an outage leaves it, readable in turn (SRS020<!-- Logs survive a time cut off from the network -->).
+  a boot's logs first in line. Dated `clock-epoch` keeps the logs of how each start went, from its
+  first entry, in turn (SRS020<!-- Logs of each start deleted oldest first -->).
 - The saves date the file with the clock whether or not timesyncd has synchronised it, so a board
   that never reaches a time server still starts each boot where the last one left off. A power cut
   skips the shutdown save, so the next boot starts at the last save: up to 15 minutes back, but never
