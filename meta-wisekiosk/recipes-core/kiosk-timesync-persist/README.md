@@ -21,10 +21,8 @@ boot and every 15 minutes, and `kiosk-clock-epoch-shutdown.service`, which runs 
 - `/usr/lib/clock-epoch` is on the slot; the bundle's post-install hook dates the slot it has just
   written ([`recipes-core/bundles`](../bundles/README.md)), so that slot's first boot starts at the
   install's time too.
-- The shutdown save dates the file with the clock as it then stands, so a clock set wrong while the
-  appliance was synchronised is what the next boot starts at: the recorded clock is what a restart
-  trusts (TST015).
-
+- A restart starts at the clock it last recorded, so a board powered off for days starts that far
+  behind until timesyncd reaches a time server; TST015<!-- Clock set wrong --> checks that it does.
 - timesyncd restores the saved clock within seconds of starting, long before NTP sync, so a slot an
   update has just written boots with a real clock; why that matters is
   [`docs/updates.md`](../../../docs/updates.md) §"What a new slot carries".
