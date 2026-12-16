@@ -16,10 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          add_shims_to_path: false
+
       - name: shellcheck
         run: |
           set -euo pipefail
-          shellcheck --version   # preinstalled on ubuntu-latest runners
+          shellcheck --version
           # Every tracked *.sh/*.bash file plus any file whose shebang invokes
           # sh/bash. Justfile [script('bash')] bodies are not linted here.
           shebang() {
@@ -44,13 +49,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Install actionlint
-        run: |
-          set -euo pipefail
-          VER=1.7.12
-          curl -sSfL "https://github.com/rhysd/actionlint/releases/download/v${VER}/actionlint_${VER}_linux_amd64.tar.gz" -o /tmp/actionlint.tgz
-          sudo tar -xzf /tmp/actionlint.tgz -C /usr/local/bin actionlint
-          actionlint -version
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.6
+          add_shims_to_path: false
 
       - name: Run actionlint
         # actionlint runs shellcheck over each workflow's run: blocks.
@@ -61,9 +63,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: "0.13.13"
+          version: 2026.12.6
+          add_shims_to_path: false
 
       - name: Install the pinned dev environment
         run: uv sync --locked

@@ -35,6 +35,9 @@ just                # the recipe roster, each beside what it does
 just install-hooks  # once per clone: point core.hooksPath at .githooks
 ```
 
+The tools the checks run, gitleaks, shellcheck and actionlint among them, come from mise with the
+rest of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host").
+
 The pre-commit hook runs the identity scan and the global gitleaks hook. CI's `guards` workflow runs each check as its own step, so a
 failure shows on its own: the prechecks (the repository-tree rows, including the one-install-path test; the pytest command is the
 `Run the prechecks` step of [`guards.yml`](.github/workflows/guards.yml)), lychee over every tracked Markdown file, the identity scan, wise-ci's
