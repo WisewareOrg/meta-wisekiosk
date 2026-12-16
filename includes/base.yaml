@@ -29,7 +29,7 @@ repos:
 
   poky:
     url: "https://git.yoctoproject.org/git/poky"
-    commit: 0096c7084e2bcfb9f136e827a7fe94920744ac6a
+    commit: 682da15addebe9292c26e9d0f3877fd2712fa7b5
     path: "sources/poky"
     layers:
       meta:
@@ -51,7 +51,7 @@ repos:
   meta-webkit:
     url: "https://github.com/Igalia/meta-webkit.git"
     branch: scarthgap-latest
-    commit: 7a89fb5e1ed0b71ac44b7750b1db5dd6b9307821
+    commit: 04cb8e62b9547a081f67313ee596323f40aca209
     path: "sources/meta-webkit"
 
   meta-arm:
