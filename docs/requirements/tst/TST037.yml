@@ -15,7 +15,7 @@ references:
   path: tests/target_suite/test_start_logs_deleted_in_order.py
   sha: 6226fb90267fa1ebca49801795486f5e1db39a221a7073b12c88e5279dfd0abf
   type: file
-reviewed: WGf6ZNhM8YRvvcl0_U0FMxnkae9XrPFZNoeyi6pqzLU=
+reviewed: JGmrA6iPzAaJTDBoyiBO6mN0p5B_PC41kUCp_kBqseU=
 status: proposed
 text: |
   Restart the appliance cleanly, and log a marker early in the start that follows. Pass if, as the
@@ -23,5 +23,6 @@ text: |
 verification-justification: |
   Test. It restarts the appliance cleanly and reads the order its own cleanup deletes the logs in, so
   the pass condition needs no judgement. Unproven: the logs a start writes later on; and that the clock
-  is saved whether or not it was synchronised, which no check reliably catches regressing.
+  is saved whether or not it was synchronised, which no check reliably catches regressing; and a start
+  whose saved clock is behind older logs, as a clock set back by hand leaves it.
 verification-method: test
