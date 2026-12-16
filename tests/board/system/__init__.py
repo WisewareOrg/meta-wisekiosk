@@ -13,7 +13,8 @@ if TYPE_CHECKING:
 _CLOCK_FILE = "/data/systemd-timesync/clock"
 # the clock PID 1 starts a boot at, no earlier than its modification time
 _EPOCH_FILE = "/usr/lib/clock-epoch"
-# how far back TST015 Clock set wrong sets the clock, and how near that the restart must bring it up
+# how far back TST015 Clock set wrong sets the clock, and how far from that the clock at timesyncd's
+# start may be for the restart to have come up still wrong
 _CLOCK_WRONG_BY_SECONDS = 3 * 24 * 3600
 _STILL_WRONG_WITHIN_SECONDS = 24 * 3600
 # the clock agrees with the network's time this close to the host's
@@ -156,29 +157,33 @@ class System(Part):
 
     def _put_clock_right(self) -> None:
         """Set the clock to the host's, unless it already agrees, and record it."""
-        if self.clock_agrees():
-            self._board.run(f"touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
-        else:
-            self._set_clock(int(time.time()))
+        if not self.clock_agrees():
+            self._board.run(f"date -s @{int(time.time())}", check=True)
+        self._board.run(f"touch {_CLOCK_FILE} {_EPOCH_FILE}", check=True)
 
     def _clock_at_timesyncd_start_behind_s(self) -> float:
         """How far the clock was behind the host's when timesyncd started this boot.
 
         timesyncd starts before it can reach a time server, so the clock then is the one the restart
         brought up. PID 1 keeps the start's wall-clock and monotonic times, so the read does not depend
-        on the journal, whose cap cleanup can delete a boot's first file.
+        on the journal, whose cap cleanup can delete a boot's first file. The shell can answer before
+        timesyncd starts, so the read waits for its start.
 
         Returns:
             The seconds behind.
         """
-        shown = self._board.run(
-            "systemctl show --timestamp=unix -p ExecMainStartTimestamp -p ExecMainStartTimestampMonotonic "
-            "systemd-timesyncd",
-            check=True,
-        ).stdout
-        fields = dict(line.split("=", 1) for line in shown if "=" in line)
+
+        def started() -> dict[str, str] | None:
+            shown = self._board.run(
+                "systemctl show --timestamp=unix -p ExecMainStartTimestamp -p ExecMainStartTimestampMonotonic "
+                "systemd-timesyncd",
+                check=True,
+            ).stdout
+            fields = dict(line.split("=", 1) for line in shown if "=" in line)
+            return fields if fields.get("ExecMainStartTimestampMonotonic", "0") != "0" else None
+
+        fields = self._board.wait_for(started)
         started_wall = float(fields["ExecMainStartTimestamp"].lstrip("@"))
         started_mono = int(fields["ExecMainStartTimestampMonotonic"]) / 1e6
-        assert started_mono > 0, f"timesyncd has not started this boot: {shown}"
         host_at_start = time.time() - (self._board.uptime_s() - started_mono)
         return host_at_start - started_wall

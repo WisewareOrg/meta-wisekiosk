@@ -4,7 +4,7 @@ header: |
   Falls back from a configuration change that cuts it off
 level: 2.6
 links:
-- SYS002: i3d4SHG3aY_ANSTfx8AMKVFDymJY1DyAzlPVqi-lQNk=
+- SYS002: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
 normative: true
 rationale: |
   Its check waits on its bound, and nothing on the appliance undoes a configuration change, so this

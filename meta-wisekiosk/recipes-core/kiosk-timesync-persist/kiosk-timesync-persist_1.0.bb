@@ -1,5 +1,5 @@
-SUMMARY = "Persist the timesyncd clock on /data, across A/B updates"
-DESCRIPTION = "Binds systemd-timesyncd's saved clock onto /data, so a slot an update has written boots with a recent time, and keeps /usr/lib/clock-epoch dated, so PID 1 starts every boot's clock at the last synchronised time."
+SUMMARY = "Persist the clock across restarts and A/B updates"
+DESCRIPTION = "Binds systemd-timesyncd's saved clock onto /data, so a slot an update has written boots with a recent time, and keeps /usr/lib/clock-epoch dated, so PID 1 starts every boot's clock at the last time the appliance held."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
@@ -11,7 +11,7 @@ S = "${WORKDIR}"
 
 inherit systemd
 
-# The oneshot that stages the /data bind source.
+# The stager of the /data bind source, and the timer and shutdown saves of /usr/lib/clock-epoch.
 SYSTEMD_SERVICE:${PN} = "kiosk-timesync-dir.service kiosk-clock-epoch-save.timer kiosk-clock-epoch-shutdown.service"
 SYSTEMD_AUTO_ENABLE = "enable"
 

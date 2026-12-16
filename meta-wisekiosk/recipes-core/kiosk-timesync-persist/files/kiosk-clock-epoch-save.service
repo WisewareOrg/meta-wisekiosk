@@ -1,6 +1,5 @@
 [Unit]
-Description=Date /usr/lib/clock-epoch with the synchronised clock, where PID 1 starts the next boot's clock
-ConditionPathExists=/run/systemd/timesync/synchronized
+Description=Date /usr/lib/clock-epoch with the clock, where PID 1 starts the next boot's clock
 
 [Service]
 Type=oneshot

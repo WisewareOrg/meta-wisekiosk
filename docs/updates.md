@@ -91,9 +91,8 @@ mounted. The bundle's post-install hook copies it from `/data` into the slot it 
 ([`recipes-core/bundles`](../meta-wisekiosk/recipes-core/bundles/README.md)), so a board keeps one
 identity, and one journal, across updates.
 
-The same hook dates the new slot's `/usr/lib/clock-epoch`, so its first boot's clock starts at the
-install's time rather than the clock its image carried, until `systemd-timesyncd` restores the saved one
-from `/data` ([`recipes-core/kiosk-timesync-persist`](../meta-wisekiosk/recipes-core/kiosk-timesync-persist/README.md)).
+The same hook dates the new slot's saved clock, so its first boot starts at the install's time rather
+than systemd's built-in epoch ([`recipes-core/kiosk-timesync-persist`](../meta-wisekiosk/recipes-core/kiosk-timesync-persist/README.md)).
 That matters here because RAUC checks a bundle's signing certificate against the board's clock, and
 refuses one that is not yet valid.
 

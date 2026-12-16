@@ -1,0 +1,24 @@
+active: false
+derived: false
+header: |
+  Pending: Logs of a start cut off from the network
+level: 2.12.1
+links:
+- SRS020: b2HZbNF-MIGW4z_mJULHHtB-aWTl7z_JVd8fsymq_uE=
+normative: true
+rationale: |
+  A start made while the site network is down is the one whose logs the operator needs to explain
+  the outage. Waits on its test.
+ref: ''
+references: []
+reviewed: EEm98A_auf91Mt0CNHMIUDFO4Yl7UKkz_HBMcRfB5sU=
+status: proposed
+text: |
+  With the journal at its cap, cut the appliance off the site network at the appliance itself, then
+  restart it and log a marker while it is still cut off. Restore the network, and let the appliance
+  log until cap cleanup has deleted logs written before the network was cut. Pass if the marker is
+  still readable by the operator for as long as any log written before the network was cut remains.
+verification-justification: |
+  Test. It injects the outage and reads the outcome from the appliance's own logs; the pass condition
+  needs no judgement.
+verification-method: test

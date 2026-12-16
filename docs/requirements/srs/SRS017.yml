@@ -4,7 +4,7 @@ header: |
   Rejoins the site network
 level: '2.10'
 links:
-- SYS002: i3d4SHG3aY_ANSTfx8AMKVFDymJY1DyAzlPVqi-lQNk=
+- SYS002: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
 normative: true
 rationale: |
   An outage the appliance does not recover from leaves the operator without any path over the

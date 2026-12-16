@@ -8,23 +8,26 @@
 
 It also installs `kiosk-clock-epoch-save.service`, run by `kiosk-clock-epoch-save.timer` a minute after
 boot and every 15 minutes, and `kiosk-clock-epoch-shutdown.service`, which runs at shutdown. Each dates
-`/usr/lib/clock-epoch` with the clock, once timesyncd has synchronised it
-(`/run/systemd/timesync/synchronized`).
+`/usr/lib/clock-epoch` with the clock.
 
 ## How it fits
 
-- PID 1 starts the clock at the newer of its built-in epoch and `/usr/lib/clock-epoch`'s modification
-  time, before journald writes anything; it does not read timesyncd's saved clock. The built-in epoch is
-  systemd's reproducible source date, many months behind, and a boot's first journal file is headed
-  with it: cap cleanup orders files across boots by head time and deletes that file first. Dated
-  `clock-epoch`, a boot starts at the last synchronised time instead.
+- PID 1 sets the clock at its start, before journald writes anything, to `/usr/lib/clock-epoch`'s
+  modification time when the file exists and to its built-in epoch, systemd's reproducible source
+  date many months behind, when it does not; it does not read timesyncd's saved clock. A boot's
+  journal is headed with that start time, and cap cleanup deletes files by it
+  ([`recipes-core/kiosk-journal`](../kiosk-journal/README.md)), so a start at the built-in epoch puts
+  a boot's logs first in line. Dated `clock-epoch` keeps what a boot logs before reaching a time
+  server, as an outage leaves it, readable in turn (SRS020<!-- Logs survive a time cut off from the network -->).
+- The saves date the file with the clock whether or not timesyncd has synchronised it, so a board
+  that never reaches a time server still starts each boot where the last one left off. A power cut
+  skips the shutdown save, so the next boot starts at the last timer save, up to 15 minutes back.
 - `/usr/lib/clock-epoch` is on the slot; the bundle's post-install hook dates the slot it has just
-  written ([`recipes-core/bundles`](../bundles/README.md)), so that slot's first boot starts at the
-  install's time too.
-- A restart starts at the clock it last recorded, so a board powered off for days starts that far
-  behind until timesyncd reaches a time server; TST015<!-- Clock set wrong --> checks that it does.
-- timesyncd restores the saved clock within seconds of starting, long before NTP sync, so a slot an
-  update has just written boots with a real clock; why that matters is
+  written ([`recipes-core/bundles`](../bundles/README.md)).
+- A board powered off for days starts that far behind, until timesyncd reaches a time server
+  (SRS007<!-- Corrects a wrong clock -->).
+- timesyncd restores its own saved clock from `/data` seconds after it starts, and moves the clock
+  forward when that is later; why the clock a new slot boots with matters is
   [`docs/updates.md`](../../../docs/updates.md) §"What a new slot carries".
 - timesyncd runs under `ProtectSystem=strict`, so the directory is bound with `BindPaths=`; a write
   through a symlink to `/data` fails read-only. The leading `-` skips the bind when the source is

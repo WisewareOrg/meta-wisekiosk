@@ -1,0 +1,21 @@
+active: true
+derived: false
+header: |
+  Logs survive a time cut off from the network
+level: 2.12
+links:
+- SYS002: B-VK6UlpvP_vdqLhhA_1fOcCSCWjqo8MF5y1La57bYM=
+normative: true
+rationale: |
+  While the appliance is cut off, the operator cannot reach it, so what it logged in that time is
+  their only account of why it went unreachable and what it did meanwhile.
+ref: ''
+reviewed: PaMGKW1SPYM0k_ELl4c1icpZgxleM6OCwjcroLVMo-s=
+status: proposed
+text: |
+  Whatever the appliance logs while it is cut off from the site network shall stay readable by the
+  operator once it rejoins.
+verification-justification: |
+  Test. Each check beneath it exercises the capability directly and reads whether it worked, so the
+  result needs no judgement.
+verification-method: test

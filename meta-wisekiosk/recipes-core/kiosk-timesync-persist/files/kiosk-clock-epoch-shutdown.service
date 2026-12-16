@@ -1,13 +1,11 @@
 [Unit]
-Description=Date /usr/lib/clock-epoch with the synchronised clock at shutdown
-# Stopped before the root filesystem is unmounted.
-After=local-fs.target
+Description=Date /usr/lib/clock-epoch with the clock at shutdown
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/true
-ExecStop=/bin/sh -c '[ ! -e /run/systemd/timesync/synchronized ] || exec /bin/touch /usr/lib/clock-epoch'
+ExecStop=/bin/touch /usr/lib/clock-epoch
 
 [Install]
 WantedBy=multi-user.target

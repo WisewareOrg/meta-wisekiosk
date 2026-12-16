@@ -10,9 +10,8 @@ without `LIC_FILES_CHKSUM` unless it is `CLOSED`.
 The hook runs on the running system with the freshly written slot mounted at `$RAUC_SLOT_MOUNT_POINT`.
 It copies the device's machine-id from `/data/etc/machine-id` into the new slot's `/etc/machine-id`,
 seeding `/data/etc/machine-id` from the running system's on the first run. A value that is not 32
-lowercase hex characters is left out. When timesyncd has synchronised the clock, the hook also dates the
-new slot's `/usr/lib/clock-epoch`, where PID 1 starts that slot's first boot's clock
-([`recipes-core/kiosk-timesync-persist`](../kiosk-timesync-persist/README.md)). Every path exits 0
+lowercase hex characters is left out. The hook also dates the new slot's `/usr/lib/clock-epoch` with the
+clock ([`recipes-core/kiosk-timesync-persist`](../kiosk-timesync-persist/README.md)). Every path exits 0
 because a non-zero exit aborts the install.
 
 ## How it fits
