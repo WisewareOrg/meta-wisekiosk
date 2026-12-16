@@ -51,7 +51,7 @@ repos:
   meta-webkit:
     url: "https://github.com/Igalia/meta-webkit.git"
     branch: scarthgap-latest
-    commit: 7a89fb5e1ed0b71ac44b7750b1db5dd6b9307821
+    commit: 04cb8e62b9547a081f67313ee596323f40aca209
     path: "sources/meta-webkit"
 
   meta-arm:
