@@ -115,8 +115,8 @@ class System(Part):
         The next start is armed first (`_arm_marker`). The board is then restarted cleanly, or, for
         `power_cut`, has its power cut through the bench's plug. Once the board answers, the wait is for
         the journal's live file to be ended by the first synchronisation (`kiosk-journal-rotate.service`).
-        The check is invalid unless the board is in a new boot, logged the marker, and logged it before
-        `kiosk-journal-flush.service` started; or if the rotate did not run.
+        The check is invalid unless the board is in a new boot and the marker is proven logged in it, by
+        the kernel log, before `kiosk-journal-flush.service` started; or if the rotate did not run.
 
         Args:
             power_cut: cut the power instead of restarting; needs the bench's switched plug. The periodic
@@ -143,7 +143,7 @@ class System(Part):
             board.restart()
         boot_id = board.boot_id()
         lines = board.run(
-            f"cat {start_logs.MARKER_RECORD_PATH} 2>/dev/null; "
+            f"cat {start_logs.MARKER_RECORD_PATH} 2>/dev/null; dmesg | grep -F {marker} | sed 's/^/kmsg /'; "
             "systemctl show -p ExecMainStartTimestampMonotonic kiosk-journal-flush.service",
             check=True,
         ).stdout
@@ -151,7 +151,8 @@ class System(Part):
         flush = next((int(line.split("=", 1)[1]) / 1e6 for line in lines if line.startswith("ExecMain")), 0.0)
         with invalid_if(f"the start did not log the marker before the journal flush: {lines}"):
             assert boot_id != old_boot, "the board is not in a new boot"
-            assert logged_at is not None, "the marker was not logged"
+            assert logged_at is not None, "the marker unit did not run"
+            assert any(line.startswith("kmsg ") for line in lines), "the marker is not in the kernel log"
             assert flush > 0, "the journal flush did not run"
             assert logged_at < flush, f"the marker was logged at {logged_at} s, the flush started at {flush} s"
         with invalid_if("the journal's live file was not ended after the clock was synchronised"):
@@ -163,8 +164,9 @@ class System(Part):
 
         Hard-links the archived files into a snapshot on `/data`, and deletes them from it one at a time with
         `journalctl --vacuum-files`, the call journald's own cleanup makes; the board's journal is left as it
-        was. The snapshot is removed when the test ends. The check is invalid if, before any deletion, the
-        snapshot does not hold the marker, or holds no log of another boot.
+        was. The snapshot is removed when the test ends. A marker the snapshot does not hold is not invalid: the
+        board's cleanup had already deleted it, so it went before any older log. The check is invalid only if
+        the snapshot holds no log of another boot.
 
         Args:
             start: the marker and the boot it was logged in.
@@ -184,7 +186,6 @@ class System(Part):
         order = CleanupOrder.parse(printed)
         before = order.steps[0]
         with invalid_if(f"the snapshot could not show the order: {before}"):
-            assert before.marker_readable, "the marker is not in an archived file"
             assert before.older_boots > 0, "no log of an earlier boot is in an archived file"
         return order
 
@@ -202,7 +203,8 @@ class System(Part):
 
         Puts a one-shot unit in `/etc`, enabled for `sysinit.target`, ordered after journald and before
         `kiosk-journal-flush.service`. It logs `marker` under `kiosk-log-marker` into the runtime journal,
-        which the flush then moves to `/data`, records its uptime in `/run`, and removes itself. It holds
+        which the flush then moves to `/data`, writes it to the kernel log too, which the journal's cleanup
+        cannot delete and which proves the start logged it, records its uptime in `/run`, and removes itself. It holds
         nothing on `/data`. When the test ends it is removed (`discard_snapshot`), as is what a dead run
         left, by `install_candidate`.
 
@@ -212,7 +214,7 @@ class System(Part):
         board = self._board
         # `$$` is systemd's literal `$`
         command = (
-            f"echo {marker} | systemd-cat -t kiosk-log-marker; "
+            f"echo {marker} | systemd-cat -t kiosk-log-marker; echo {marker} > /dev/kmsg; "
             f'read up _ < /proc/uptime; echo "marker $$up" > {start_logs.MARKER_RECORD_PATH}'
         )
         unit = (
@@ -232,7 +234,9 @@ class System(Part):
             local.write(unit)
             local.flush()
             board.put(local.name, start_logs.MARKER_UNIT_PATH)
-        board.run(f"systemctl enable {start_logs.MARKER_UNIT} && sync", check=True)
+        board.run(
+            f"chmod 644 {start_logs.MARKER_UNIT_PATH} && systemctl enable {start_logs.MARKER_UNIT} && sync", check=True
+        )
 
     def utc_offset(self) -> str:
         """Read the local time's offset from UTC, as `date +%z` prints it.
