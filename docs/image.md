@@ -260,11 +260,9 @@ Each build host sizes its own build when bitbake parses; no tracked file names a
   new task while memory stall exceeds `BB_PRESSURE_MAX_MEMORY` (`includes/kiosk.yaml`).
 - **WebKit** runs one compile job per real core its build may use, fewer when RAM plus swap cannot
   hold `WEBKIT_RAM_PER_JOB` for each, and never fewer than one. Bitbake's memory check does not reach
-  these jobs: they run inside one task. A hyperthread is not counted: past one job per core, WebKit's
-  compile gains little and its memory grows. Swap counts as room for jobs, and memory already in use is
-  not subtracted: on the 8-core build host the rule was measured on, the compile ran without stalling
-  while the host's idle resident memory sat in swap. A host whose resident memory is busy can stall
-  where the rule allows a job.
+  these jobs: they run inside one task. Swap counts as room for jobs, and memory already in use is
+  not subtracted, because idle resident memory moves to swap without stalling the compile; a host
+  whose resident memory is busy can stall where the rule allows a job.
 - **The cores and memory are the build's own.** Cores are counted within the CPU affinity, from each
   CPU's `core_cpus_list`, and no more than the CPU quota (`cpu.max`) allows. RAM and swap are
   `/proc/meminfo`'s, capped by every `memory.max` and `memory.swap.max` on the build's cgroup and the

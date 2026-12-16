@@ -1,4 +1,4 @@
-# 0005 — Size each build's parallelism to its host: CPU count for every recipe, a memory budget for a memory-bound one
+# 0005 — Size each build's parallelism to its host's cores and memory
 
 **Status:** accepted
 **Decided:** 2026-12-15 (#519 each build host's build uses its own capacity)
@@ -50,9 +50,8 @@ The choice was weighed against four criteria:
 **Fixed count in the tree.** Rejected: it fits one host, so it fails criterion 1.
 
 **Per-host count set outside the tree, with no computed default.** Rejected as the mechanism: every
-new host needs tuning by hand before its first good build. It stays as an override, since kas passes
-`BB_NUMBER_THREADS` and `PARALLEL_MAKE` through from the environment and poky's defaults then stand
-aside.
+new host needs tuning by hand before its first good build. It stays as the override for every recipe
+but WebKit ([`docs/image.md`](../image.md) §"How many jobs a build runs").
 
 **CPU-count default alone.** Chosen for every recipe, rejected for WebKit: it is blind to memory, so on
 a host with less memory than WebKit's jobs need per core it runs that host out of memory.
@@ -77,12 +76,13 @@ fixed count by another name.
 
 ## Consequences
 
-- A host of any size is sized by the same rules, with no edit to the tree.
-- Build time varies with the host; task hashes do not, since `PARALLEL_MAKE` is outside them.
-- The per-job cost belongs to the recipe's code and is remeasured when a version changes what its
-  heaviest jobs need.
-- The memory budget is an estimate made when bitbake parses. A host whose memory is busy at build time
-  can stall where the budget allowed a job; the pressure gate then holds back other tasks only.
+- A host of any size is sized by the same rules, with no edit to the tree, and its build time varies
+  with it.
+- The per-job cost belongs to the recipe's code, so a new version of the code can move it; how it is
+  measured, and what a host costs in sstate, is [`docs/image.md`](../image.md) §"How many jobs a
+  build runs".
+- The memory budget is an estimate made when bitbake parses, so a host whose memory is busy at build
+  time can stall where the budget allowed a job.
 - A recipe that becomes memory-bound takes the CPU-count default until it is given a cost of its own.
 - A jobserver in bitbake, with a ninja that joins it, would offer one budget across every task and job,
   and reopens this decision.
