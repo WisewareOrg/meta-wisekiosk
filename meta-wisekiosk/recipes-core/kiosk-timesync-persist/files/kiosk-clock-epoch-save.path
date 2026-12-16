@@ -1,0 +1,9 @@
+[Unit]
+Description=Date /usr/lib/clock-epoch whenever the journal starts a new file
+
+[Path]
+PathChanged=/data/log/journal/%m
+Unit=kiosk-clock-epoch-save.service
+
+[Install]
+WantedBy=paths.target

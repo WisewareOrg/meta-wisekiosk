@@ -42,6 +42,9 @@ _RADIO_READ_TIMEOUT_SECONDS = 10
 # how far the station's connected time may fall short of the host's window before it counts as a reconnect
 _RECONNECT_SLACK_SECONDS = 2
 
+# how long before a power cut TST038 puts the last periodic clock save, within the save timer's 15 minutes
+_LAST_SAVE_BEHIND_SECONDS = 300
+
 
 class CutOffBoot(NamedTuple):
     """A boot that started cut off from the network, and the marker logged in it.
@@ -306,7 +309,9 @@ class Network(Part):
         at the marker, cut off and then restored; or if the rotate did not run.
 
         Args:
-            power_cut: cut the power instead of restarting; needs the bench's switched plug.
+            power_cut: cut the power instead of restarting; needs the bench's switched plug. The periodic clock
+                save is stopped and its last save put `_LAST_SAVE_BEHIND_SECONDS` back, then the journal starts a
+                new file, so the power cut comes after a journal file the last periodic save predates.
 
         Returns:
             The boot and its marker.
@@ -318,6 +323,12 @@ class Network(Part):
         cut_off = self.outage.cut_off_restart_command(then_restart=not power_cut)
         if power_cut:
             board.cleanup.callback(board.reconnect)
+            board.cleanup.callback(board.run, "systemctl start kiosk-clock-epoch-save.timer")
+            board.run(
+                "systemctl stop kiosk-clock-epoch-save.timer || true; "
+                f"touch -d @{int(time.time()) - _LAST_SAVE_BEHIND_SECONDS} /usr/lib/clock-epoch && journalctl --rotate",
+                check=True,
+            )
             board.run(cut_off, check=True)
             time.sleep(Outage.RESTART_LEAD_SECONDS)
             with invalid_if("the board was not cut off the network before its power was"):
