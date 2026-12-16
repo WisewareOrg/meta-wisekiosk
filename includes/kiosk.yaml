@@ -136,12 +136,13 @@ local_conf_header:
 
     IMAGE_LINGUAS = "en-us"
 
+  # How many tasks and jobs each build host runs: docs/image.md §"How many jobs a build runs".
+  # WEBKIT_RAM_PER_JOB: bytes; what it measures is in that section.
   # BB_PRESSURE_MAX_MEMORY: bitbake starts no new task while memory stall exceeds this many
   # microseconds per second.
   parallel: |
-    BB_NUMBER_THREADS = "6"
-    PARALLEL_MAKE = "-j6"
-    PARALLEL_MAKE:pn-wpewebkit = "-j4"
+    WEBKIT_RAM_PER_JOB = "2415919104"
+    PARALLEL_MAKE:pn-wpewebkit = "-j ${@wisekiosk.jobs.host_jobs(int(d.getVar('WEBKIT_RAM_PER_JOB')))}"
     # Strips -g and -g1 from wpewebkit's DEBUG_FLAGS; DEBUG_PREFIX_MAP stays.
     DEBUG_FLAGS:remove:pn-wpewebkit = "-g -g1"
     BB_PRESSURE_MAX_MEMORY = "20000"

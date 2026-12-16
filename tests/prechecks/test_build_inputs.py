@@ -1,4 +1,10 @@
-"""The kas files parse, and no `*_COMMAND` glues `;` to a function name."""
+"""The kas files parse, no `*_COMMAND` glues `;` to a function name, and WebKit's job count evaluates."""
+
+import importlib
+import importlib.util
+import re
+import sys
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -41,3 +47,32 @@ class TestBuildInputs:
         hits = self.repo.grep(GLUED_SEMICOLON, *COMMAND_SCOPE)
 
         assert hits == [], "a *_COMMAND glues `;` to a function name:\n" + "\n".join(hits)
+
+    def test_webkit_job_count_evaluates_on_this_layers_python(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """WebKit's `PARALLEL_MAKE` in `includes/kiosk.yaml` calls `wisekiosk.jobs` with `WEBKIT_RAM_PER_JOB`.
+
+        The expression is evaluated as bitbake's inline Python is, against the package `addpylib` loads, so a
+        misspelt module, function or variable name fails here rather than at a build host's parse.
+
+        Args:
+            monkeypatch: Restores `sys.modules` afterwards.
+        """
+        block = yaml.safe_load((self.repo.root / "includes/kiosk.yaml").read_text())["local_conf_header"]["parallel"]
+        assignments = dict(re.findall(r'^(\S+) = "(.*)"$', block, re.MULTILINE))
+        expression = re.fullmatch(r"-j \$\{@(.*)\}", assignments["PARALLEL_MAKE:pn-wpewebkit"])
+        assert expression, f"WebKit's PARALLEL_MAKE is not one inline expression: {assignments}"
+
+        lib = self.repo.root / "meta-wisekiosk/lib/wisekiosk"
+        spec = importlib.util.spec_from_file_location(
+            "wisekiosk", lib / "__init__.py", submodule_search_locations=[str(lib)]
+        )
+        assert spec is not None
+        assert spec.loader is not None
+        package = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, "wisekiosk", package)
+        spec.loader.exec_module(package)
+        importlib.import_module("wisekiosk.jobs")
+
+        datastore = SimpleNamespace(getVar=lambda name: assignments[name])
+        jobs = eval(expression.group(1), {"wisekiosk": package, "d": datastore})  # noqa: S307 - the tracked expression
+        assert jobs == package.jobs.host_jobs(int(assignments["WEBKIT_RAM_PER_JOB"])), f"evaluated to {jobs}"
