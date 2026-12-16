@@ -4,7 +4,7 @@
 #
 # Copies this device's machine-id from /data/etc/machine-id into the new slot's /etc/machine-id;
 # journald reads it at boot before /data is mounted. The first run seeds /data/etc/machine-id
-# from the running system's.
+# from the running system's. Dates the new slot's /usr/lib/clock-epoch with the clock.
 #
 # Every path exits 0: a non-zero exit from a hook aborts the install.
 
@@ -34,6 +34,13 @@ case "$1" in
             else
                 echo "kiosk-slot-hook: /data/etc/machine-id is malformed, leaving the slot's own"
             fi
+        fi
+
+        # PID 1 starts the new slot's first boot's clock at this file's modification time.
+        if touch "$RAUC_SLOT_MOUNT_POINT/usr/lib/clock-epoch"; then
+            echo "kiosk-slot-hook: dated the new slot's /usr/lib/clock-epoch"
+        else
+            echo "kiosk-slot-hook: could not date the new slot's /usr/lib/clock-epoch"
         fi
         ;;
 esac

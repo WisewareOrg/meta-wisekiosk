@@ -4,7 +4,7 @@ header: |
   Remote shell for service
 level: 2.4
 links:
-- SYS002: i3d4SHG3aY_ANSTfx8AMKVFDymJY1DyAzlPVqi-lQNk=
+- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
 normative: true
 rationale: |
   Image updates and configuration changes may later arrive by another path, such as an image update

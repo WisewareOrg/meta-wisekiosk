@@ -1,6 +1,17 @@
 [settings]
 lockfile = true
+python.compile = false
 
 [tools]
+python = "3.15.3"
+uv = "0.13.13"
+just = "1.59.0"
+gitleaks = "8.30.1"
+actionlint = "1.7.12"
+shellcheck = "0.12.0"
 mitmproxy = "12.3.1"
 "conda:zstd" = "1.6.0"
+
+[env]
+# Without it, uv builds the .venv on a Python it finds itself, and keeps one built on another, around the pin.
+UV_PYTHON = { value = "{{ exec(command='command -v python3') }}", tools = true }

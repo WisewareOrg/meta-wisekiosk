@@ -4,7 +4,7 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`; the rows are `test_site_values.py`, `test_build_inputs.py` and `test_gate_wiring.py` in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `check-python` job passes wise-ci's `check-python` over every tracked Python file. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `check-python` job passes wise-ci's `check-python` over every tracked Python file. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
@@ -73,8 +73,11 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
   every session. The exception is `Config.boot_without_config` (`tests/board/app/config.py`): the
   board's config set aside, a restore script and counter on `/data`, and a boot unit in `/etc`,
-  undone at the next boot and again by the bench. They persist across reboots, and its docstring
-  says how each is undone.
+  undone at the next boot and again by the bench. `System.restart_logging_marker`
+  (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
+  arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
+  `install_candidate` removes what a dead run left of either. They persist across reboots, and each
+  docstring says how it is undone.
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
@@ -149,8 +152,8 @@ why it is pinned.
 
 The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
 
-A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel --> and
-TST021<!-- Configuration held across a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
+A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
+TST021<!-- Configuration held across a power cut --> and TST038<!-- Logs of a start after a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what

@@ -138,12 +138,24 @@ Node.js the frontend build runs on is
 
 `kas-container` runs the build in a container, so a working Docker is the first prerequisite. The
 flash and update paths also need `git`, `debugfs` (`e2fsprogs`) and `openssl`. What the CVE scan
-needs is [`security.md`](security.md) §"What is scanned and where". The repository's own
-Python tooling — PyYAML and pytest for the prechecks, and kas with its
+needs is [`security.md`](security.md) §"What is scanned and where".
+
+The repository's own Python tooling — PyYAML and pytest for the prechecks, and kas with its
 `kas-container` — installs with `uv sync` into `.venv/` at the repository root, pinned in
-`pyproject.toml` and `uv.lock`. The Justfile uses that `.venv` when it exists,
-since `just` reads no shell startup file; each tool refuses rather than skips
-when its prerequisite is missing.
+`pyproject.toml` and `uv.lock`. The Justfile uses that `.venv` when it exists, since `just` reads no
+shell startup file; each tool refuses rather than skips when its prerequisite is missing.
+
+The rest of the toolchain comes from mise, pinned in `mise.toml` and locked in `mise.lock`: `just`,
+`uv`, the prebuilt Python the `.venv` is built on, and the tools the checks run. CI installs the same
+versions through `jdx/mise-action`. `mise.toml` also hands uv the path of mise's Python, so `uv sync`
+and every `uv run` build the `.venv` on it and rebuild one left on another Python. A build host needs
+mise with its shims first on `PATH`, the bench's service included, and installs the toolchain once
+per checkout:
+
+```sh
+mise trust
+mise install
+```
 
 The kas in `uv.lock` is the kas the build uses: its `kas-container` runs the kas image of its own
 version. Renovate proposes a kas release like any other locked dependency; a new kas is a new build
