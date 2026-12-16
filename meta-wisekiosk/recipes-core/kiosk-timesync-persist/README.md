@@ -7,8 +7,9 @@
 `/data`.
 
 It also installs `kiosk-clock-epoch-save.service`, run by `kiosk-clock-epoch-save.timer` a minute after
-boot and every 15 minutes, and `kiosk-clock-epoch-shutdown.service`, which runs at shutdown. Each dates
-`/usr/lib/clock-epoch` with the clock.
+boot and every 15 minutes and by `kiosk-clock-epoch-save.path` whenever the journal starts a new file,
+and `kiosk-clock-epoch-shutdown.service`, which runs at shutdown. Each dates `/usr/lib/clock-epoch` with
+the clock.
 
 ## How it fits
 
@@ -21,7 +22,8 @@ boot and every 15 minutes, and `kiosk-clock-epoch-shutdown.service`, which runs 
   server, as an outage leaves it, readable in turn (SRS020<!-- Logs survive a time cut off from the network -->).
 - The saves date the file with the clock whether or not timesyncd has synchronised it, so a board
   that never reaches a time server still starts each boot where the last one left off. A power cut
-  skips the shutdown save, so the next boot starts at the last timer save, up to 15 minutes back.
+  skips the shutdown save, so the next boot starts at the last save: up to 15 minutes back, but never
+  before the newest journal file, whose start the path unit saves.
 - `/usr/lib/clock-epoch` is on the slot; the bundle's post-install hook dates the slot it has just
   written ([`recipes-core/bundles`](../bundles/README.md)).
 - A board powered off for days starts that far behind, until timesyncd reaches a time server
