@@ -93,6 +93,12 @@ local_conf_header:
     # (docs/security.md §"What is scanned and where").
     SPDX_INCLUDE_COMPILED_SOURCES:pn-linux-raspberrypi = "1"
 
+  # OE-core 932be19f (poky f3da837ad2) drops the PR glob from STAMPCLEAN. Written against poky
+  # 0096c7084e. Redundant when STAMPCLEAN in the pinned bitbake.conf no longer ends in `*-*`
+  # (`grep -n '^STAMPCLEAN' sources/*/meta/conf/bitbake.conf`); delete the block then.
+  stampclean: |
+    STAMPCLEAN = "${STAMPS_DIR}/${MULTIMACH_TARGET_SYS}/${PN}/*"
+
   # update-bundle.bb defaults to another image and assigns both with a plain "=", which a bare
   # local.conf value does not override; the :pn- override applies after the recipe parses.
   rauc: |
