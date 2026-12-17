@@ -205,7 +205,8 @@ def test_single_band_reset_rejoin(board: Board, record_property: Callable[[str, 
     `restart_wpa_supplicant`, or `reload_driver` (the brcmfmac modules, which reloads the radio's
     firmware). Either way wpa_supplicant then runs from a /tmp copy of the shipped config whose network
     block carries the 5 GHz `freq_list`; the cleanup restarts the image's own unit.
-    The unit's record and the outage record are read once the board answers. A board the reset does not recover is restarted by the outage script.
+    The unit's record and the outage record are read once the board answers.
+    A board the reset does not recover is restarted by the outage script.
 
     Args:
         board: the board under test.
