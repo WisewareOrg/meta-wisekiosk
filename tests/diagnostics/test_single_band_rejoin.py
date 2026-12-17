@@ -38,6 +38,8 @@ OUTAGE_SECONDS = 60
 STRANDING_WINDOW_SECONDS = 90
 _RESET_UNIT = "test-reset"
 _RESET_RECORD = "/tmp/test-reset.record"
+_RESET_CONF = "/tmp/test-reset-wpa.conf"
+_RESET_WPA_UNIT = "test-reset-wpa"
 _RESET_HEADER = f"""
 rec={_RESET_RECORD}
 up() {{ cut -d' ' -f1 /proc/uptime; }}
@@ -50,11 +52,17 @@ fi
 echo "stranded 1" > $rec
 echo "reset_at $(up)" >> $rec
 """
+_RESTRICTED_START = f"""
+sed "/network={{/a freq_list=$freqs" /boot/config/wpa_supplicant.conf > {_RESET_CONF}
+systemd-run --unit={_RESET_WPA_UNIT} -p Type=forking wpa_supplicant -i wlan0 -B -c {_RESET_CONF}
+echo "start_restricted $?" >> $rec
+"""
 _RESET_LEVELS = {
     "restart_wpa_supplicant": """
-systemctl restart wpa_supplicant
-echo "restart $?" >> $rec
-""",
+systemctl stop wpa_supplicant
+echo "stop $?" >> $rec
+"""
+    + _RESTRICTED_START,
     "reload_driver": """
 mods=$(lsmod | awk '$1 ~ /^brcmfmac_/ {print $1}')
 echo "modules brcmfmac $mods" >> $rec
@@ -66,9 +74,8 @@ echo "unload_brcmfmac $?" >> $rec
 modprobe brcmfmac
 echo "load_brcmfmac $?" >> $rec
 for m in $mods; do modprobe $m; echo "load_$m $?" >> $rec; done
-systemctl start wpa_supplicant
-echo "start $?" >> $rec
-""",
+"""
+    + _RESTRICTED_START,
 }
 _RESET_FOOTER = "echo done >> $rec\n"
 _FREQUENCY = re.compile(r"\*\s+(\d+)(?:\.\d+)?\s+MHz\s+\[\d+\]")
@@ -196,8 +203,9 @@ def test_single_band_reset_rejoin(board: Board, record_property: Callable[[str, 
     A unit scheduled on the board, so it needs no connection to the board, waits out the stranding window
     from the network's return. If the board then has no IPv4 address, it applies the reset `level` names:
     `restart_wpa_supplicant`, or `reload_driver` (the brcmfmac modules, which reloads the radio's
-    firmware, then wpa_supplicant as the image starts it). The unit's record and the outage record are
-    read once the board answers. A board the reset does not recover is restarted by the outage script.
+    firmware). Either way wpa_supplicant then runs from a /tmp copy of the shipped config whose network
+    block carries the 5 GHz `freq_list`; the cleanup restarts the image's own unit.
+    The unit's record and the outage record are read once the board answers. A board the reset does not recover is restarted by the outage script.
 
     Args:
         board: the board under test.
@@ -216,8 +224,13 @@ def test_single_band_reset_rejoin(board: Board, record_property: Callable[[str, 
     outage.wait_boot_complete()
     boot = board.boot_id()
     restrict_to(board, network_id, frequencies)
-    script = _RESET_HEADER + _RESET_LEVELS[level] + _RESET_FOOTER
-    board.cleanup.callback(board.run, f"rm -f {_RESET_RECORD}")
+    script = f"freqs='{' '.join(map(str, frequencies))}'" + _RESET_HEADER + _RESET_LEVELS[level] + _RESET_FOOTER
+    board.cleanup.callback(board.run, f"rm -f {_RESET_RECORD} {_RESET_CONF}")
+    board.cleanup.callback(
+        board.run,
+        f"systemctl stop {_RESET_WPA_UNIT}.service; systemctl reset-failed {_RESET_WPA_UNIT}.service; "
+        "systemctl restart wpa_supplicant",
+    )
     board.run_later(
         _RESET_UNIT,
         Outage.CUT_DELAY_SECONDS + OUTAGE_SECONDS + STRANDING_WINDOW_SECONDS,
