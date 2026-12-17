@@ -3,6 +3,8 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 # brcmfmac SDIO: mainline 52e8726d6782 (v6.14) adds an `if (!sgl)` check, so running off the end
 # of the scatterlist returns -ENOMEM instead of dereferencing NULL.
 SRC_URI += " file://brcmfmac-52e8726d6782.patch"
+# brcmfmac: a failed station connect names the BSS it was for.
+SRC_URI += " file://0001-wifi-brcmfmac-report-requested-bssid-on-connect-failure.patch"
 
 # Soft-lockup detector, panicking into pstore, at the kernel's default threshold.
 SRC_URI += " file://lockup-detect.cfg"

@@ -1,0 +1,51 @@
+Subject: [PATCH] wifi: brcmfmac: report the requested BSSID when a connect fails
+
+brcmf_bss_connect_done() reports profile->bssid as the BSSID of a
+station connect result, and brcmf_cfg80211_connect() does not set it.
+A connect that fails before the firmware's SET_SSID success event
+therefore reports the BSS of the previous association, which
+brcmf_cfg80211_disconnect() leaves in the profile. wpa_supplicant puts
+the reported BSSID on its ignore list, so after a failed join to one
+BSS of an ESS it ignores a BSS that did not fail and retries the one
+that did, until it temporarily disables the network.
+
+Record the BSSID the join targets in the profile, in the branch that
+sets it as the join's target, as brcmf_cfg80211_join_ibss() does for
+an IBSS. A successful join still overwrites it with the address in
+the firmware's SET_SSID event.
+
+The change is to the driver's C code: no kernel configuration option,
+module parameter or bbappend variable changes the BSSID the driver
+reports. Suitable for upstream.
+
+Upstream-Status: Pending
+
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.c
+@@ -2543,10 +2543,13 @@ brcmf_cfg80211_connect(struct wiphy *wip
+ 	ext_join_params->scan_le.scan_type = -1;
+ 	ext_join_params->scan_le.home_time = cpu_to_le32(-1);
+ 
+-	if (sme->bssid)
++	if (sme->bssid) {
+ 		memcpy(&ext_join_params->assoc_le.bssid, sme->bssid, ETH_ALEN);
+-	else
++		memcpy(profile->bssid, sme->bssid, ETH_ALEN);
++	} else {
+ 		eth_broadcast_addr(ext_join_params->assoc_le.bssid);
++		eth_zero_addr(profile->bssid);
++	}
+ 
+ 	if (cfg->channel) {
+ 		ext_join_params->assoc_le.chanspec_num = cpu_to_le32(1);
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.h
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmfmac/cfg80211.h
+@@ -144,7 +144,7 @@ enum brcmf_profile_fwauth {
+ /**
+  * struct brcmf_cfg80211_profile - profile information.
+  *
+- * @bssid: bssid of joined/joining ibss.
++ * @bssid: bssid of joined/joining bss or ibss.
+  * @sec: security information.
+  * @key: key information
+  */
