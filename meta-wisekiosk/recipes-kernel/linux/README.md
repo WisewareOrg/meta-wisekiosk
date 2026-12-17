@@ -6,6 +6,9 @@
 Patches (upstream format, not edited here):
 - `brcmfmac-52e8726d6782.patch`: mainline commit 52e8726d6782 (v6.14), which makes the brcmfmac SDIO
   scatter-gather code fail the transfer on running out of list entries instead of dereferencing NULL.
+- `0001-wifi-brcmfmac-report-requested-bssid-on-connect-failure.patch`: `brcmf_cfg80211_connect`
+  records the BSSID it joins in the interface's profile, so a station connect that fails names that
+  BSS.
 - `0001-pstore-ram-default-ftrace-zone.patch`: `ramoops_parse_dt` defaults the pstore ftrace zone to
   64 KiB when `CONFIG_PSTORE_FTRACE` is enabled and the device tree gives no `ftrace-size`.
 
