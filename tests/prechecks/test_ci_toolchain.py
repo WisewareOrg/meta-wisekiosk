@@ -1,4 +1,4 @@
-"""No workflow installs a tool by a recognised route, and Renovate can move the mise each workflow installs and the kernel pin."""
+"""No workflow installs a tool by a recognised route; Renovate can move the workflow mise and the kernel pin."""
 
 import json
 import re
