@@ -113,8 +113,8 @@ rootfs slots (`RAUC_BUNDLE_SLOTS = "rootfs"`), so nothing on `/boot` travels in 
 only when its card is flashed. The kernel and its modules load from the rootfs slot, so they do
 travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs against
 the device trees, overlays and `config.txt` its card was flashed with. Within the kernel's 6.12 series that is
-accepted; a move to another series needs a card flash. The bench never flashes its cards
-([`testing.md`](testing.md)), so each bench run of a kernel bump tests that combination.
+accepted; a move to another series needs a card flash. Each bench run of a kernel bump tests that combination
+([`testing.md`](testing.md) §"Running it").
 
 A bad write to `/boot` breaks both slots at once, and the card has to be pulled. A change that can
 live in the rootfs, as a unit or a sysctl, lives there, so an update carries it and a failed slot

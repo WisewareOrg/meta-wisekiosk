@@ -34,11 +34,12 @@ Config fragments:
   `tools/kiosk-install.sh` clears pstore before an install, so a read-back after a reset
   holds only that install's records.
 - The kernel series is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`. This layer pins
-  the commit itself (`SRCREV_machine`) and the version that commit's `Makefile` states (`LINUX_VERSION`),
-  because meta-raspberrypi's `scarthgap` branch stopped moving its kernel at 6.12.93. Renovate moves both to
+  the commit itself (`SRCREV_machine`) and the version that commit's `Makefile` states (`LINUX_VERSION`).
+  Renovate moves both to
   the head of `rpi-6.12.y` in one pull request, reading the version from that branch's `Makefile`; poky's
   `do_kernel_version_sanity_check` fails any build whose two disagree. The file is named for the 6.12 recipe
-  so the pin reaches no other version's recipe.
+  so the pin reaches no other version's recipe. A move to another series edits the bbappend's filename and, in
+  `renovate.json`, the `rpi-kernel-makefile` datasource URL and the commit manager's `currentValueTemplate`.
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `board.cfg` leaves NETFILTER to meta-autonomos's `k3s-netfilter.cfg`, keeps SND and SND_SOC (DRM_VC4
   depends on them), and sets no symbol that something else selects, since such a line has no effect.
