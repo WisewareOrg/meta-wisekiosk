@@ -28,8 +28,23 @@
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["docker"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "The kernel's commit and version move in one pull request. Neither source gives a release timestamp, so the preset's release-age wait would hold them forever.",
+      "matchFileNames": ["meta-wisekiosk/recipes-kernel/linux/**"],
+      "groupName": "raspberrypi-kernel",
+      "minimumReleaseAge": null
     }
   ],
+  "customDatasources": {
+    "rpi-kernel-makefile": {
+      "defaultRegistryUrlTemplate": "https://raw.githubusercontent.com/raspberrypi/linux/rpi-6.12.y/Makefile",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [{\"version\": $join(releases[$match(version, /^(VERSION|PATCHLEVEL|SUBLEVEL) = /)].$substringAfter(version, \" = \"), \".\")}]}"
+      ]
+    }
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -73,6 +88,24 @@
       "matchStrings": ["\"(?<depName>nginx):(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""],
       "autoReplaceStringTemplate": "\"{{depName}}:{{newValue}}@{{newDigest}}\"",
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The Raspberry Pi kernel commit, following its branch.",
+      "managerFilePatterns": ["/^meta-wisekiosk/recipes-kernel/linux/linux-raspberrypi_[0-9.]+\\.bbappend$/"],
+      "matchStrings": ["SRCREV_machine = \"(?<currentDigest>[0-9a-f]{40})\""],
+      "depNameTemplate": "raspberrypi-kernel-commit",
+      "packageNameTemplate": "https://github.com/raspberrypi/linux.git",
+      "currentValueTemplate": "rpi-6.12.y",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "customType": "regex",
+      "description": "The kernel version that the branch's Makefile states.",
+      "managerFilePatterns": ["/^meta-wisekiosk/recipes-kernel/linux/linux-raspberrypi_[0-9.]+\\.bbappend$/"],
+      "matchStrings": ["LINUX_VERSION = \"(?<currentValue>[0-9.]+)\""],
+      "depNameTemplate": "raspberrypi-kernel-version",
+      "datasourceTemplate": "custom.rpi-kernel-makefile"
     }
   ]
 }

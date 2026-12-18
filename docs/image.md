@@ -77,10 +77,10 @@ meta-raspberrypi, meta-lts-mixins and meta-rauc-community in `includes/platforms
 (`grep -rn 'commit:' includes/` lists those), and the Raspberry Pi kernel, which this layer pins itself, in
 `linux-raspberrypi_6.12.bbappend`
 ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)). Renovate proposes each bump:
-[`renovate.json`](../renovate.json) reads the `commit:` pins and the app's `SRCREV` in `wisekiosk-src.inc`
-by regex, for the self-hosted Renovate in `WisewareOrg/wise-renovate`, and opens
+[`renovate.json`](../renovate.json) reads the `commit:` pins, the app's `SRCREV` in `wisekiosk-src.inc` and the
+kernel's commit and version, by regex, for the self-hosted Renovate in `WisewareOrg/wise-renovate`, and opens
 a pull request for each pin that is behind. The `poky` and `meta-webkit` pins share one pull request
-([What a rebuild costs](#what-a-rebuild-costs)). Those pull requests
+([What a rebuild costs](#what-a-rebuild-costs)), and so do the kernel's commit and version. Those pull requests
 merge through the merge queue, gated by the bench's build of the queued commit ([`testing.md`](testing.md)).
 
 `meta-autonomos` supplies the `autonomos` distro (systemd as init, the ext4 sizing), the
