@@ -72,17 +72,15 @@ BitBake. Every block name is unique across the chain.
 ## The pinned repositories
 
 Every upstream repository is pinned by commit: a floating branch would make a rebuild's difference
-unattributable. The pins live in `includes/` (`grep -rn 'commit:' includes/` lists them: most in
-`base.yaml`, meta-rauc in `rauc.yaml`, meta-raspberrypi, meta-lts-mixins and meta-rauc-community in
-`platforms/raspberrypi.yaml`) and, for the Raspberry Pi kernel, in this layer's `linux-raspberrypi_6.12.bbappend`
-([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)). Renovate proposes each bump:
-[`renovate.json`](../renovate.json) reads the `commit:` pins, the app's `SRCREV` in `wisekiosk-src.inc` and the
-kernel's pins, by regex, for the self-hosted Renovate in `WisewareOrg/wise-renovate`, and opens
-a pull request for each pin that is behind. The `poky` and `meta-webkit` pins share one pull request
-([What a rebuild costs](#what-a-rebuild-costs)); the kernel's grouping is in its README. Those pull requests
-merge through the merge queue, gated by the bench's build of the queued commit ([`testing.md`](testing.md)).
-This repository's `renovate.json` sets no automerge, so whether one merges unattended is the setting of the preset it
-extends, `WisewareOrg/wise-renovate`.
+unattributable. The pins live in three files — most in `includes/base.yaml`, meta-rauc in
+`includes/rauc.yaml`, and meta-raspberrypi, meta-lts-mixins and meta-rauc-community in
+`includes/platforms/raspberrypi.yaml`; `grep -rn 'commit:' includes/` lists them. Renovate proposes
+each bump: [`renovate.json`](../renovate.json) reads the `commit:` pins, and the app's `SRCREV` in
+`wisekiosk-src.inc`, and the kernel's `SRCREV_machine` and `LINUX_VERSION` in
+`meta-wisekiosk/recipes-kernel/linux/linux-raspberrypi_6.12.bbappend`, by regex for the self-hosted Renovate in `WisewareOrg/wise-renovate`, which keeps
+one pull request per pin that is behind. Those pull requests merge through the merge queue, gated by
+the bench's build of the queued commit ([`testing.md`](testing.md)); the `poky` and `meta-webkit`
+pins share one ([What a rebuild costs](#what-a-rebuild-costs)).
 
 `meta-autonomos` supplies the `autonomos` distro (systemd as init, the ext4 sizing), the
 `autonomos-rauc.bbclass` that sets the RAUC *compatible* string, the RAUC bundle recipe, and the

@@ -20,7 +20,7 @@ flowchart LR
 
 | Partition | Holds | Written by |
 |---|---|---|
-| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the device trees and their overlays, the site configuration in `config/` | the card flash; `uboot.env` by updates; `config/` by the card's owner |
+| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the site configuration in `config/` | the card flash; `uboot.env` by updates; `config/` by the card's owner |
 | 2, slot A | a complete rootfs | the card flash, then updates |
 | 3, slot B | a complete rootfs, empty until the first update | updates |
 | 4, `/data` | the app's configuration, RAUC's status and indexes, the journal, the saved clock | the card flash (empty), then the running system |
@@ -107,14 +107,11 @@ slows everything else on that boot, so a steady-state figure is read from the se
 ## The shared /boot
 
 The card's first partition, FAT and mounted at `/boot`, holds U-Boot, its environment
-(`uboot.env`), `config.txt`, `cmdline.txt`, and the device trees and overlays the firmware loads, and both slots share it. RAUC writes only the
+(`uboot.env`), `config.txt` and `cmdline.txt`, and both slots share it. RAUC writes only the
 rootfs slots (`RAUC_BUNDLE_SLOTS = "rootfs"`), so nothing on `/boot` travels in an update: a
-`config.txt` key, the kernel command line, a device tree or overlay and U-Boot's settings reach a board
+`config.txt` key, the kernel command line, a device-tree overlay and U-Boot's settings reach a board
 only when its card is flashed. The kernel and its modules load from the rootfs slot, so they do
-travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs against
-the device trees, overlays and `config.txt` its card was flashed with. Within the kernel's 6.12 series that is
-accepted; a move to another series needs a card flash. Each bench run of a kernel bump tests that combination
-([`testing.md`](testing.md) §"Running it").
+travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs against the device trees, overlays and `config.txt` its card was flashed with; that is accepted within the kernel's 6.12 series, and a move to another series needs a card flash.
 
 A bad write to `/boot` breaks both slots at once, and the card has to be pulled. A change that can
 live in the rootfs, as a unit or a sysctl, lives there, so an update carries it and a failed slot
