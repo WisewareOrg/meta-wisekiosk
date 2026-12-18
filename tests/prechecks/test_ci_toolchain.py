@@ -93,10 +93,6 @@ def test_renovate_reads_the_kernel_pin_lines_of_the_bbappend() -> None:
     assert not unselected, f"kernel managers whose managerFilePatterns do not select {path}: {unselected}"
 
     text = KERNEL_BBAPPEND.read_text()
-    counts = {
-        pattern: len(re.findall(pattern, text))
-        for manager in kernel
-        for pattern in manager["matchStrings"]
-    }
+    counts = {pattern: len(re.findall(pattern, text)) for manager in kernel for pattern in manager["matchStrings"]}
     wrong = {pattern: count for pattern, count in counts.items() if count != 1}
     assert not wrong, f"kernel patterns that do not match the bbappend exactly once, as pattern: count: {wrong}"
