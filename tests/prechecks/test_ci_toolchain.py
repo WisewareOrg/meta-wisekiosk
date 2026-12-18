@@ -1,4 +1,4 @@
-"""No workflow installs a tool by a recognised route, and Renovate can move the mise each workflow installs."""
+"""No workflow installs a tool by a recognised route, and Renovate can move the mise each workflow installs and the kernel pin."""
 
 import json
 import re
@@ -43,3 +43,27 @@ def test_renovate_reads_the_mise_version_of_every_mise_step() -> None:
     assert sum(steps for steps, _ in counts.values()), "no workflow installs its tools with jdx/mise-action"
     missed = {name: c for name, c in counts.items() if c[0] != c[1]}
     assert not missed, f"mise-action steps the Renovate pattern does not read, as (steps, matched): {missed}"
+
+
+KERNEL_PIN_DEPS = {"raspberrypi-kernel-commit", "raspberrypi-kernel-version"}
+KERNEL_BBAPPEND = ROOT / "meta-wisekiosk" / "recipes-kernel" / "linux" / "linux-raspberrypi_6.12.bbappend"
+
+
+def test_renovate_reads_the_kernel_pin_lines_of_the_bbappend() -> None:
+    """A kernel pin line the Renovate patterns miss, or match twice, keeps the kernel from being bumped as one pair.
+
+    The JSONata transform, the `git-refs` lookup and the group rule are not read here.
+    """
+    managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]
+    kernel = [m for m in managers if m.get("depNameTemplate") in KERNEL_PIN_DEPS]
+
+    assert {m["depNameTemplate"] for m in kernel} == KERNEL_PIN_DEPS, "renovate.json lacks a kernel pin manager"
+
+    text = KERNEL_BBAPPEND.read_text()
+    counts = {
+        pattern: len(re.findall(pattern.replace("(?<", "(?P<"), text, re.MULTILINE))
+        for manager in kernel
+        for pattern in manager["matchStrings"]
+    }
+    wrong = {pattern: count for pattern, count in counts.items() if count != 1}
+    assert not wrong, f"kernel patterns that do not match the bbappend exactly once, as pattern: count: {wrong}"
