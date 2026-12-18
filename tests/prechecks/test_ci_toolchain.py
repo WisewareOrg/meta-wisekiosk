@@ -12,6 +12,23 @@ OWN_INSTALL = re.compile(
 )
 
 
+def renovate_managers(*dep_names: str) -> list[dict]:
+    """The `customManagers` of `renovate.json` named by `depNameTemplate`, their `matchStrings` made Python regexes.
+
+    Renovate's patterns are JavaScript regexes; their `(?<name>` groups are rewritten to Python's `(?P<name>`,
+    which holds while a pattern has no lookbehind.
+
+    Args:
+        *dep_names: the `depNameTemplate` values to select.
+
+    Returns:
+        The selected managers.
+    """
+    managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]
+    chosen = [m for m in managers if m.get("depNameTemplate") in dep_names]
+    return [{**m, "matchStrings": [s.replace("(?<", "(?P<") for s in m["matchStrings"]]} for m in chosen]
+
+
 def test_no_workflow_installs_a_tool_by_a_recognised_route() -> None:
     """A tool a workflow fetches itself runs at a version `mise.toml` does not pin.
 
@@ -29,20 +46,29 @@ def test_no_workflow_installs_a_tool_by_a_recognised_route() -> None:
 
 
 def test_renovate_reads_the_mise_version_of_every_mise_step() -> None:
-    """A mise-action step the Renovate pattern misses keeps its mise version forever.
-
-    Renovate's pattern is a JavaScript regex; its `(?<name>` groups are rewritten to Python's `(?P<name>`, which
-    holds while the pattern has no lookbehind.
-    """
-    managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]
-    [pattern] = next(m for m in managers if m.get("depNameTemplate") == "jdx/mise")["matchStrings"]
-    renovate = re.compile(pattern.replace("(?<", "(?P<"))
+    """A mise-action step the Renovate pattern misses keeps its mise version forever."""
+    [manager] = renovate_managers("jdx/mise")
+    [pattern] = manager["matchStrings"]
+    renovate = re.compile(pattern)
     texts = {path.name: path.read_text() for path in WORKFLOWS}
     counts = {name: (text.count(MISE_STEP), len(renovate.findall(text))) for name, text in texts.items()}
 
     assert sum(steps for steps, _ in counts.values()), "no workflow installs its tools with jdx/mise-action"
     missed = {name: c for name, c in counts.items() if c[0] != c[1]}
     assert not missed, f"mise-action steps the Renovate pattern does not read, as (steps, matched): {missed}"
+
+
+def _unwrapped(file_pattern: str) -> str:
+    """A `managerFilePatterns` entry without its `/.../` delimiters; any other form fails the test.
+
+    Args:
+        file_pattern: the `managerFilePatterns` entry.
+
+    Returns:
+        The regex between the delimiters.
+    """
+    assert re.fullmatch(r"/.+/", file_pattern), f"managerFilePatterns entry not in /regex/ form: {file_pattern}"
+    return file_pattern[1:-1]
 
 
 KERNEL_PIN_DEPS = {"raspberrypi-kernel-commit", "raspberrypi-kernel-version"}
@@ -54,14 +80,21 @@ def test_renovate_reads_the_kernel_pin_lines_of_the_bbappend() -> None:
 
     The JSONata transform, the `git-refs` lookup and the group rule are not read here.
     """
-    managers = json.loads((ROOT / "renovate.json").read_text())["customManagers"]
-    kernel = [m for m in managers if m.get("depNameTemplate") in KERNEL_PIN_DEPS]
+    kernel = renovate_managers(*KERNEL_PIN_DEPS)
 
     assert {m["depNameTemplate"] for m in kernel} == KERNEL_PIN_DEPS, "renovate.json lacks a kernel pin manager"
 
+    path = KERNEL_BBAPPEND.relative_to(ROOT).as_posix()
+    unselected = {
+        m["depNameTemplate"]: m["managerFilePatterns"]
+        for m in kernel
+        if not any(re.search(_unwrapped(f), path) for f in m["managerFilePatterns"])
+    }
+    assert not unselected, f"kernel managers whose managerFilePatterns do not select {path}: {unselected}"
+
     text = KERNEL_BBAPPEND.read_text()
     counts = {
-        pattern: len(re.findall(pattern.replace("(?<", "(?P<"), text, re.MULTILINE))
+        pattern: len(re.findall(pattern, text))
         for manager in kernel
         for pattern in manager["matchStrings"]
     }
