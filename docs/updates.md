@@ -111,7 +111,9 @@ The card's first partition, FAT and mounted at `/boot`, holds U-Boot, its enviro
 rootfs slots (`RAUC_BUNDLE_SLOTS = "rootfs"`), so nothing on `/boot` travels in an update: a
 `config.txt` key, the kernel command line, a device-tree overlay and U-Boot's settings reach a board
 only when its card is flashed. The kernel and its modules load from the rootfs slot, so they do
-travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs against the device trees, overlays and `config.txt` its card was flashed with; that is accepted within the kernel's 6.12 series, and a move to another series needs a card flash.
+travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs
+against the device trees, overlays and `config.txt` its card was flashed with; that is accepted
+within the kernel's 6.12 series, and a move to another series needs a card flash.
 
 A bad write to `/boot` breaks both slots at once, and the card has to be pulled. A change that can
 live in the rootfs, as a unit or a sysctl, lives there, so an update carries it and a failed slot

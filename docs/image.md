@@ -77,10 +77,11 @@ unattributable. The pins live in three files — most in `includes/base.yaml`, m
 `includes/platforms/raspberrypi.yaml`; `grep -rn 'commit:' includes/` lists them. Renovate proposes
 each bump: [`renovate.json`](../renovate.json) reads the `commit:` pins, and the app's `SRCREV` in
 `wisekiosk-src.inc`, and the kernel's `SRCREV_machine` and `LINUX_VERSION` in
-`meta-wisekiosk/recipes-kernel/linux/linux-raspberrypi_6.12.bbappend`, by regex for the self-hosted Renovate in `WisewareOrg/wise-renovate`, which keeps
-one pull request per pin that is behind. Those pull requests merge through the merge queue, gated by
-the bench's build of the queued commit ([`testing.md`](testing.md)); the `poky` and `meta-webkit`
-pins share one ([What a rebuild costs](#what-a-rebuild-costs)).
+`meta-wisekiosk/recipes-kernel/linux/linux-raspberrypi_6.12.bbappend`, by regex for the self-hosted
+Renovate in `WisewareOrg/wise-renovate`, which keeps one pull request per pin that is behind. Those
+pull requests merge through the merge queue, gated by the bench's build of the queued commit
+([`testing.md`](testing.md)); the `poky` and `meta-webkit` pins share one
+([What a rebuild costs](#what-a-rebuild-costs)).
 
 `meta-autonomos` supplies the `autonomos` distro (systemd as init, the ext4 sizing), the
 `autonomos-rauc.bbclass` that sets the RAUC *compatible* string, the RAUC bundle recipe, and the

@@ -1,9 +1,10 @@
 # Vulnerabilities in the image
 
 The exposure of this appliance is in the thousands of packages BitBake assembles into the rootfs — a
-browser engine, a TLS library, an init system, a kernel — each pinned by an upstream recipe (the kernel's version by this layer) and each
-ageing at its own pace. Static analysis of this repository's own scripts sees none of that. This
-document is how the image's contents are matched against published vulnerabilities
+browser engine, a TLS library, an init system, a kernel — each pinned by an upstream recipe (the
+kernel's version by this layer) and each ageing at its own pace. Static analysis of this
+repository's own scripts sees none of that. This document is how the image's contents are matched
+against published vulnerabilities
 ([ADR 0003 rev 1](decisions/0003-scan-the-image-with-sbom-cve-check.md)).
 
 A scan is read by a person and decides nothing on its own; "Measured nothing" says when it fails.
