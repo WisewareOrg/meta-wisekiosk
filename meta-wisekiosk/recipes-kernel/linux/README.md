@@ -1,6 +1,6 @@
 # linux
 
-`linux-raspberrypi_6.12.bbappend` adds a patch set, kernel config fragments and an assembler path map to the Raspberry Pi kernel.
+`linux-raspberrypi_6.12.bbappend` pins the Raspberry Pi kernel and adds a patch set, kernel config fragments and an assembler path map to it.
 `FILESEXTRAPATHS:prepend` points at `files/`, and each item is a `SRC_URI` entry.
 
 Patches (upstream format, not edited here):
@@ -33,7 +33,12 @@ Config fragments:
   The soft-lockup detector runs at the kernel's default threshold. The ftrace zone is recorded only when `/sys/kernel/debug/pstore/record_ftrace` is 1.
   `tools/kiosk-install.sh` clears pstore before an install, so a read-back after a reset
   holds only that install's records.
-- The kernel version is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`.
+- The kernel series is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`. This layer pins
+  the commit itself (`SRCREV_machine`) and the version that commit's `Makefile` states (`LINUX_VERSION`),
+  because meta-raspberrypi's `scarthgap` branch stopped moving its kernel at 6.12.93. Renovate moves both to
+  the head of `rpi-6.12.y` in one pull request, reading the version from that branch's `Makefile`; poky's
+  `do_kernel_version_sanity_check` fails any build whose two disagree. The file is named for the 6.12 recipe
+  so the pin reaches no other version's recipe.
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `board.cfg` leaves NETFILTER to meta-autonomos's `k3s-netfilter.cfg`, keeps SND and SND_SOC (DRM_VC4
   depends on them), and sets no symbol that something else selects, since such a line has no effect.

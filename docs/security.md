@@ -1,7 +1,8 @@
 # Vulnerabilities in the image
 
 The exposure of this appliance is in the thousands of packages BitBake assembles into the rootfs — a
-browser engine, a TLS library, an init system, a kernel — each pinned by an upstream recipe and each
+browser engine, a TLS library, an init system, a kernel — each pinned by an upstream recipe, or, for the kernel, by this layer
+([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md)), and each
 ageing at its own pace. Static analysis of this repository's own scripts sees none of that. This
 document is how the image's contents are matched against published vulnerabilities
 ([ADR 0003 rev 1](decisions/0003-scan-the-image-with-sbom-cve-check.md)).
