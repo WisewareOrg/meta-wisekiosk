@@ -1,6 +1,6 @@
 # linux
 
-`linux-raspberrypi_%.bbappend` adds a patch set, kernel config fragments and an assembler path map to the Raspberry Pi kernel.
+`linux-raspberrypi_6.12.bbappend` adds a patch set, kernel config fragments and an assembler path map to the Raspberry Pi kernel.
 `FILESEXTRAPATHS:prepend` points at `files/`, and each item is a `SRC_URI` entry.
 
 Patches (upstream format, not edited here):
