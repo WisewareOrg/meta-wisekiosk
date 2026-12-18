@@ -1,4 +1,4 @@
-# Renovate rewrites these two lines together, by pattern (renovate.json).
+# Renovate rewrites these two lines by pattern (renovate.json): keep their spelling.
 LINUX_VERSION = "6.12.122"
 SRCREV_machine = "fefecb86ee4660ce19924b2d36c61c8e5a9e883e"
 
