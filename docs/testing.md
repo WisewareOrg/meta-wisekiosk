@@ -95,8 +95,8 @@ without the run's nonce.
 
 The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
 `just kiosk-install <board> <bench_image>`, which takes the file as given.
-That install is a RAUC update: it writes the slot not booted and U-Boot's boot state, and nothing else. No
-bench run flashes a card, so a bench board's `/boot` stays as its card was last flashed
+That install is a RAUC update: it writes the slot not booted and U-Boot's boot state, and nothing else. Neither
+`bench test` nor `bench run` flashes a card, so a bench board's `/boot` stays as its card was last flashed
 ([`updates.md`](updates.md) §"The shared /boot").
 
 Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),

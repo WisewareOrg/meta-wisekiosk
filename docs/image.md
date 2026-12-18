@@ -81,6 +81,8 @@ kernel's pins, by regex, for the self-hosted Renovate in `WisewareOrg/wise-renov
 a pull request for each pin that is behind. The `poky` and `meta-webkit` pins share one pull request
 ([What a rebuild costs](#what-a-rebuild-costs)); the kernel's grouping is in its README. Those pull requests
 merge through the merge queue, gated by the bench's build of the queued commit ([`testing.md`](testing.md)).
+This repository's `renovate.json` sets no automerge, so whether one merges unattended is the setting of the preset it
+extends, `WisewareOrg/wise-renovate`.
 
 `meta-autonomos` supplies the `autonomos` distro (systemd as init, the ext4 sizing), the
 `autonomos-rauc.bbclass` that sets the RAUC *compatible* string, the RAUC bundle recipe, and the
