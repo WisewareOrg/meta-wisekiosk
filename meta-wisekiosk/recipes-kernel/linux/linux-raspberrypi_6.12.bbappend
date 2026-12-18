@@ -1,3 +1,7 @@
+# Renovate rewrites these two lines by pattern (renovate.json): keep their spelling.
+LINUX_VERSION = "6.12.122"
+SRCREV_machine = "fefecb86ee4660ce19924b2d36c61c8e5a9e883e"
+
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 # brcmfmac SDIO: mainline 52e8726d6782 (v6.14) adds an `if (!sgl)` check, so running off the end

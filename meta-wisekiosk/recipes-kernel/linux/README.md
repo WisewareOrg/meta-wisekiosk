@@ -1,6 +1,6 @@
 # linux
 
-`linux-raspberrypi_%.bbappend` adds a patch set, kernel config fragments and an assembler path map to the Raspberry Pi kernel.
+`linux-raspberrypi_6.12.bbappend` adds a patch set, kernel config fragments and an assembler path map to the Raspberry Pi kernel.
 `FILESEXTRAPATHS:prepend` points at `files/`, and each item is a `SRC_URI` entry.
 
 Patches (upstream format, not edited here):
@@ -34,6 +34,7 @@ Config fragments:
   `tools/kiosk-install.sh` clears pstore before an install, so a read-back after a reset
   holds only that install's records.
 - The kernel version is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`.
+- `linux-raspberrypi_6.12.bbappend` pins the kernel by its commit (`SRCREV_machine`) and the version that commit's `Makefile` states (`LINUX_VERSION`). Renovate moves both in one pull request, and poky's `do_kernel_version_sanity_check` fails a build where they disagree.
 - `panel-mode.cfg` pairs with the firmware settings in [`recipes-bsp/bootfiles`](../../recipes-bsp/bootfiles/README.md).
 - `board.cfg` leaves NETFILTER to meta-autonomos's `k3s-netfilter.cfg`, keeps SND and SND_SOC (DRM_VC4
   depends on them), and sets no symbol that something else selects, since such a line has no effect.
