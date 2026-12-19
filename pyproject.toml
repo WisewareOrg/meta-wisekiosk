@@ -23,9 +23,9 @@ dev = [
 ]
 
 [tool.uv.sources]
-check-adrs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-adrs", rev = "ab224ee265211e18dfee992d812761f3c5d67a9f" }
-check-python = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-python", rev = "ab224ee265211e18dfee992d812761f3c5d67a9f" }
-check-reqs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-reqs", rev = "ab224ee265211e18dfee992d812761f3c5d67a9f" }
+check-adrs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-adrs", rev = "67dd04260efdf66ec1104782a8975454fc8bc365" }
+check-python = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-python", rev = "67dd04260efdf66ec1104782a8975454fc8bc365" }
+check-reqs = { git = "https://github.com/WisewareOrg/wise-ci", subdirectory = "check-reqs", rev = "67dd04260efdf66ec1104782a8975454fc8bc365" }
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
 wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0.9.0" }
 
