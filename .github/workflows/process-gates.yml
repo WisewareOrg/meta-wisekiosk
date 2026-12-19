@@ -16,7 +16,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: WisewareOrg/wise-ci/check-branch@3efe7677c936defaf5ba830eeb77c55a7f48771d
+      - uses: WisewareOrg/wise-ci/check-branch@ab224ee265211e18dfee992d812761f3c5d67a9f
 
   pr-title:
     name: pr-title
@@ -26,7 +26,7 @@ jobs:
       contents: read
       pull-requests: read # reads the PR's current title from the API
     steps:
-      - uses: WisewareOrg/wise-ci/pr-title@3efe7677c936defaf5ba830eeb77c55a7f48771d
+      - uses: WisewareOrg/wise-ci/pr-title@ab224ee265211e18dfee992d812761f3c5d67a9f
 
   repo-floor:
     name: repo-floor
@@ -35,7 +35,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: WisewareOrg/wise-ci/repo-floor@3efe7677c936defaf5ba830eeb77c55a7f48771d
+      - uses: WisewareOrg/wise-ci/repo-floor@ab224ee265211e18dfee992d812761f3c5d67a9f
 
   check-python-floor:
     name: check-python-floor
@@ -45,4 +45,4 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: WisewareOrg/wise-ci/check-python-floor@3efe7677c936defaf5ba830eeb77c55a7f48771d
+      - uses: WisewareOrg/wise-ci/check-python-floor@ab224ee265211e18dfee992d812761f3c5d67a9f
