@@ -1,11 +1,19 @@
 """Local, not for merge: TST009's and TST014's methods and bounds on the live crafting page."""
 
+import importlib.util
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from board.app import _HISTOGRAM_EDGES_MS, STALL_CUTOFF_MS
 from board_base import BoardTest
+from replay import CARDS4_LIVE, replaying
+
+if TYPE_CHECKING:
+    from board import Board
+    from board.app import App
 
 _CONFIG = Path(__file__).resolve().parent / "crafting_local" / "config.json"
 _USE_LIMIT = 0.80
@@ -20,6 +28,28 @@ _CRAFTING_STATE = """(() => {
   for (const p of photos) { if (!(p.complete && p.naturalWidth > 0)) return 'photo-loading'; }
   return 'complete';
 })()"""
+
+
+def _run_crafting_page_to_complete(board: "Board", app: "App") -> None:
+    """Swap the app onto the crafting config, turn the inspector on, and wait until every shown photo has loaded.
+
+    Args:
+        board: the board.
+        app: its app; its `complete_report` is replaced by the crafting page's.
+    """
+    app.config.use(_CONFIG)
+    app.turn_the_inspector_on()
+
+    def complete() -> dict[str, str] | None:
+        report = app.on_panel_report()
+        if report is None:
+            return None
+        state = app.inspector.evaluate(_CRAFTING_STATE)
+        assert state != "unavailable", "the crafting module reports its feeds unavailable"
+        return report if state == "complete" else None
+
+    app.complete_report = complete  # type: ignore[method-assign]
+    board.wait_for(complete)
 
 
 class _Live:
@@ -38,20 +68,7 @@ class TestCraftingLocal(BoardTest):
     """The live crafting page against TST009's and TST014's bounds."""
 
     def _run_crafting_page_to_complete(self) -> None:
-        app = self.board.app
-        app.config.use(_CONFIG)
-        app.turn_the_inspector_on()
-
-        def complete() -> dict[str, str] | None:
-            report = app.on_panel_report()
-            if report is None:
-                return None
-            state = app.inspector.evaluate(_CRAFTING_STATE)
-            assert state != "unavailable", "the crafting module reports its feeds unavailable"
-            return report if state == "complete" else None
-
-        app.complete_report = complete  # type: ignore[method-assign]
-        self.board.wait_for(complete)
+        _run_crafting_page_to_complete(self.board, self.board.app)
 
     def test_crafting_motion_stutter(self) -> None:
         """TST009's method and bound on the live crafting page: at most 24 frames of 250 ms or more."""
@@ -96,3 +113,66 @@ class TestCraftingLocal(BoardTest):
         assert peak_use < _USE_LIMIT, f"memory in use reached {peak_use:.1%} of usable; TST014's bound is 80%"
         growth_mb = use.confirm_steady(_Live())  # type: ignore[arg-type]
         assert growth_mb <= 100, f"memory in use grew {growth_mb:.0f} MB over the run; TST014's bound is 100 MB"
+
+
+def _diagnostic(name: str) -> Callable[..., None]:
+    """Load a diagnostics-bank test function by its module's name, outside the bank's own session guard.
+
+    Args:
+        name: the module, e.g. `test_update_cost`.
+
+    Returns:
+        Its test function, unmarked by pytest's parametrization when called directly.
+    """
+    path = Path(__file__).resolve().parents[1] / "diagnostics" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"crafting_local_{name}", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return getattr(module, name)
+
+
+def _window_stalls_without_motion_floor(app: "App") -> int:
+    """TST009's window on the current page, judging reload and state change but not the marquee floor.
+
+    Args:
+        app: the board's app, its page complete.
+
+    Returns:
+        The window's intervals of `STALL_CUTOFF_MS` or longer.
+    """
+    complete = app.complete_report()
+    assert complete is not None, "the page was not complete when the window was to be timed"
+    start = app._page_time_reached(complete, 40)
+    time.sleep(320)
+    end = app._page_time_reached(start, 320)
+    assert end["load"] == start["load"] == complete["load"], "INVALID: the page reloaded around the window"
+    assert end["changes"] == start["changes"] == complete["changes"], "INVALID: the page changed state"
+    cut = _HISTOGRAM_EDGES_MS.index(STALL_CUTOFF_MS) + 1
+    return sum(int(c) for c in end["hist"].split(",")[cut:]) - sum(int(c) for c in start["hist"].split(",")[cut:])
+
+
+class TestCraftingDiagnosticsLocal(BoardTest):
+    """The diagnostics bank's three window diagnostics, on the live crafting page and the replayed park page in turn."""
+
+    @replaying(CARDS4_LIVE)
+    @pytest.mark.parametrize("page", ["crafting", "park"])
+    @pytest.mark.parametrize("diagnostic", ["test_update_cost", "test_stall_timeline", "test_frame_cpu_profile"])
+    def test_crafting_diagnostic(self, diagnostic: str, page: str) -> None:
+        """Run one window diagnostic on one page; it records what it measures and judges nothing.
+
+        Args:
+            diagnostic: the diagnostics-bank module whose test runs.
+            page: `crafting` runs the live crafting config; `park` the replayed cards4-live page, as the bank does.
+        """
+        self.record(requirement=f"diagnostic-local:{diagnostic}:{page}")
+        app = self.board.app
+        if page == "crafting":
+            app.run_replayed_page_to_complete = lambda: _run_crafting_page_to_complete(  # type: ignore[method-assign]
+                self.board, app
+            )
+            app.motion_window_stalls = lambda: _window_stalls_without_motion_floor(app)  # type: ignore[method-assign]
+        test = _diagnostic(diagnostic)
+        kwargs = {"repeat": 0} if diagnostic == "test_frame_cpu_profile" else {}
+
+        test(board=self.board, record_property=lambda name, value: self.record(**{name: value}), **kwargs)
