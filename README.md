@@ -91,7 +91,7 @@ This is the only index of the repository's documents.
 | [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
 | [`docs/updates.md`](docs/updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation |
 | [`docs/device.md`](docs/device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in |
-| [`docs/security.md`](docs/security.md) | What the image is made of, and which packages carry published vulnerabilities |
+| [`docs/security.md`](docs/security.md) | What the image is made of, which packages carry published vulnerabilities, and how findings are handled |
 | [`docs/testing.md`](docs/testing.md) | What each testing tier proves, how the bench runner runs it, and how a test is written |
 | [`docs/requirements/README.md`](docs/requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each |
 | [`docs/decisions/README.md`](docs/decisions/README.md) | Which choices took a trade study, what was rejected, and why |

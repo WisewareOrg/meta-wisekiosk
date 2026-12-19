@@ -62,10 +62,10 @@ unmatched is under "What is not covered".
 
 ## How findings are handled
 
-The scan is for awareness: a finding is not judged when it appears. The image tracks the Yocto LTS
-through Renovate and takes its fixes from there, so most findings open in a scan are fixes the LTS
-is still to backport. A fix wanted sooner goes upstream, to the layer that owns the recipe, rather
-than being carried here.
+The scan is for awareness: a finding is not judged when it appears. The image takes its fixes from
+upstream through Renovate: the Yocto LTS for its recipes, and the Raspberry Pi kernel's stable series
+for the kernel, whose version this layer pins. Most findings open in a scan are fixes those branches
+do not carry yet. A fix wanted sooner can be sent upstream, to the layer that owns the recipe.
 
 An audit reads one scan of both boards against the board's exposure and records its outcome on its
 issue. A finding is major when it is in CISA's Known Exploited Vulnerabilities catalog, or when it
