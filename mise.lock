@@ -52,10 +52,10 @@ url = "https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64
 url_api = "https://api.github.com/repos/casey/just/releases/assets/642949555"
 
 [[tools.mitmproxy]]
-version = "12.3.1"
+version = "12.3.2"
 backend = "pypi:mitmproxy"
-specifiers = ["12.3.1"]
-uv = { path = ".mise/locks/mitmproxy/12.3.1", digest = "sha256:020f725afa359a1a147827aedf3c42467e0dd73649aabe0a6868e34cc0ea93a4" }
+specifiers = ["12.3.2"]
+uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:b0406f3431db8c41470a7993aec611d41be897e4db1eabea748b36b1f6d6fd49" }
 
 [[tools.python]]
 version = "3.15.3"
