@@ -5,7 +5,7 @@ browser engine, a TLS library, an init system, a kernel — each pinned by an up
 kernel's version by this layer) and each ageing at its own pace. Static analysis of this
 repository's own scripts sees none of that. This document is how the image's contents are matched
 against published vulnerabilities
-([ADR 0003 rev 1](decisions/0003-scan-the-image-with-sbom-cve-check.md)).
+([ADR 0003 rev 2](decisions/0003-scan-the-image-with-sbom-cve-check.md)).
 
 A scan is read by a person and decides nothing on its own; "Measured nothing" says when it fails.
 
@@ -43,16 +43,16 @@ when the debugsources names it. Files of other types, such as Makefiles, Kconfig
 all listed, by poky's extension rule.
 The kernel and every module are built with debug information, so the list covers vmlinux and each
 shipped module ([`recipes-kernel/linux`](../meta-wisekiosk/recipes-kernel/linux/README.md) for how,
-[ADR 0004 rev 1](decisions/0004-narrow-the-kernels-cve-findings-to-compiled-code.md) for the choice).
+[ADR 0004 rev 2](decisions/0004-narrow-the-kernels-cve-findings-to-compiled-code.md) for the choice).
 The tool's kernel filter marks a CVE `not_affected` ("Source code not compiled by config") when none of
 the files the kernel CNA names for it (cvelistV5 `programFiles`) is listed.
 
 ## Reading the CVE report
 
-The summary is the to-do list: it names the CVEs still open per build. The CSV has every finding, with
-a `status` of `affected`, `under_investigation`, `not_affected`, `fixed` or the literal `None`.
-Still-vulnerable means `affected` or `under_investigation`; the `statement` and `notes` columns tell a
-confirmed open finding from an unjudged one. Fields carry commas and newlines, so read the CSV with a
+The summary names the CVEs still open per build. The CSV has every finding, with a `status` of
+`affected`, `under_investigation`, `not_affected`, `fixed` or the literal `None`. Still-vulnerable
+means `affected` or `under_investigation`; the `statement` and `notes` columns tell a confirmed open
+finding from an unjudged one. Fields carry commas and newlines, so read the CSV with a
 CSV-aware tool.
 
 A recipe whose CVE name does not match NVD's shows no findings, and no findings then does not mean
@@ -60,8 +60,17 @@ none. The engine's recipe names both products NVD files its CVEs under
 ([`recipes-browser/wpewebkit`](../meta-wisekiosk/recipes-browser/wpewebkit/README.md)); what stays
 unmatched is under "What is not covered".
 
-Nothing here ranks risk. A count of open CVEs is not a risk assessment for a board that shows one
-page on a LAN; triage is a person reading the list.
+## How findings are handled
+
+The scan is for awareness: a finding is not judged when it appears. The image takes its fixes from
+upstream through Renovate: the Yocto LTS for its recipes, and the Raspberry Pi kernel's stable series
+for the kernel, whose version this layer pins. Most findings open in a scan are fixes those branches
+do not carry yet. A fix wanted sooner can be sent upstream, to the layer that owns the recipe.
+
+An audit reads one scan of both boards against the board's exposure and records its outcome on its
+issue. A finding is major when it is in CISA's Known Exploited Vulnerabilities catalog, or when it
+is rated critical or high and can be reached through that exposure. Each major finding gets its own
+issue.
 
 ## CVE_STATUS
 
@@ -69,7 +78,8 @@ page on a LAN; triage is a person reading the list.
 or bbappend that owns the package, never in a config fragment: a reason keyword
 (`cpe-stable-backport`, `not-applicable-config`, `vulnerable-investigating`, …), which poky's
 `cve-check-map.conf` maps to a status, and a sentence saying why. The sentence is what lets the next
-reader tell a considered judgement from a wave-through.
+reader tell a considered judgement from a wave-through. A `CVE_STATUS` outranks a patch that later
+fixes the same CVE, so a judgement of a finding the LTS later fixes outlives the fix.
 
 ## Measured nothing
 
