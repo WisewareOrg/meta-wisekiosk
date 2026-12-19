@@ -242,3 +242,77 @@ class TestCraftingSwapCostLocal(BoardTest):
         self.record(arms=arms, photo_sizes=app.inspector.evaluate("window.__sizes"))
         assert all(a["landed"] == [True, True] for a in arms), f"an injection did not hold: {arms}"
         assert all(a["same_page"] for a in arms), "INVALID: the page reloaded during the arms"
+
+
+# during warm-up, each photo the page loads is redrawn once at the size its box covers and kept as a JPEG
+# object URL; in a `small` arm a src swap to a kept photo is replaced by its small copy before it can paint
+_SMALL_INSTALL = """(() => {
+  const img = document.querySelector('[data-crafting-photo]');
+  window.__small = new Map(); window.__smallOn = false; window.__swaps = {mapped: 0, unmapped: 0};
+  const smalls = new Set();
+  img.addEventListener('load', () => {
+    const src = img.getAttribute('src');
+    if (smalls.has(src) || window.__small.has(src) || !img.naturalWidth || !img.clientWidth) return;
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.max(img.clientWidth * dpr / img.naturalWidth, img.clientHeight * dpr / img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    window.__small.set(src, null);
+    c.toBlob((b) => {
+      const u = URL.createObjectURL(b); smalls.add(u); window.__small.set(src, u);
+    }, 'image/jpeg', 0.85);
+  });
+  new MutationObserver(() => {
+    const src = img.getAttribute('src');
+    if (!window.__smallOn || smalls.has(src)) return;
+    const u = window.__small.get(src);
+    if (u) { window.__swaps.mapped++; img.setAttribute('src', u); } else { window.__swaps.unmapped++; }
+  }).observe(img, {attributes: true, attributeFilter: ['src']});
+  return true;
+})()"""
+_SMALL_STATE = """(() => {
+  const img = document.querySelector('[data-crafting-photo]');
+  return {kept: [...window.__small.values()].filter(Boolean).length, swaps: {...window.__swaps},
+          now: [img.naturalWidth, img.naturalHeight, img.clientWidth, img.clientHeight]};
+})()"""
+
+
+class TestCraftingSmallPhotoLocal(BoardTest):
+    """Does a photo sized to its box remove the rotation's stalls? Baseline and small-photo arms, interleaved."""
+
+    def test_crafting_small_photo(self) -> None:
+        """Three baseline and three small-photo arms on one page load; records each arm's stalls. Judges nothing."""
+        self.record(requirement="diagnostic-local:small-photo")
+        app = self.board.app
+        _run_crafting_page_to_complete(self.board, app)
+        app.inspector.evaluate(_SMALL_INSTALL)
+        warm = app._page_time_reached(app.report(), 200)
+        self.record(warm_up=app.inspector.evaluate(_SMALL_STATE))
+        cut = _HISTOGRAM_EDGES_MS.index(STALL_CUTOFF_MS) + 1
+
+        arms = []
+        for arm in ["baseline", "small", "baseline", "small", "baseline", "small"]:
+            app.inspector.evaluate(f"window.__smallOn = {'true' if arm == 'small' else 'false'}; true")
+            before = app.inspector.evaluate(_SMALL_STATE)
+            start = app._page_time_reached(app.report(), 2)
+            time.sleep(_ARM_SECONDS)
+            end = app._page_time_reached(start, _ARM_SECONDS)
+            after = app.inspector.evaluate(_SMALL_STATE)
+            hist = [int(e) - int(s) for s, e in zip(start["hist"].split(","), end["hist"].split(","), strict=True)]
+            arms.append(
+                {
+                    "arm": arm,
+                    "stalls": sum(hist[cut:]),
+                    "hist": hist,
+                    "same_page": end["load"] == start["load"] == warm["load"],
+                    "mapped": after["swaps"]["mapped"] - before["swaps"]["mapped"],
+                    "unmapped": after["swaps"]["unmapped"] - before["swaps"]["unmapped"],
+                    "photo_at_end": after["now"],
+                }
+            )
+
+        self.record(arms=arms)
+        assert all(a["same_page"] for a in arms), "INVALID: the page reloaded during the arms"
+        small = [a for a in arms if a["arm"] == "small"]
+        assert all(a["mapped"] > 0 for a in small), f"a small arm swapped in no small photo: {small}"
