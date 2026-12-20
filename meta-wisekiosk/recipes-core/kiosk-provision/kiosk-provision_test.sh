@@ -137,10 +137,10 @@ setup() {
     [ "$1" = yes ] && touch "$scratch/data.mounted"
 }
 
-# run ROW [UNREADABLE] -- runs the script and checks P0, that it left every source as it found it.
+# run_and_expect_sources_unchanged ROW [UNREADABLE] -- runs the script and checks P0, that it left every source as it found it.
 #   UNREADABLE names a source made mode 000 for the run: its hash is taken before, its mode is read
 #   into $unreadable_mode and restored to 0644 after, and the hash is taken again.
-run() {
+run_and_expect_sources_unchanged() {
     local sources_before sources_after
     sources_before=$(sha256sum "$scratch"/boot/config/*)
     [ -z "${2:-}" ] || chmod 000 "$scratch/boot/config/$2"
@@ -213,7 +213,7 @@ expect_modes() {
 }
 
 setup no
-run "P8 /data not mounted"
+run_and_expect_sources_unchanged "P8 /data not mounted"
 expect "P8 /data not mounted: exit code" "$rc" 0
 expect_copies "P8 /data not mounted" "${site_files[@]}"
 expect "P8 /data not mounted: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
@@ -222,33 +222,33 @@ expect "P8 /data not mounted: kiosk-seed-config calls" "$(lines_in "$scratch/see
 expect "P8 /data not mounted: /data machine-id" "$(content_of "$scratch/data/etc/machine-id")" absent
 
 setup yes
-run "P9 /data mounted"
+run_and_expect_sources_unchanged "P9 /data mounted"
 expect "P9 /data mounted: kiosk-seed-config calls" "$(lines_in "$scratch/seed.log")" 1
 expect "P9 /data mounted: /data machine-id seeded from the rootfs" "$(content_of "$scratch/data/etc/machine-id")" abc123
 
 setup yes
 put_bom_crlf
-run "P1a BOM and CRLF"
+run_and_expect_sources_unchanged "P1a BOM and CRLF"
 expect_copies "P1a BOM and CRLF" "${site_files[@]}"
 
 setup yes
 put_crlf_no_final_newline
-run "P1d CRLF, last line ends in CR"
+run_and_expect_sources_unchanged "P1d CRLF, last line ends in CR"
 expect_copies "P1d CRLF, last line ends in CR" "${site_files[@]}"
 
 setup yes
 put_bom_crlf
-run "P2 modes"
+run_and_expect_sources_unchanged "P2 modes"
 expect_modes "P2 modes"
 
 setup yes
 put_stray_bytes
-run "P3 stray BOM bytes and CRs"
+run_and_expect_sources_unchanged "P3 stray BOM bytes and CRs"
 expect_copies "P3 stray BOM bytes and CRs" "${site_files[@]}"
 
 setup yes
 rm "$scratch/boot/config/kiosk.conf" "$scratch/expected/kiosk.conf"
-run "P4 kiosk.conf absent"
+run_and_expect_sources_unchanged "P4 kiosk.conf absent"
 expect_copies "P4 kiosk.conf absent" wpa_supplicant.conf hostname resolv.conf
 expect "P4 kiosk.conf absent: kiosk.conf copy" "$(copy_state kiosk.conf)" absent
 expect "P4 kiosk.conf absent: MISSING report lines" \
@@ -256,7 +256,7 @@ expect "P4 kiosk.conf absent: MISSING report lines" \
 
 setup yes
 put_bom_crlf
-run "P5 resolv.conf unreadable" resolv.conf
+run_and_expect_sources_unchanged "P5 resolv.conf unreadable" resolv.conf
 expect "P5 resolv.conf unreadable: exit code" "$rc" 0
 expect "P5 resolv.conf unreadable: resolv.conf copy" "$(copy_state resolv.conf)" absent
 expect "P5 resolv.conf unreadable: could-not-clean lines" \
@@ -268,14 +268,14 @@ expect "P5 resolv.conf unreadable: MISSING report says ok" \
 
 setup yes
 put hostname '\xef\xbb\xbfkiosk-7\r\n' 'kiosk-7\n'
-run "P6 hostname from the copy"
+run_and_expect_sources_unchanged "P6 hostname from the copy"
 expect "P6 hostname from the copy: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
 expect "P6 hostname from the copy: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
 
 setup yes
 put_bom_crlf
-run "P7 first run"
-run "P7 second run"
+run_and_expect_sources_unchanged "P7 first run"
+run_and_expect_sources_unchanged "P7 second run"
 expect "P7 second run: exit code" "$rc" 0
 expect_copies "P7 second run" "${site_files[@]}"
 expect_modes "P7 second run"
