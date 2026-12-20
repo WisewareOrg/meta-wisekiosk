@@ -6,21 +6,15 @@ level: 2.0
 links: []
 normative: true
 rationale: |
-  Its checks settle that the operator can install an image update, change the configuration and set
-  the timezone over the air, that the appliance refuses an image update not meant for it, that the
-  operator can open a remote shell or, as a last resort, use a keyboard attached to it, that its
-  logs survive an image update, that it rejoins the site network after an outage, that the logs of
-  how each start went are deleted no sooner than any older log, and that it falls back from an image
-  update that cuts the operator off. Falling back from a configuration change has no bound set.
-  Keeping its logs through a repeating fault has no bound set. Unproven: any way of losing the
-  operator's access that its checks do not induce.
+  An appliance on a wall at a distant site is costly to visit, so its operator must keep it
+  configured, updated and in service from wherever they are, or with its card in hand at the site.
 ref: ''
-reviewed: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
+reviewed: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
 status: proposed
 text: |
   Once provisioned, the appliance shall be configured and maintained by its operator, primarily over
   the air.
 verification-justification: |
   Test. Every requirement beneath it is verified by automated tests, so the need is settled by them
-  alone.
+  alone. Unproven: any way of losing the operator's access that its checks do not induce.
 verification-method: test

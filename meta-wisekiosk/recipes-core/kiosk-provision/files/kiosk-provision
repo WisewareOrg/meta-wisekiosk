@@ -2,10 +2,10 @@
 # Apply the per-device configuration that cannot be read from /boot/config or /data in place,
 # and report provisioning state.
 #
-# wpa_supplicant and kiosk.service read /boot/config directly; /etc/resolv.conf is a copy of
-# /boot/config/resolv.conf that a tmpfiles.d entry makes at boot (kiosk-static-resolv.bbclass).
-# This script handles what they cannot:
-#   hostname   -- set into the kernel from /boot/config/hostname
+# It makes cleaned copies of the four site files from /boot/config in /run/kiosk, which
+# wpa_supplicant, kiosk.service and the resolver read, and never writes the boot partition (the
+# README has the rule). It also handles what they cannot:
+#   hostname   -- set into the kernel from the copy of hostname
 #   machine-id -- journald reads it before /data is mounted, so the RAUC slot-post-install hook
 #                 writes it into the rootfs; this script only seeds /data/etc/machine-id from
 #                 the rootfs on a device that has none.
@@ -29,8 +29,27 @@ for f in wpa_supplicant.conf kiosk.conf resolv.conf; do
 done
 [ "$missing" -gt 0 ] && log "UNPROVISIONED: $missing file(s) absent -- expect no network and no kiosk"
 
-if [ -s "$CFG/hostname" ]; then
-    h=$(head -n 1 "$CFG/hostname" | tr -d '[:space:]')
+bom=$(printf '\357\273\277')
+old_umask=$(umask)
+# shellcheck disable=SC2174 # -m is meant for the one directory this makes
+mkdir -p -m 0755 /run/kiosk
+umask 077
+for f in wpa_supplicant.conf hostname resolv.conf kiosk.conf; do
+    if [ ! -e "$CFG/$f" ]; then
+        rm -f "/run/kiosk/$f"
+        continue
+    fi
+    if sed -e "1s/^$bom//" -e 's/\r$//' "$CFG/$f" > "/run/kiosk/$f"; then
+        [ "$f" = resolv.conf ] && chmod 0644 "/run/kiosk/$f"
+    else
+        rm -f "/run/kiosk/$f"
+        log "could not clean $f"
+    fi
+done
+umask "$old_umask"
+
+if [ -s /run/kiosk/hostname ]; then
+    h=$(head -n 1 /run/kiosk/hostname | tr -d '[:space:]')
     if [ -n "$h" ]; then
         printf '%s\n' "$h" > /etc/hostname
         hostname "$h" 2>/dev/null
@@ -38,14 +57,18 @@ if [ -s "$CFG/hostname" ]; then
     fi
 fi
 
-# Seed /data with this rootfs's machine-id if it has one and /data does not, so
-# the RAUC hook has something to carry forward on the next update.
-if [ ! -s /data/etc/machine-id ] && [ -s /etc/machine-id ]; then
-    mkdir -p /data/etc
-    cp /etc/machine-id /data/etc/machine-id
-    log "seeded /data/etc/machine-id"
-fi
+if mountpoint -q /data; then
+    # Seed /data with this rootfs's machine-id if it has one and /data does not, so
+    # the RAUC hook has something to carry forward on the next update.
+    if [ ! -s /data/etc/machine-id ] && [ -s /etc/machine-id ]; then
+        mkdir -p /data/etc
+        cp /etc/machine-id /data/etc/machine-id
+        log "seeded /data/etc/machine-id"
+    fi
 
-kiosk-seed-config
+    kiosk-seed-config
+else
+    log "/data is not mounted: skipped the machine-id seed and kiosk-seed-config"
+fi
 
 exit 0

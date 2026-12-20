@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  Network settings on the card image
+level: 2.13.1
+links:
+- SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
+normative: true
+rationale: |
+  A computer finds the network settings only on a partition it mounts and a filesystem it reads, so a
+  build that moved them, dropped one or changed the partition's type would leave the operator nothing
+  to edit.
+ref: ''
+references:
+- keyword: class TestNetworkSettingsOnTheCard
+  path: tests/host_suite/test_card_image.py
+  sha: 3fe07780fc36451ca9ae56505dce74ac7d98976b0053596e51529590f7aead28
+  type: file
+reviewed: IsWcZjSl3329ipoj02JW1ImZp28MnkcQ96ztcDKvEM0=
+status: proposed
+text: |
+  Take the card image built for a board, as it is written to a card. Pass if its first partition is
+  typed as a FAT partition Windows recognises, holds a FAT filesystem, and holds wpa_supplicant.conf,
+  hostname, resolv.conf and kiosk.conf in its config folder.
+verification-justification: |
+  Test. It reads the shipped card image of each board the bench builds and needs no judgement, and it
+  rests on two arguments it does not test: Windows, macOS and Linux read and write FAT with no extra
+  software, and the appliance acts on these files, as every device smoke run shows by joining the
+  site network from the card's Wi-Fi settings. Unproven: that a real computer mounts the card, for
+  which the check's reader stands in, and an edit saved with Windows line endings or a byte-order
+  mark.
+verification-method: test

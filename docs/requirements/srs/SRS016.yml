@@ -4,7 +4,7 @@ header: |
   Logs survive an image update
 level: 2.9
 links:
-- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
+- SYS002: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
 normative: true
 rationale: |
   An image update that goes wrong is diagnosed from what the appliance logged before and during it.

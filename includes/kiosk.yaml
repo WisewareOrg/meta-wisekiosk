@@ -74,7 +74,8 @@ local_conf_header:
 
     DEFAULT_TIMEZONE = "America/New_York"
 
-    # No hostname, machine-id or nameserver is set here: each is per device, on /data.
+    # No hostname, machine-id or nameserver is set here: hostname and nameserver are per
+    # card, in /boot/config; the machine-id is per board, on /data.
     INHERIT += "kiosk-static-resolv"
 
     # /etc/buildinfo (docs/image.md §"What commit an image was built from").

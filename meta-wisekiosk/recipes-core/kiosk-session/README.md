@@ -26,7 +26,8 @@ Part of [the display](../../../docs/display.md).
 
 ## Knobs
 
-- `KIOSK_URL`: `http://localhost:8080` in the unit, overridden by `/boot/config/kiosk.conf`
+- `KIOSK_URL`: `http://localhost:8080` in the unit, overridden by `/boot/config/kiosk.conf`, read through
+  `kiosk-provision`'s cleaned copy in `/run/kiosk`
   (an optional `EnvironmentFile`).
 - `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:2999` in `kiosk.conf` turns the remote inspector on.
 - `WatchdogSec` in `files/kiosk.service`: how long the page may go unanswered before systemd stops

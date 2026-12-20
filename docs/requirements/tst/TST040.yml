@@ -1,0 +1,44 @@
+active: true
+derived: false
+header: |
+  Network settings saved by a Windows editor
+level: 2.13.2
+links:
+- SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
+normative: true
+rationale: |
+  A Windows editor can save a file with a byte-order mark and Windows line endings, which the
+  appliance's network readers misread, so an operator's correct edit would leave the appliance off
+  the network.
+ref: ''
+references:
+- keyword: def test_the_copy_is_the_source_cleaned
+  path: tests/prechecks/test_kiosk_provision.py
+  sha: 542dc54e4580ec37a9b416a2429d805230a4c432f506f7a2ccff9f39864c5f7e
+  type: file
+- keyword: def test_wpa_supplicant_reads_its_conf_from_the_cleaned_copy
+  path: tests/host_suite/test_boot_config.py
+  sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
+  type: file
+- keyword: def test_kiosk_reads_its_environment_from_the_cleaned_copy
+  path: tests/host_suite/test_boot_config.py
+  sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
+  type: file
+- keyword: def test_resolv_conf_is_a_link_to_the_runtime_copy
+  path: tests/host_suite/test_boot_config.py
+  sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
+  type: file
+reviewed: -dghjO_SgvnGobJLrSF_13ODr2c8R9Z2GHbYyzhq6Eo=
+status: proposed
+text: |
+  Give the appliance's start-up step for the network settings each network settings file saved four
+  ways: with a leading UTF-8 byte-order mark and Windows line endings; with that mark and Linux line
+  endings; with Windows line endings whose last line ends in a carriage return alone; and with Linux
+  line endings, no leading mark, and the mark's bytes and a carriage return inside the text. Pass if
+  what the appliance's network readers are given is each file with the leading byte-order mark and
+  each line-ending carriage return removed, and every other byte unchanged.
+verification-justification: |
+  Test. It runs the appliance's own start-up script and compares the bytes, so the result needs no
+  judgement, but it runs off the appliance on the test host's shell and sed. Unproven: that the
+  appliance's busybox sed behaves as the host's does, and encodings other than UTF-8.
+verification-method: test

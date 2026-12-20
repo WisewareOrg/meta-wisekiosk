@@ -3,8 +3,8 @@
 Two bbclasses, both enabled from `includes/kiosk.yaml`.
 
 - `kiosk-static-resolv.bbclass` (`INHERIT`): a rootfs postprocess, `kiosk_set_static_resolv`, replaces
-  `/etc/resolv.conf` with a symlink to `/run/kiosk/resolv.conf`, and a tmpfiles.d entry copies the card's
-  root-only `/boot/config/resolv.conf` there at boot so the non-root readers can read it; this keeps
+  `/etc/resolv.conf` with a symlink to `/run/kiosk/resolv.conf`, and `kiosk-provision` writes a cleaned copy of the
+  card's root-only `/boot/config/resolv.conf` there at boot so the non-root readers can read it; this keeps
   systemd-resolved unneeded (kiosk-hardware masks it). The nameserver is site configuration the card's owner edits in
   `/boot/config`; the image bakes none. On a card without the file the symlink dangles and DNS fails;
   timesyncd is the only consumer.

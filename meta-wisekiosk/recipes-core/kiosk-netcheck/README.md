@@ -17,16 +17,8 @@ not marked good, the U-Boot boot counter is not reset, and three such boots drop
   also restarts the boot, once, when the booted slot has never reached the network and that good
   fallback has. It exits 0 and lets the slot be marked good when no good fallback is known or the
   RAUC status cannot be read.
+- The deadline and interface are fixed in the script, with no override, and the gateway comes from the
+  interface's default route.
 - It depends on `rauc`, `libubootenv-bin` (`fw_printenv`) and busybox (`ip`, `ping`).
 
 Part of [the device](../../../docs/device.md).
-
-## Knobs
-
-`/data/kiosk-netcheck.conf`, sourced by the script, may set plain `NAME=value` lines
-(`files/kiosk-netcheck.conf.example` shows the format):
-
-- `DEADLINE`: seconds to wait for the LAN; default 120.
-- `IFACE`: interface whose default route names the gateway; default `wlan0`.
-- `TARGET`: a host to ping instead of the gateway; empty by default. An unroutable address
-  exercises the no-LAN branch while the real network stays up.

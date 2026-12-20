@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from repo_tree import KAS_IMAGE_FILES, ROOT, Repo
+from repo_tree import ROOT, Repo
 
 TEMPLATE_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 PLACEHOLDER = "CHANGE_ME"
@@ -54,31 +54,12 @@ class TestConfigTemplates:
 
         assert PLACEHOLDER in text, f"{found[0]} does not contain {PLACEHOLDER}"
 
-    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
-    def test_the_template_has_unix_line_endings(self, name: str) -> None:
-        """A CR in wpa_supplicant.conf or kiosk.conf breaks the value a Windows-edited card carries to the board.
+    def test_the_wifi_template_does_not_let_the_board_rewrite_it(self) -> None:
+        """A template setting `update_config` lets wpa_supplicant rewrite the card's Wi-Fi file (ADR 0006 rev 1 D4)."""
+        found = self.template_paths("wpa_supplicant.conf")
+        assert len(found) == 1, f"expected one tracked wpa_supplicant.conf under meta-wisekiosk, found {found}"
 
-        Args:
-            name: the template's file name.
-        """
-        found = self.template_paths(name)
-        assert len(found) == 1, f"expected one tracked {name} under meta-wisekiosk, found {found}"
+        lines = (ROOT / found[0]).read_text().splitlines()
 
-        data = (ROOT / found[0]).read_bytes()
-
-        assert b"\r" not in data, f"{found[0]} contains a carriage return"
-
-    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
-    def test_the_image_deploys_the_template_to_the_boot_partition_config_directory(self, name: str) -> None:
-        """A template missing from IMAGE_BOOT_FILES is built but never reaches the card's config/ directory.
-
-        Args:
-            name: the template's file name.
-        """
-        self.repo.assert_pathspec_matches(*KAS_IMAGE_FILES)
-
-        hits = self.repo.grep(
-            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", *KAS_IMAGE_FILES
-        )
-
-        assert len(hits) == 1, f"the kas files have no IMAGE_BOOT_FILES pair kiosk-config/{name};config/{name}"
+        setting = [line for line in lines if re.match(r"\s*update_config\s*=", line)]
+        assert not setting, f"{found[0]} sets update_config on the line {setting[0]!r}"
