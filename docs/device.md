@@ -70,7 +70,7 @@ one boot at a time; it is part of the image and inert until armed.
 
 ## Network
 
-`wpa_supplicant` joins the site's network with the credentials on `/data`
+`wpa_supplicant` joins the site's network with the credentials in `/boot/config/wpa_supplicant.conf`
 ([`recipes-connectivity/wpa-supplicant`](../meta-wisekiosk/recipes-connectivity/wpa-supplicant/README.md)).
 A board without a network is a board nobody can reach, so the unit waits for the WiFi interface to
 exist and restarts on failure. [`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md)
