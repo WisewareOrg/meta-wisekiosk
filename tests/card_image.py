@@ -31,7 +31,7 @@ class Listing:
 
     Attributes:
         filesystem: the archive's `Type =` value.
-        paths: the file paths under `config/`, as listed.
+        paths: every file path in the listing, as listed; folders are not files.
     """
 
     filesystem: str
@@ -68,14 +68,14 @@ def read_first_partition(compressed: Path, into: Path) -> FirstPartition:
     return FirstPartition(type_byte, into)
 
 
-def parse_listing(text: str) -> tuple[str, frozenset[str]]:
+def parse_listing(text: str) -> Listing:
     """Parse the output of `7zz l -slt` on a partition.
 
     Args:
         text: 7-Zip's output.
 
     Returns:
-        The archive's `Type =` value, and the file paths under `config/`, as listed.
+        The archive's `Type =` value, and every file path, as listed.
 
     Raises:
         ValueError: the output has no `Type =` header or no `----------` separator.
@@ -90,9 +90,9 @@ def parse_listing(text: str) -> tuple[str, frozenset[str]]:
     for entry in body.split("\n\n"):
         fields = dict(line.split(" = ", 1) for line in entry.splitlines() if " = " in line)
         path = fields.get("Path", "")
-        if fields.get("Folder") == "-" and path.startswith("config/"):
+        if fields.get("Folder") == "-":
             paths.add(path)
-    return types[0], frozenset(paths)
+    return Listing(types[0], frozenset(paths))
 
 
 def list_partition(image: Path) -> Listing:
@@ -102,7 +102,7 @@ def list_partition(image: Path) -> Listing:
         image: the partition's bytes.
 
     Returns:
-        The partition's filesystem and its files under `config/`.
+        The partition's filesystem and its files.
 
     A partition 7-Zip cannot open raises `subprocess.CalledProcessError` carrying 7-Zip's stderr; output
     that has drifted from the shape `parse_listing` reads raises its `ValueError`.
@@ -110,5 +110,4 @@ def list_partition(image: Path) -> Listing:
     run = subprocess.run(
         ["mise", "exec", "--", "7zz", "l", "-slt", str(image)], capture_output=True, text=True, check=True
     )
-    filesystem, paths = parse_listing(run.stdout)
-    return Listing(filesystem, paths)
+    return parse_listing(run.stdout)

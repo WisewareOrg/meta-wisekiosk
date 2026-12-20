@@ -94,6 +94,7 @@ Short Name = IMX477~1.DTB
 )
 SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 SITE_PATHS = frozenset(f"config/{name}" for name in SITE_FILES)
+LISTED_FILES = SITE_PATHS | {"boot.scr", "overlays/imx477.dtbo"}
 
 
 class TestCardImageReader:
@@ -186,9 +187,9 @@ class TestCardImageReader:
     @pytest.mark.parametrize(
         ("old", "new", "filesystem", "paths"),
         [
-            pytest.param("", "", "FAT", SITE_PATHS, id="the_captured_card"),
-            pytest.param(KIOSK_CONF_ENTRY, "", "FAT", SITE_PATHS - {"config/kiosk.conf"}, id="a_missing_site_file"),
-            pytest.param("Type = FAT\n", "Type = Ext\n", "Ext", SITE_PATHS, id="a_non_fat_filesystem"),
+            pytest.param("", "", "FAT", LISTED_FILES, id="the_captured_card"),
+            pytest.param(KIOSK_CONF_ENTRY, "", "FAT", LISTED_FILES - {"config/kiosk.conf"}, id="a_missing_site_file"),
+            pytest.param("Type = FAT\n", "Type = Ext\n", "Ext", LISTED_FILES, id="a_non_fat_filesystem"),
         ],
     )
     def test_parses_the_listing_of_a_captured_card(
@@ -200,17 +201,17 @@ class TestCardImageReader:
             old: the part of the capture to edit, or empty for none.
             new: what replaces it.
             filesystem: the filesystem the edited listing names.
-            paths: the files under config/ the edited listing holds.
+            paths: the files, as listed, the edited listing holds; a folder is not a file.
         """
         assert old in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the part this case edits"
         listing = LISTING_7Z_26_06_RPI0_WIFI.replace(old, new) if old else LISTING_7Z_26_06_RPI0_WIFI
 
-        parsed_filesystem, parsed_paths = self.card_image.parse_listing(listing)
+        parsed = self.card_image.parse_listing(listing)
 
-        assert parsed_filesystem == filesystem, (
-            f"parsed filesystem {parsed_filesystem!r}, the listing names {filesystem!r}"
+        assert parsed.filesystem == filesystem, (
+            f"parsed filesystem {parsed.filesystem!r}, the listing names {filesystem!r}"
         )
-        assert parsed_paths == paths, f"parsed the paths {sorted(parsed_paths)}, the listing holds {sorted(paths)}"
+        assert parsed.paths == paths, f"parsed the paths {sorted(parsed.paths)}, the listing holds {sorted(paths)}"
 
     @pytest.mark.parametrize("missing", ["Type = FAT\n", "----------\n"])
     def test_drifted_output_raises(self, missing: str) -> None:
