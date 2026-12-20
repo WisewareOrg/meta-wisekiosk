@@ -229,18 +229,16 @@ expect "P9 /data mounted: /data machine-id seeded from the rootfs" "$(content_of
 
 setup yes
 put_bom_crlf
-run_and_expect_sources_unchanged "P1a BOM and CRLF"
+run_and_expect_sources_unchanged "P1a/P2/P6 BOM and CRLF"
 expect_copies "P1a BOM and CRLF" "${site_files[@]}"
+expect_modes "P2 modes"
+expect "P6 hostname from the copy: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
+expect "P6 hostname from the copy: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
 
 setup yes
 put_crlf_no_final_newline
 run_and_expect_sources_unchanged "P1d CRLF, last line ends in CR"
 expect_copies "P1d CRLF, last line ends in CR" "${site_files[@]}"
-
-setup yes
-put_bom_crlf
-run_and_expect_sources_unchanged "P2 modes"
-expect_modes "P2 modes"
 
 setup yes
 put_stray_bytes
@@ -266,12 +264,6 @@ expect_copies "P5 resolv.conf unreadable" wpa_supplicant.conf hostname kiosk.con
 expect "P5 resolv.conf unreadable: source mode" "$unreadable_mode" 000
 expect "P5 resolv.conf unreadable: MISSING report says ok" \
     "$(grep -c -x -F "kiosk-provision: ok      $scratch/boot/config/resolv.conf" "$scratch/out")" 1
-
-setup yes
-put hostname '\xef\xbb\xbfkiosk-7\r\n' 'kiosk-7\n'
-run_and_expect_sources_unchanged "P6 hostname from the copy"
-expect "P6 hostname from the copy: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
-expect "P6 hostname from the copy: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
 
 setup yes
 put_bom_crlf
