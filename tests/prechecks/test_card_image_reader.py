@@ -2,6 +2,7 @@
 
 import bz2
 import struct
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -91,7 +92,8 @@ Short Name = IMX477~1.DTB
 
 """
 )
-SITE_PATHS = frozenset({"config/hostname", "config/resolv.conf", "config/kiosk.conf", "config/wpa_supplicant.conf"})
+SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
+SITE_PATHS = frozenset(f"config/{name}" for name in SITE_FILES)
 
 
 class TestCardImageReader:
@@ -111,12 +113,13 @@ class TestCardImageReader:
         self.card_image = card_image
         self.tmp_path = tmp_path
 
-    def compressed_image(self, first_type: int = 0x0C, signature: bytes = b"\x55\xaa") -> Path:
+    def compressed_image(self, first_type: int = 0x0C, signature: bytes = b"\x55\xaa", keep: int | None = None) -> Path:
         """Build a bz2 image whose first two partition entries hold different payloads.
 
         Args:
             first_type: the first entry's type byte.
             signature: the two bytes that end the first sector.
+            keep: how many leading bytes of the image to keep, or None for all of it.
 
         Returns:
             The image's path.
@@ -130,7 +133,7 @@ class TestCardImageReader:
         assert len(mbr) == SECTOR, "the constructed MBR is not one sector"
         gap = bytes(SECTOR * SECOND_LBA - SECTOR - len(FIRST_PAYLOAD))
         path = self.tmp_path / "card.img.bz2"
-        path.write_bytes(bz2.compress(mbr + FIRST_PAYLOAD + gap + SECOND_PAYLOAD))
+        path.write_bytes(bz2.compress((mbr + FIRST_PAYLOAD + gap + SECOND_PAYLOAD)[:keep]))
         return path
 
     def test_reads_exactly_the_first_entrys_bytes(self) -> None:
@@ -155,37 +158,59 @@ class TestCardImageReader:
 
         assert first.type_byte == type_byte, f"read type {first.type_byte:#04x}, the image holds {type_byte:#04x}"
 
-    def test_an_image_without_a_partition_table_raises(self) -> None:
-        """An image with no partition table read as a type would be judged as a card with a wrong layout."""
-        card = self.compressed_image(signature=b"\x00\x00")
+    @pytest.mark.parametrize(
+        ("signature", "keep", "message"),
+        [
+            pytest.param(b"\x00\x00", None, "no partition table read", id="no_signature"),
+            pytest.param(b"\x55\xaa", 100, "no partition table read", id="shorter_than_a_sector"),
+            pytest.param(
+                b"\x55\xaa", 2 * SECTOR, "ends inside the first partition", id="ends_inside_the_first_partition"
+            ),
+        ],
+    )
+    def test_an_image_without_a_whole_first_partition_raises(
+        self, signature: bytes, keep: int | None, message: str
+    ) -> None:
+        """An image with no partition table, or a cut-off partition, read as a card blames the card for a bad build.
 
-        with pytest.raises(ValueError, match="no partition table read"):
+        Args:
+            signature: the two bytes that end the first sector.
+            keep: how many leading bytes of the image to keep, or None for all of it.
+            message: what the raised error says.
+        """
+        card = self.compressed_image(signature=signature, keep=keep)
+
+        with pytest.raises(ValueError, match=message):
             self.card_image.read_first_partition(card, self.tmp_path / "first.img")
 
-    def test_parses_the_listing_of_todays_card(self) -> None:
-        """A parse that misses the filesystem or a site file would fail a card that holds both."""
-        filesystem, paths = self.card_image.parse_listing(LISTING_7Z_26_06_RPI0_WIFI)
+    @pytest.mark.parametrize(
+        ("old", "new", "filesystem", "paths"),
+        [
+            pytest.param("", "", "FAT", SITE_PATHS, id="the_captured_card"),
+            pytest.param(KIOSK_CONF_ENTRY, "", "FAT", SITE_PATHS - {"config/kiosk.conf"}, id="a_missing_site_file"),
+            pytest.param("Type = FAT\n", "Type = Ext\n", "Ext", SITE_PATHS, id="a_non_fat_filesystem"),
+        ],
+    )
+    def test_parses_the_listing_of_a_captured_card(
+        self, old: str, new: str, filesystem: str, paths: frozenset[str]
+    ) -> None:
+        """A parse that misses the filesystem or a site file, or invents either, passes or fails the wrong card.
 
-        assert filesystem == "FAT", f"parsed filesystem {filesystem!r} from a listing of Type = FAT"
-        assert paths == SITE_PATHS, f"parsed the paths {sorted(paths)}, the card lists {sorted(SITE_PATHS)}"
+        Args:
+            old: the part of the capture to edit, or empty for none.
+            new: what replaces it.
+            filesystem: the filesystem the edited listing names.
+            paths: the files under config/ the edited listing holds.
+        """
+        assert old in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the part this case edits"
+        listing = LISTING_7Z_26_06_RPI0_WIFI.replace(old, new) if old else LISTING_7Z_26_06_RPI0_WIFI
 
-    def test_a_missing_site_file_is_absent_from_the_paths(self) -> None:
-        """A parse that invents a file a card lacks would pass a card with no kiosk.conf."""
-        assert KIOSK_CONF_ENTRY in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the kiosk.conf entry"
-        listing = LISTING_7Z_26_06_RPI0_WIFI.replace(KIOSK_CONF_ENTRY, "")
+        parsed_filesystem, parsed_paths = self.card_image.parse_listing(listing)
 
-        _, paths = self.card_image.parse_listing(listing)
-
-        assert paths == SITE_PATHS - {"config/kiosk.conf"}, f"parsed the paths {sorted(paths)}"
-
-    def test_a_non_fat_filesystem_is_reported_by_name(self) -> None:
-        """A filesystem other than FAT reported as FAT would pass a card Windows cannot read."""
-        assert "Type = FAT\n" in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the Type line"
-        listing = LISTING_7Z_26_06_RPI0_WIFI.replace("Type = FAT\n", "Type = Ext\n")
-
-        filesystem, _ = self.card_image.parse_listing(listing)
-
-        assert filesystem == "Ext", f"parsed filesystem {filesystem!r} from a listing of Type = Ext"
+        assert parsed_filesystem == filesystem, (
+            f"parsed filesystem {parsed_filesystem!r}, the listing names {filesystem!r}"
+        )
+        assert parsed_paths == paths, f"parsed the paths {sorted(parsed_paths)}, the listing holds {sorted(paths)}"
 
     @pytest.mark.parametrize("missing", ["Type = FAT\n", "----------\n"])
     def test_drifted_output_raises(self, missing: str) -> None:
@@ -199,3 +224,14 @@ class TestCardImageReader:
 
         with pytest.raises(ValueError):
             self.card_image.parse_listing(listing)
+
+    def test_a_partition_7zip_cannot_open_raises_with_its_stderr(self) -> None:
+        """A partition 7-Zip cannot open must be 7-Zip's error, never a card finding the check made up."""
+        zeroed = self.tmp_path / "zeroed.img"
+        zeroed.write_bytes(bytes(4096))
+
+        with pytest.raises(subprocess.CalledProcessError) as raised:
+            self.card_image.list_partition(zeroed)
+
+        assert raised.value.returncode == 2, f"7-Zip exited {raised.value.returncode}, not its fatal-error status 2"
+        assert "Cannot open the file as archive" in raised.value.stderr, f"7-Zip's stderr was {raised.value.stderr!r}"
