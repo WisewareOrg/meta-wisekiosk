@@ -1,24 +1,32 @@
 #!/usr/bin/env bash
-# Unit test for kiosk-provision's /data guard and the files it applies.
+# Unit test for kiosk-provision: the cleaned copies of the network files, the hostname read from
+# the copy, and the /data guard.
 #
 #   meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
 #
 # Runs the SHIPPED script, meta-wisekiosk/recipes-core/kiosk-provision/files/kiosk-provision,
-# on this host's own sh, with its /boot/config, /run/kiosk, /data and /etc paths pointed into a
-# scratch directory and the board's commands (mountpoint, hostname, kiosk-seed-config) replaced by
-# stubs on PATH. The rewrite is checked: a path the script gains that the rewrite does not cover
-# fails the run instead of reaching the host's real /etc.
+# on this host's own sh and sed, with its /boot/config, /run/kiosk, /data and /etc paths pointed
+# into a scratch directory and the board's commands (mountpoint, hostname, kiosk-seed-config)
+# replaced by stubs on PATH. The rewrite is checked: a path the script gains that the rewrite
+# does not cover fails the run instead of reaching the host's real /etc.
 #
-# Every row also checks that the script leaves each file under /boot/config byte for byte as it
-# found it.
+# Every row starts with no /run/kiosk, so the script must create it, and writes its source files
+# from explicit bytes. Every row also checks that the script leaves each file under /boot/config
+# byte for byte as it found it.
 #
 # The harness runs with umask 022 and LC_ALL=C, as a systemd service does, and refuses to run as
-# root.
+# root: root reads a mode-000 file, and P5 would test nothing.
 #
 # TO WATCH THIS FAIL -- before trusting a green run: point $shipped at a scratch copy of the
 # script with one change. Seeds, each run once:
 #   * invert the /data guard on the machine-id seeding and the kiosk-seed-config call to
 #     `! mountpoint -q /data`: "P9"
+#   * clean in place, `sed -i ... /boot/config/$f`, so the source is rewritten: "P0"
+#   * drop the removal of the partial copy after a failed sed: "P5"
+#   * drop `umask 077`, so the copies are made under the default 022: "P2" (the three 0600 files)
+#   * make /run/kiosk after `umask 077`, so it is 0700: "P2" (the directory)
+#   * `s/\r//g` in place of `s/\r$//`: "P3"
+#   * `s/$bom//` in place of `1s/^$bom//`: "P3"
 #
 # Exit: 0 every row passed; 1 a row failed or the script's paths changed.
 set -u
@@ -61,6 +69,7 @@ echo called >> "$scratch/seed.log"
 EOF
 chmod +x "$scratch/bin/"*
 
+site_files="wpa_supplicant.conf hostname resolv.conf kiosk.conf"
 pass=0
 fail=0
 
@@ -74,26 +83,73 @@ expect() {
     fi
 }
 
+# put FILE SOURCE EXPECTED -- writes FILE's source on the card and the bytes its copy must hold,
+#   each from a printf %b string.
+put() {
+    printf '%b' "$2" > "$scratch/boot/config/$1"
+    printf '%b' "$3" > "$scratch/expected/$1"
+}
+
+# put_lf -- the four files in LF form with no BOM, each copy expected equal to its source.
+put_lf() {
+    put wpa_supplicant.conf 'ctrl_interface=/var/run/wpa_supplicant\n' 'ctrl_interface=/var/run/wpa_supplicant\n'
+    put hostname 'kiosk-7\n' 'kiosk-7\n'
+    put resolv.conf 'nameserver 192.0.2.53\n' 'nameserver 192.0.2.53\n'
+    put kiosk.conf '# kiosk settings\n' '# kiosk settings\n'
+}
+
+# put_bom_crlf -- the four files as a Windows editor saves them: a BOM and CRLF line ends.
+put_bom_crlf() {
+    put wpa_supplicant.conf '\xef\xbb\xbf# wifi\r\nkey_mgmt=NONE\r\n' '# wifi\nkey_mgmt=NONE\n'
+    put hostname '\xef\xbb\xbfkiosk-7\r\n' 'kiosk-7\n'
+    put resolv.conf '\xef\xbb\xbf# dns\r\nnameserver 192.0.2.53\r\n' '# dns\nnameserver 192.0.2.53\n'
+    put kiosk.conf '\xef\xbb\xbf# kiosk\r\nRETRIES=3\r\n' '# kiosk\nRETRIES=3\n'
+}
+
+# put_crlf_no_final_newline -- the four files with CRLF line ends and a last line that ends in a
+#   CR with no newline.
+put_crlf_no_final_newline() {
+    put wpa_supplicant.conf '# wifi\r\nkey_mgmt=NONE\r' '# wifi\nkey_mgmt=NONE'
+    put hostname 'kiosk-7\r' 'kiosk-7'
+    put resolv.conf '# dns\r\nnameserver 192.0.2.53\r' '# dns\nnameserver 192.0.2.53'
+    put kiosk.conf '# kiosk\r\nRETRIES=3\r' '# kiosk\nRETRIES=3'
+}
+
+# put_stray_bytes -- the four files in LF form holding what only a leading BOM and a line-end CR
+#   may lose: the BOM's bytes inside the first line and at the start of the second, and a CR
+#   inside a line. Each copy is expected equal to its source.
+put_stray_bytes() {
+    local stray='ab\xef\xbb\xbfcd\n\xef\xbb\xbfx\ry\n'
+    local name
+    for name in $site_files; do
+        put "$name" "$stray" "$stray"
+    done
+}
+
 # setup MOUNTED -- a card with the four files in LF form, a rootfs machine-id, and /data
 #   mounted (yes) or not (no).
 setup() {
     rm -rf "${scratch:?}/boot" "${scratch:?}/data" "${scratch:?}/etc" "${scratch:?}/run" \
-        "${scratch:?}/data.mounted" "${scratch:?}/hostname.log" "${scratch:?}/seed.log"
-    mkdir -p "$scratch/boot/config" "$scratch/data" "$scratch/etc"
-    printf 'ctrl_interface=/var/run/wpa_supplicant\n' > "$scratch/boot/config/wpa_supplicant.conf"
-    printf 'kiosk-7\n' > "$scratch/boot/config/hostname"
-    printf 'nameserver 192.0.2.53\n' > "$scratch/boot/config/resolv.conf"
-    printf '# kiosk settings\n' > "$scratch/boot/config/kiosk.conf"
+        "${scratch:?}/expected" "${scratch:?}/data.mounted" "${scratch:?}/hostname.log" "${scratch:?}/seed.log"
+    mkdir -p "$scratch/boot/config" "$scratch/data" "$scratch/etc" "$scratch/expected"
+    put_lf
     printf 'abc123\n' > "$scratch/etc/machine-id"
     [ "$1" = yes ] && touch "$scratch/data.mounted"
 }
 
-# run ROW -- runs the script and checks P0, that it left every source as it found it.
+# run ROW [UNREADABLE] -- runs the script and checks P0, that it left every source as it found it.
+#   UNREADABLE names a source made mode 000 for the run: its hash is taken before, its mode is read
+#   into $unreadable_mode and restored to 0644 after, and the hash is taken again.
 run() {
     local sources_before sources_after
     sources_before=$(sha256sum "$scratch"/boot/config/*)
+    [ -z "${2:-}" ] || chmod 000 "$scratch/boot/config/$2"
     PATH="$scratch/bin:$PATH" sh "$script" > "$scratch/out" 2>&1
     rc=$?
+    if [ -n "${2:-}" ]; then
+        unreadable_mode=$(stat -c %03a "$scratch/boot/config/$2")
+        chmod 0644 "$scratch/boot/config/$2"
+    fi
     sources_after=$(sha256sum "$scratch"/boot/config/*)
     expect "$1: P0 sources unchanged" "$sources_after" "$sources_before"
 }
@@ -116,9 +172,50 @@ content_of() {
     fi
 }
 
+# mode_of PATH -- PATH's octal mode, "absent" when it does not exist.
+mode_of() {
+    if [ -e "$1" ]; then
+        stat -c %03a "$1"
+    else
+        echo absent
+    fi
+}
+
+# copy_state FILE -- "equal" when /run/kiosk/FILE holds the bytes put expected, "differ" when it
+#   holds others, "absent" when there is none.
+copy_state() {
+    local copy=$scratch/run/kiosk/$1
+    if [ ! -e "$copy" ]; then
+        echo absent
+    elif cmp -s "$copy" "$scratch/expected/$1"; then
+        echo equal
+    else
+        echo differ
+    fi
+}
+
+# expect_copies ROW FILE... -- each named copy holds exactly the bytes put expected.
+expect_copies() {
+    local row=$1 name
+    shift
+    for name in "$@"; do
+        expect "$row: $name copy" "$(copy_state "$name")" equal
+    done
+}
+
+# expect_modes ROW -- the copies' modes, and the directory's.
+expect_modes() {
+    expect "$1: /run/kiosk mode" "$(mode_of "$scratch/run/kiosk")" 755
+    expect "$1: resolv.conf copy mode" "$(mode_of "$scratch/run/kiosk/resolv.conf")" 644
+    expect "$1: wpa_supplicant.conf copy mode" "$(mode_of "$scratch/run/kiosk/wpa_supplicant.conf")" 600
+    expect "$1: hostname copy mode" "$(mode_of "$scratch/run/kiosk/hostname")" 600
+    expect "$1: kiosk.conf copy mode" "$(mode_of "$scratch/run/kiosk/kiosk.conf")" 600
+}
+
 setup no
 run "P8 /data not mounted"
 expect "P8 /data not mounted: exit code" "$rc" 0
+expect_copies "P8 /data not mounted" $site_files
 expect "P8 /data not mounted: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
 expect "P8 /data not mounted: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
 expect "P8 /data not mounted: kiosk-seed-config calls" "$(lines_in "$scratch/seed.log")" 0
@@ -128,6 +225,60 @@ setup yes
 run "P9 /data mounted"
 expect "P9 /data mounted: kiosk-seed-config calls" "$(lines_in "$scratch/seed.log")" 1
 expect "P9 /data mounted: /data machine-id seeded from the rootfs" "$(content_of "$scratch/data/etc/machine-id")" abc123
+
+setup yes
+put_bom_crlf
+run "P1a BOM and CRLF"
+expect_copies "P1a BOM and CRLF" $site_files
+
+setup yes
+put_crlf_no_final_newline
+run "P1d CRLF, last line ends in CR"
+expect_copies "P1d CRLF, last line ends in CR" $site_files
+
+setup yes
+put_bom_crlf
+run "P2 modes"
+expect_modes "P2 modes"
+
+setup yes
+put_stray_bytes
+run "P3 stray BOM bytes and CRs"
+expect_copies "P3 stray BOM bytes and CRs" $site_files
+
+setup yes
+rm "$scratch/boot/config/kiosk.conf" "$scratch/expected/kiosk.conf"
+run "P4 kiosk.conf absent"
+expect_copies "P4 kiosk.conf absent" wpa_supplicant.conf hostname resolv.conf
+expect "P4 kiosk.conf absent: kiosk.conf copy" "$(copy_state kiosk.conf)" absent
+expect "P4 kiosk.conf absent: MISSING report lines" \
+    "$(grep -c -x -F "kiosk-provision: MISSING $scratch/boot/config/kiosk.conf" "$scratch/out")" 1
+
+setup yes
+put_bom_crlf
+run "P5 resolv.conf unreadable" resolv.conf
+expect "P5 resolv.conf unreadable: exit code" "$rc" 0
+expect "P5 resolv.conf unreadable: resolv.conf copy" "$(copy_state resolv.conf)" absent
+expect "P5 resolv.conf unreadable: could-not-clean lines" \
+    "$(grep -c -x -F "kiosk-provision: could not clean resolv.conf" "$scratch/out")" 1
+expect_copies "P5 resolv.conf unreadable" wpa_supplicant.conf hostname kiosk.conf
+expect "P5 resolv.conf unreadable: source mode" "$unreadable_mode" 000
+expect "P5 resolv.conf unreadable: MISSING report says ok" \
+    "$(grep -c -x -F "kiosk-provision: ok      $scratch/boot/config/resolv.conf" "$scratch/out")" 1
+
+setup yes
+put hostname '\xef\xbb\xbfkiosk-7\r\n' 'kiosk-7\n'
+run "P6 hostname from the copy"
+expect "P6 hostname from the copy: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
+expect "P6 hostname from the copy: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
+
+setup yes
+put_bom_crlf
+run "P7 first run"
+run "P7 second run"
+expect "P7 second run: exit code" "$rc" 0
+expect_copies "P7 second run" $site_files
+expect_modes "P7 second run"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

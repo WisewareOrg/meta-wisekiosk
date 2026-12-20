@@ -1,5 +1,5 @@
-SUMMARY = "Apply the site configuration from /boot/config at boot"
-DESCRIPTION = "A boot-time oneshot that sets the hostname from /boot/config, keeps the machine-id on /data and seeds the app's config.json. The image carries no site configuration."
+SUMMARY = "Apply the site configuration from /boot/config at boot, through cleaned copies in /run/kiosk"
+DESCRIPTION = "A boot-time oneshot that copies the four site files from /boot/config into /run/kiosk with a leading BOM and CRLF stripped, sets the hostname from the copy, keeps the machine-id on /data and seeds the app's config.json. The image carries no site configuration."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 

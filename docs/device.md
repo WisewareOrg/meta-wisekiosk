@@ -25,10 +25,12 @@ slot that reports 0 cannot be written; use a USB card reader. It writes with one
 decompressed image over its whole length; it ends by saying the card matches, or exits nonzero.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
-files are missing, applies the hostname from `/boot/config/hostname`, keeps the machine-id on `/data`, and
+files are missing, copies the four files into `/run/kiosk` with a leading BOM and CRLF stripped, applies the hostname from the copy, keeps the machine-id on `/data`, and
 seeds the app's configuration, `/data/config/config.json`, from the image's example when there is none.
-Once seeded the operator owns that file, and no update overwrites it. `wpa_supplicant` and the browser
-read their files in `/boot/config` directly, and the resolver a copy of `resolv.conf` made in `/run`; a card whose files were never edited has no
+Once seeded the operator owns that file, and no update overwrites it. `wpa_supplicant`, the browser
+and the resolver read those copies, never the card's files, so any Windows editor is safe and nothing on
+the board writes `/boot/config`. A change made over ssh applies at the next boot, or after restarting
+`kiosk-provision` and then the reader. A card whose files were never edited has no
 network. `/boot` is mounted for root only. An update writes the root filesystem slots and `uboot.env`,
 never the boot partition's files, so `/boot/config` survives updates. A board whose running image
 predates `/boot/config` has its files in `/data/config`; it copies the four of them to `/boot/config` over
@@ -58,7 +60,7 @@ rules a kiosk with no login session, no resolver daemon and no add-on hardware d
 [`recipes-core/udev`](../meta-wisekiosk/recipes-core/udev/README.md) removes the add-on-hardware rule
 file, and
 [`classes`](../meta-wisekiosk/classes/README.md) replaces the resolver daemon with a static
-`/etc/resolv.conf` pointing at a copy of the card's `/boot/config/resolv.conf` made in `/run` at boot. `includes/kiosk.yaml` removes from the image what
+`/etc/resolv.conf` pointing at the copy of the card's `/boot/config/resolv.conf` that `kiosk-provision` makes in `/run` at boot. `includes/kiosk.yaml` removes from the image what
 this board has no use for — Bluetooth, audio, touchscreen, the serial console, the syslog daemons
 journald already covers, the hardware database, every locale but one and every time zone but the
 Americas — and keeps keyboard and USB host support for the recovery console.

@@ -55,10 +55,7 @@ class TestConfigTemplates:
         assert PLACEHOLDER in text, f"{found[0]} does not contain {PLACEHOLDER}"
 
     def test_the_wifi_template_does_not_let_the_board_rewrite_it(self) -> None:
-        """Nothing on the board writes the network settings (ADR 0006 rev 1 D4), so the template has no `update_config` setting.
-
-        A line setting `update_config` lets wpa_supplicant rewrite the card's Wi-Fi file.
-        """
+        """A template setting `update_config` lets wpa_supplicant rewrite the card's Wi-Fi file (ADR 0006 rev 1 D4)."""
         found = self.template_paths("wpa_supplicant.conf")
         assert len(found) == 1, f"expected one tracked wpa_supplicant.conf under meta-wisekiosk, found {found}"
 
@@ -66,20 +63,6 @@ class TestConfigTemplates:
 
         setting = [line for line in lines if re.match(r"\s*update_config\s*=", line)]
         assert not setting, f"{found[0]} sets update_config on the line {setting[0]!r}"
-
-    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
-    def test_the_template_has_unix_line_endings(self, name: str) -> None:
-        """A CR in wpa_supplicant.conf or kiosk.conf breaks the value a Windows-edited card carries to the board.
-
-        Args:
-            name: the template's file name.
-        """
-        found = self.template_paths(name)
-        assert len(found) == 1, f"expected one tracked {name} under meta-wisekiosk, found {found}"
-
-        data = (ROOT / found[0]).read_bytes()
-
-        assert b"\r" not in data, f"{found[0]} contains a carriage return"
 
     @pytest.mark.parametrize("name", TEMPLATE_NAMES)
     def test_the_image_deploys_the_template_to_the_boot_partition_config_directory(self, name: str) -> None:

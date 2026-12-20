@@ -7,7 +7,10 @@
 
 - logs `ok` or `MISSING` for `wpa_supplicant.conf`, `kiosk.conf` and `resolv.conf` under
   `/boot/config`, and `UNPROVISIONED` when any is missing;
-- sets the hostname from `/boot/config/hostname`, kernel and `/etc/hostname`;
+- copies `wpa_supplicant.conf`, `hostname`, `resolv.conf` and `kiosk.conf` from `/boot/config` into
+  `/run/kiosk`, stripping a leading UTF-8 BOM and the CR of each CRLF, and never writes `/boot`; a file
+  `sed` cannot read gets no copy and a `could not clean` journal line;
+- sets the hostname from the copy, kernel and `/etc/hostname`;
 - when `/data` is mounted, copies the rootfs's `/etc/machine-id` to `/data/etc/machine-id` when `/data` has none;
 - when `/data` is mounted, runs `kiosk-seed-config`, which copies `/usr/share/wisekiosk/config.example.json` to
   `/data/config/config.json` only when no `config.json` exists.
@@ -17,8 +20,11 @@ still runs. It always exits 0.
 
 ## How it fits
 
-- `wpa_supplicant` and `kiosk.service` read `/boot/config` directly and `/etc/resolv.conf` is a boot-time copy of `/boot/config/resolv.conf`; they need
-  nothing from this script.
+- `wpa_supplicant`, `kiosk.service` and the resolver (`/etc/resolv.conf` links to
+  `/run/kiosk/resolv.conf`) read the copies in `/run/kiosk`. This unit's `Before=` list orders it ahead of
+  each reader.
+- A change to `/boot/config` over ssh applies at the next boot, or after `systemctl restart
+  kiosk-provision` and then a restart of the reader.
 - The machine-id cannot be applied here: journald reads it before `/data` is mounted. A RAUC
   slot-post-install hook writes it into the new slot from `/data/etc/machine-id`.
 - An unprovisioned board has no network; recovery is a USB keyboard on tty2.
