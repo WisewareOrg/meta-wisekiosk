@@ -9,23 +9,11 @@
 # reached the network, and only toward a good fallback slot whose current image has. A slot's proof
 # is /data/kiosk-netcheck/reached.<bootname>, holding the slot's RAUC bundle hash; a slot written by
 # the card flash has no bundle hash and is never proven. With no good fallback slot known it exits 0.
-#
-# Overrides: /data/kiosk-netcheck.conf may set DEADLINE (s), IFACE and TARGET (host to ping instead
-# of the gateway); see kiosk-netcheck.conf.example.
 
 set -u
 
 DEADLINE=120
 IFACE=wlan0
-TARGET=
-
-# Site and test overrides; the .example beside this script is the source the linter follows.
-CONF=/data/kiosk-netcheck.conf
-if [ -r "$CONF" ]; then
-    # shellcheck source-path=SCRIPTDIR
-    # shellcheck source=kiosk-netcheck.conf.example
-    . "$CONF"
-fi
 
 PROOF_DIR=/data/kiosk-netcheck
 
@@ -66,10 +54,7 @@ find_slots() {
 deadline=$(( $(now) + DEADLINE ))
 
 while :; do
-    gw=$TARGET
-    if [ -z "$gw" ]; then
-        gw=$(ip route show default dev "$IFACE" | awk '/^default/ { print $3; exit }')
-    fi
+    gw=$(ip route show default dev "$IFACE" | awk '/^default/ { print $3; exit }')
 
     if [ -n "$gw" ] && ping -c 1 -W 2 "$gw" > /dev/null; then
         log "LAN reachable via $gw at $(now)s uptime"
