@@ -8,11 +8,12 @@
 - logs `ok` or `MISSING` for `wpa_supplicant.conf`, `kiosk.conf` and `resolv.conf` under
   `/boot/config`, and `UNPROVISIONED` when any is missing;
 - sets the hostname from `/boot/config/hostname`, kernel and `/etc/hostname`;
-- copies the rootfs's `/etc/machine-id` to `/data/etc/machine-id` when `/data` has none;
-- runs `kiosk-seed-config`, which copies `/usr/share/wisekiosk/config.example.json` to
+- when `/data` is mounted, copies the rootfs's `/etc/machine-id` to `/data/etc/machine-id` when `/data` has none;
+- when `/data` is mounted, runs `kiosk-seed-config`, which copies `/usr/share/wisekiosk/config.example.json` to
   `/data/config/config.json` only when no `config.json` exists.
 
-It always exits 0.
+The two `/data` steps are skipped, with a journal line, when `/data` is not mounted; the rest
+still runs. It always exits 0.
 
 ## How it fits
 

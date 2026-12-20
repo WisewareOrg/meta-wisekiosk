@@ -10,6 +10,11 @@ SYSTEM_UNIT_DIRS = ("etc/systemd/system", "usr/lib/systemd/system", "lib/systemd
 CONFIG_READERS = ("wpa_supplicant.service", "kiosk.service", "kiosk-provision.service")
 SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 BOOT_OPTIONS = "defaults,fmask=0177,dmask=0077"
+DEPENDS_ON_DATA = (
+    r"^(?:Condition|Assert)PathIsMountPoint=!?/data/?$",
+    r"^(?:Requires|Requisite|BindsTo)=.*\bdata\.mount\b.*$",
+    r"^RequiresMountsFor=(?:.*[ \t])?/data(?:/\S*)?(?:[ \t].*)?$",
+)
 
 
 class TestBootConfig:
@@ -98,6 +103,14 @@ class TestBootConfig:
 
         assert "/boot/config" in script, "kiosk-provision never names /boot/config"
         assert stale == [], f"kiosk-provision names /data/config for: {stale}"
+
+    def test_kiosk_provision_does_not_depend_on_data(self) -> None:
+        """A kiosk-provision that waits for /data leaves the network unconfigured on a board whose /data is down."""
+        unit = self.unit_text("kiosk-provision.service")
+
+        hits = [line for pattern in DEPENDS_ON_DATA for line in self.matching_lines(unit, pattern)]
+
+        assert hits == [], f"kiosk-provision.service depends on /data through: {hits}"
 
     @pytest.mark.parametrize("unit", CONFIG_READERS)
     def test_reader_orders_after_the_boot_partition_is_mounted(self, unit: str) -> None:

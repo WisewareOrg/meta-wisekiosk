@@ -38,14 +38,18 @@ if [ -s "$CFG/hostname" ]; then
     fi
 fi
 
-# Seed /data with this rootfs's machine-id if it has one and /data does not, so
-# the RAUC hook has something to carry forward on the next update.
-if [ ! -s /data/etc/machine-id ] && [ -s /etc/machine-id ]; then
-    mkdir -p /data/etc
-    cp /etc/machine-id /data/etc/machine-id
-    log "seeded /data/etc/machine-id"
-fi
+if mountpoint -q /data; then
+    # Seed /data with this rootfs's machine-id if it has one and /data does not, so
+    # the RAUC hook has something to carry forward on the next update.
+    if [ ! -s /data/etc/machine-id ] && [ -s /etc/machine-id ]; then
+        mkdir -p /data/etc
+        cp /etc/machine-id /data/etc/machine-id
+        log "seeded /data/etc/machine-id"
+    fi
 
-kiosk-seed-config
+    kiosk-seed-config
+else
+    log "/data is not mounted: skipped the machine-id seed and kiosk-seed-config"
+fi
 
 exit 0
