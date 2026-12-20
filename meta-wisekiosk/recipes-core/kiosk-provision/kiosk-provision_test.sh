@@ -25,6 +25,7 @@
 #   * drop the removal of the partial copy after a failed sed: "P5"
 #   * drop `umask 077`, so the copies are made under the default 022: "P2" (the three 0600 files)
 #   * make /run/kiosk after `umask 077`, so it is 0700: "P2" (the directory)
+#   * drop `-e "1s/^$bom//"`, so only the CR goes: "P1e"
 #   * `s/\r//g` in place of `s/\r$//`: "P3"
 #   * `s/$bom//` in place of `1s/^$bom//`: "P3"
 #
@@ -105,6 +106,14 @@ put_bom_crlf() {
     put hostname '\xef\xbb\xbfkiosk-7\r\n' 'kiosk-7\n'
     put resolv.conf '\xef\xbb\xbf# dns\r\nnameserver 192.0.2.53\r\n' '# dns\nnameserver 192.0.2.53\n'
     put kiosk.conf '\xef\xbb\xbf# kiosk\r\nRETRIES=3\r\n' '# kiosk\nRETRIES=3\n'
+}
+
+# put_bom_lf -- the four files with a BOM and LF line ends, as an editor saves them for a Unix file.
+put_bom_lf() {
+    put wpa_supplicant.conf '\xef\xbb\xbf# wifi\nkey_mgmt=NONE\n' '# wifi\nkey_mgmt=NONE\n'
+    put hostname '\xef\xbb\xbfkiosk-7\n' 'kiosk-7\n'
+    put resolv.conf '\xef\xbb\xbf# dns\nnameserver 192.0.2.53\n' '# dns\nnameserver 192.0.2.53\n'
+    put kiosk.conf '\xef\xbb\xbf# kiosk\nRETRIES=3\n' '# kiosk\nRETRIES=3\n'
 }
 
 # put_crlf_no_final_newline -- the four files with CRLF line ends and a last line that ends in a
@@ -234,6 +243,11 @@ expect_copies "P1a BOM and CRLF" "${site_files[@]}"
 expect_modes "P2 modes"
 expect "P6 hostname from the copy: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
 expect "P6 hostname from the copy: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
+
+setup yes
+put_bom_lf
+run_and_expect_sources_unchanged "P1e BOM and LF"
+expect_copies "P1e BOM and LF" "${site_files[@]}"
 
 setup yes
 put_crlf_no_final_newline
