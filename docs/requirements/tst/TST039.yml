@@ -4,7 +4,7 @@ header: |
   Network settings on the card image
 level: 2.13.1
 links:
-- SRS021: NCuXyhmGClgh4grTSBkef_WXGoeWd92kZp2X-Bk7yUQ=
+- SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
 normative: true
 rationale: |
   A computer finds the network settings only on a partition it mounts and a filesystem it reads, so a

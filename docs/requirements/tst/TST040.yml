@@ -4,7 +4,7 @@ header: |
   Network settings saved by a Windows editor
 level: 2.13.2
 links:
-- SRS021: NCuXyhmGClgh4grTSBkef_WXGoeWd92kZp2X-Bk7yUQ=
+- SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
 normative: true
 rationale: |
   A Windows editor can save a file with a byte-order mark and Windows line endings, which the
@@ -14,25 +14,29 @@ ref: ''
 references:
 - keyword: expect_copies "P1a BOM and CRLF"
   path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 020a8844c508eebfdeb3add7b5459b6f57b1d075b0b1ecd06abf2e8b230539e2
+  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
+  type: file
+- keyword: expect_copies "P1e BOM and LF"
+  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
+  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
   type: file
 - keyword: expect_copies "P1d CRLF, last line ends in CR"
   path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 020a8844c508eebfdeb3add7b5459b6f57b1d075b0b1ecd06abf2e8b230539e2
+  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
   type: file
 - keyword: expect_copies "P3 stray BOM bytes and CRs"
   path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 020a8844c508eebfdeb3add7b5459b6f57b1d075b0b1ecd06abf2e8b230539e2
+  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
   type: file
-reviewed: YEwskPGzItqAThtpXssrrbNrsHwtNBLi9yS4HU3mGKk=
+reviewed: QMwqsBZYXPLgm8X_OwpbA8gZGdz2gNUCjV8PizKeG90=
 status: proposed
 text: |
-  Give the appliance's start-up step for the network settings each network settings file saved with
-  a leading UTF-8 byte-order mark and Windows line endings, and saved with Windows line endings whose
-  last line ends in a carriage return alone. Pass if what the appliance's network readers are given
-  is each file with that byte-order mark and each line-ending carriage return removed, and every
-  other byte unchanged, including a byte-order mark after the file's start and a carriage return
-  within a line.
+  Give the appliance's start-up step for the network settings each network settings file saved four
+  ways: with a leading UTF-8 byte-order mark and Windows line endings; with that mark and Linux line
+  endings; with Windows line endings whose last line ends in a carriage return alone; and with Linux
+  line endings, no leading mark, and the mark's bytes and a carriage return inside the text. Pass if
+  what the appliance's network readers are given is each file with the leading byte-order mark and
+  each line-ending carriage return removed, and every other byte unchanged.
 verification-justification: |
   Test. It runs the appliance's own start-up script and compares the bytes, so the result needs no
   judgement, but it runs off the appliance on the test host's shell and sed. Unproven: that the

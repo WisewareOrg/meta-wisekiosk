@@ -12,15 +12,16 @@ rationale: |
   from every route over the air. Where the network settings live, and the routes rejected, are
   recorded in ADR 0006 rev 1.
 ref: ''
-reviewed: 8IDyC44Mh4yg1udDYztMsydqyeKPSYSkk2NgcMWvNaM=
+reviewed: 4DAv3muhinsgmKVv-A5oDfsDD7D03fiX1dn1ywuncwg=
 status: proposed
 text: |
   The operator shall be able to change the network settings the appliance acts on from any Windows,
-  macOS or Linux computer its card is plugged into, whatever editor saves them, with no software
-  installed on that computer.
+  macOS or Linux computer its card is plugged into, whether an editor saves them with Windows or
+  Linux line endings, with or without a byte-order mark, and with no software installed on that
+  computer.
 verification-justification: |
   Test. Its checks read the card image the build ships and run the appliance's own cleaning of the
   network files on files saved as a Windows editor saves them, so the result needs no judgement.
   Unproven: that a computer edits the card and the appliance then acts on the edit, which the
-  card-image check's justification argues, and a file saved in an encoding other than UTF-8.
+  card-image check's justification argues; UTF-16 and other encodings than UTF-8 are outside it.
 verification-method: test
