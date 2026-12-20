@@ -31,4 +31,4 @@ router, not by sweeping the network.
    §"Reaching a board" owns how a recipe reaches a board.
 
 Write the address into the gitignored `local/`, never a tracked file
-([`CONTRIBUTING.md`](../../../CONTRIBUTING.md)).
+(the [organization guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md#public-repositories)'s public-repository rule).

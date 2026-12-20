@@ -16,7 +16,7 @@ The steps a new board takes from a blank card to a bench run. The owner's parts 
 - moving the card into the board and powering it.
 
 No step names a board, an address or a bus id in a tracked file. Those go in the gitignored `local/`
-([`CONTRIBUTING.md`](../../../CONTRIBUTING.md)).
+(the [organization guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md#public-repositories)'s public-repository rule).
 
 ## 1. Flash the card
 

@@ -13,7 +13,8 @@ The image carries no site configuration. A card's per-board configuration is fou
 plain quotes), `hostname`, `resolv.conf` and `kiosk.conf`. `just flash` writes them as templates that
 hold `CHANGE_ME` where a site value goes, so a card is configured, or a wrong WiFi password fixed, by
 plugging it into any machine and editing a text file: no wipe, no reflash, no `sudo`. Every site value
-lives outside this repository, on the card.
+lives outside this repository, on the card, and none becomes something bitbake reads: that would make
+one image per site, with that site's wireless credentials inside every update bundle.
 
 ```sh
 just flash /dev/sdX   # write the card image and read it back; refuses a wrong keyring or a dirty tree
@@ -138,7 +139,11 @@ its labgrid place; there is no default board, and a recipe called without one is
 `HEAD` of the checkout it was called from: uncommitted edits do not reach a board. A tool reaches the board
 through `labgrid-client` on the held place, so no address is in the tree, and a tool run outside a hold is
 refused by labgrid. A path a recipe passes to a tool is absolute, because a relative one would resolve in
-the board's tree. The [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
+the board's tree. A recipe that builds runs under `uv run --locked bench exec build --`. The place
+name is the first argument, after the subcommand for `rotate`, and has no default because a default
+would let the environment pick the board for a keyring change. Only
+[`tools/kiosk-ssh.sh`](../tools/kiosk-ssh.sh) opens a connection to a board; a recipe reaches one
+through it or through a `tools/` script that uses it. The [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
 
 ## Getting in
 
