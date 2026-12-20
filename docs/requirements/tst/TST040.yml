@@ -12,23 +12,11 @@ rationale: |
   the network.
 ref: ''
 references:
-- keyword: expect_copies "P1a BOM and CRLF"
-  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
+- keyword: def test_the_copy_is_the_source_cleaned
+  path: tests/prechecks/test_kiosk_provision.py
+  sha: a5862f48048f6dcaef93a6a1283fcfb774bb380286fb70ee5e1aa784b47c02e1
   type: file
-- keyword: expect_copies "P1e BOM and LF"
-  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
-  type: file
-- keyword: expect_copies "P1d CRLF, last line ends in CR"
-  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
-  type: file
-- keyword: expect_copies "P3 stray BOM bytes and CRs"
-  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
-  sha: 1e555bb57f666b49b572e2c50abaced3eebf0a0b872c75973f899f9e4f33b266
-  type: file
-reviewed: QMwqsBZYXPLgm8X_OwpbA8gZGdz2gNUCjV8PizKeG90=
+reviewed: nZmQXWhLj-UyvqqFimZ7AeISlwDYG-IoqsfqsDiDhtI=
 status: proposed
 text: |
   Give the appliance's start-up step for the network settings each network settings file saved four
