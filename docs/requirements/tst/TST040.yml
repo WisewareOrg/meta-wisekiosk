@@ -1,0 +1,40 @@
+active: true
+derived: false
+header: |
+  Network settings saved by a Windows editor
+level: 2.13.2
+links:
+- SRS021: NCuXyhmGClgh4grTSBkef_WXGoeWd92kZp2X-Bk7yUQ=
+normative: true
+rationale: |
+  A Windows editor can save a file with a byte-order mark and Windows line endings, which the
+  appliance's network readers misread, so an operator's correct edit would leave the appliance off
+  the network.
+ref: ''
+references:
+- keyword: expect_copies "P1a BOM and CRLF"
+  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
+  sha: 020a8844c508eebfdeb3add7b5459b6f57b1d075b0b1ecd06abf2e8b230539e2
+  type: file
+- keyword: expect_copies "P1d CRLF, last line ends in CR"
+  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
+  sha: 020a8844c508eebfdeb3add7b5459b6f57b1d075b0b1ecd06abf2e8b230539e2
+  type: file
+- keyword: expect_copies "P3 stray BOM bytes and CRs"
+  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.sh
+  sha: 020a8844c508eebfdeb3add7b5459b6f57b1d075b0b1ecd06abf2e8b230539e2
+  type: file
+reviewed: YEwskPGzItqAThtpXssrrbNrsHwtNBLi9yS4HU3mGKk=
+status: proposed
+text: |
+  Give the appliance's start-up step for the network settings each network settings file saved with
+  a leading UTF-8 byte-order mark and Windows line endings, and saved with Windows line endings whose
+  last line ends in a carriage return alone. Pass if what the appliance's network readers are given
+  is each file with that byte-order mark and each line-ending carriage return removed, and every
+  other byte unchanged, including a byte-order mark after the file's start and a carriage return
+  within a line.
+verification-justification: |
+  Test. It runs the appliance's own start-up script and compares the bytes, so the result needs no
+  judgement, but it runs off the appliance on the test host's shell and sed. Unproven: that the
+  appliance's busybox sed behaves as the host's does, and encodings other than UTF-8.
+verification-method: test

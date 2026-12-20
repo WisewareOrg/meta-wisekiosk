@@ -7,9 +7,9 @@ links: []
 normative: true
 rationale: |
   An appliance on a wall at a distant site is costly to visit, so its operator must keep it
-  configured, updated and in service from wherever they are.
+  configured, updated and in service from wherever they are, or with its card in hand at the site.
 ref: ''
-reviewed: T7W70-5AR_-G2nBdiEL5CFeI__f4Umq8dRhbQqCt7tA=
+reviewed: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
 status: proposed
 text: |
   Once provisioned, the appliance shall be configured and maintained by its operator, primarily over
