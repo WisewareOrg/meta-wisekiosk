@@ -69,7 +69,7 @@ echo called >> "$scratch/seed.log"
 EOF
 chmod +x "$scratch/bin/"*
 
-site_files="wpa_supplicant.conf hostname resolv.conf kiosk.conf"
+site_files=(wpa_supplicant.conf hostname resolv.conf kiosk.conf)
 pass=0
 fail=0
 
@@ -121,7 +121,7 @@ put_crlf_no_final_newline() {
 put_stray_bytes() {
     local stray='ab\xef\xbb\xbfcd\n\xef\xbb\xbfx\ry\n'
     local name
-    for name in $site_files; do
+    for name in "${site_files[@]}"; do
         put "$name" "$stray" "$stray"
     done
 }
@@ -215,7 +215,7 @@ expect_modes() {
 setup no
 run "P8 /data not mounted"
 expect "P8 /data not mounted: exit code" "$rc" 0
-expect_copies "P8 /data not mounted" $site_files
+expect_copies "P8 /data not mounted" "${site_files[@]}"
 expect "P8 /data not mounted: hostname applied to the kernel" "$(content_of "$scratch/hostname.log")" "kiosk-7"
 expect "P8 /data not mounted: hostname written to /etc/hostname" "$(content_of "$scratch/etc/hostname")" "kiosk-7"
 expect "P8 /data not mounted: kiosk-seed-config calls" "$(lines_in "$scratch/seed.log")" 0
@@ -229,12 +229,12 @@ expect "P9 /data mounted: /data machine-id seeded from the rootfs" "$(content_of
 setup yes
 put_bom_crlf
 run "P1a BOM and CRLF"
-expect_copies "P1a BOM and CRLF" $site_files
+expect_copies "P1a BOM and CRLF" "${site_files[@]}"
 
 setup yes
 put_crlf_no_final_newline
 run "P1d CRLF, last line ends in CR"
-expect_copies "P1d CRLF, last line ends in CR" $site_files
+expect_copies "P1d CRLF, last line ends in CR" "${site_files[@]}"
 
 setup yes
 put_bom_crlf
@@ -244,7 +244,7 @@ expect_modes "P2 modes"
 setup yes
 put_stray_bytes
 run "P3 stray BOM bytes and CRs"
-expect_copies "P3 stray BOM bytes and CRs" $site_files
+expect_copies "P3 stray BOM bytes and CRs" "${site_files[@]}"
 
 setup yes
 rm "$scratch/boot/config/kiosk.conf" "$scratch/expected/kiosk.conf"
@@ -277,7 +277,7 @@ put_bom_crlf
 run "P7 first run"
 run "P7 second run"
 expect "P7 second run: exit code" "$rc" 0
-expect_copies "P7 second run" $site_files
+expect_copies "P7 second run" "${site_files[@]}"
 expect_modes "P7 second run"
 
 echo "pass=$pass fail=$fail"
