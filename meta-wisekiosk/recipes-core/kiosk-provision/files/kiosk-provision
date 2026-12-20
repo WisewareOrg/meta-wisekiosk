@@ -35,7 +35,10 @@ old_umask=$(umask)
 mkdir -p -m 0755 /run/kiosk
 umask 077
 for f in wpa_supplicant.conf hostname resolv.conf kiosk.conf; do
-    [ -e "$CFG/$f" ] || continue
+    if [ ! -e "$CFG/$f" ]; then
+        rm -f "/run/kiosk/$f"
+        continue
+    fi
     if sed -e "1s/^$bom//" -e 's/\r$//' "$CFG/$f" > "/run/kiosk/$f"; then
         [ "$f" = resolv.conf ] && chmod 0644 "/run/kiosk/$f"
     else

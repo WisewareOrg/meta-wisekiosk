@@ -22,7 +22,7 @@ still runs. It always exits 0.
 
 - `wpa_supplicant`, `kiosk.service` and the resolver (`/etc/resolv.conf` links to
   `/run/kiosk/resolv.conf`) read the copies in `/run/kiosk`. This unit's `Before=` list orders it ahead of
-  each reader.
+  each reader, and `Wants=network-pre.target` makes the target part of the boot so that ordering holds.
 - A change to `/boot/config` over ssh applies at the next boot, or after `systemctl restart
   kiosk-provision` and then a restart of the reader.
 - The machine-id cannot be applied here: journald reads it before `/data` is mounted. A RAUC

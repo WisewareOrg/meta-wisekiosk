@@ -4,6 +4,7 @@ DefaultDependencies=no
 # Orders after /boot and /data and before the readers of the copies in /run/kiosk.
 RequiresMountsFor=/boot
 After=data.mount
+Wants=network-pre.target
 Before=wpa_supplicant.service systemd-timesyncd.service kiosk.service network-pre.target
 
 [Service]

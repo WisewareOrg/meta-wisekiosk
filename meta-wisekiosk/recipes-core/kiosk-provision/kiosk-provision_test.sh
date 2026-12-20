@@ -254,6 +254,13 @@ expect "P4 kiosk.conf absent: MISSING report lines" \
     "$(grep -c -x -F "kiosk-provision: MISSING $scratch/boot/config/kiosk.conf" "$scratch/out")" 1
 
 setup yes
+run_and_expect_sources_unchanged "P4 kiosk.conf present"
+rm "$scratch/boot/config/kiosk.conf" "$scratch/expected/kiosk.conf"
+run_and_expect_sources_unchanged "P4 kiosk.conf deleted after a run"
+expect "P4 kiosk.conf deleted after a run: kiosk.conf copy" "$(content_of "$scratch/run/kiosk/kiosk.conf")" absent
+expect_copies "P4 kiosk.conf deleted after a run" wpa_supplicant.conf hostname resolv.conf
+
+setup yes
 put_bom_crlf
 run_and_expect_sources_unchanged "P5 resolv.conf unreadable" resolv.conf
 expect "P5 resolv.conf unreadable: exit code" "$rc" 0

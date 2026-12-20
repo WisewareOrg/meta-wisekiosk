@@ -101,6 +101,14 @@ class TestBootConfig:
 
         assert len(hits) == 1, "kiosk-provision.service has no line RequiresMountsFor=/boot; it does not wait for /boot"
 
+    def test_kiosk_provision_wants_network_pre_target(self) -> None:
+        """A unit ordered before network-pre.target without wanting it leaves the order to whatever else pulls it in."""
+        hits = self.matching_lines(
+            self.unit_text("kiosk-provision.service"), r"^Wants=(?:.*[ \t])?network-pre\.target(?:[ \t].*)?$"
+        )
+
+        assert len(hits) == 1, "kiosk-provision.service has no Wants= naming network-pre.target"
+
     @pytest.mark.parametrize("reader", CONFIG_READERS)
     def test_reader_orders_after_kiosk_provision(self, reader: str) -> None:
         """A reader started before kiosk-provision has made the copies finds none.
