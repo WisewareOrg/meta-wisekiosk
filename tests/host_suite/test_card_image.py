@@ -27,6 +27,7 @@ class TestNetworkSettingsOnTheCard:
         wic = Path(just_values.evaluate("wic-file"))
         assert wic.is_file(), f"no built card image at {wic}; the suite runs after the build"
         partition = tmp_path / "partition1.img"
+        # MBR entry: status, CHS start, type, CHS end, first LBA, sector count.
         with bz2.open(wic, "rb") as card:
             _, _, type_byte, _, first_lba, sectors = struct.unpack_from(
                 "<B3sB3sII", card.read(SECTOR), FIRST_ENTRY_OFFSET
