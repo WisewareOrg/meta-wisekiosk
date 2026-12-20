@@ -24,8 +24,8 @@ Short Name = KIOSK~1.CON
 
 """
 
-# Captured output, not a pin: 7-Zip 26.06 `7zz l -slt` on partition 1 of the raspberrypi0-wifi card, trimmed to the header
-# and a few entries: a root file, the config folder, the four site files and a nested file.
+# Captured output, not a pin: 7-Zip 26.06 `7zz l -slt` on partition 1 of the raspberrypi0-wifi card, trimmed
+# to the header and a few entries: a root file, the config folder, the four site files and a nested file.
 LISTING_7Z_26_06_RPI0_WIFI = (
     """
 7-Zip (z) 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
