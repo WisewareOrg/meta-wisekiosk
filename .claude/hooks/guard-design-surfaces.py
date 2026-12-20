@@ -87,7 +87,7 @@ def reminder(path: str):
                 "refuses a compatible that is not its own, and there is no remote undo — a wrong change strands "
                 "every unit in the field. Before proceeding: is this the decided rotation order (docs/updates.md "
                 '§"Rotating the signing key"), and does any secret VALUE become a build input? If either answer '
-                'is unclear, STOP and bubble it up to the owner. (CONTRIBUTING.md §"Review checklist", CLAUDE.md.)'
+                'is unclear, STOP and bubble it up to the owner. (docs/updates.md §"The one-way lock", CLAUDE.md.)'
             )
     for pat in DESIGN:
         if re.search(pat, path):
@@ -100,7 +100,7 @@ def reminder(path: str):
                 "local_conf_header by BLOCK NAME and the top-level file wins, "
                 "so a duplicated name is discarded in silence. If this invents a choice nobody made, "
                 "or folds something in to make a gate pass, STOP and bubble it up to the owner. "
-                '(CONTRIBUTING.md §"Review checklist".)'
+                '(docs/image.md §"What kas does".)'
             )
     return None
 

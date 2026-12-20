@@ -85,7 +85,7 @@ This is the only index of the repository's documents.
 
 | Document | What it answers |
 |---|---|
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to change the repository: the checks, the conventions, how a change merges, and how a version is cut |
+| [`.githooks/README.md`](.githooks/README.md) | The identity scan: what the public repository refuses, and the known values kept in `local/` |
 | [`CLAUDE.md`](CLAUDE.md) | The rules an AI agent works under here |
 | [`docs/image.md`](docs/image.md) | How the image is built: kas, layers and pins, the build host, the build stamp and the reproducibility gate |
 | [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
@@ -138,7 +138,7 @@ The repository is a project, not a layer. Exactly one directory in it is a BitBa
 
 ```
 meta-wisekiosk/                    <- the repository (project scaffolding)
-├── README.md, CONTRIBUTING.md     what this is; how to change it and get it merged
+├── README.md                      what this is; how to run the checks and change it
 ├── CLAUDE.md                      working rules for an AI agent
 ├── .claude/                       session settings, hooks and skills for an AI agent
 ├── kiosk-<machine>.yaml           kas config: one entry point per board
@@ -180,3 +180,88 @@ uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl rebo
 ```
 
 `just` alone lists every recipe beside what it does.
+
+## Working on the repository
+
+How a change is proposed and merged is the
+[organization guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md); the rules below
+are this repository's own.
+
+### Running the checks
+
+```sh
+just                # the recipe roster, each beside what it does
+just install-hooks  # once per clone: point core.hooksPath at .githooks
+```
+
+The tools the checks run, gitleaks, shellcheck and actionlint among them, come from mise with the rest
+of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host"). Each CI workflow
+names its checks as steps, and any of them runs by hand with the command its step gives
+([`docs/testing.md`](docs/testing.md) §"Running the static checks by hand"). The pre-commit hook runs
+the identity scan ([`.githooks/README.md`](.githooks/README.md)) and the global gitleaks hook. None of
+the static checks builds or boots anything; [`docs/testing.md`](docs/testing.md) covers the tiers that do.
+
+### Documentation
+
+Documentation lives beside the code it explains, and each fact is stated in the one document that owns
+it and cited from everywhere else; the [index above](#documentation) says which document answers which
+question. Each module of the layer has a README: what it puts on the image, how it plugs into the rest,
+and the knobs that matter, in plain language. A subsystem document under `docs/` says how the modules fit
+together and why, and links down to the module READMEs. A decision record in
+[`docs/decisions/`](docs/decisions/README.md) holds a choice that took a trade study, with the
+alternatives it rejected. No tracked document describes a particular board: what it runs, which slot
+it is on, its role, or what may be done to it; that lives only in the gitignored `local/`. A rule that
+holds for every board, such as how a test reaches one, is not such a description.
+
+A section is cited as a link to the file, then `§`, then the heading in double quotes, as
+[`docs/image.md`](docs/image.md) §"Building" is cited above. Lychee checks the link and its `#fragment`
+offline and not the `§"Heading"` after it, so a cited heading is checked by reading. Links are
+relative and resolve from the citing file's directory, a leading `/` fails, and a directory link is
+never anchored: anchor its `README.md`. A new document gets a row in the index above.
+
+### Issues
+
+Issues block each other through GitHub's native dependency edges, never through a label.
+
+### Justfile
+
+- A listed recipe carries `[group()]`, then `[doc()]`, and a body that is a call to one tool or a
+  short sequence of `just` and tool calls. No `if`, `case`, loop, `trap`, heredoc or `ssh` goes in the
+  Justfile: that is a `tools/<recipe>.sh` the recipe calls in one line.
+- The Justfile carries no comments: `[doc()]` is the documentation, and a fact a reader needs goes in
+  the doc text or in the document that owns it. `help` stays ungrouped at the top of the list and
+  `default` is `[private]`.
+- Groups are setup, build, card, board, look, check and audit. `card` holds what writes a card; `board`
+  holds whatever changes a running board; `look` holds the reads that leave it as they found it;
+  `check` holds checks over the repository's own files.
+- A recipe or tool runs at the committed `HEAD` of the checkout it is called from; uncommitted edits
+  reach neither a build nor a board. How a recipe reaches a board, and what it holds while it does, is
+  [`docs/device.md`](docs/device.md) §"Reaching a board" and [`docs/image.md`](docs/image.md) §"Building".
+- The Justfile puts `.venv/bin` first on `PATH`, so a recipe runs `python3` and every tool the dev
+  environment pins from the repository's venv.
+- Names are kebab-case and say what the operator gets. Recipes for one board's state share the prefix
+  `kiosk-`, a new wrapped tool takes the recipe's name, and existing names stand because tests and docs
+  call them.
+
+### Versions
+
+A version is a git tag `vX.Y.Z` on `main`, `v` plus semantic versioning, with a GitHub release of the
+same name. Each version has a milestone of the same name, and the version is cut when that milestone
+closes, once its last issue has closed. The image and the RAUC bundle carry no version: a board names the
+commit it was built from ([`docs/image.md`](docs/image.md) §"What commit an image was built from"), and
+`git tag --contains <sha>` names the versions that hold it.
+
+Closing the milestone is the cut. The [`release`](.github/workflows/release.yml) workflow runs on the
+close and publishes the release, which tags `main` as it stands, under the version's name:
+
+```sh
+gh api -X PATCH 'repos/{owner}/{repo}/milestones/<number>' -f state=closed
+```
+
+It cuts nothing when the title is not `vX.Y.Z`, since that milestone is not a version, and the run says
+so. It fails, red, with the reason, when a `vX.Y.Z` milestone closes with an open issue or pull request
+or when the tag already exists; reopen the milestone and close it again once that is put right. The
+workflow is the same as running `gh release create vX.Y.Z --target main --title vX.Y.Z --generate-notes`
+by hand, which is the way to cut a version it declined. `--generate-notes` writes GitHub's "What's
+Changed" list of the pull requests merged since the previous tag, or since the first commit for the first
+version.

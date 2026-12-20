@@ -127,7 +127,8 @@ state.
 A board accepts a bundle only when it is signed by a key in the keyring of the slot it is running,
 and only when the bundle's compatible string equals its own. Neither can be undone remotely: a board
 given a keyring or a compatible that no bundle matches takes no further update, and is recovered
-only by flashing its card.
+only by flashing its card. A change to the keyring or the compatible string therefore follows the
+order in "Rotating the signing key" below.
 
 The compatible string is `autonomos-${MACHINE}`, the default of `AUTONOMOS_RAUC_COMPATIBLE` in
 meta-autonomos's `autonomos-rauc.bbclass`. meta-autonomos-core's `rauc-conf.bbappend` writes it into

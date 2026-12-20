@@ -22,7 +22,7 @@ fi
 # The identity scan, with the primary worktree's gitignored known values.
 known="$(git rev-parse --path-format=absolute --git-common-dir)/../local/identity.toml"
 if ! grep -q '^\[\[rules\]\]' "$known" 2> /dev/null; then
-    echo "pre-commit: local/identity.toml is missing or holds no rule, so the identity scan cannot look for a known value; see CONTRIBUTING.md" >&2
+    echo "pre-commit: local/identity.toml is missing or holds no rule, so the identity scan cannot look for a known value; see .githooks/README.md" >&2
     exit 1
 fi
 .githooks/identity-scan.sh "$known" || rc=1

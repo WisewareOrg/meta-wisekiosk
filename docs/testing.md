@@ -10,6 +10,18 @@ What proves a change is good enough to ship, at each tier.
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
 
+A test on a board runs on the bench board through the bench runner, whose record names the board and
+the commit it ran: a recipe that parses is not a recipe that works.
+
+## Running the static checks by hand
+
+`just install-hooks` points `core.hooksPath` at `.githooks`, once per clone. `just check-reqs` runs
+wise-ci's `check-reqs` over the requirements tree. The `lint` workflow's `check-python` runs as
+`uv sync --locked` then `uv run --locked check-python`; its tool versions are wise-ci's at the commit
+the workflow's `uses:` line names, the `check-python` dev dependency's `rev` in `pyproject.toml`
+names the same commit, and Renovate bumps the two together through the `wise-renovate` preset's wise-ci
+group. Any other check runs by hand with the command its workflow step gives.
+
 ## Unit tests
 
 A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;

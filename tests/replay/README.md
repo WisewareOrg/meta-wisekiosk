@@ -53,8 +53,8 @@ path and query, so the recorded URLs must stay byte-identical to the ones the in
 
 Stop `mitmdump` cleanly (`SIGINT`) once every URL has been fetched — the HAR is only written out on
 a clean exit. Before committing: `jq '.log.entries | length' <path>.har` must equal the number of
-distinct URLs fetched, and the recording must still clear [`CONTRIBUTING.md`](../../CONTRIBUTING.md)'s
-public-repository rule — read it before assuming a third-party API's own response headers do.
+distinct URLs fetched, and the recording must still clear the
+[organization guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md#public-repositories)'s public-repository rule — read it before assuming a third-party API's own response headers do.
 
 mitmdump's HAR carries each entry's own `serverIPAddress` and, behind Cloudflare, a `cf-ray`
 response header whose suffix names the edge location that served the request — a coarse location of

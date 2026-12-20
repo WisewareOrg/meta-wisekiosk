@@ -72,7 +72,8 @@ BitBake. Every block name is unique across the chain.
 ## The pinned repositories
 
 Every upstream repository is pinned by commit: a floating branch would make a rebuild's difference
-unattributable. The pins live in three files — most in `includes/base.yaml`, meta-rauc in
+unattributable. Every commit a pin names is pushed and fetchable by someone who is not the author: an
+unpushed pin builds on one host and nowhere else. The pins live in three files — most in `includes/base.yaml`, meta-rauc in
 `includes/rauc.yaml`, and meta-raspberrypi, meta-lts-mixins and meta-rauc-community in
 `includes/platforms/raspberrypi.yaml`; `grep -rn 'commit:' includes/` lists them. Renovate proposes
 each bump: [`renovate.json`](../renovate.json) reads the `commit:` pins, and the app's `SRCREV` in
@@ -113,6 +114,10 @@ bundle. A bbappend of this layer cannot undo it: bbappend bodies concatenate, so
 after upstream's, never instead of it, and `BBMASK` on the file would also drop the configuration
 file it installs. The patch turns that body into a no-op, and its header records whether it suits
 upstream.
+
+A patch's header records what makes the change inexpressible from a downstream layer and whether it
+suits upstream, and the patch applies to the pinned upstream checkout against upstream's files as
+upstream writes them.
 
 Every other change is a bbappend or a file this layer shadows. The general escape hatch for "the
 recipe is fine but one of its input files is wrong" is `FILESEXTRAPATHS:prepend`: its directory is
@@ -213,14 +218,18 @@ just build    # kas fetches sources/, applies the patches, builds core-image-bas
 `just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh) under `bench exec build --`, in the builder's
 tree at the committed `HEAD`; uncommitted edits are never built. `kas-run.sh` writes the build inputs derived
 from the tree — the build stamp below, the Go module list and the shrinkwrap — and then runs
-`uv run --locked kas-container`, the launcher of the kas `uv.lock` pins in that tree. Calling
-`kas-container` directly skips the writers: on a fresh clone BitBake refuses to parse, and on a tree
+`uv run --locked kas-container`, the launcher of the kas `uv.lock` pins in that tree. Build with
+`just build`, never `kas-container` directly: calling it directly skips the writers: on a fresh clone BitBake refuses to parse, and on a tree
 that has built before it builds against the previous run's commit, which the reproducibility gate
 then refuses.
 
+Nothing this tree can regenerate from what is already pinned is committed: the writers above produce it
+at build entry and it is gitignored. A pin is never regenerable, so a pin (a layer commit,
+`pyproject.toml`, `uv.lock`) is committed.
+
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. Builds on one host take turns through labgrid's place `build`, which `bench exec build --`
-holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. `just flash`
+holds for as long as the command runs; `tools/kas-run.sh` takes no lock itself. A recipe never waits for a board while it holds `build`: a job takes `build` while it holds its board, so the other order deadlocks against a job. A recipe that needs both fetches what it needs from the build inside the `build` hold, releases it, then takes the board. `just flash`
 copies what it needs from the builder's `build/` into this checkout's `build/fetched/` within that hold, and
 releases it before any board step.
 
@@ -237,7 +246,8 @@ newer pin fails too. Merge `origin/main` into such a branch before building it.
 
 BitBake rebuilds every task whose signature a change reaches, and WPE WebKit is by far the largest
 of them. So what a change costs is decided by whether it reaches WebKit's dependency closure —
-WebKit itself or anything it builds against. The common cases:
+WebKit itself or anything it builds against. A change that does is a rebuild of hours, decided before
+it is started, not discovered afterwards. The common cases:
 
 - **WebKit alone**: a change to webkit's `PACKAGECONFIG`, to a WebKit recipe that its build tasks
   read, or a bump of the `meta-webkit` pin.

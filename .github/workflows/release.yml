@@ -1,6 +1,6 @@
 name: release
 
-# Closing a milestone titled vX.Y.Z cuts that version: the tag on main and a release of the same name (CONTRIBUTING.md, "Versions").
+# Closing a milestone titled vX.Y.Z cuts that version: the tag on main and a release of the same name (README §"Versions").
 on:
   milestone:
     types: [closed]
