@@ -64,19 +64,19 @@ could only turn a broken card into a silent degradation.
 - **A separate FAT configuration partition.** The card has four primary partitions, all in use, so this
   means an extended partition and a flash of every card. Whether Windows mounts a logical partition on
   the owner's reader is unmeasured. It is overbuild for files nothing on the board writes (D4).
+- **Moving the network settings to ext4 and editing them through WSL.** It needs WSL, administrator
+  rights and a terminal, which are beyond the operator.
+
+### D2 — The app's settings stay in `/data/config/config.json` (ext4), and change through the app
+
 - **A second partition for the app's config.** FAT has no per-file permissions, so the app's user would
   either reach the Wi-Fi passphrase or need a volume of its own. A read-write FAT mount writes its boot
   sector when it mounts (`fs/fat/inode.c` `fat_set_state`), so after every power-off the volume is left
   marked dirty and Windows offers to scan it.
-- **An inbox on the boot partition, imported into `/data` at boot.** A boot-time write, two copies of
-  one value, and JSON for the operator to edit.
-- **Editing ext4 through WSL.** It needs WSL, administrator rights and a terminal, which are beyond the
-  operator.
-
-### D2 — The app's settings stay in `/data/config/config.json` (ext4), and change through the app
-
-- **Every route in D1 that would put `config.json` where a computer edits it.** Rejected for the same
-  reasons, and because JSON is not for this operator.
+- **An inbox on the boot partition, imported into `/data` at boot.** A boot-time write, two copies of one
+  value, and JSON for the operator to edit, which this operator cannot do.
+- **Editing `config.json` on ext4 through WSL.** It needs WSL, administrator rights and a terminal, which
+  are beyond the operator; the app's editor is how an operator changes these settings.
 
 ### D3 — The Wi-Fi file stays in `wpa_supplicant.conf` format, opening with a comment that names the two lines to change
 
