@@ -47,8 +47,9 @@ script=$scratch/kiosk-provision
 sed -e "s|/boot/config|$scratch/boot/config|g" -e "s|/run/kiosk|$scratch/run/kiosk|g" \
     -e "s|/data|$scratch/data|g" -e "s|\([^A-Za-z0-9_/.-]\)/etc/|\1$scratch/etc/|g" \
     "$shipped" > "$script"
-# The rewrite reaches every /boot, /run, /data and /etc path the script names.
-if grep -n -E '(^|[^A-Za-z0-9_.-])/(boot|run|data|etc)(/| |$)' "$script" | grep -v -F "$scratch" > "$scratch/unrewritten"; then
+# The rewrite reaches every /boot, /run, /data and /etc path the script's commands name; a comment
+# names paths without reaching them.
+if grep -n -E '(^|[^A-Za-z0-9_.-])/(boot|run|data|etc)(/| |$)' "$script" | grep -v -F "$scratch" | grep -v -E '^[0-9]+:[[:space:]]*#' > "$scratch/unrewritten"; then
     echo "FAIL the script names a /boot, /run, /data or /etc path the rewrite does not cover:"
     cat "$scratch/unrewritten"
     exit 1
