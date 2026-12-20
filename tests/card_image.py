@@ -104,9 +104,8 @@ def list_partition(image: Path) -> Listing:
     Returns:
         The partition's filesystem and its files under `config/`.
 
-    Raises:
-        subprocess.CalledProcessError: 7-Zip could not open the partition; it carries 7-Zip's stderr.
-        ValueError: 7-Zip's output has drifted from the shape `parse_listing` reads.
+    A partition 7-Zip cannot open raises `subprocess.CalledProcessError` carrying 7-Zip's stderr; output
+    that has drifted from the shape `parse_listing` reads raises its `ValueError`.
     """
     run = subprocess.run(
         ["mise", "exec", "--", "7zz", "l", "-slt", str(image)], capture_output=True, text=True, check=True

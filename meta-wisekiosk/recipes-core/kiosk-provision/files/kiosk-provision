@@ -32,6 +32,7 @@ done
 
 bom=$(printf '\357\273\277')
 old_umask=$(umask)
+# shellcheck disable=SC2174 # -m is meant for the one directory this makes
 mkdir -p -m 0755 /run/kiosk
 umask 077
 for f in wpa_supplicant.conf hostname resolv.conf kiosk.conf; do
