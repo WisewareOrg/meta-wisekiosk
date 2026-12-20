@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from repo_tree import KAS_IMAGE_FILES, ROOT, Repo
+from repo_tree import ROOT, Repo
 
 TEMPLATE_NAMES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 PLACEHOLDER = "CHANGE_ME"
@@ -63,18 +63,3 @@ class TestConfigTemplates:
 
         setting = [line for line in lines if re.match(r"\s*update_config\s*=", line)]
         assert not setting, f"{found[0]} sets update_config on the line {setting[0]!r}"
-
-    @pytest.mark.parametrize("name", TEMPLATE_NAMES)
-    def test_the_image_deploys_the_template_to_the_boot_partition_config_directory(self, name: str) -> None:
-        """A template missing from IMAGE_BOOT_FILES is built but never reaches the card's config/ directory.
-
-        Args:
-            name: the template's file name.
-        """
-        self.repo.assert_pathspec_matches(*KAS_IMAGE_FILES)
-
-        hits = self.repo.grep(
-            rf"IMAGE_BOOT_FILES.*kiosk-config/{re.escape(name)};config/{re.escape(name)}( |\")", *KAS_IMAGE_FILES
-        )
-
-        assert len(hits) == 1, f"the kas files have no IMAGE_BOOT_FILES pair kiosk-config/{name};config/{name}"

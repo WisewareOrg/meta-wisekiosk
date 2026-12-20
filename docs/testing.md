@@ -6,7 +6,7 @@ What proves a change is good enough to ship, at each tier.
 |---|---|---|
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `check-python` job passes wise-ci's `check-python` over every tracked Python file. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
-| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
+| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is FAT, a type Windows reads, and holds the four site files in `config/`, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
 
@@ -18,7 +18,9 @@ sits beside them, in the directory they share. The `unit-tests` workflow
 finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
 tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
 misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` is not run: both rest on
-review. Every Python unit test is pytest-collectable.
+review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
+(`tests/just_values.py`, `tests/card_image.py`) is unit-tested from `tests/prechecks/`, in a file named
+`test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `unit-tests` job cannot.
 
 ## Running it
 
@@ -54,7 +56,9 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   names the engine under both NVD products ([`test_engine_cpes.py`](../tests/host_suite/test_engine_cpes.py)). Another asserts the kernel's SBOM lists
   no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules
   from, by directory and not by module ([`test_kernel_spdx.py`](../tests/host_suite/test_kernel_spdx.py)). Another runs the CVE scan of the build
-  ([`test_cve_scan.py`](../tests/host_suite/test_cve_scan.py)).
+  ([`test_cve_scan.py`](../tests/host_suite/test_cve_scan.py)). Another reads the first partition of the
+  built card image with the pinned 7-Zip and asserts it is FAT with the four site files in `config/`
+  ([`test_card_image.py`](../tests/host_suite/test_card_image.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
   through `just kiosk-install` of the bench's image (below) when there is one, and what it found

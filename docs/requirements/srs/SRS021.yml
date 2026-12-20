@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Network settings edited from any computer
+level: 2.13
+links:
+- SYS002: T7W70-5AR_-G2nBdiEL5CFeI__f4Umq8dRhbQqCt7tA=
+normative: true
+rationale: |
+  An operator with little technical skill and only an ordinary computer must still be able to set the
+  appliance's network, above all when a change at the site has cut it off from the network and so
+  from every route over the air. Where the network settings live, and the routes rejected, are
+  recorded in ADR 0006 rev 1.
+ref: ''
+reviewed: NtAWpt9RnF9IIl6GGtnmf0aX0AAYY8o_PqWvm_sd54A=
+status: proposed
+text: |
+  The operator shall be able to edit the appliance's network settings from any Windows, macOS or
+  Linux computer its card is plugged into, without installing software on that computer.
+verification-justification: |
+  Test. The check beneath it reads the card image the build ships, so the result needs no judgement.
+  Unproven: that a computer edits the card and the appliance acts on the edit, which that check's
+  justification argues, and an edit saved with Windows line endings or a byte-order mark, which only
+  a unit test of the cleaning step exercises, off the appliance.
+verification-method: test

@@ -114,8 +114,8 @@ could only turn a broken card into a silent degradation.
 ## Consequences
 
 - **The power-cut need is met by construction.** The network settings have no writer on the board (D4),
-  and the board's step writes only tmpfs (D5). The app's settings are on journaled ext4 (D2), and TST021
-  shows `config.json` held across a power cut.
+  and the board's step writes only tmpfs (D5). The app's settings are on journaled ext4 (D2), and
+  TST021<!-- Configuration held across a power cut --> shows `config.json` held across a power cut.
 - **An edit over ssh applies at the next boot**, or after restarting `kiosk-provision` and then the
   reader. The card workflow (edit on a PC, put the card back, power on) is unchanged.
 - **Saving the app's file safely is the editor's concern.** The app's editor owns the write path for

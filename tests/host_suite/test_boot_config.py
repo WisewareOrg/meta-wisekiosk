@@ -3,7 +3,6 @@
 import re
 from pathlib import Path
 
-import just_values
 import pytest
 
 SYSTEM_UNIT_DIRS = ("etc/systemd/system", "usr/lib/systemd/system", "lib/systemd/system")
@@ -126,14 +125,3 @@ class TestBootConfig:
         hits = self.matching_lines(fstab, rf"^\S+\s+/boot\s+vfat\s+{re.escape(BOOT_OPTIONS)}\s")
 
         assert len(hits) == 1, f"/etc/fstab has {len(hits)} /boot vfat entries with options {BOOT_OPTIONS}"
-
-    @pytest.mark.parametrize("name", SITE_FILES)
-    def test_the_build_deploys_the_template_to_the_boot_partition(self, name: str) -> None:
-        """A template that is not among the deployed boot files never reaches the card's FAT partition.
-
-        Args:
-            name: the template's file name.
-        """
-        template = Path(just_values.evaluate("deploy-dir")) / "kiosk-config" / name
-
-        assert template.is_file(), f"the build deploys no {template}"

@@ -4,7 +4,7 @@ header: |
   Refuses image updates not meant for it
 level: 2.2
 links:
-- SYS002: YRnEOQWd5dwcbTOxvCpVqRp4s039wPthCe8CIdkGeVo=
+- SYS002: T7W70-5AR_-G2nBdiEL5CFeI__f4Umq8dRhbQqCt7tA=
 normative: true
 rationale: |
   An image update is meant for it when one of its operators signed it and it was built for its kind
