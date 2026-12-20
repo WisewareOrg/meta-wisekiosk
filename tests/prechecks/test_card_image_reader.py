@@ -24,9 +24,9 @@ Short Name = KIOSK~1.CON
 
 """
 
-# 7-Zip 26.06 `7zz l -slt` on partition 1 of today's raspberrypi0-wifi card, trimmed to the header
+# Captured output, not a pin: 7-Zip 26.06 `7zz l -slt` on partition 1 of the raspberrypi0-wifi card, trimmed to the header
 # and a few entries: a root file, the config folder, the four site files and a nested file.
-TODAYS_CARD = (
+LISTING_7Z_26_06_RPI0_WIFI = (
     """
 7-Zip (z) 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
 
@@ -164,15 +164,15 @@ class TestCardImageReader:
 
     def test_parses_the_listing_of_todays_card(self) -> None:
         """A parse that misses the filesystem or a site file would fail a card that holds both."""
-        filesystem, paths = self.card_image.parse_listing(TODAYS_CARD)
+        filesystem, paths = self.card_image.parse_listing(LISTING_7Z_26_06_RPI0_WIFI)
 
         assert filesystem == "FAT", f"parsed filesystem {filesystem!r} from a listing of Type = FAT"
         assert paths == SITE_PATHS, f"parsed the paths {sorted(paths)}, the card lists {sorted(SITE_PATHS)}"
 
     def test_a_missing_site_file_is_absent_from_the_paths(self) -> None:
         """A parse that invents a file a card lacks would pass a card with no kiosk.conf."""
-        assert KIOSK_CONF_ENTRY in TODAYS_CARD, "the capture no longer holds the kiosk.conf entry"
-        listing = TODAYS_CARD.replace(KIOSK_CONF_ENTRY, "")
+        assert KIOSK_CONF_ENTRY in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the kiosk.conf entry"
+        listing = LISTING_7Z_26_06_RPI0_WIFI.replace(KIOSK_CONF_ENTRY, "")
 
         _, paths = self.card_image.parse_listing(listing)
 
@@ -180,8 +180,8 @@ class TestCardImageReader:
 
     def test_a_non_fat_filesystem_is_reported_by_name(self) -> None:
         """A filesystem other than FAT reported as FAT would pass a card Windows cannot read."""
-        assert "Type = FAT\n" in TODAYS_CARD, "the capture no longer holds the Type line"
-        listing = TODAYS_CARD.replace("Type = FAT\n", "Type = Ext\n")
+        assert "Type = FAT\n" in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the Type line"
+        listing = LISTING_7Z_26_06_RPI0_WIFI.replace("Type = FAT\n", "Type = Ext\n")
 
         filesystem, _ = self.card_image.parse_listing(listing)
 
@@ -194,8 +194,8 @@ class TestCardImageReader:
         Args:
             missing: the part of the listing that the drifted output lacks.
         """
-        assert missing in TODAYS_CARD, "the capture no longer holds the part this case removes"
-        listing = TODAYS_CARD.replace(missing, "")
+        assert missing in LISTING_7Z_26_06_RPI0_WIFI, "the capture no longer holds the part this case removes"
+        listing = LISTING_7Z_26_06_RPI0_WIFI.replace(missing, "")
 
         with pytest.raises(ValueError):
             self.card_image.parse_listing(listing)
