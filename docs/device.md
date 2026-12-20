@@ -25,12 +25,12 @@ slot that reports 0 cannot be written; use a USB card reader. It writes with one
 decompressed image over its whole length; it ends by saying the card matches, or exits nonzero.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
-files are missing, copies the four files into `/run/kiosk` with a leading BOM and CRLF stripped, applies the hostname from the copy, keeps the machine-id on `/data`, and
+files are missing, makes cleaned copies of the four files in `/run/kiosk`, applies the hostname from the copy, keeps the machine-id on `/data`, and
 seeds the app's configuration, `/data/config/config.json`, from the image's example when there is none.
 Once seeded the operator owns that file, and no update overwrites it. `wpa_supplicant`, the browser
 and the resolver read those copies, never the card's files, so any Windows editor is safe and nothing on
-the board writes `/boot/config`. A change made over ssh applies at the next boot, or after restarting
-`kiosk-provision` and then the reader. A card whose files were never edited has no
+the board writes `/boot/config`; a change made over ssh applies after a reboot (the
+[`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) README has the rule). A card whose files were never edited has no
 network. `/boot` is mounted for root only. An update writes the root filesystem slots and `uboot.env`,
 never the boot partition's files, so `/boot/config` survives updates. A board whose running image
 predates `/boot/config` has its files in `/data/config`; it copies the four of them to `/boot/config` over

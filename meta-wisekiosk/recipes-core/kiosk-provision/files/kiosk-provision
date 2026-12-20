@@ -2,10 +2,9 @@
 # Apply the per-device configuration that cannot be read from /boot/config or /data in place,
 # and report provisioning state.
 #
-# It copies the four site files from /boot/config into /run/kiosk, stripping a leading UTF-8 BOM
-# and the CR of each CRLF a Windows editor wrote, and never writes /boot. wpa_supplicant,
-# kiosk.service and the resolver (/etc/resolv.conf links to /run/kiosk/resolv.conf, see
-# kiosk-static-resolv.bbclass) read those copies. It also handles what they cannot:
+# It makes cleaned copies of the four site files from /boot/config in /run/kiosk, which
+# wpa_supplicant, kiosk.service and the resolver read, and never writes the boot partition (the
+# README has the rule). It also handles what they cannot:
 #   hostname   -- set into the kernel from the copy of hostname
 #   machine-id -- journald reads it before /data is mounted, so the RAUC slot-post-install hook
 #                 writes it into the rootfs; this script only seeds /data/etc/machine-id from
