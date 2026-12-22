@@ -54,7 +54,8 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
   attempt, which the next good-marked boot gives back.
 - The count of restarts is added to before each restart and cleared by `kiosk-netcheck` when the board
   reaches its LAN, so at most `MAX_RESTARTS` recovery restarts happen in a row, whatever RAUC or U-Boot
-  report. The slot rule reads RAUC's "good" as "in `BOOT_ORDER` with an attempt left", which is the
+  report. Not cleared when `wlan0` returns, which never happens on a healthy boot where the recovery does
+  not run, and not on a give-up, which would let a dead chip restart the board at every power-on. The slot rule reads RAUC's "good" as "in `BOOT_ORDER` with an attempt left", which is the
   test `boot.cmd.in` applies; see [`rauc`](../rauc/README.md).
 - `wpa_supplicant` waits on the `wlan0` device, so a recovered `wlan0` lets its pending start go ahead
   or its next restart succeed.
@@ -66,15 +67,15 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
   not a rebind of the SD host controller (its device name differs per SoC), not a brcmfmac patch that
   retries the download (the layer carries only upstream kernel commits), and not toggling the chip's
   `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload cannot clear is not recovered.
-- **Two triggers, the `unbind` event and a 30 s deadline.** Not the deadline alone: it adds 25 to 30 s
-  against about 9 s of margin on the Zero W. Not a match on the kernel's failure message, whose text
+- **Two triggers, the `unbind` event and a 30 s deadline.** Not the deadline alone, which starts later than
+  the event and leaves the Zero W little margin under TST041's bound. Not a match on the kernel's failure message, whose text
   changes between kernel versions. Not a start from `kiosk-netcheck`'s poll, which owns the slot-health
   decision. Not `OnFailure=` on the `wlan0` device job, which never fires: a device job that times out
   does not fail the device unit.
 - **The restart is bounded by the slot rule and the count together.** Not systemd's `FailureAction=` or
   the hardware watchdog, which cannot read the slot state. Not a restart on every failed boot: with a dead
   chip both slots' counters run out, `boot.cmd.in` resets them, and the board loops between slots. Not
-  the slot rule alone, which ends a chain only while RAUC's "good" matches `boot.cmd.in`'s slot pick. Not
+  the slot rule alone, which ends a chain only while its reading of RAUC's "good" (How it fits) holds. Not
   a restart toward a fallback from `kiosk-netcheck`, which would roll the board back after an access
   point is down for three boots.
 - **The udev rule hands off to systemd** with `RUN+="systemctl --no-block start …"`. Not `modprobe` in
