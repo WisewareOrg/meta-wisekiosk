@@ -1,6 +1,5 @@
 #!/bin/sh
-# Bring back a WiFi chip that failed to take its firmware at boot: reload brcmfmac until wlan0
-# appears, and exit 1 if it does not, which the unit's FailureAction turns into a restart; see the README.
+# Reload brcmfmac until wlan0 appears, and exit 1 if it does not; see the README.
 
 set -u
 

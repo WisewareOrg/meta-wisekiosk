@@ -6,9 +6,7 @@
 when `wlan0` is absent. Two triggers start it: a udev rule on the kernel's `unbind` of a Broadcom SDIO
 function (`SDIO_ID` `02D0:*`), which brcmfmac sends when it gives the chip back after a failed
 firmware download, and `kiosk-wifi-reload.timer` at a deadline after boot, for a failure that sends no such
-event. While `wlan0` is absent, the script unloads and loads brcmfmac up to `ATTEMPTS` times, each
-time waiting up to `WAIT` seconds for `wlan0`. If `wlan0` is still absent, it exits 1, and the unit's
-`FailureAction=reboot` restarts the board.
+event.
 
 ## How it fits
 

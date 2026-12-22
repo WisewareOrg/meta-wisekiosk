@@ -1,5 +1,5 @@
 SUMMARY = "Reload the WiFi driver when the chip fails to take its firmware at boot, and restart the board if that fails"
-DESCRIPTION = "A oneshot, started by the chip's unbind uevent or by a timer after boot, that reloads brcmfmac while wlan0 is absent, and fails, restarting the board through its FailureAction, when the reloads do not bring wlan0 back or do not return."
+DESCRIPTION = "A oneshot, started by the chip's unbind uevent or by a timer after boot, that reloads brcmfmac while wlan0 is absent; the README states what happens when that fails."
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 

@@ -38,7 +38,7 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 `unit-tests` workflow. It reaches a helper under `tests/` by loading that file by path, never through a
 `sys.path` entry, as it loads `tests/prechecks/shipped_script.py`. `kiosk-netcheck_test.sh` is the
 exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test", and
-`tests/prechecks/test_kiosk_provision.py` predates the rule.
+`tests/prechecks/test_kiosk_provision.py` is the other.
 
 ## Running it
 
@@ -99,9 +99,8 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
   arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
   `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
-  (`tests/board/network/chip_failure.py`) arms `GiveUp` (`give_up.py`), a timer in `/etc` that
-  restarts any boot whose `wlan0` has no address at `GiveUp.UPTIME_SECONDS` of uptime, then puts in `/etc` a
-  one-boot hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts. Each unit a
+  (`tests/board/network/chip_failure.py`) puts in `/etc` the timer of `GiveUp` (`give_up.py`) and a
+  one-boot hook, each described in its docstring. Each unit a
   test puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
   the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and each
   docstring says how it is undone.
