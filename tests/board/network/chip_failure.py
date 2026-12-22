@@ -200,6 +200,7 @@ class ChipFailure(Part):
             assert board.network.give_up.arm(), "the give-up could not be armed, so no restart was made"
         nonce = str(uuid.uuid4())
         self._hook.install(self._hook_unit(nonce, every_load=every_load))
+        board.run(f"systemctl disable {self._hook.name}", check=True)
         boot_before = board.boot_id()
         injection = Injection(board.restart())
         try:
