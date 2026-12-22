@@ -61,6 +61,22 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
 
 ### Conventions
 
+- **The recovery reloads brcmfmac with its holders**, which re-probes the chip's SDIO functions in the
+  kernel's order. Not a bind of the SDIO functions (it needs their names and the kernel's probe order),
+  not a rebind of the SD host controller (its device name differs per SoC), not a brcmfmac patch that
+  retries the download (the layer carries only upstream kernel commits), and not toggling the chip's
+  `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload cannot clear is not recovered.
+- **Two triggers, the `unbind` event and a 30 s deadline.** Not the deadline alone: it adds 25 to 30 s
+  against about 9 s of margin on the Zero W. Not a match on the kernel's failure message, whose text
+  changes between kernel versions. Not a start from `kiosk-netcheck`'s poll, which owns the slot-health
+  decision. Not `OnFailure=` on the `wlan0` device job, which never fires: a device job that times out
+  does not fail the device unit.
+- **The restart is bounded by the slot rule and the count together.** Not systemd's `FailureAction=` or
+  the hardware watchdog, which cannot read the slot state. Not a restart on every failed boot: with a dead
+  chip both slots' counters run out, `boot.cmd.in` resets them, and the board loops between slots. Not
+  the slot rule alone, which ends a chain only while RAUC's "good" matches `boot.cmd.in`'s slot pick. Not
+  a restart toward a fallback from `kiosk-netcheck`, which would roll the board back after an access
+  point is down for three boots.
 - **The udev rule hands off to systemd** with `RUN+="systemctl --no-block start …"`. Not `modprobe` in
   the rule itself: `RUN` is for short tasks and its output is attributed to nothing. Not
   `ENV{SYSTEMD_WANTS}`: it applies when a device unit is activated, and an SDIO function is not one.
@@ -96,12 +112,5 @@ It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (`systemctl`
 To keep WiFi down on purpose, mask the unit: `systemctl mask kiosk-wifi-reload.service`. A plain
 `modprobe -r brcmfmac` already fails on a healthy board because the vendor module holds it, and a
 removal that succeeds is undone by this recovery unless the unit is masked.
-
-The decisions behind it are the reload,
-[ADR 0007 rev 1](../../../docs/decisions/0007-recover-a-wifi-chip-that-fails-at-boot-by-reloading-its-driver.md);
-the triggers,
-[ADR 0008 rev 1](../../../docs/decisions/0008-start-the-wifi-recovery-from-the-drivers-unbind-event-with-a-deadline-for-a-silent-failure.md);
-and the bounded restart,
-[ADR 0009 rev 1](../../../docs/decisions/0009-bound-the-wifi-recoverys-restart-so-it-can-never-loop-the-board.md).
 
 Part of [the device](../../../docs/device.md).
