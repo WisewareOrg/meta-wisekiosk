@@ -74,13 +74,14 @@ class TestKioskWifiReload:
         wlan0 = tmp_path / "sys/class/net/wlan0"
         probed = tmp_path / "probed"
         comes_back = tmp_path / "comes-back"
+        # kmod 31 exits 1 from an unload with --remove-holders that removed the module (the X1 record, both boards)
         mocks = {
             "modprobe": f"""
 case " $* " in
 *" -r "*)
     case " $* " in *" --remove-holders "*) ;; *) exit 1 ;; esac
     rm -rf "{self.module}"
-    exit 0 ;;
+    exit 1 ;;
 esac
 [ -e "{self.module}" ] && exit 0
 mkdir -p "{self.module}"
