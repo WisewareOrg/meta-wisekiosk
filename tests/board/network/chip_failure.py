@@ -158,6 +158,9 @@ class ChipFailure(Part):
             return Injection(since, "real-fault")
         with invalid_if(_DID_NOT_FAIL):
             assert not every_load or "rule=1" in hook, f"the every-load rule was not written: {hook}"
+            readings = next((line for line in hook if line.startswith("wlan0_before=")), "")
+            before = dict(field.split("=", 1) for field in readings.split())
+            assert before == {"wlan0_before": "1", "wcc_before": "1"}, f"the chip was not there to fail: {hook}"
             injected_s = boot.injected_s
             assert injected_s is not None, f"the injection did not finish: {hook}"
             injected = next(line for line in hook if line.startswith("injected "))
@@ -212,11 +215,12 @@ class ChipFailure(Part):
     def _hook_unit(self, nonce: str, *, every_load: bool) -> str:
         """The hook's unit, which runs once `wlan0` appears, before the supplicant can join the network.
 
-        In order, it removes itself; logs `nonce`, the boot and the uptime; stops with `skipped: no give-up`
-        unless the give-up's timer is enabled, or with `real-fault` if the appliance's recovery has already run
-        in this boot; with `every_load`, writes the rule that fails every later load of the driver and logs
-        `rule=<1|0>`, stopping on 0; removes `brcmfmac_wcc`; and logs
-        `injected <uptime> rc=<rc> wlan0_after=<1|0>`.
+        It is ordered after the `wlan0` device, so it starts only once `wlan0` exists. In order, it removes
+        itself; logs `nonce`, the boot and the uptime; stops with `skipped: no give-up` unless the give-up's
+        timer is enabled, or with `real-fault` if the appliance's recovery has already run in this boot; with
+        `every_load`, writes the rule that fails every later load of the driver and logs `rule=<1|0>`,
+        stopping on 0; logs `wlan0_before=<1|0> wcc_before=<1|0>`, stopping with `not ready` unless both are
+        1; removes `brcmfmac_wcc`; and logs `injected <uptime> rc=<rc> wlan0_after=<1|0>`.
 
         Args:
             nonce: this run's mark on the hook's first line.
@@ -240,6 +244,10 @@ class ChipFailure(Part):
             f'[ "$$(systemctl show -p InactiveExitTimestampMonotonic --value {_RECOVERY_UNIT})" = 0 ] || '
             "{ echo real-fault; exit 0; }; "
             f"{rule}"
+            "if [ -e /sys/class/net/wlan0 ]; then wb=1; else wb=0; fi; "
+            "if [ -e /sys/module/brcmfmac_wcc ]; then cb=1; else cb=0; fi; "
+            'echo "wlan0_before=$$wb wcc_before=$$cb"; '
+            '[ "$$wb$$cb" = 11 ] || { echo "not ready"; exit 0; }; '
             "modprobe -r brcmfmac_wcc; rc=$$?; read up _ < /proc/uptime; "
             "if [ -e /sys/class/net/wlan0 ]; then w=1; else w=0; fi; "
             'echo "injected $$up rc=$$rc wlan0_after=$$w"'
@@ -248,7 +256,7 @@ class ChipFailure(Part):
             "[Unit]\n"
             "Description=Fail the WiFi chip once, as soon as it appears in the next boot\n"
             "DefaultDependencies=no\n"
-            "After=systemd-journald.service\n"
+            "After=systemd-journald.service sys-subsystem-net-devices-wlan0.device\n"
             "Before=wpa_supplicant.service\n"
             "[Service]\n"
             "Type=oneshot\n"
