@@ -68,7 +68,8 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
   convention above), and no evidence shows a hanging load: the observed fault returns an error.
 - **Once per boot** comes from `RemainAfterExit=yes` and exit 0 on both outcomes: a second trigger
   merges into a running job, and a later start is a no-op on the active unit. Not `StartLimitBurst=1`
-  (unclear whether a start skipped by the condition counts), not a marker in `/run`.
+  (a second mechanism for the same rule, which fails a later start where `RemainAfterExit=yes` skips it),
+  not a marker in `/run`.
 - **The unload runs only when `/sys/module/brcmfmac` exists**, and it is judged by
   `/sys/module/brcmfmac` afterwards, not by kmod's exit code: kmod 31 exits 1 from a
   `--remove-holders` unload that did remove the module. A module still there is logged as an unload
