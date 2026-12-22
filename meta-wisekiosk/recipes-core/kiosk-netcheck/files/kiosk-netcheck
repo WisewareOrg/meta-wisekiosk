@@ -30,6 +30,7 @@ while :; do
     if [ -n "$gw" ] && ping -c 1 -W 2 "$gw" > /dev/null; then
         log "LAN reachable via $gw at $(now)s uptime"
         if grep -q ' /data ' /proc/mounts; then
+            clear_restarts
             if read_rauc; then
                 find_slots
                 if [ -n "$booted_name" ] && ! proven "$booted_name" "$booted_hash"; then

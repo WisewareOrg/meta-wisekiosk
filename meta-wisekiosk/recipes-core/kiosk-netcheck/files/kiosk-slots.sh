@@ -43,3 +43,39 @@ find_slots() {
         fi
     done
 }
+
+# Succeed when RAUC lists at least one slot, at least one is good, and every listed slot's
+# image has reached the network. Needs read_rauc first.
+all_slots_proven() {
+    any_good=''
+    for i in $RAUC_SLOTS; do
+        status='' bootname='' hash=''
+        eval "status=\${RAUC_SLOT_BOOT_STATUS_$i:-}"
+        eval "bootname=\${RAUC_SLOT_BOOTNAME_$i:-}"
+        eval "hash=\${RAUC_SLOT_STATUS_BUNDLE_HASH_$i:-}"
+        proven "$bootname" "$hash" || return 1
+        [ "$status" = "good" ] && any_good=1
+    done
+    [ -n "$any_good" ]
+}
+
+# Print the count of recovery restarts since the board last reached its LAN: 0 when there is no
+# file, an error when the file cannot be read or is not a number.
+restart_count() {
+    [ -e "$PROOF_DIR/wifi-restarts" ] || { echo 0; return 0; }
+    restarts=$(cat "$PROOF_DIR/wifi-restarts") || return 1
+    case $restarts in
+        '' | *[!0-9]*) return 1 ;;
+    esac
+    echo "$restarts"
+}
+
+# Add one to the count.
+count_restart() {
+    restarts=$(restart_count) || return 1
+    mkdir -p "$PROOF_DIR" && printf '%s\n' $((restarts + 1)) > "$PROOF_DIR/wifi-restarts"
+}
+
+clear_restarts() {
+    rm -f "$PROOF_DIR/wifi-restarts"
+}
