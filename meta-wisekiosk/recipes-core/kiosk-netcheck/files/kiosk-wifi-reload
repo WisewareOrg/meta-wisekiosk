@@ -42,7 +42,9 @@ attempt=1
 while [ "$attempt" -le "$ATTEMPTS" ]; do
     exit_if_up
     if [ -e /sys/module/brcmfmac ]; then
-        modprobe -r --remove-holders --wait=5000 brcmfmac || log "unload failed (attempt $attempt)"
+        # kmod 31 can exit 1 from an unload that removed the module, so sysfs judges it.
+        modprobe -r --remove-holders --wait=5000 brcmfmac
+        [ ! -e /sys/module/brcmfmac ] || log "unload failed (attempt $attempt)"
     fi
     modprobe brcmfmac || log "load failed (attempt $attempt)"
     if udevadm wait --timeout="$WAIT" /sys/class/net/wlan0; then
