@@ -46,6 +46,8 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
     attempt=$((attempt + 1))
 done
 
+exit_if_up
+
 read_rauc
 find_slots
 
