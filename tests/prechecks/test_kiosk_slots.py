@@ -39,7 +39,7 @@ class TestKioskSlots:
         """Place the library at its installed path under `tmp_path`, with `rauc` mocked.
 
         Args:
-            tmp_path: the stand-in board root.
+            tmp_path: the scratch board root.
         """
         self.slots = SlotLibrary(tmp_path)
         assert not self.slots.left, f"the library names board paths the rewrite does not move: {self.slots.left}"

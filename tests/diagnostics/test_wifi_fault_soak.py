@@ -1,4 +1,4 @@
-"""Diagnostics: a soak of crash restarts on the fix's image, watching for a WiFi chip that fails its firmware at boot.
+"""Diagnostics: a soak of crash restarts, watching for a WiFi chip that fails its firmware at boot.
 
 Each restart is a kernel crash once the boot is marked good. It records, for each boot after the crash, the
 kernel's firmware-download failure, the lines of the appliance's recovery (`kiosk-wifi-reload`), the give-up's

@@ -6,7 +6,7 @@
 # Runs the SHIPPED script, meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck, and the
 # SHIPPED slot library it sources, files/kiosk-slots.sh, with only their /data, /proc and library
 # paths pointed into a scratch directory, and the board's commands (rauc, ip, ping, sleep,
-# fw_printenv, systemctl) replaced by stubs on PATH. The rewrite is checked: a path either file gains
+# fw_printenv, systemctl) replaced by mocks on PATH. The rewrite is checked: a path either file gains
 # that the rewrite does not cover fails the run instead of reaching the host's real /data.
 #
 # Each case pins whether the boot restarts, what it exits with, what proof it leaves, and the

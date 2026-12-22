@@ -140,7 +140,7 @@ class TestKioskWifiReload:
         """Place the script and the slot library at their installed paths under `tmp_path`, with every tool mocked.
 
         Args:
-            tmp_path: the stand-in board root.
+            tmp_path: the scratch board root.
         """
         self.root = tmp_path
         self.slots = SlotLibrary(tmp_path)

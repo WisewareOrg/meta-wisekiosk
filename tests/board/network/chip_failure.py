@@ -121,10 +121,8 @@ class ChipFailure(Part):
         The board must first be marked good in a full boot (`System.wait_good_marked`). The give-up is armed,
         then the hook installed, until the test ends; the board is restarted, and the first boot after it is
         read from its journal. With `every_load`, every later load of the driver in that boot fails too. The
-        check is invalid if the chip never worked in that boot, or did not fail before the appliance joined
-        its network, which includes a hook that could not remove itself or ran more than once; with
-        `every_load`, also if the chip was started again after it failed, or had already failed and been
-        started again before the hook ran.
+        check is invalid under TST041's conditions, and with `every_load` also TST042's. A hook that could not
+        remove itself, ran more than once, or found the chip absent is TST041's did-not-fail condition.
 
         Args:
             every_load: also fail every later load of the driver in that boot.
@@ -219,13 +217,10 @@ class ChipFailure(Part):
     def _hook_unit(self, nonce: str, *, every_load: bool) -> str:
         """The hook's unit, which runs once `wlan0` appears, before the supplicant can join the network.
 
-        It is ordered after the `wlan0` device, so it starts only once `wlan0` exists, and after the rootfs is
-        remounted, so it can remove itself. It removes itself first, and runs nothing more if that fails. Then it
-        logs `nonce`, the boot and the uptime; stops with `skipped: no give-up` unless the give-up's
-        timer is enabled, or with `real-fault` if the appliance's recovery has already run in this boot; with
-        `every_load`, writes the rule that fails every later load of the driver and logs `rule=<1|0>`,
-        stopping on 0; logs `wlan0_before=<1|0> wcc_before=<1|0>`, stopping with `not ready` unless both are
-        1; removes `brcmfmac_wcc`; and logs `injected <uptime> rc=<rc> wlan0_after=<1|0>`.
+        It starts only once `wlan0` exists, and after the rootfs is remounted so that it can remove itself. It
+        removes itself before anything else and stops if that fails, so it injects at most once. It injects only while
+        the give-up is armed, before the appliance's recovery has run, and with both `wlan0` and `brcmfmac_wcc`
+        present; each line it logs is one `restart_with` reads.
 
         Args:
             nonce: this run's mark on the hook's first line.
