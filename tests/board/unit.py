@@ -180,7 +180,7 @@ class Unit(Part):
     def remove(self) -> None:
         """Disable and stop the unit, delete its file, and reload systemd; quiet when the unit is absent."""
         self._board.run(
-            f"systemctl disable --now {self.name} 2>/dev/null; rm -f {self._path}; systemctl daemon-reload",
+            f"systemctl stop {self.name} 2>/dev/null; rm -f {self._path}; systemctl daemon-reload",
             check=True,
             timeout=RELOAD_TIMEOUT_SECONDS,
         )
