@@ -19,6 +19,7 @@ BOARD_PATHS = re.compile(
 REBOOT = ["--no-block reboot"]
 BOOTED_BAD = (Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "good", "hB"))
 BOOTED_STATUS_UNKNOWN = (Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB"))
+UNLOAD_FAILED = re.compile(r"unload failed \(attempt (\d+)\)")
 
 
 class Wlan0(NamedTuple):
@@ -68,7 +69,7 @@ class Given(NamedTuple):
         wlan0: when `wlan0` appears.
         loaded: whether `brcmfmac` is loaded at entry.
         held: whether a vendor module holds `brcmfmac`.
-        unloads_fail: whether every `modprobe -r` fails.
+        unloads_fail: whether every `modprobe -r` exits 1 and removes nothing.
         loads_fail: whether every load fails.
         slots: the slots `rauc status` lists; `None` makes `rauc` fail.
         proven: each slot's bootname and the hash its proof holds.
@@ -96,7 +97,7 @@ class Then(NamedTuple):
         waits: the `udevadm wait` calls.
         systemctl: each `systemctl` call's arguments.
         count: the recovery-restart count afterwards, `None` for no file.
-        lines: lines its log must hold.
+        unload_failed: the attempts whose unload its log reports failed.
     """
 
     unloads: int
@@ -104,7 +105,7 @@ class Then(NamedTuple):
     waits: int
     systemctl: list[str]
     count: str | None
-    lines: tuple[str, ...] = ()
+    unload_failed: tuple[int, ...] = ()
 
 
 class Decision(NamedTuple):
@@ -117,6 +118,7 @@ class Decision(NamedTuple):
         waits: the `udevadm wait` calls.
         systemctl: each `systemctl` call's arguments.
         count: the count file's text stripped, `None` for no file, `"unreadable"` for a path not a regular file.
+        unload_failed: the attempts whose unload its log reports failed.
         log: its output.
     """
 
@@ -126,6 +128,7 @@ class Decision(NamedTuple):
     waits: int
     systemctl: list[str]
     count: str | None
+    unload_failed: tuple[int, ...]
     log: str
 
 
@@ -155,9 +158,10 @@ case " $* " in
 *" -r "*)
     [ -e "{tmp_path}/unloads-fail" ] && exit 1
     case " $* " in *" --remove-holders "*) ;; *) [ -e "{tmp_path}/held" ] && exit 1 ;; esac
-    rm -f "{tmp_path}/held"
     rm -rf "{self.module}"
-    exit 0 ;;
+    [ -e "{tmp_path}/held" ] || exit 0
+    rm -f "{tmp_path}/held"
+    exit 1 ;;
 esac
 [ -e "{tmp_path}/loads-fail" ] && exit 1
 [ -e "{self.module}" ] && exit 0
@@ -207,6 +211,7 @@ mkdir -p "{self.wlan0}"
         env = {"PATH": f"{self.slots.bin}:/usr/bin:/bin", "LC_ALL": "C"}
         run = subprocess.run(["sh", str(self.script)], env=env, capture_output=True, text=True)
 
+        log = run.stdout + run.stderr
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         modprobe = [call.split()[1:] for call in calls if call.startswith("modprobe ")]
         count_file = self.slots.proof_dir / "wifi-restarts"
@@ -223,7 +228,8 @@ mkdir -p "{self.wlan0}"
             waits=sum(call.startswith("udevadm wait") for call in calls),
             systemctl=[call.removeprefix("systemctl ") for call in calls if call.startswith("systemctl ")],
             count=count,
-            log=run.stdout + run.stderr,
+            unload_failed=tuple(int(attempt) for attempt in UNLOAD_FAILED.findall(log)),
+            log=log,
         )
 
     @pytest.mark.parametrize(
@@ -234,7 +240,7 @@ mkdir -p "{self.wlan0}"
             pytest.param(Given(wlan0=back(1), loaded=False), Then(0, 1, 1, [], None), id="not-loaded"),
             pytest.param(
                 Given(wlan0=back(1), unloads_fail=True),
-                Then(3, 3, 3, REBOOT, "1", lines=("unload failed (attempt 1)",)),
+                Then(3, 3, 3, REBOOT, "1", unload_failed=(1, 2, 3)),
                 id="unload-fails",
             ),
             pytest.param(Given(loads_fail=True), Then(1, 3, 3, REBOOT, "1"), id="load-fails"),
@@ -292,5 +298,6 @@ mkdir -p "{self.wlan0}"
         assert decision.waits == then.waits, f"waited for wlan0 {decision.waits} times, want {then.waits}"
         assert decision.systemctl == then.systemctl, f"asked systemctl {decision.systemctl}, want {then.systemctl}"
         assert decision.count == then.count, f"left the restart count {decision.count!r}, want {then.count!r}"
-        for line in then.lines:
-            assert line in decision.log, f"logged no {line!r}:\n{decision.log}"
+        assert decision.unload_failed == then.unload_failed, (
+            f"reported failed unloads on attempts {decision.unload_failed}, want {then.unload_failed}\n{decision.log}"
+        )
