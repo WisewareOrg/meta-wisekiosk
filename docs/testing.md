@@ -37,8 +37,7 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
 `unit-tests` workflow. It reaches a helper under `tests/` by loading that file by path, never through a
 `sys.path` entry, as it loads `tests/prechecks/shipped_script.py`. `kiosk-netcheck_test.sh` is the
-exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test", and
-`tests/prechecks/test_kiosk_provision.py` is the other.
+exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test".
 
 ## Running it
 
