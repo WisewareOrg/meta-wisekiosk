@@ -1,0 +1,54 @@
+#!/bin/sh
+# Bring back a WiFi chip that failed to take its firmware at boot.
+#
+# Started by the udev rule on the chip's SDIO unbind and by the 30 s timer; the unit runs it once
+# per boot. It reloads brcmfmac up to ATTEMPTS times, then restarts the board once if the slot
+# U-Boot boots next has an attempt left and fewer than MAX_RESTARTS recovery restarts have
+# happened since the board last reached its LAN. Every decided outcome exits 0.
+
+set -u
+
+ATTEMPTS=3
+WAIT=10
+
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=kiosk-slots.sh
+. /usr/lib/kiosk-netcheck/kiosk-slots.sh
+
+log() { echo "kiosk-wifi-reload: $*"; }
+now() { cut -d. -f1 /proc/uptime; }   # uptime, not the wall clock
+
+exit_if_up() {
+    if [ -e /sys/class/net/wlan0 ]; then
+        log "wlan0 present at $(now)s; nothing to do"
+        exit 0
+    fi
+}
+
+restart() {
+    count_restart
+    log "RESTARTING: $*"
+    systemctl --no-block reboot
+    exit 0
+}
+
+attempt=1
+while [ "$attempt" -le "$ATTEMPTS" ]; do
+    exit_if_up
+    if [ -e /sys/module/brcmfmac ]; then
+        modprobe -r --remove-holders --wait=5000 brcmfmac || log "unload failed (attempt $attempt)"
+    fi
+    modprobe brcmfmac || log "load failed (attempt $attempt)"
+    if udevadm wait --timeout="$WAIT" /sys/class/net/wlan0; then
+        log "wlan0 back after attempt $attempt at $(now)s"
+        exit 0
+    fi
+    attempt=$((attempt + 1))
+done
+
+read_rauc
+find_slots
+
+if [ "$booted_status" = "good" ]; then
+    restart "no wlan0 after $ATTEMPTS reloads; slot $booted_name has a boot attempt left"
+fi
