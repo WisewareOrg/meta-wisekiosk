@@ -22,7 +22,7 @@ RECOVERY_TAG = "kiosk-wifi-reload"
 _RECOVERY_UNIT = f"{RECOVERY_TAG}.service"
 # makes every later load of the driver fail, for the rest of the boot: /run is gone at the next
 _EVERY_LOAD_RULE_DIR = "/run/modprobe.d"
-_EVERY_LOAD_RULE = f"{_EVERY_LOAD_RULE_DIR}/kiosk-test-wifi-fault.conf"
+_EVERY_LOAD_RULE = f"{_EVERY_LOAD_RULE_DIR}/kiosk-test-wifi-fault.txt"
 # the kernel lines of a failed firmware download and of a chip started, which both boards' chips print
 _FAULT = "dongle image file download failed"
 _FIRMWARE = "brcmf_c_preinit_dcmds: Firmware:"
