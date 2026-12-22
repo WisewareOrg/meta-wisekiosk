@@ -302,7 +302,7 @@ class ChipFailure(Part):
             "[Unit]\n"
             "Description=Fail the WiFi chip once, as soon as it appears in the next boot\n"
             "DefaultDependencies=no\n"
-            "After=systemd-journald.service systemd-remount-fs.service sys-subsystem-net-devices-wlan0.device\n"
+            "After=systemd-journald.service systemd-remount-fs.service\n"
             "Before=wpa_supplicant.service\n"
             "[Service]\n"
             "Type=oneshot\n"
