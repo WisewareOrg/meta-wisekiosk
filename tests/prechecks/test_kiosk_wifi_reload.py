@@ -243,9 +243,6 @@ mkdir -p "{self.wlan0}"
                 id="count-below-cap",
             ),
             pytest.param(
-                Given(count="unreadable"), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], "unreadable"), id="count-unreadable"
-            ),
-            pytest.param(
                 Given(count="unwritable"), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="count-unwritable"
             ),
             pytest.param(

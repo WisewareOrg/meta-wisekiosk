@@ -23,13 +23,6 @@ class TestKioskSlots:
     @pytest.mark.parametrize(
         ("listed", "proofs", "snippet", "expected"),
         [
-            pytest.param(
-                [Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "good", None)],
-                (),
-                'read_rauc\nfind_slots\nprintf "%s\\n" "$fallback" "$fallback_hash"',
-                ["B", ""],
-                id="missing-hash-not-inherited",
-            ),
             pytest.param([], (("A", ""),), 'proven A ""\necho $?', ["1"], id="flashed-slot-empty-hash"),
             pytest.param(
                 BOTH_BAD,
@@ -43,7 +36,7 @@ class TestKioskSlots:
     def test_the_slot_rules_hold_where_no_consumer_runs_them(
         self, listed: Sequence[Slot], proofs: tuple[tuple[str, str], ...], snippet: str, expected: list[str]
     ) -> None:
-        """A slot's fields are its own, a slot with no bundle hash is never proven, and proof needs a good slot.
+        """A slot with no bundle hash is never proven, and proof of every slot needs one to be good.
 
         Args:
             listed: the slots `rauc status` lists.

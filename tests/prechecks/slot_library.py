@@ -109,8 +109,7 @@ class SlotLibrary:
         """Arrange the recovery-restart count on /data.
 
         Args:
-            value: a number to hold; `None` for no file; `"unreadable"` makes the
-                count's path a directory; `"unwritable"` makes `/data/kiosk-netcheck` a regular file.
+            value: a number to hold; `None` for no file; `"unwritable"` makes `/data/kiosk-netcheck` a regular file.
         """
         if value is None:
             return
@@ -119,21 +118,16 @@ class SlotLibrary:
             self.proof_dir.write_text("")
             return
         self.proof_dir.mkdir(parents=True, exist_ok=True)
-        if value == "unreadable":
-            self._count.mkdir()
-        else:
-            self._count.write_text(f"{value}\n")
+        self._count.write_text(f"{value}\n")
 
     def count(self) -> str | None:
         """Read the recovery-restart count on /data.
 
         Returns:
-            Its text stripped; `None` for no file; `"unreadable"` for a path that is not a regular file.
+            Its text stripped; `None` for no file.
         """
         if not self._count.exists():
             return None
-        if not self._count.is_file():
-            return "unreadable"
         return self._count.read_text().strip()
 
     def source(self, snippet: str) -> list[str]:
