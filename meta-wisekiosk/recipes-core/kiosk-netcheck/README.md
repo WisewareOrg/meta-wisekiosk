@@ -56,8 +56,6 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
   reaches its LAN, so at most `MAX_RESTARTS` recovery restarts happen in a row, whatever RAUC or U-Boot
   report. The slot rule reads RAUC's "good" as "in `BOOT_ORDER` with an attempt left", which is the
   test `boot.cmd.in` applies; see [`rauc`](../rauc/README.md).
-- Each reload also reloads `cfg80211`, which resets the regulatory domain until `wpa_supplicant`
-  sets the country again.
 - `wpa_supplicant` waits on the `wlan0` device, so a recovered `wlan0` lets its pending start go ahead
   or its next restart succeed.
 
@@ -77,10 +75,12 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
 - **One slot library** (`kiosk-slots.sh`) holds "good and proven", the proof's path and format and the
   restart count, so the two scripts cannot disagree. Not a copy in each script, and not a command-line
   mode on `kiosk-netcheck` for the recovery to parse.
-- **The unload runs only when `/sys/module/brcmfmac` exists**, and any failure inside an attempt is
-  logged and the attempt goes on to its wait, so every attempt ends at the same point and the cap holds.
-  Not reading kmod's output or exit code, not skipping the wait after a failed unload (a slow download
-  would be lost), and not retrying the unload outside the attempt count.
+- **The unload runs only when `/sys/module/brcmfmac` exists**, and it is judged by
+  `/sys/module/brcmfmac` afterwards, not by kmod's exit code: kmod 31 exits 1 from a
+  `--remove-holders` unload that did remove the module. A module still there is logged as an unload
+  failure, and the attempt goes on to its wait either way, so every attempt ends at the same point and
+  the cap holds. Not reading kmod's output or exit code, not skipping the wait after a failed unload
+  (a slow download would be lost), and not retrying the unload outside the attempt count.
 - **`TimeoutStartSec=120`** is about twice the designed worst case of about 55 s, and still bounds a
   `modprobe` that hangs. Not 60 s (about 5 s of margin), and not no timeout.
 
