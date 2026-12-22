@@ -1,6 +1,7 @@
 """A systemd unit on the board."""
 
 import contextlib
+import tempfile
 import time
 from typing import TYPE_CHECKING
 
@@ -131,6 +132,52 @@ class Unit(Part):
             f'if [ -d {self._drop_in_dir} ] || [ "$(systemctl is-enabled {self.name})" = masked-runtime ]; then '
             f"rm -rf {self._drop_in_dir}; systemctl unmask --runtime {self.name}; "
             f"systemctl daemon-reload; systemctl start {self.name}; fi",
+            check=True,
+            timeout=RELOAD_TIMEOUT_SECONDS,
+        )
+
+    @property
+    def _path(self) -> str:
+        """The unit's file in `/etc`, where `install` puts it.
+
+        Returns:
+            The path.
+        """
+        return f"/etc/systemd/system/{self.name}"
+
+    @property
+    def removal(self) -> str:
+        """The command line a unit runs to remove itself: disabled with no reload, its file deleted, synced.
+
+        Returns:
+            The command.
+        """
+        return f"systemctl disable --no-reload {self.name}; rm -f {self._path}; sync"
+
+    def install(self, text: str) -> None:
+        """Put the unit in `/etc` with `text`, mode 644, and enable it, until the test ends.
+
+        It is written through a temporary file, systemd is reloaded, the unit enabled, and the disk synced, so
+        it survives a crash or a power cut. `remove` is registered on the board's cleanup.
+
+        Args:
+            text: the unit file.
+        """
+        self._board.cleanup.callback(self.remove)
+        with tempfile.NamedTemporaryFile("w", suffix=".unit") as local:
+            local.write(text)
+            local.flush()
+            self._board.put(local.name, self._path)
+        self._board.run(
+            f"chmod 644 {self._path} && systemctl daemon-reload && systemctl enable {self.name} && sync",
+            check=True,
+            timeout=RELOAD_TIMEOUT_SECONDS,
+        )
+
+    def remove(self) -> None:
+        """Disable and stop the unit, delete its file, and reload systemd; quiet when the unit is absent."""
+        self._board.run(
+            f"systemctl disable --now {self.name} 2>/dev/null; rm -f {self._path}; systemctl daemon-reload",
             check=True,
             timeout=RELOAD_TIMEOUT_SECONDS,
         )

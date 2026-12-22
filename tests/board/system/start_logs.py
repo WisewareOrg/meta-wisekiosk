@@ -6,8 +6,6 @@ from typing import NamedTuple
 
 SCRIPT_PATH = "/tmp/test-cleanup-order.sh"
 MARKER_UNIT = "test-early-marker.service"
-MARKER_UNIT_PATH = f"/etc/systemd/system/{MARKER_UNIT}"
-MARKER_LINK_PATH = f"/etc/systemd/system/sysinit.target.wants/{MARKER_UNIT}"
 MARKER_RECORD_PATH = "/run/test-early-marker.record"
 SNAPSHOT_DIR = "/data/test-journal-snapshot"
 _STEP = re.compile(r"^step (\d+) files=(\d+) marker=([01]) older=(\d+)$")

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from board import Board
+from board.unit import Unit
 from labgrid.driver.exception import ExecutionError
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -26,9 +27,9 @@ UNIT_SOURCE = Path(__file__).resolve().parent / "kiosk-bootprofile.service"
 OUTPUT_DIR = "local"
 WAIT_SECONDS = 180
 
-_UNIT_NAME = "kiosk-bootprofile"
-_UNIT_REMOTE = "/etc/systemd/system/kiosk-bootprofile.service"
-_ENABLE_LINK = f"/etc/systemd/system/sysinit.target.wants/{_UNIT_NAME}.service"
+_UNIT_NAME = "kiosk-bootprofile.service"
+_UNIT_REMOTE = f"/etc/systemd/system/{_UNIT_NAME}"
+_ENABLE_LINK = f"/etc/systemd/system/sysinit.target.wants/{_UNIT_NAME}"
 _RETRY_ATTEMPTS = 6
 _RETRY_INTERVAL_SECONDS = 20
 _CLEANUP_BOUND_SECONDS = 60
@@ -53,8 +54,9 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     """Capture one boot profile end to end, leaving the board as it was found.
 
     Arms the sampler, reboots, waits out the observer window, pulls the samples and the
-    matching journal, and runs the analyzer. Whatever happens, the finalizer below leaves the
-    board with no copied unit and no enable link for it.
+    matching journal, and runs the analyzer. The unit removes itself when the sampler stops, and the
+    board's cleanup removes it whatever happens; the finalizer below fails the run if the unit did not
+    remove itself.
 
     Args:
         request: registers the board's cleanup.
@@ -66,16 +68,14 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     state = {"rebooted": False}
 
     def _cleanup() -> None:
-        """Remove anything this run left on the board.
+        """Fail the run if the unit did not remove itself after the reboot.
 
-        Before the reboot, the driver is still on the boot this run started, so what was
-        copied is removed directly. After it, the unit's own `ExecStopPost=` is expected to
-        have already removed everything; this polls up to `_CLEANUP_BOUND_SECONDS` for that,
-        and otherwise removes the leftovers itself, names them, and fails.
+        Before the reboot there is nothing to check: the board's cleanup removes the unit. After it, the
+        unit's own `ExecStopPost=` is expected to have removed everything; this polls up to
+        `_CLEANUP_BOUND_SECONDS` for that, and otherwise names the leftovers and fails, leaving their
+        removal to the board's cleanup.
         """
         if not state["rebooted"]:
-            board.run(f"systemctl disable --no-reload {_UNIT_NAME}", timeout=None)
-            board.run(f"rm -f {_UNIT_REMOTE}", timeout=None)
             return
 
         deadline = time.monotonic() + _CLEANUP_BOUND_SECONDS
@@ -98,8 +98,6 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
                 break
             time.sleep(_CLEANUP_POLL_SECONDS)
 
-        board.run(f"systemctl disable --no-reload {_UNIT_NAME}", timeout=None)
-        board.run(f"rm -f {_UNIT_REMOTE}", timeout=None)
         pytest.fail(f"board was not clean after the profile run: {', '.join(leftover)}")
 
     request.addfinalizer(_cleanup)
@@ -107,12 +105,12 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     # 1. Record the boot id.
     boot_before = _boot_id(board)
 
-    # 2. Arm: the image carries the binary; copy the unit, then enable.
+    # 2. Arm: the image carries the binary; install the unit, which removes itself when the sampler stops.
     assert board.run("command -v kiosk-bootprof", timeout=None).returncode == 0, (
         "kiosk-bootprof is not on the board's PATH (`command -v kiosk-bootprof` returned non-zero)."
     )
-    board.put(str(UNIT_SOURCE), "/etc/systemd/system/")
-    board.run(f"systemctl daemon-reload && systemctl enable {_UNIT_NAME}", timeout=None, check=True)
+    unit = Unit(board, _UNIT_NAME)
+    unit.install(f"{UNIT_SOURCE.read_text()}\n[Service]\nExecStopPost=/bin/sh -c '{unit.removal}'\n")
 
     # 3. Reboot, then disconnect for the whole observer window.
     with contextlib.suppress(ExecutionError, subprocess.TimeoutExpired):

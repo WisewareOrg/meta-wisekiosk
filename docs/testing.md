@@ -94,8 +94,14 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   undone at the next boot and again by the bench. `System.restart_logging_marker`
   (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
   arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
-  `install_candidate` removes what a dead run left of either. They persist across reboots, and each
-  docstring says how it is undone.
+  `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
+  (`tests/board/network/chip_failure.py`) arms `GiveUp` (`give_up.py`), a timer in `/etc` that
+  restarts any boot whose `wlan0` has no address at 180 s of uptime, then puts in `/etc` a one-boot
+  hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts; both stay until
+  the test ends, and `install_candidate` removes what a dead run left of either. Each unit a test
+  puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
+  the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and
+  each docstring says how it is undone.
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a

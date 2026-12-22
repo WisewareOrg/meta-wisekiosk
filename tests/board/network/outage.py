@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 from board.part import Part
-from board.unit import Unit
 
 _SRC = Path(__file__).resolve().parents[2] / "target_suite" / "outage.sh"
 _SCRIPT_PATH = "/tmp/test-outage.sh"
@@ -77,10 +76,6 @@ class Outage(Part):
 
     CUT_DELAY_SECONDS = 3
     GIVE_UP_SECONDS = 180
-
-    def wait_boot_complete(self) -> None:
-        """Wait for boot-complete.target, so an outage cannot land inside kiosk-netcheck's window."""
-        self._board.seconds_until(Unit(self._board, "boot-complete.target").is_active)
 
     def schedule(self, outage_s: float) -> None:
         """Copy the outage script to the board and start it on a timer, until the test ends.

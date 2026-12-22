@@ -72,7 +72,7 @@ class Console(Part):
         word = secrets.token_hex(Keyboard.WORD_CHARS // 2)
         outage = self._board.network.outage
         self._bring_vt1_forward()
-        outage.wait_boot_complete()
+        self._board.system.wait_boot_complete()
         self._kill_tty2_login()
         boot_id = self._board.boot_id()
         self._keyboard.install(word)
