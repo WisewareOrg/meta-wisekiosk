@@ -10,6 +10,7 @@ set -u
 
 ATTEMPTS=3
 WAIT=10
+MAX_RESTARTS=5
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=kiosk-slots.sh
@@ -31,7 +32,7 @@ give_up() {
 }
 
 restart() {
-    count_restart
+    count_restart || give_up "could not write the restart count"
     log "RESTARTING: $*"
     systemctl --no-block reboot
     exit 0
@@ -55,6 +56,11 @@ exit_if_up
 
 read_rauc || give_up "cannot read the RAUC slot status"
 find_slots
+
+grep -q ' /data ' /proc/mounts || give_up "/data is not mounted"
+restarts_done=$(restart_count) || give_up "cannot read the restart count"
+[ "$restarts_done" -lt "$MAX_RESTARTS" ] ||
+    give_up "$restarts_done recovery restarts since the board last reached its LAN"
 
 if [ -z "$booted_name" ] || [ -z "$booted_status" ]; then
     all_slots_proven || give_up "RAUC gives no booted slot or no status for it, and not every slot reached the network"
