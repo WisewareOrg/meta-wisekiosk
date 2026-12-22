@@ -15,7 +15,6 @@ from board.unit import Unit
 if TYPE_CHECKING:
     from board import Board
 
-# the journal identifier of the hook's lines
 HOOK_TAG = "kiosk-test-wifi-fault"
 # the journal identifier of the appliance's own recovery, and its unit
 RECOVERY_TAG = "kiosk-wifi-reload"
@@ -27,7 +26,6 @@ _EVERY_LOAD_RULE = f"{_EVERY_LOAD_RULE_DIR}/kiosk-test-wifi-fault.conf"
 _FAULT = "dongle image file download failed"
 _FIRMWARE = "brcmf_c_preinit_dcmds: Firmware:"
 _JOURNAL_READ_TIMEOUT_SECONDS = 60
-# an item's conditions under which the check is invalid
 _NEVER_WORKED = "the chip never worked in that boot"
 _DID_NOT_FAIL = "the chip did not fail before the appliance joined its network"
 _STARTED_AGAIN = "the chip was started again after it failed"

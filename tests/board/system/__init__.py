@@ -31,7 +31,7 @@ _STILL_WRONG_WITHIN_SECONDS = 24 * 3600
 _AGREES_WITHIN_SECONDS = 5
 # where a zone set lands instead of the rootfs's /etc
 _ETC_OVERLAY_DIR = "/run/tst026"
-# the boot attempts the bootloader gives a slot, which marking it good restores
+# the boot attempts the bootloader gives a slot, which marking it good restores (docs/updates.md, "Falling back")
 _FULL_BOOT_ATTEMPTS = 3
 
 

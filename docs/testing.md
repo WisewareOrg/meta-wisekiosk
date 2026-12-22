@@ -96,13 +96,11 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
   `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
   (`tests/board/network/chip_failure.py`) arms `GiveUp` (`give_up.py`), a timer in `/etc` that
-  restarts any boot whose `wlan0` has no address at `GIVE_UP_AT_SECONDS` of uptime, then puts in `/etc` a one-boot
-  hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts; the give-up stays
-  until the test ends, the cleanup registered for both runs then, and `install_candidate` removes what a
-  dead run left of either. Each unit a test
-  puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
-  the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and
-  each docstring says how it is undone.
+  restarts any boot whose `wlan0` has no address at `Board.GIVE_UP_SECONDS` of uptime, then puts in `/etc` a
+  one-boot hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts. Each unit a
+  test puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
+  the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and each
+  docstring says how it is undone.
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
@@ -251,8 +249,8 @@ tests' loss check. A stimulus that did not take is judged invalid from inside it
 is read, and so is one whose invalid condition can itself cause the breach, as a page reload makes
 frame stalls. Where judging that stimulus takes board reads that could delay the first timed read, the
 time is read first, inside the stimulus's `with` block, and the judgement runs as the block leaves,
-before any bound and when the wait gives up as well. A breach the stimulus itself reveals fails the test from inside it, as an assertion that
-is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,
+before any bound and when the wait gives up as well. A breach the stimulus itself reveals fails the
+test from inside it, as an assertion that is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,
 which is TST004<!-- Kernel crash -->'s restart by itself, and `Network.cut_off` fails a board that
 restarted during the outage. A starting state that makes the stimulus impossible to apply is
 confirmed before it instead: TST008<!-- Sustained network load -->'s link, read by

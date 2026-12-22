@@ -8,15 +8,11 @@ from board.unit import Unit
 if TYPE_CHECKING:
     from board import Board
 
-# the uptime at which a boot with no address restarts: past the bounds of TST041 and TST042, and inside the
-# wait of `Board.restart`
-GIVE_UP_AT_SECONDS = 180
-# the journal identifier of its lines
 TAG = "kiosk-test-give-up"
 
 
 class GiveUp(Part):
-    """A timer in `/etc` that restarts any boot where `wlan0` has no IPv4 address at `GIVE_UP_AT_SECONDS` of uptime.
+    """A timer in `/etc` that restarts any boot where `wlan0` has no IPv4 address at `Board.GIVE_UP_SECONDS` of uptime.
 
     It logs `gave up at <uptime>` under `kiosk-test-give-up` before the restart; an `ip` that fails reads as no
     address. It holds for every boot until it is removed. The restarts it makes are bounded by the
@@ -57,7 +53,7 @@ class GiveUp(Part):
             "[Unit]\n"
             "Description=Restart a board a test left with no address\n"
             "[Timer]\n"
-            f"OnBootSec={GIVE_UP_AT_SECONDS}\n"
+            f"OnBootSec={self._board.GIVE_UP_SECONDS}\n"
             "AccuracySec=1s\n"
             "[Install]\n"
             "WantedBy=timers.target\n"
