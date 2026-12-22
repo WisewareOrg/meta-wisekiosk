@@ -76,7 +76,9 @@ one boot at a time; it is part of the image and inert until armed.
 A board without a network is a board nobody can reach, so the unit waits for the WiFi interface to
 exist and restarts on failure. [`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md)
 withholds marking a slot good until the board has reached its LAN, which is how a slot that boots but
-cannot reach the network falls back ([`updates.md`](updates.md) §"Falling back").
+cannot reach the network falls back ([`updates.md`](updates.md) §"Falling back"). When the WiFi chip
+fails to start at boot, the board reloads the WiFi driver, and restarts if that fails
+([`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) §"kiosk-wifi-reload").
 
 ## Time
 

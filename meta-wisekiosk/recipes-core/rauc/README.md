@@ -18,6 +18,9 @@ bootloader `uboot`, the keyring at
 - `resize=true` is read from the running system's `system.conf`, so an install made from an image whose
   file lacks it leaves that slot's filesystem at its content size until the slot is next written.
 - `/data/rauc` holds the status file and each slot's adaptive-update index.
+- The WiFi recovery's restart rule ([`kiosk-netcheck`](../kiosk-netcheck/README.md)) reads RAUC's
+  slot status "good" as "in `BOOT_ORDER` with an attempt left", which is `boot.cmd.in`'s test, so a RAUC
+  or meta-rauc-raspberrypi bump re-reads that equivalence; its restart cap bounds a chain either way.
 
 Part of [the updates path](../../../docs/updates.md).
 
