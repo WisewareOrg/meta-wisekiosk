@@ -32,14 +32,14 @@ not marked good, the U-Boot boot counter is not reset, and three such boots drop
 `kiosk-wifi-reload.service` is a oneshot with `RemainAfterExit=yes` that runs `/usr/bin/kiosk-wifi-reload`
 when `wlan0` is absent. Two triggers start it: a udev rule on the kernel's `unbind` of a Broadcom SDIO
 function (`SDIO_ID` `02D0:*`), which brcmfmac sends when it gives the chip back after a failed
-firmware download, and `kiosk-wifi-reload.timer` 30 s after boot, for a failure that sends no such
+firmware download, and `kiosk-wifi-reload.timer` at a deadline after boot, for a failure that sends no such
 event. While `wlan0` is absent, the script unloads and loads brcmfmac up to `ATTEMPTS` times, each
 time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
 
 ### How it fits
 
-- A recovered boot adds no restart. A restart is a boot that did not reach the network, which U-Boot
-  counts as [`updates.md`](../../../docs/updates.md) §"Falling back" describes.
+- A recovered boot adds no restart. How U-Boot counts a restart is in
+  [`updates.md`](../../../docs/updates.md) §"Falling back".
 - `wpa_supplicant` waits on the `wlan0` device, so a recovered `wlan0` lets its pending start go ahead
   or its next restart succeed.
 - It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (`systemctl`).
@@ -51,7 +51,7 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
   not a rebind of the SD host controller (its device name differs per SoC), not a brcmfmac patch that
   retries the download (the layer carries only upstream kernel commits), and not toggling the chip's
   `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload cannot clear is not recovered.
-- **Two triggers, the `unbind` event and a 30 s deadline.** Not the deadline alone, which starts later than
+- **Two triggers, the `unbind` event and a deadline.** Not the deadline alone, which starts later than
   the event and leaves the Zero W little margin under TST041<!-- WiFi chip fails at boot -->'s bound. Not a match on the kernel's failure message, whose text
   changes between kernel versions. Not a start from `kiosk-netcheck`'s poll, which owns the slot-health
   decision. Not `OnFailure=` on the `wlan0` device job, which never fires: a device job that times out
@@ -63,6 +63,9 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
 - **The udev rule hands off to systemd** with `RUN+="systemctl --no-block start …"`. Not `modprobe` in
   the rule itself: `RUN` is for short tasks and its output is attributed to nothing. Not
   `ENV{SYSTEMD_WANTS}`: it applies when a device unit is activated, and an SDIO function is not one.
+- **A reload that never returns is not restarted.** A `modprobe` that hangs leaves the unit running
+  and the board off its network for that boot. Not systemd's `FailureAction=reboot` (see the restart
+  convention above), and no evidence shows a hanging load: the observed fault returns an error.
 - **Once per boot** comes from `RemainAfterExit=yes` and exit 0 on both outcomes: a second trigger
   merges into a running job, and a later start is a no-op on the active unit. Not `StartLimitBurst=1`
   (unclear whether a start skipped by the condition counts), not a marker in `/run`.

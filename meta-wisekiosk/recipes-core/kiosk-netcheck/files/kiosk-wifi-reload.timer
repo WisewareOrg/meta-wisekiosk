@@ -1,5 +1,5 @@
 [Unit]
-Description=Reload the WiFi driver if wlan0 is still missing 30 s after boot
+Description=Reload the WiFi driver if wlan0 is still missing at its deadline after boot
 
 [Timer]
 OnBootSec=30
