@@ -1,0 +1,108 @@
+"""The shipped slot library, `kiosk-slots.sh`, under a scratch board root with `rauc` mocked."""
+
+import re
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+from typing import NamedTuple
+
+from repo_tree import ROOT
+from shipped_script import rewrite
+
+LIBRARY = ROOT / "meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-slots.sh"
+INSTALLED_AT = "/usr/lib/kiosk-netcheck/kiosk-slots.sh"
+BOARD_PATHS = re.compile(r"(?<![\w./-])(?:/data/kiosk-netcheck|/proc/mounts)")
+
+
+class Slot(NamedTuple):
+    """One slot as `rauc status --detailed --output-format=shell` reports it; `None` omits the field.
+
+    Attributes:
+        bootname: `RAUC_SLOT_BOOTNAME_<n>`.
+        state: `RAUC_SLOT_STATE_<n>`, `booted` or `inactive`.
+        status: `RAUC_SLOT_BOOT_STATUS_<n>`, `good` or `bad`.
+        hash: `RAUC_SLOT_STATUS_BUNDLE_HASH_<n>`.
+    """
+
+    bootname: str
+    state: str
+    status: str | None
+    hash: str | None
+
+
+DEFAULT_SLOTS = (Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "good", "hB"))
+
+
+class SlotLibrary:
+    """The library at its installed path under `root`, with `/data/kiosk-netcheck` there too.
+
+    Attributes:
+        root: the scratch board root.
+        bin: the directory of mocked commands, first on `PATH`; `rauc` is in it.
+        proof_dir: the library's `/data/kiosk-netcheck` under `root`.
+        left: what the library's rewrite missed; each fixture asserts it empty.
+    """
+
+    def __init__(self, root: Path) -> None:
+        """Place the library and the `rauc` mock, answering with the default slots.
+
+        Args:
+            root: the scratch board root.
+        """
+        self.root = root
+        self.bin = root / "bin"
+        self.proof_dir = root / "data/kiosk-netcheck"
+        self.library, self.left = rewrite(LIBRARY, INSTALLED_AT, root, BOARD_PATHS, tools=("rauc",))
+        self._status = root / "rauc-status"
+        self._fails = root / "rauc-fails"
+        self.bin.mkdir()
+        rauc = self.bin / "rauc"
+        rauc.write_text(f'#!/bin/sh\ncat "{self._status}"\n[ -e "{self._fails}" ] && exit 1\nexit 0\n')
+        rauc.chmod(0o755)
+        self.write_status(DEFAULT_SLOTS)
+
+    def write_status(self, slots: Sequence[Slot] | None) -> None:
+        """Set what `rauc status` prints, in RAUC's own quoting.
+
+        Args:
+            slots: the slots, numbered from 1 in order; `None` prints the default slots and exits 1.
+        """
+        self._fails.unlink(missing_ok=True)
+        if slots is None:
+            self._fails.touch()
+            slots = DEFAULT_SLOTS
+        lines = [f"RAUC_SLOTS='{' '.join(str(n) for n in range(1, len(slots) + 1))}'"]
+        for n, slot in enumerate(slots, start=1):
+            fields = {
+                "STATE": slot.state,
+                "BOOTNAME": slot.bootname,
+                "BOOT_STATUS": slot.status,
+                "STATUS_BUNDLE_HASH": slot.hash,
+            }
+            lines += [f"RAUC_SLOT_{name}_{n}='{value}'" for name, value in fields.items() if value is not None]
+        self._status.write_text("\n".join(lines) + "\n")
+
+    def prove(self, bootname: str, bundle_hash: str) -> None:
+        """Write the proof that a slot's image reached the network, as kiosk-netcheck writes it.
+
+        Args:
+            bootname: the slot.
+            bundle_hash: the hash the proof holds.
+        """
+        self.proof_dir.mkdir(parents=True, exist_ok=True)
+        (self.proof_dir / f"reached.{bootname}").write_text(f"{bundle_hash}\n")
+
+    def source(self, snippet: str) -> list[str]:
+        """Run a shell snippet with the library sourced.
+
+        Args:
+            snippet: the commands to run after sourcing it.
+
+        Returns:
+            The snippet's output lines.
+        """
+        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "LC_ALL": "C"}
+        run = subprocess.run(
+            ["sh", "-c", f'. "{self.library}"\n{snippet}'], env=env, check=True, capture_output=True, text=True
+        )
+        return run.stdout.splitlines()

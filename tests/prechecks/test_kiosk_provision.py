@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from repo_tree import ROOT
+from shipped_script import rewrite
 
 SCRIPT = ROOT / "meta-wisekiosk/recipes-core/kiosk-provision/files/kiosk-provision"
 SITE_FILES = sorted(p.name for p in (ROOT / "meta-wisekiosk/recipes-bsp/bootfiles/files/kiosk-config").iterdir())
@@ -27,9 +28,8 @@ class TestKioskProvisionCleaning:
         (tmp_path / "boot/config").mkdir(parents=True)
         (tmp_path / "bin").mkdir()
         (tmp_path / "bin/hostname").symlink_to("/bin/true")
-        script = tmp_path / "kiosk-provision"
-        script.write_text(BOARD_PATHS.sub(lambda m: f"{tmp_path}{m.group(1)}", SCRIPT.read_text()))
-        self.script = script
+        self.script, left = rewrite(SCRIPT, "/usr/bin/kiosk-provision", tmp_path, BOARD_PATHS, tools=("hostname",))
+        assert not left, f"the script names board paths the rewrite does not move: {left}"
 
     def provision(self) -> dict[str, bytes]:
         """Run the script once.

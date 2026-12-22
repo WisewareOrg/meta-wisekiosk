@@ -3,11 +3,11 @@
 #
 #   meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.sh
 #
-# Runs the SHIPPED script, meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck,
-# with only its /data and /proc paths pointed into a scratch directory, and the board's
-# commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by stubs on PATH. The rewrite is
-# checked: a path the script gains that the rewrite does not cover fails the run instead
-# of reaching the host's real /data.
+# Runs the SHIPPED script, meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck, and the
+# SHIPPED slot library it sources, files/kiosk-slots.sh, with only their /data, /proc and library
+# paths pointed into a scratch directory, and the board's commands (rauc, ip, ping, sleep,
+# fw_printenv, systemctl) replaced by stubs on PATH. The rewrite is checked: a path either file gains
+# that the rewrite does not cover fails the run instead of reaching the host's real /data.
 #
 # Each case pins whether the boot restarts, what it exits with, and what proof it leaves.
 #
@@ -25,17 +25,24 @@
 set -u
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-shipped=$root/meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck
+files=$root/meta-wisekiosk/recipes-core/kiosk-netcheck/files
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
 script=$scratch/kiosk-netcheck
-sed -e "s|/data/|$scratch/data/|g" -e "s|/data |$scratch/data |g" \
-    -e "s|/proc/uptime|$scratch/uptime|g" -e "s|/proc/mounts|$scratch/mounts|g" \
-    "$shipped" > "$script"
-# The rewrite reaches every /data and /proc the script names.
-if grep -n -E '(^|[^a-z])/(data|proc)[/ ]' "$script" | grep -v -F "$scratch" > "$scratch/unrewritten"; then
-    echo "FAIL the script names a /data or /proc path the rewrite does not cover:"
+library=$scratch/usr/lib/kiosk-netcheck/kiosk-slots.sh
+mkdir -p "$(dirname "$library")"
+board_to_scratch() {
+    sed -e "s|/data/|$scratch/data/|g" -e "s|/data |$scratch/data |g" \
+        -e "s|/proc/uptime|$scratch/uptime|g" -e "s|/proc/mounts|$scratch/mounts|g" \
+        -e "s|/usr/lib/kiosk-netcheck/|$scratch/usr/lib/kiosk-netcheck/|g" "$1" > "$2"
+}
+board_to_scratch "$files/kiosk-netcheck" "$script" || exit 1
+board_to_scratch "$files/kiosk-slots.sh" "$library" || exit 1
+# The rewrite reaches every /data, /proc and library path the script and the library name.
+if grep -h -n -E '(^|[^a-z])/(data|proc|usr/lib/kiosk-netcheck)[/ ]' "$script" "$library" |
+    grep -v -F "$scratch" > "$scratch/unrewritten"; then
+    echo "FAIL the script or the library names a /data, /proc or library path the rewrite does not cover:"
     cat "$scratch/unrewritten"
     exit 1
 fi
