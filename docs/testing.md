@@ -157,6 +157,13 @@ own script and the engine's style, layout and paint. Each puts the board behind 
 inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs
 against a running board.
 
+`just kiosk-diagnose <board> -k wifi_fault_soak -rP --wifi-soak-restarts <N>` crash-restarts the board, each
+time once its boot is marked good, watching for a WiFi chip that fails its firmware at boot. For each boot it
+records the kernel's firmware-download failure, the `kiosk-wifi-reload` recovery's lines, the give-up's line
+and when the chip started, and for each restart the seconds until the instance was back; it stops at the first
+boot with a failure or a recovery line, or after N restarts, and judges nothing. It arms the give-up before the
+first crash. Without `--wifi-soak-restarts` it is deselected, so the bank leaves it out.
+
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
 The tool's own unit test, `meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot_test.py`, on
