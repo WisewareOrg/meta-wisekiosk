@@ -90,6 +90,26 @@ class SlotLibrary:
         self.proof_dir.mkdir(parents=True, exist_ok=True)
         (self.proof_dir / f"reached.{bootname}").write_text(f"{bundle_hash}\n")
 
+    def set_count(self, value: int | str | None) -> None:
+        """Arrange the recovery-restart count on /data.
+
+        Args:
+            value: a number to hold; `""` for an empty file; `None` for no file; `"unreadable"` makes the
+                count's path a directory; `"unwritable"` makes `/data/kiosk-netcheck` a regular file.
+        """
+        if value is None:
+            return
+        if value == "unwritable":
+            self.proof_dir.parent.mkdir(parents=True, exist_ok=True)
+            self.proof_dir.write_text("")
+            return
+        count = self.proof_dir / "wifi-restarts"
+        self.proof_dir.mkdir(parents=True, exist_ok=True)
+        if value == "unreadable":
+            count.mkdir()
+        else:
+            count.write_text(f"{value}\n" if value != "" else "")
+
     def source(self, snippet: str) -> list[str]:
         """Run a shell snippet with the library sourced.
 
@@ -98,9 +118,16 @@ class SlotLibrary:
 
         Returns:
             The snippet's output lines.
+
+        Raises:
+            RuntimeError: the shell could not find a command the snippet runs, so a non-zero status it
+                returned is no answer.
         """
         env = {"PATH": f"{self.bin}:/usr/bin:/bin", "LC_ALL": "C"}
         run = subprocess.run(
             ["sh", "-c", f'. "{self.library}"\n{snippet}'], env=env, check=True, capture_output=True, text=True
         )
+        missing = [line.split(": ")[-2] for line in run.stderr.splitlines() if line.endswith(": not found")]
+        if missing:
+            raise RuntimeError(f"the shell found no command {missing}")
         return run.stdout.splitlines()

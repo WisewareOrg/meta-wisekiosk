@@ -1,6 +1,7 @@
 """The shipped slot library holds the one definition of a good slot and of an image that reached the network."""
 
 from pathlib import Path
+from types import EllipsisType
 from typing import NamedTuple
 
 import pytest
@@ -141,3 +142,88 @@ class TestKioskSlots:
         assert returned == "0", f"record_reached A {slot_hash!r} returned {returned}"
         assert recorded == written, f"record_reached A {slot_hash!r} left reached.A as {recorded!r}, want {written!r}"
         assert (proven == "0") == expected_proven, f"proven A {slot_hash!r} after recording it returned {proven}"
+
+    @pytest.mark.parametrize(
+        ("listed", "proofs", "expected"),
+        [
+            pytest.param(
+                [Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB")],
+                (("A", "hA"), ("B", "hB")),
+                True,
+                id="every-slot-proven-one-good",
+            ),
+            pytest.param(
+                [Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB")],
+                (("A", "hA"),),
+                False,
+                id="a-slot-unproven",
+            ),
+            pytest.param(
+                [Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "bad", "hB")],
+                (("A", "hA"), ("B", "hB")),
+                False,
+                id="every-slot-proven-none-good",
+            ),
+            pytest.param([], (), False, id="no-slot-listed"),
+        ],
+    )
+    def test_all_slots_are_proven(
+        self, listed: list[Slot], proofs: tuple[tuple[str, str], ...], expected: bool
+    ) -> None:
+        """Wherever U-Boot boots next is proven only when RAUC lists a slot, one is good, and every one is proven.
+
+        Args:
+            listed: the slots `rauc status` lists.
+            proofs: each slot's bootname and the hash its proof holds.
+            expected: whether `all_slots_proven` succeeds.
+        """
+        self.slots.write_status(listed)
+        for bootname, bundle_hash in proofs:
+            self.slots.prove(bootname, bundle_hash)
+
+        succeeded = self.slots.source("read_rauc\nfind_slots\nall_slots_proven\necho $?") == ["0"]
+
+        assert succeeded == expected, f"all_slots_proven is {succeeded} for {listed} with proofs {proofs}"
+
+    @pytest.mark.parametrize(
+        ("count", "call", "succeeds", "printed", "left"),
+        [
+            pytest.param(None, "restart_count", True, "0", ..., id="read-no-file"),
+            pytest.param(3, "restart_count", True, "3", ..., id="read-a-count"),
+            pytest.param("unreadable", "restart_count", False, ..., ..., id="read-a-directory"),
+            pytest.param("", "restart_count", False, ..., ..., id="read-an-empty-file"),
+            pytest.param(None, "count_restart", True, ..., "1", id="add-to-no-file"),
+            pytest.param(4, "count_restart", True, ..., "5", id="add-to-a-count"),
+            pytest.param("unwritable", "count_restart", False, ..., ..., id="add-with-the-directory-a-file"),
+            pytest.param(3, "clear_restarts", True, ..., None, id="clear-a-count"),
+            pytest.param(None, "clear_restarts", True, ..., ..., id="clear-no-file"),
+        ],
+    )
+    def test_the_restart_count(
+        self,
+        count: int | str | None,
+        call: str,
+        succeeds: bool,
+        printed: str | EllipsisType,
+        left: str | None | EllipsisType,
+    ) -> None:
+        """The restart count reads a missing file as 0 and a count it cannot tell as an error, and is kept on /data.
+
+        Args:
+            count: the count arranged on /data before the call, as `SlotLibrary.set_count` takes it.
+            call: the library function run.
+            succeeds: whether it returns 0.
+            printed: what it prints; `...` when its output is not part of the row.
+            left: the count file's text afterwards, `None` for no file; `...` when it is not part of the row.
+        """
+        self.slots.set_count(count)
+        count_file = self.slots.proof_dir / "wifi-restarts"
+
+        returned, *output = self.slots.source(f'out=$({call})\necho $?\nprintf "%s\\n" "$out"')
+
+        assert (returned == "0") == succeeds, f"{call} with count {count!r} returned {returned}"
+        if printed is not ...:
+            assert output == [printed], f"{call} with count {count!r} printed {output}, want {printed!r}"
+        if left is not ...:
+            recorded = count_file.read_text().strip() if count_file.exists() else None
+            assert recorded == left, f"{call} with count {count!r} left the count as {recorded!r}, want {left!r}"

@@ -9,7 +9,8 @@
 # fw_printenv, systemctl) replaced by stubs on PATH. The rewrite is checked: a path either file gains
 # that the rewrite does not cover fails the run instead of reaching the host's real /data.
 #
-# Each case pins whether the boot restarts, what it exits with, and what proof it leaves.
+# Each case pins whether the boot restarts, what it exits with, what proof it leaves, and the
+# recovery-restart count it leaves.
 #
 # TO WATCH THIS FAIL -- before trusting a green run: point $shipped at a scratch copy of the
 # script with one condition removed. Seeds, each run once:
@@ -19,6 +20,8 @@
 #   * change the awk `$3` to `$2`: every "LAN" row, since the ping stub answers only the route's gateway
 #   * add `[ -n "$gw" ] || exit 0` after the route read: "no-LAN, no default route"
 #   * set `IFACE=eth0`: every "LAN" row, since the ip stub answers only for wlan0
+#   * drop the `clear_restarts` call: "LAN: restart count cleared"
+#   * call `clear_restarts` on every path (above the LAN check): "no-LAN: restart count kept"
 #
 # Exit: 0 every case passed; 1 a case failed or the script's paths changed.
 set -u
@@ -79,9 +82,9 @@ chmod +x "$scratch/bin/"*
 pass=0
 fail=0
 
-# setup NET MOUNTED BOOTED_HASH BOOTED_PROOF FALLBACK_STATUS FALLBACK_HASH FALLBACK_PROOF RAUC
+# setup NET MOUNTED BOOTED_HASH BOOTED_PROOF FALLBACK_STATUS FALLBACK_HASH FALLBACK_PROOF RAUC COUNT
 #   NET is up (default route, gateway answers), silent (default route, gateway silent) or none
-#   (no default route); MOUNTED and RAUC are yes/no; a proof of "-" is no proof file. The booted slot is A.
+#   (no default route); MOUNTED and RAUC are yes/no; a proof or COUNT of "-" is no file. The booted slot is A.
 setup() {
     rm -rf "$scratch/data" "$scratch/route" "$scratch/lan" "$scratch/rauc.fails" "$scratch/systemctl.log"
     mkdir -p "$scratch/data/kiosk-netcheck"
@@ -96,6 +99,7 @@ setup() {
     [ "$4" = - ] || printf '%s\n' "$4" > "$scratch/data/kiosk-netcheck/reached.A"
     [ "$7" = - ] || printf '%s\n' "$7" > "$scratch/data/kiosk-netcheck/reached.B"
     [ "$8" = yes ] || touch "$scratch/rauc.fails"
+    [ "$9" = - ] || printf '%s\n' "$9" > "$scratch/data/kiosk-netcheck/wifi-restarts"
     cat > "$scratch/rauc.out" <<EOF
 RAUC_SLOTS='1 2'
 RAUC_SLOT_STATE_1='booted'
@@ -109,37 +113,43 @@ RAUC_SLOT_STATUS_BUNDLE_HASH_2='$6'
 EOF
 }
 
-# check NAME EXIT RESTARTS PROOF_A -- runs the script and compares its exit code, whether it
-#   asked systemctl to reboot (yes/no), and slot A's proof afterwards ("-" for none).
+# check NAME EXIT RESTARTS PROOF_A COUNT -- runs the script and compares its exit code, whether it
+#   asked systemctl to reboot (yes/no), and slot A's proof and the restart count afterwards ("-" for none).
 check() {
-    local name=$1 want_rc=$2 want_restart=$3 want_proof=$4 rc restarted proof
+    local name=$1 want_rc=$2 want_restart=$3 want_proof=$4 want_count=$5 rc restarted proof count
     PATH="$scratch/bin:$PATH" sh "$script" > "$scratch/out" 2>&1
     rc=$?
     restarted=no
     grep -q reboot "$scratch/systemctl.log" 2> /dev/null && restarted=yes
     proof=-
     [ -e "$scratch/data/kiosk-netcheck/reached.A" ] && proof=$(cat "$scratch/data/kiosk-netcheck/reached.A")
-    if [ "$rc" = "$want_rc" ] && [ "$restarted" = "$want_restart" ] && [ "$proof" = "$want_proof" ]; then
+    count=-
+    [ -e "$scratch/data/kiosk-netcheck/wifi-restarts" ] && count=$(cat "$scratch/data/kiosk-netcheck/wifi-restarts")
+    if [ "$rc" = "$want_rc" ] && [ "$restarted" = "$want_restart" ] && [ "$proof" = "$want_proof" ] &&
+        [ "$count" = "$want_count" ]; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1))
-        echo "FAIL $name: exit $rc restart $restarted proof $proof; want exit $want_rc restart $want_restart proof $want_proof"
+        echo "FAIL $name: exit $rc restart $restarted proof $proof count $count;" \
+            "want exit $want_rc restart $want_restart proof $want_proof count $want_count"
         sed 's/^/    /' "$scratch/out"
     fi
 }
 
-#     NET    MOUNTED A-HASH A-PROOF B-STATUS B-HASH B-PROOF RAUC
-setup up     yes  hA     -       good     hB     hB      yes; check "LAN, booted unproven: proof written" 0 no hA
-setup up     yes  hA     hA      good     hB     hB      yes; check "LAN, booted proven: proof kept" 0 no hA
-setup up     yes  hA     old     good     hB     hB      yes; check "LAN, stale proof: proof replaced" 0 no hA
-setup up     yes  hA     -       good     hB     hB      no;  check "LAN, rauc unreadable: nothing recorded" 0 no -
-setup up     no   hA     -       good     hB     hB      yes; check "LAN, /data not mounted: nothing recorded" 0 no -
-setup silent yes  hA     -       good     hB     hB      yes; check "no-LAN, booted unproven, fallback proven: restart" 1 yes -
-setup silent yes  hA     hA      good     hB     hB      yes; check "no-LAN, booted proven: withhold, no restart" 1 no hA
-setup silent yes  hA     -       good     hB     -       yes; check "no-LAN, fallback unproven: withhold, no restart" 1 no -
-setup silent yes  hA     -       good     hB     hB      no;  check "no-LAN, rauc unreadable: mark good, no restart" 0 no -
-setup silent yes  hA     -       bad      hB     hB      yes; check "no-LAN, no good fallback: mark good, no restart" 0 no -
-setup none   yes  hA     -       good     hB     hB      yes; check "no-LAN, no default route, booted unproven, fallback proven: restart" 1 yes -
+#     NET    MOUNTED A-HASH A-PROOF B-STATUS B-HASH B-PROOF RAUC COUNT
+setup up     yes  hA     -       good     hB     hB      yes  -; check "LAN, booted unproven: proof written" 0 no hA -
+setup up     yes  hA     hA      good     hB     hB      yes  -; check "LAN, booted proven: proof kept" 0 no hA -
+setup up     yes  hA     old     good     hB     hB      yes  -; check "LAN, stale proof: proof replaced" 0 no hA -
+setup up     yes  hA     -       good     hB     hB      no   -; check "LAN, rauc unreadable: nothing recorded" 0 no - -
+setup up     no   hA     -       good     hB     hB      yes  -; check "LAN, /data not mounted: nothing recorded" 0 no - -
+setup silent yes  hA     -       good     hB     hB      yes  -; check "no-LAN, booted unproven, fallback proven: restart" 1 yes - -
+setup silent yes  hA     hA      good     hB     hB      yes  -; check "no-LAN, booted proven: withhold, no restart" 1 no hA -
+setup silent yes  hA     -       good     hB     -       yes  -; check "no-LAN, fallback unproven: withhold, no restart" 1 no - -
+setup silent yes  hA     -       good     hB     hB      no   -; check "no-LAN, rauc unreadable: mark good, no restart" 0 no - -
+setup silent yes  hA     -       bad      hB     hB      yes  -; check "no-LAN, no good fallback: mark good, no restart" 0 no - -
+setup none   yes  hA     -       good     hB     hB      yes  -; check "no-LAN, no default route, booted unproven, fallback proven: restart" 1 yes - -
+setup up     yes  hA     hA      good     hB     hB      yes  3; check "LAN: restart count cleared" 0 no hA -
+setup silent yes  hA     -       bad      hB     hB      yes  3; check "no-LAN: restart count kept" 0 no - 3
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
