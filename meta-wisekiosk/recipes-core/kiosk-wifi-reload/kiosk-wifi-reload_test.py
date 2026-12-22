@@ -35,7 +35,7 @@ rewrite_or_fail = _load_rewrite_or_fail()
 
 
 def knob(pattern: str, source: Path = SCRIPT) -> int:
-    """Read a number from a shipped file, which holds its one definition (the README beside it, §Knobs).
+    """Read a number from a shipped file, which holds its one definition (the README beside it, §Knobs, lists the knobs).
 
     Args:
         pattern: a regular expression for the line, with one group for the value.
@@ -143,7 +143,9 @@ mkdir -p "{wlan0}"
             )
         except subprocess.TimeoutExpired as hung:
             log = (hung.stdout or b"") + (hung.stderr or b"")
-            pytest.fail(f"still running after {_TIMEOUT_S} s, so the {ATTEMPTS}-attempt cap did not end it\n{log.decode()}")
+            pytest.fail(
+                f"still running after {_TIMEOUT_S} s, so the {ATTEMPTS}-attempt cap did not end it\n{log.decode()}"
+            )
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         modprobe = [call.split()[1:] for call in calls if call.startswith("modprobe ")]
         return Run(
@@ -192,7 +194,7 @@ def test_the_unit_outlasts_the_reloads_own_waits() -> None:
     """
     floor_s = ATTEMPTS * (UNLOAD_WAIT_MS / 1000 + WAIT)
 
-    assert TIMEOUT_START_S > floor_s, (
+    assert floor_s < TIMEOUT_START_S, (
         f"TimeoutStartSec={TIMEOUT_START_S} s is not above {floor_s} s, the {ATTEMPTS} reloads' own waits: "
         f"each waits {UNLOAD_WAIT_MS} ms for the unload and {WAIT} s for wlan0"
     )
