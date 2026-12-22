@@ -33,8 +33,12 @@ misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` i
 review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
 (`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
 `test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `unit-tests` job cannot.
-A unit test of a shipped script is `tests/prechecks/test_<script>.py`, run by the prechecks step, not shell beside the recipe
-(`kiosk-netcheck_test.sh` is the exception, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test").
+A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
+`files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
+`unit-tests` workflow. It reaches a helper under `tests/` by loading that file by path, never through a
+`sys.path` entry, as it loads `tests/prechecks/shipped_script.py`. `kiosk-netcheck_test.sh` is the
+exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test", and
+`tests/prechecks/test_kiosk_provision.py` predates the rule.
 
 ## Running it
 

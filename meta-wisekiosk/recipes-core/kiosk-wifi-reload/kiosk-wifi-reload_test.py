@@ -1,20 +1,37 @@
 """The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or fails its unit."""
 
+import importlib.util
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from repo_tree import ROOT
-from shipped_script import rewrite_or_fail
 
-SCRIPT = ROOT / "meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-wifi-reload"
+SCRIPT = Path(__file__).parent / "files/kiosk-wifi-reload"
 BOARD_PATHS = re.compile(r"(?<![\w./-])(?:/sys/class/net/wlan0|/sys/module/brcmfmac)")
 
 
+def _load_rewrite_or_fail() -> Callable[..., Path]:
+    """Load `rewrite_or_fail` from the prechecks' shipped-script helper, by path, so no `sys.path` entry is added.
+
+    Returns:
+        The helper's `rewrite_or_fail` function.
+    """
+    path = Path(__file__).resolve().parents[3] / "tests" / "prechecks" / "shipped_script.py"
+    spec = importlib.util.spec_from_file_location("shipped_script", path)
+    assert spec is not None and spec.loader is not None, f"cannot load {path}"
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.rewrite_or_fail
+
+
+rewrite_or_fail = _load_rewrite_or_fail()
+
+
 def knob(name: str) -> int:
-    """Read a knob from the script, which holds its one definition (the kiosk-netcheck README, §Knobs).
+    """Read a knob from the script, which holds its one definition (the README beside it, §Knobs).
 
     Args:
         name: the knob's variable.
@@ -127,7 +144,7 @@ mkdir -p "{wlan0}"
         ],
     )
     def test_the_reload_brings_wlan0_back_or_fails_the_unit(self, comes_back: bool, reloads: int) -> None:
-        """Reloads get past the vendor module that holds brcmfmac; after `ATTEMPTS` that fail, the script exits non-zero.
+        """Reloads get past the vendor module that holds brcmfmac; after `ATTEMPTS` that fail, the script fails.
 
         The unit's `FailureAction=` is the only restart path, so no row may see a `systemctl` call.
 

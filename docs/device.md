@@ -78,7 +78,7 @@ exist and restarts on failure. [`kiosk-netcheck`](../meta-wisekiosk/recipes-core
 withholds marking a slot good until the board has reached its LAN, which is how a slot that boots but
 cannot reach the network falls back ([`updates.md`](updates.md) §"Falling back"). When the WiFi chip
 fails to start at boot, the board reloads the WiFi driver, and restarts if that fails
-([`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) §"kiosk-wifi-reload").
+([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md)).
 
 ## Time
 
