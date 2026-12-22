@@ -1,10 +1,8 @@
 #!/bin/sh
 # Bring back a WiFi chip that failed to take its firmware at boot.
 #
-# Started by the udev rule on the chip's SDIO unbind and by the 30 s timer; the unit runs it once
-# per boot. It reloads brcmfmac up to ATTEMPTS times, then restarts the board once if the slot
-# U-Boot boots next has an attempt left and fewer than MAX_RESTARTS recovery restarts have
-# happened since the board last reached its LAN. Every decided outcome exits 0.
+# Reloads brcmfmac until wlan0 appears, and restarts the board only as the README describes.
+# Every decided outcome exits 0.
 
 set -u
 
@@ -42,7 +40,7 @@ attempt=1
 while [ "$attempt" -le "$ATTEMPTS" ]; do
     exit_if_up
     if [ -e /sys/module/brcmfmac ]; then
-        # kmod 31 can exit 1 from an unload that removed the module, so sysfs judges it.
+        # sysfs judges the unload, not kmod's exit status; see the README.
         modprobe -r --remove-holders --wait=5000 brcmfmac
         [ ! -e /sys/module/brcmfmac ] || log "unload failed (attempt $attempt)"
     fi

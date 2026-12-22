@@ -81,18 +81,27 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
   failure, and the attempt goes on to its wait either way, so every attempt ends at the same point and
   the cap holds. Not reading kmod's output or exit code, not skipping the wait after a failed unload
   (a slow download would be lost), and not retrying the unload outside the attempt count.
-- **`TimeoutStartSec=120`** is about twice the designed worst case of about 55 s, and still bounds a
-  `modprobe` that hangs. Not 60 s (about 5 s of margin), and not no timeout.
+- **`TimeoutStartSec=120`** is longer than `ATTEMPTS` times `WAIT` plus the unload waits, and still bounds a
+  `modprobe` that hangs. Not a figure close to that sum, and not no timeout.
+
+### Dependencies
+
+It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (`systemctl`).
 
 ### Knobs
 
-- `ATTEMPTS` (3), `WAIT` (10 s) and `MAX_RESTARTS` (5) in `files/kiosk-wifi-reload`.
+- `ATTEMPTS`, `WAIT` and `MAX_RESTARTS` in `files/kiosk-wifi-reload`.
 - `OnBootSec` in `files/kiosk-wifi-reload.timer`: the deadline trigger.
 
 To keep WiFi down on purpose, mask the unit: `systemctl mask kiosk-wifi-reload.service`. A plain
 `modprobe -r brcmfmac` already fails on a healthy board because the vendor module holds it, and a
 removal that succeeds is undone by this recovery unless the unit is masked.
 
-The decision behind it is [ADR 0007 rev 1](../../../docs/decisions/0007-recover-a-wifi-chip-that-fails-at-boot-by-reloading-its-driver.md).
+The decisions behind it are the reload,
+[ADR 0007 rev 1](../../../docs/decisions/0007-recover-a-wifi-chip-that-fails-at-boot-by-reloading-its-driver.md);
+the triggers,
+[ADR 0008 rev 1](../../../docs/decisions/0008-start-the-wifi-recovery-from-the-drivers-unbind-event-with-a-deadline-for-a-silent-failure.md);
+and the bounded restart,
+[ADR 0009 rev 1](../../../docs/decisions/0009-bound-the-wifi-recoverys-restart-so-it-can-never-loop-the-board.md).
 
 Part of [the device](../../../docs/device.md).

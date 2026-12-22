@@ -44,8 +44,8 @@ good when no good fallback is known.
 A restart by the WiFi recovery ([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md))
 spends one attempt, which the next good-marked boot gives back. With no attempt left on the booted
 slot, the recovery restarts only toward a good slot whose image has reached the network, so a chip
-that fails three boots in a row rolls the board back to that slot. Recovery restarts stop after five
-in a row.
+that fails three boots in a row rolls the board back to that slot. A bounded number of recovery
+restarts in a row is allowed; the cap is in the component's README.
 
 `just kiosk-rollback` marks the booted slot bad by hand, and the next reboot takes the other one. A
 rollback undoes a bad rootfs only: `/data` and the boot partition are the same on both slots, so a

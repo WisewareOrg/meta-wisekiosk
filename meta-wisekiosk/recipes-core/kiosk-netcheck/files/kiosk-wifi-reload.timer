@@ -3,7 +3,6 @@ Description=Reload the WiFi driver if wlan0 is still missing 30 s after boot
 
 [Timer]
 OnBootSec=30
-# One-second accuracy: the default of a minute would let it fire up to a minute late.
 AccuracySec=1s
 
 [Install]

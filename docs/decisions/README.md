@@ -39,7 +39,9 @@ amended, so a number in git history need not mean what it means here.
 | [0004](0004-narrow-the-kernels-cve-findings-to-compiled-code.md) | 2 | 2026-12-13 | Narrow the kernel's CVE findings to the code it compiles, from the kernel's own debug information |
 | [0005](0005-size-each-build-to-its-host.md) | 1 | 2026-12-15 | Size each build's parallelism to its host's cores and memory |
 | [0006](0006-keep-the-network-settings-on-the-boot-partition-and-the-apps-settings-on-data.md) | 1 | 2026-12-19 | Keep the network settings on the boot partition and the app's settings on `/data` |
-| [0007](0007-recover-a-wifi-chip-that-fails-at-boot-by-reloading-its-driver.md) | 1 | 2026-12-22 | Recover a WiFi chip that fails at boot by reloading its driver, with a bounded restart as the last resort |
+| [0007](0007-recover-a-wifi-chip-that-fails-at-boot-by-reloading-its-driver.md) | 1 | 2026-12-22 | Recover a WiFi chip that fails at boot by reloading its driver |
+| [0008](0008-start-the-wifi-recovery-from-the-drivers-unbind-event-with-a-deadline-for-a-silent-failure.md) | 1 | 2026-12-22 | Start the WiFi recovery from the driver's unbind event, with a deadline for a silent failure |
+| [0009](0009-bound-the-wifi-recoverys-restart-so-it-can-never-loop-the-board.md) | 1 | 2026-12-22 | Bound the WiFi recovery's restart so it can never loop the board |
 
 ## Revisions
 

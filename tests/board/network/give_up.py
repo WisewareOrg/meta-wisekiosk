@@ -8,15 +8,15 @@ from board.unit import Unit
 if TYPE_CHECKING:
     from board import Board
 
-# the uptime at which a boot with no address restarts: past both bounds a WiFi chip failure is judged by and
-# the recovery's latest restart, and inside the wait of `Board.restart`
+# the uptime at which a boot with no address restarts: past the bounds of TST041 and TST042, and inside the
+# wait of `Board.restart`
 GIVE_UP_AT_SECONDS = 180
 # the journal identifier of its lines
 TAG = "kiosk-test-give-up"
 
 
 class GiveUp(Part):
-    """A timer in `/etc` that restarts the board in any boot where `wlan0` has no IPv4 address at 180 s of uptime.
+    """A timer in `/etc` that restarts any boot where `wlan0` has no IPv4 address at `GIVE_UP_AT_SECONDS` of uptime.
 
     It logs `gave up at <uptime>` under `kiosk-test-give-up` before the restart; an `ip` that fails reads as no
     address. It holds for every boot until it is removed. The restarts it makes are bounded by the
