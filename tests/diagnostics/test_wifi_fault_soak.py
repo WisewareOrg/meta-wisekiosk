@@ -1,9 +1,10 @@
 """Diagnostics: a soak of crash restarts, watching for a WiFi chip that fails its firmware at boot.
 
 Each restart is a kernel crash once the boot is marked good. It records, for each boot after the crash, the
-kernel's firmware-download failure, the lines of the appliance's recovery (`kiosk-wifi-reload`), the give-up's
-line and when the chip's firmware started; and per restart, the seconds until the instance was back. It stops
-at the first boot with a firmware-download failure or a recovery line, or after N restarts. It judges nothing.
+kernel's firmware-download failure, the lines of the appliance's recovery (`kiosk-wifi-reload`), the test
+give-up's line, set when it restarted the boot, and when the chip's firmware started; per restart, the seconds
+until the instance was back; and how many restarts it made. It stops at the first boot with a firmware-download
+failure or a recovery line, or after N restarts. It judges nothing.
 
 Outside the regression suite: it restarts the board many times and holds it for hours, so it runs by hand,
 through the bench driver, only when the restart count is given:
@@ -51,7 +52,7 @@ def test_wifi_fault_soak(
                     "boot_id": boot_id,
                     "fault": boot.fault,
                     "recovery": list(boot.recovery),
-                    "gave_up": boot.gave_up,
+                    "test_give_up": boot.test_give_up,
                     "wlan0_s": boot.wlan0_s,
                 },
             )

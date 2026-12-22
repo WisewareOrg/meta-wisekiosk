@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_back_after_the_wifi_chip_fails
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 03ab4b602116844150b78fbf739d067f1b61051242b80df28bd09b6cce4c2c5f
+  sha: 415bdb28f59e3d0061a3f58975f0ed399a3bf357211ef5234e24c8b85a893322
   type: file
-reviewed: Xe-GWuZ2gybPI5jzZqmCE948YU1v0o3dYVVnpokyBVg=
+reviewed: aWawTAkQzhuwty78kUa8cpsb3h0uUi0K2yWBXN3DgBI=
 status: proposed
 text: |
   With nobody at the panel, restart the appliance over the network so that, early in the boot that

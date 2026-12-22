@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_comes_up_on_default_config
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 03ab4b602116844150b78fbf739d067f1b61051242b80df28bd09b6cce4c2c5f
+  sha: 415bdb28f59e3d0061a3f58975f0ed399a3bf357211ef5234e24c8b85a893322
   type: file
-reviewed: NYbCX5Y3KEcmPhruqXlnasrBmd1DTb6SXj1ySaPHn8Q=
+reviewed: 6ptSVcZmm4cbN4_87UKsZtSRjgeJSa6WcwYNYEf0o_Q=
 status: proposed
 text: |
   With the appliance holding no configuration, as a freshly flashed card does, restart it over the

@@ -1,8 +1,11 @@
 """A WiFi chip failed early in a boot, as the driver leaves one that rejects its firmware, and the boots that follow."""
 
+import contextlib
+import dataclasses
 import json
 import re
 import uuid
+from collections.abc import Generator
 from typing import TYPE_CHECKING, NamedTuple
 
 from board.network import give_up
@@ -32,17 +35,19 @@ _STARTED_AGAIN = "the chip was started again after it failed"
 _LINE = re.compile(r"^\[\s*(?P<uptime>[\d.]+)\] \S+ (?P<identifier>[^\s\[:]+)(?:\[\d+\])?: (?P<message>.*)$")
 
 
-class Injection(NamedTuple):
+@dataclasses.dataclass
+class Injection:
     """A restart in whose next boot the WiFi chip failed.
 
     Attributes:
         since: the host `time.monotonic()` taken before the restart was asked for, from `Board.restart`.
         stimulus: `injected` when the hook failed the chip; `real-fault` when the chip had already failed and
-            been started again by the appliance before the hook could.
+            been started again by the appliance before the hook could; None until `ChipFailure.restart_with`'s
+            block has left.
     """
 
     since: float
-    stimulus: str
+    stimulus: str | None = None
 
 
 class FaultBoot(NamedTuple):
@@ -52,15 +57,19 @@ class FaultBoot(NamedTuple):
         fault: the kernel's line for a failed firmware download, None if the boot had none.
         firmware_s: the uptime of each start of the chip's firmware, which comes just before `wlan0`.
         recovery: the appliance's recovery lines.
-        gave_up: the give-up's line, None if it did not restart the boot.
+        test_give_up: the test give-up's line, set when it restarted the boot.
+        hook: the hook's lines.
         injected_s: the uptime the hook logged its injection at, None if it did not inject.
+        injected: the fields of the hook's injection line, `rc` and `wlan0_after`; empty if it did not inject.
     """
 
     fault: str | None
     firmware_s: tuple[float, ...]
     recovery: tuple[str, ...]
-    gave_up: str | None
+    test_give_up: str | None
+    hook: tuple[str, ...]
     injected_s: float | None
+    injected: dict[str, str]
 
     @property
     def wlan0_s(self) -> float | None:
@@ -77,9 +86,11 @@ class FaultBoot(NamedTuple):
         Returns:
             The boot's WiFi chip.
         """
-        fault, gave_up, injected_s = None, None, None
+        fault, test_give_up, injected_s = None, None, None
         firmware_s: list[float] = []
         recovery: list[str] = []
+        hook: list[str] = []
+        injected: dict[str, str] = {}
         for line in lines:
             found = _LINE.match(line)
             if not found:
@@ -92,10 +103,58 @@ class FaultBoot(NamedTuple):
             elif identifier == RECOVERY_TAG:
                 recovery.append(message)
             elif identifier == give_up.TAG and message.startswith("gave up at"):
-                gave_up = message
-            elif identifier == HOOK_TAG and message.startswith("injected "):
-                injected_s = float(message.split()[1])
-        return cls(fault, tuple(firmware_s), tuple(recovery), gave_up, injected_s)
+                test_give_up = message
+            elif identifier == HOOK_TAG:
+                hook.append(message)
+                if message.startswith("injected "):
+                    injected_s = float(message.split()[1])
+                    injected = dict(field.split("=", 1) for field in message.split()[2:])
+        return cls(fault, tuple(firmware_s), tuple(recovery), test_give_up, tuple(hook), injected_s, injected)
+
+    def stimulus(self, nonce: str, *, every_load: bool) -> str:
+        """Judge whether the hook run marked `nonce` failed the chip in this boot, before it joined its network.
+
+        The check is invalid under TST041's conditions, and with `every_load` also TST042's. A hook that could
+        not remove itself, ran more than once, could not tell whether the recovery had run, or found the chip
+        absent is TST041's did-not-fail condition.
+
+        Args:
+            nonce: the run's mark on the hook's first line.
+            every_load: whether every later load of the driver in the boot was to fail too.
+
+        Returns:
+            `injected` when the hook failed the chip; `real-fault` when the chip had already failed and been
+            started again by the appliance before the hook could.
+        """
+        hook = self.hook
+        with invalid_if(_NEVER_WORKED):
+            assert hook or self.firmware_s, "no injection line and no firmware start in the boot"
+        with invalid_if(_DID_NOT_FAIL):
+            assert hook, f"the injection did not run; the boot's firmware download failure: {self.fault}"
+            starts = [line for line in hook if line.startswith("start nonce=")]
+            assert starts, f"the hook could not remove itself, so it did not inject: {hook}"
+            assert len(starts) == 1, f"the hook ran more than once: {starts}"
+            assert starts[0].startswith(f"start nonce={nonce} "), f"the hook that ran is not this run's: {hook}"
+            assert "skipped: no give-up" not in hook, f"the hook found no give-up armed: {hook}"
+            assert "cannot tell" not in hook, f"the hook could not tell whether the recovery had run: {hook}"
+        if "real-fault" in hook:
+            with invalid_if(_STARTED_AGAIN):
+                assert not every_load, f"the chip had already failed and been started again: {self.recovery}"
+            return "real-fault"
+        with invalid_if(_DID_NOT_FAIL):
+            assert not every_load or "rule=1" in hook, f"the every-load rule was not written: {hook}"
+            line = next((line for line in hook if line.startswith("wlan0_before=")), "")
+            readings = dict(field.split("=", 1) for field in line.split())
+            assert readings == {"wlan0_before": "1", "wcc_before": "1"}, f"the chip was not there to fail: {hook}"
+            injected_s = self.injected_s
+            assert injected_s is not None, f"the injection did not finish: {hook}"
+            assert self.injected["rc"] == "0", f"removing brcmfmac_wcc returned {self.injected['rc']}"
+            assert self.injected["wlan0_after"] == "0", "wlan0 was still present after the injection"
+        if every_load:
+            with invalid_if(_STARTED_AGAIN):
+                later = [s for s in self.firmware_s if s > injected_s]
+                assert not later, f"the firmware started at {later} s, after the injection at {injected_s} s"
+        return "injected"
 
 
 class ChipFailure(Part):
@@ -115,20 +174,25 @@ class ChipFailure(Part):
         super().__init__(board)
         self._hook = Unit(board, f"{HOOK_TAG}.service")
 
-    def restart_with(self, *, every_load: bool) -> Injection:
+    @contextlib.contextmanager
+    def restart_with(self, *, every_load: bool) -> Generator[Injection]:
         """Restart the board with its WiFi chip failed early in the boot that follows, before it joins its network.
 
         The board must first be marked good in a full boot (`System.wait_good_marked`). The give-up is armed,
-        then the hook installed, until the test ends; the board is restarted, and the first boot after it is
-        read from its journal. With `every_load`, every later load of the driver in that boot fails too. The
-        check is invalid under TST041's conditions, and with `every_load` also TST042's. A hook that could not
-        remove itself, ran more than once, or found the chip absent is TST041's did-not-fail condition.
+        then the hook installed, until the test ends, and the board is restarted before the block is entered.
+        With `every_load`, every later load of the driver in that boot fails too. As the block leaves, normally
+        or by an `AssertionError`, the first boot after the restart is read from its journal and judged by
+        `FaultBoot.stimulus`: an invalid stimulus replaces the block's `AssertionError`, a valid one re-raises it.
+        The journal is read only then, so it delays no timed read inside the block.
 
         Args:
             every_load: also fail every later load of the driver in that boot.
 
-        Returns:
-            The instant the restart was asked for, and which stimulus took.
+        Yields:
+            Injection: the instant the restart was asked for; which stimulus took is set as the block leaves.
+
+        Raises:
+            AssertionError: the block's own, when the stimulus took.
         """
         board = self._board
         board.system.wait_good_marked()
@@ -137,43 +201,13 @@ class ChipFailure(Part):
         nonce = str(uuid.uuid4())
         self._hook.install(self._hook_unit(nonce, every_load=every_load))
         boot_before = board.boot_id()
-
-        since = board.restart()
-
-        first_id, lines = next(iter(self.boots_since(boot_before).items()))
-        boot = FaultBoot.parse(lines)
-        hook = [found["message"] for found in map(_LINE.match, lines) if found and found["identifier"] == HOOK_TAG]
-        with invalid_if(_NEVER_WORKED):
-            assert hook or boot.firmware_s, f"no injection line and no firmware start in boot {first_id}"
-        with invalid_if(_DID_NOT_FAIL):
-            assert hook, f"the injection did not run; the boot's firmware download failure: {boot.fault}"
-        starts = [line for line in hook if line.startswith("start nonce=")]
-        with invalid_if(_DID_NOT_FAIL):
-            assert starts, f"the hook could not remove itself, so it did not inject: {hook}"
-            assert len(starts) == 1, f"the hook ran more than once: {starts}"
-            assert starts[0].startswith(f"start nonce={nonce} "), f"the hook that ran is not this run's: {hook}"
-            assert "skipped: no give-up" not in hook, f"the hook found no give-up armed: {hook}"
-            assert "cannot tell" not in hook, f"the hook could not tell whether the recovery had run: {hook}"
-        if "real-fault" in hook:
-            with invalid_if(_STARTED_AGAIN):
-                assert not every_load, f"the chip had already failed and been started again: {boot.recovery}"
-            return Injection(since, "real-fault")
-        with invalid_if(_DID_NOT_FAIL):
-            assert not every_load or "rule=1" in hook, f"the every-load rule was not written: {hook}"
-            line = next((line for line in hook if line.startswith("wlan0_before=")), "")
-            readings = dict(field.split("=", 1) for field in line.split())
-            assert readings == {"wlan0_before": "1", "wcc_before": "1"}, f"the chip was not there to fail: {hook}"
-            injected_s = boot.injected_s
-            assert injected_s is not None, f"the injection did not finish: {hook}"
-            injected = next(line for line in hook if line.startswith("injected "))
-            outcome = dict(field.split("=", 1) for field in injected.split()[2:])
-            assert outcome["rc"] == "0", f"removing brcmfmac_wcc returned {outcome['rc']}"
-            assert outcome["wlan0_after"] == "0", "wlan0 was still present after the injection"
-        if every_load:
-            with invalid_if(_STARTED_AGAIN):
-                later = [s for s in boot.firmware_s if s > injected_s]
-                assert not later, f"the firmware started at {later} s, after the injection at {injected_s} s"
-        return Injection(since, "injected")
+        injection = Injection(board.restart())
+        try:
+            yield injection
+        except AssertionError:
+            injection.stimulus = self._first_boot_after(boot_before).stimulus(nonce, every_load=every_load)
+            raise
+        injection.stimulus = self._first_boot_after(boot_before).stimulus(nonce, every_load=every_load)
 
     def boots_since(self, boot_id: str) -> dict[str, list[str]]:
         """Read the journal of each boot after `boot_id`, kept to the lines about the WiFi chip.
@@ -196,6 +230,18 @@ class ChipFailure(Part):
     def remove(self) -> None:
         """Remove the hook, if a dead run left it."""
         self._hook.remove()
+
+    def _first_boot_after(self, boot_id: str) -> FaultBoot:
+        """Read the first boot after `boot_id` from its journal.
+
+        Args:
+            boot_id: the boot to read after, as `Board.boot_id` gives it.
+
+        Returns:
+            Its WiFi chip.
+        """
+        _first_id, lines = next(iter(self.boots_since(boot_id).items()))
+        return FaultBoot.parse(lines)
 
     def _chip_lines(self, boot_id: str) -> list[str]:
         """Read one boot's lines about the WiFi chip.

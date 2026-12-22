@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 03ab4b602116844150b78fbf739d067f1b61051242b80df28bd09b6cce4c2c5f
+  sha: 415bdb28f59e3d0061a3f58975f0ed399a3bf357211ef5234e24c8b85a893322
   type: file
-reviewed: kmzoAZQWCgSAJUqIwMNnwTs7UNwu2n6UP5e94vVsysg=
+reviewed: Ebm9tOwTaA4S86cyMh1ofP-YaPDSP8iiD6Ah8tfDTPI=
 status: proposed
 text: |
   With the appliance powered off and nobody at the panel, apply power. Pass if, within 110 s of

@@ -84,11 +84,15 @@ class TestBackOnThePanel(BoardTest):
         self.board.app.turn_the_inspector_on()
         self.board.app.wait_until_on_panel()
 
-        failure = self.board.network.chip_failure.restart_with(every_load=every_load)
-        back_s = self.board.seconds_until(self.board.app.is_up, since=failure.since)
+        with self.board.network.chip_failure.restart_with(every_load=every_load) as failure:
+            back_s = self.board.seconds_until(self.board.app.is_up, since=failure.since)
+        interface = self.board.network.answering_interface()
 
-        self.record(stimulus=failure.stimulus, back_s=back_s)
+        self.record(stimulus=failure.stimulus, back_s=back_s, interface=interface)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
+        assert interface == "wlan0", (
+            f"the appliance answered over {interface}, not its WiFi, so it is not shown back on its network"
+        )
 
     def test_comes_up_on_default_config(self) -> None:
         """TST036: restart the board holding no config; the page is served on the image default config within 60 s.

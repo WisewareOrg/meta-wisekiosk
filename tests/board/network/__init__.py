@@ -287,6 +287,15 @@ class Network(Part):
             assert record.offline_at((record.cut + record.restored) / 2)
         return read_at - (uptime_s - record.restored)
 
+    def answering_interface(self) -> str:
+        """Read the interface the board answers this host over: its route to the peer of the SSH session.
+
+        Returns:
+            The interface `ip -o route get` names, empty if it names none.
+        """
+        fields = self._board.run('set -- $SSH_CONNECTION; ip -o route get "$1"', check=True).text.split()
+        return fields[fields.index("dev") + 1] if "dev" in fields else ""
+
     def link(self) -> "Link | str":
         """Read the board's link once; `iw` exiting non-zero, or output with no tx bitrate, is returned as why.
 
