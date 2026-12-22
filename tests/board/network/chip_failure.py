@@ -289,11 +289,15 @@ class ChipFailure(Part):
             '{ echo "skipped: no give-up"; exit 0; }; '
             f"left=$$(systemctl show -p InactiveExitTimestampMonotonic --value {_RECOVERY_UNIT}); "
             'case "$$left" in ""|*[!0-9]*) echo "cannot tell"; exit 0 ;; 0) ;; *) echo real-fault; exit 0 ;; esac; '
+            "systemctl mask --runtime kiosk-wifi-reload.timer; systemctl stop kiosk-wifi-reload.timer; "
+            'echo "timer=$$(systemctl is-enabled kiosk-wifi-reload.timer)"; '
             f"{rule}"
             "if [ -e /sys/class/net/wlan0 ]; then wb=1; else wb=0; fi; "
             "if [ -e /sys/module/brcmfmac_wcc ]; then cb=1; else cb=0; fi; "
             'echo "wlan0_before=$$wb wcc_before=$$cb"; '
             '[ "$$wb$$cb" = 11 ] || { echo "not ready"; exit 0; }; '
+            "mkdir -p /run/udev/rules.d && ln -sf /dev/null /run/udev/rules.d/90-kiosk-wifi-reload.rules && "
+            "udevadm control --reload; "
             "modprobe -r brcmfmac_wcc; rc=$$?; read up _ < /proc/uptime; "
             "if [ -e /sys/class/net/wlan0 ]; then w=1; else w=0; fi; "
             'echo "injected $$up rc=$$rc wlan0_after=$$w"'
