@@ -42,10 +42,8 @@ reached only over WiFi. `kiosk-netcheck` never marks a slot bad itself, and lets
 good when no good fallback is known.
 
 A restart by the WiFi recovery ([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md))
-spends one attempt, which the next good-marked boot gives back. With no attempt left on the booted
-slot, the recovery restarts only toward a good slot whose image has reached the network, so a chip
-that fails three boots in a row rolls the board back to that slot. A bounded number of recovery
-restarts in a row is allowed; the cap is in the component's README.
+is a boot that did not reach the network, counted like any other: a chip that fails three boots in
+a row falls back to the other slot, and one that never starts restarts the board at every boot.
 
 `just kiosk-rollback` marks the booted slot bad by hand, and the next reboot takes the other one. A
 rollback undoes a bad rootfs only: `/data` and the boot partition are the same on both slots, so a

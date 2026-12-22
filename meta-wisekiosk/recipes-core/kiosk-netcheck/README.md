@@ -2,8 +2,7 @@
 
 `kiosk-netcheck_1.0.bb` does two jobs for a board that is reached only over WiFi: it withholds RAUC
 good-marking when a boot has no usable LAN (`kiosk-netcheck`), and it brings back a WiFi chip that
-failed to take its firmware at boot (`kiosk-wifi-reload`). Both source one slot library,
-`kiosk-slots.sh`, installed to `/usr/lib/kiosk-netcheck/`.
+failed to take its firmware at boot (`kiosk-wifi-reload`).
 
 ## kiosk-netcheck
 
@@ -15,7 +14,7 @@ reached the network. If it does not, a non-zero exit leaves the target unreached
 not marked good, the U-Boot boot counter is not reset, and three such boots drop the slot from
 `BOOT_ORDER`.
 
-## How it fits
+### How it fits
 
 - The proof is `/data/kiosk-netcheck/reached.<bootname>`, holding the slot's RAUC bundle hash, so it
   lapses when the slot is rewritten. A slot written by the card flash has no bundle hash and is
@@ -26,8 +25,6 @@ not marked good, the U-Boot boot counter is not reset, and three such boots drop
   RAUC status cannot be read.
 - The deadline and interface are fixed in the script, with no override, and the gateway comes from the
   interface's default route.
-- When it reaches the LAN with `/data` mounted, it also clears the recovery-restart count
-  (`/data/kiosk-netcheck/wifi-restarts`) that `kiosk-wifi-reload` keeps.
 - It depends on `rauc`, `libubootenv-bin` (`fw_printenv`) and busybox (`ip`, `ping`).
 
 ## kiosk-wifi-reload
@@ -36,29 +33,16 @@ not marked good, the U-Boot boot counter is not reset, and three such boots drop
 when `wlan0` is absent. Two triggers start it: a udev rule on the kernel's `unbind` of a Broadcom SDIO
 function (`SDIO_ID` `02D0:*`), which brcmfmac sends when it gives the chip back after a failed
 firmware download, and `kiosk-wifi-reload.timer` 30 s after boot, for a failure that sends no such
-event. The script, while `wlan0` is absent, unloads and loads brcmfmac up to `ATTEMPTS` times, each
-time waiting up to `WAIT` seconds for `wlan0`. If `wlan0` still does not appear it restarts the board
-once, and only then:
-
-- RAUC's slot status is readable and `/data` is mounted;
-- the restart count on `/data` is below `MAX_RESTARTS`;
-- the booted slot is good, so U-Boot boots it again; or the booted slot is bad and the other slot is
-  good and its image has reached the network, so U-Boot falls back to it; or RAUC names no booted slot
-  or no status for it and every listed slot has reached the network and one is good.
-
-Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
+event. While `wlan0` is absent, the script unloads and loads brcmfmac up to `ATTEMPTS` times, each
+time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
 
 ### How it fits
 
-- A recovered boot adds no restart and leaves A/B counting untouched. A restart spends one boot
-  attempt, which the next good-marked boot gives back.
-- The count of restarts is added to before each restart and cleared by `kiosk-netcheck` when the board
-  reaches its LAN, so at most `MAX_RESTARTS` recovery restarts happen in a row, whatever RAUC or U-Boot
-  report. Not cleared when `wlan0` returns, which never happens on a healthy boot where the recovery does
-  not run, and not on a give-up, which would let a dead chip restart the board at every power-on. The slot rule reads RAUC's "good" as "in `BOOT_ORDER` with an attempt left", which is the
-  test `boot.cmd.in` applies; see [`rauc`](../rauc/README.md).
+- A recovered boot adds no restart. A restart is a boot that did not reach the network, which U-Boot
+  counts as [`updates.md`](../../../docs/updates.md) §"Falling back" describes.
 - `wpa_supplicant` waits on the `wlan0` device, so a recovered `wlan0` lets its pending start go ahead
   or its next restart succeed.
+- It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (`systemctl`).
 
 ### Conventions
 
@@ -68,46 +52,30 @@ Anything else logs `GIVING UP:` with the reason. Every decided outcome exits 0.
   retries the download (the layer carries only upstream kernel commits), and not toggling the chip's
   `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload cannot clear is not recovered.
 - **Two triggers, the `unbind` event and a 30 s deadline.** Not the deadline alone, which starts later than
-  the event and leaves the Zero W little margin under TST041's bound. Not a match on the kernel's failure message, whose text
+  the event and leaves the Zero W little margin under TST041<!-- WiFi chip fails at boot -->'s bound. Not a match on the kernel's failure message, whose text
   changes between kernel versions. Not a start from `kiosk-netcheck`'s poll, which owns the slot-health
   decision. Not `OnFailure=` on the `wlan0` device job, which never fires: a device job that times out
   does not fail the device unit.
-- **The restart is bounded by the slot rule and the count together.** Not systemd's `FailureAction=` or
-  the hardware watchdog, which cannot read the slot state. Not a restart on every failed boot: with a dead
-  chip both slots' counters run out, `boot.cmd.in` resets them, and the board loops between slots. Not
-  the slot rule alone, which ends a chain only while its reading of RAUC's "good" (How it fits) holds. Not
-  a restart toward a fallback from `kiosk-netcheck`, which would roll the board back after an access
-  point is down for three boots.
+- **The restart is a plain `systemctl --no-block reboot`.** U-Boot counts it like any boot, so nothing
+  here reads RAUC's slot status or keeps a count of its own. Not systemd's `FailureAction=reboot`: a
+  oneshot killed by `SIGTERM` has failed, so stopping the unit or a shutdown during the reloads would
+  restart the board.
 - **The udev rule hands off to systemd** with `RUN+="systemctl --no-block start …"`. Not `modprobe` in
   the rule itself: `RUN` is for short tasks and its output is attributed to nothing. Not
   `ENV{SYSTEMD_WANTS}`: it applies when a device unit is activated, and an SDIO function is not one.
-- **Once per boot** comes from `RemainAfterExit=yes` and exit 0 on every decided outcome: a second
-  trigger merges into a running job, and a later start is a no-op on the active unit. Not exit 1 on
-  giving up (a later trigger could run the reloads again), not `StartLimitBurst=1` (unclear whether a
-  start skipped by the condition counts), not a marker in `/run`.
-- **Ordered `Before=boot-complete.target`**, so good-marking waits for the decision and the slot rule
-  never reads a counter that `kiosk-netcheck`'s "mark good anyway" has raised in the same boot. The
-  unit is not required by the target, so a failed recovery cannot hold good-marking back. Not timing
-  alone: that needs two numbers in two scripts to agree.
-- **One slot library** (`kiosk-slots.sh`) holds "good and proven", the proof's path and format and the
-  restart count, so the two scripts cannot disagree. Not a copy in each script, and not a command-line
-  mode on `kiosk-netcheck` for the recovery to parse.
+- **Once per boot** comes from `RemainAfterExit=yes` and exit 0 on both outcomes: a second trigger
+  merges into a running job, and a later start is a no-op on the active unit. Not `StartLimitBurst=1`
+  (unclear whether a start skipped by the condition counts), not a marker in `/run`.
 - **The unload runs only when `/sys/module/brcmfmac` exists**, and it is judged by
   `/sys/module/brcmfmac` afterwards, not by kmod's exit code: kmod 31 exits 1 from a
   `--remove-holders` unload that did remove the module. A module still there is logged as an unload
   failure, and the attempt goes on to its wait either way, so every attempt ends at the same point and
-  the cap holds. Not reading kmod's output or exit code, not skipping the wait after a failed unload
+  the attempt count holds. Not reading kmod's output or exit code, not skipping the wait after a failed unload
   (a slow download would be lost), and not retrying the unload outside the attempt count.
-- **`TimeoutStartSec=120`** is longer than `ATTEMPTS` times `WAIT` plus the unload waits, and still bounds a
-  `modprobe` that hangs. Not a figure close to that sum, and not no timeout.
-
-### Dependencies
-
-It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (`systemctl`).
 
 ### Knobs
 
-- `ATTEMPTS`, `WAIT` and `MAX_RESTARTS` in `files/kiosk-wifi-reload`.
+- `ATTEMPTS` and `WAIT` in `files/kiosk-wifi-reload`.
 - `OnBootSec` in `files/kiosk-wifi-reload.timer`: the deadline trigger.
 
 To keep WiFi down on purpose, mask the unit: `systemctl mask kiosk-wifi-reload.service`. A plain
