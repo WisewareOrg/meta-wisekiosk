@@ -252,7 +252,9 @@ or the board's starting state is in doubt, a `confirm_…` call ends the assert 
 observed breach fails first: TST008<!-- Sustained network load -->'s load, and the configuration
 tests' loss check. A stimulus that did not take is judged invalid from inside it, before its outcome
 is read, and so is one whose invalid condition can itself cause the breach, as a page reload makes
-frame stalls. A breach the stimulus itself reveals fails the test from inside it, as an assertion that
+frame stalls. Where judging that stimulus takes board reads that could delay the first timed read, the
+time is read first, inside the stimulus's `with` block, and the judgement runs as the block leaves,
+before any bound and when the wait gives up as well. A breach the stimulus itself reveals fails the test from inside it, as an assertion that
 is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,
 which is TST004<!-- Kernel crash -->'s restart by itself, and `Network.cut_off` fails a board that
 restarted during the outage. A starting state that makes the stimulus impossible to apply is
