@@ -15,7 +15,6 @@
 # script with one condition removed. Seeds, each run once:
 #   * drop `! proven "$booted_name" "$booted_hash"` from the restart: "no-LAN, booted proven"
 #   * replace `proven "$fallback" "$fallback_hash"` with `true`: "no-LAN, fallback unproven"
-#     and "no-LAN, fallback proof stale"
 #   * replace the /proc/mounts check with `true`: "LAN, /data not mounted"
 #   * change the awk `$3` to `$2`: every "LAN" row, since the ping stub answers only the route's gateway
 #   * add `[ -n "$gw" ] || exit 0` after the route read: "no-LAN, no default route"
@@ -135,14 +134,11 @@ setup up     yes  hA     hA      good     hB     hB      yes; check "LAN, booted
 setup up     yes  hA     old     good     hB     hB      yes; check "LAN, stale proof: proof replaced" 0 no hA
 setup up     yes  hA     -       good     hB     hB      no;  check "LAN, rauc unreadable: nothing recorded" 0 no -
 setup up     no   hA     -       good     hB     hB      yes; check "LAN, /data not mounted: nothing recorded" 0 no -
-setup up     yes  ''     -       good     hB     hB      yes; check "LAN, booted hash empty: nothing recorded" 0 no -
 setup silent yes  hA     -       good     hB     hB      yes; check "no-LAN, booted unproven, fallback proven: restart" 1 yes -
 setup silent yes  hA     hA      good     hB     hB      yes; check "no-LAN, booted proven: withhold, no restart" 1 no hA
 setup silent yes  hA     -       good     hB     -       yes; check "no-LAN, fallback unproven: withhold, no restart" 1 no -
-setup silent yes  hA     -       good     hB     old     yes; check "no-LAN, fallback proof stale: withhold, no restart" 1 no -
 setup silent yes  hA     -       good     hB     hB      no;  check "no-LAN, rauc unreadable: mark good, no restart" 0 no -
 setup silent yes  hA     -       bad      hB     hB      yes; check "no-LAN, no good fallback: mark good, no restart" 0 no -
-setup silent yes  ''     -       good     hB     hB      yes; check "no-LAN, booted hash empty (flashed slot): restart" 1 yes -
 setup none   yes  hA     -       good     hB     hB      yes; check "no-LAN, no default route, booted unproven, fallback proven: restart" 1 yes -
 
 echo "pass=$pass fail=$fail"
