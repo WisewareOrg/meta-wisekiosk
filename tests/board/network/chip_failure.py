@@ -298,6 +298,7 @@ class ChipFailure(Part):
             "if [ -e /sys/class/net/wlan0 ]; then w=1; else w=0; fi; "
             'echo "injected $$up rc=$$rc wlan0_after=$$w"'
         )
+        removal = self._hook.removal.replace("systemctl disable --no-reload", "true").replace("rm -f", "true")
         return (
             "[Unit]\n"
             "Description=Fail the WiFi chip once, as soon as it appears in the next boot\n"
@@ -308,7 +309,7 @@ class ChipFailure(Part):
             "Type=oneshot\n"
             "RemainAfterExit=yes\n"
             f"SyslogIdentifier={HOOK_TAG}\n"
-            f"ExecStartPre=/bin/sh -c '{self._hook.removal}'\n"
+            f"ExecStartPre=/bin/sh -c '{removal}'\n"
             f"ExecStart=/bin/sh -c '{hook}'\n"
             "[Install]\n"
             "WantedBy=sys-subsystem-net-devices-wlan0.device\n"
