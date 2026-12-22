@@ -50,7 +50,7 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
   kernel's order. Not a bind of the SDIO functions (it needs their names and the kernel's probe order),
   not a rebind of the SD host controller (its device name differs per SoC), not a brcmfmac patch that
   retries the download (the layer carries only upstream kernel commits), and not toggling the chip's
-  `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload cannot clear is not recovered.
+  `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload does not clear is left to the restart that follows.
 - **Two triggers, the `unbind` event and a deadline.** Not the deadline alone, which starts later than
   the event and leaves the Zero W little margin under TST041<!-- WiFi chip fails at boot -->'s bound. Not a match on the kernel's failure message, whose text
   changes between kernel versions. Not a start from `kiosk-netcheck`'s poll, which owns the slot-health
