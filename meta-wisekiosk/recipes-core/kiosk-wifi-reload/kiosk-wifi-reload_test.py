@@ -1,4 +1,8 @@
-"""The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or fails its unit."""
+"""The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or fails its unit.
+
+The two rows pin the README beside it, §Conventions: the unload gets past the vendor module and is judged by sysfs,
+the attempt count holds, the script has no restart path of its own, and it reads nothing outside the three tools.
+"""
 
 import importlib.util
 import re
@@ -45,6 +49,7 @@ def knob(name: str) -> int:
 
 
 ATTEMPTS = knob("ATTEMPTS")
+_TIMEOUT_S = 10
 
 
 class Run(NamedTuple):
@@ -122,9 +127,18 @@ mkdir -p "{wlan0}"
         Returns:
             What the script did.
         """
-        run = subprocess.run(
-            ["/bin/sh", str(self.script)], env={"PATH": str(self.bin)}, capture_output=True, text=True, check=False
-        )
+        try:
+            run = subprocess.run(
+                ["/bin/sh", str(self.script)],
+                env={"PATH": str(self.bin)},
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=_TIMEOUT_S,
+            )
+        except subprocess.TimeoutExpired as hung:
+            log = (hung.stdout or b"") + (hung.stderr or b"")
+            pytest.fail(f"still running after {_TIMEOUT_S} s, so the {ATTEMPTS}-attempt cap did not end it\n{log.decode()}")
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         modprobe = [call.split()[1:] for call in calls if call.startswith("modprobe ")]
         return Run(

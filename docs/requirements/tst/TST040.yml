@@ -13,8 +13,8 @@ rationale: |
 ref: ''
 references:
 - keyword: def test_the_copy_is_the_source_cleaned
-  path: tests/prechecks/test_kiosk_provision.py
-  sha: fc54557da17b24432470a2497acf7b4236bfd88984a9fac2e958dff0b9e849d5
+  path: meta-wisekiosk/recipes-core/kiosk-provision/kiosk-provision_test.py
+  sha: 632e2ac839505e9b9ddea5c4e69488d01dd0b50fab620053eed7d864ad18edec
   type: file
 - keyword: def test_wpa_supplicant_reads_its_conf_from_the_cleaned_copy
   path: tests/host_suite/test_boot_config.py
@@ -28,7 +28,7 @@ references:
   path: tests/host_suite/test_boot_config.py
   sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
   type: file
-reviewed: IiD66Ep9gqBNp3GWFaVnrw3kRM34ZHcrdBXXfN2M5S8=
+reviewed: -YfI0tT0vq8IczhwYY50QAl4Ztmd85cBxsy7UlPVNe4=
 status: proposed
 text: |
   Give the appliance's start-up step for the network settings each network settings file saved four
