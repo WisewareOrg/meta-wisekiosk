@@ -158,10 +158,9 @@ own script and the engine's style, layout and paint. Each puts the board behind 
 inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs
 against a running board.
 
-`just kiosk-diagnose <board> -k wifi_fault_soak -rP --wifi-soak-restarts <N>` crash-restarts the board to watch
-for a WiFi chip that fails its firmware at boot; what it records and when it stops are in the module docstring
-of `tests/diagnostics/test_wifi_fault_soak.py`. Without `--wifi-soak-restarts` it is deselected, so the bank
-leaves it out.
+`just kiosk-diagnose <board> -k wifi_crash_restart -rP` crash-restarts the board once and records what its
+WiFi chip did at the boots after; what it records is in the module docstring of
+`tests/diagnostics/test_wifi_crash_restart.py`.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.

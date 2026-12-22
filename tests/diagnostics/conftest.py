@@ -10,44 +10,6 @@ from board import Board
 from labgrid import Target
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
-    """Add `--wifi-soak-restarts N`, which also runs the tests marked `wifi_soak`, over N restarts.
-
-    Args:
-        parser: pytest's option parser.
-    """
-    parser.addoption(
-        "--wifi-soak-restarts",
-        type=int,
-        default=None,
-        help="also run the WiFi fault soak, over this many restarts",
-    )
-
-
-def pytest_configure(config: pytest.Config) -> None:
-    """Register the `wifi_soak` marker.
-
-    Args:
-        config: the run's config.
-    """
-    config.addinivalue_line("markers", "wifi_soak: a soak of restarts, run only under `--wifi-soak-restarts`")
-
-
-def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Deselect each test marked `wifi_soak` unless `--wifi-soak-restarts` is given.
-
-    Args:
-        config: the run's config.
-        items: the collected tests, filtered in place.
-    """
-    if config.getoption("--wifi-soak-restarts") is not None:
-        return
-    deselected = [item for item in items if item.get_closest_marker("wifi_soak")]
-    if deselected:
-        config.hook.pytest_deselected(items=deselected)
-        items[:] = [item for item in items if item not in deselected]
-
-
 def pytest_collection_finish(session: pytest.Session) -> None:
     """Refuse a session handed a build.
 
