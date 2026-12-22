@@ -111,6 +111,9 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
     )
     unit = Unit(board, _UNIT_NAME)
     unit.install(f"{UNIT_SOURCE.read_text()}\n[Service]\nExecStopPost=/bin/sh -c '{unit.removal}'\n")
+    assert board.run(f"test -e {_ENABLE_LINK}", timeout=None).returncode == 0, (
+        f"{_ENABLE_LINK} was not created by installing {_UNIT_NAME}"
+    )
 
     # 3. Reboot, then disconnect for the whole observer window.
     with contextlib.suppress(ExecutionError, subprocess.TimeoutExpired):

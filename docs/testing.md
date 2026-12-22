@@ -96,7 +96,7 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
   `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
   (`tests/board/network/chip_failure.py`) arms `GiveUp` (`give_up.py`), a timer in `/etc` that
-  restarts any boot whose `wlan0` has no address at `Board.GIVE_UP_SECONDS` of uptime, then puts in `/etc` a
+  restarts any boot whose `wlan0` has no address at `GiveUp.UPTIME_SECONDS` of uptime, then puts in `/etc` a
   one-boot hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts. Each unit a
   test puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
   the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and each

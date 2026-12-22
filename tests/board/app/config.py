@@ -10,7 +10,6 @@ _RESTORE_SRC = Path(__file__).resolve().parents[2] / "target_suite" / "config-as
 _RESTORE_SCRIPT = "/data/config/config-aside-restore"
 _RESTORE_COUNTER = "/data/config/config-aside-restore.counter"
 _RESTORE_UNIT = "config-aside-restore.service"
-_RESTORE_UNIT_PATH = f"/etc/systemd/system/{_RESTORE_UNIT}"
 
 
 class Config(Part):
@@ -23,16 +22,34 @@ class Config(Part):
     LIVE_PATH = "/data/config/config.json"
     _ASIDE_PATH = f"{LIVE_PATH}.aside"
     _DEFAULT_PATH = "/usr/share/wisekiosk/config.example.json"
-    _RESTORE_CMD = f"/bin/sh {_RESTORE_SCRIPT} {LIVE_PATH} {_ASIDE_PATH} {_RESTORE_COUNTER} {_RESTORE_UNIT_PATH}"
-    # kiosk-provision, which seeds a missing config, is itself outside the default dependencies, in sysinit;
-    # so this unit is too, or its Before=kiosk-provision.service forms an ordering cycle
-    _RESTORE_UNIT_TEXT = (
-        "[Unit]\nDescription=Put back the config a test set aside\n"
-        f"ConditionPathExists={_RESTORE_SCRIPT}\nDefaultDependencies=no\nRequiresMountsFor=/data\n"
-        "Before=kiosk-provision.service\n"
-        f"[Service]\nType=oneshot\nExecStart={_RESTORE_CMD}\n"
-        "[Install]\nWantedBy=sysinit.target\n"
-    )
+
+    @property
+    def _restore_cmd(self) -> str:
+        """The restore script's command line, with the path of the unit it removes.
+
+        Returns:
+            The command line.
+        """
+        unit_path = Unit(self._board, _RESTORE_UNIT).path
+        return f"/bin/sh {_RESTORE_SCRIPT} {self.LIVE_PATH} {self._ASIDE_PATH} {_RESTORE_COUNTER} {unit_path}"
+
+    @property
+    def _restore_unit_text(self) -> str:
+        """The text of the unit that runs the restore script at boot.
+
+        kiosk-provision, which seeds a missing config, is itself outside the default dependencies, in sysinit;
+        so this unit is too, or its Before=kiosk-provision.service forms an ordering cycle.
+
+        Returns:
+            The unit's text.
+        """
+        return (
+            "[Unit]\nDescription=Put back the config a test set aside\n"
+            f"ConditionPathExists={_RESTORE_SCRIPT}\nDefaultDependencies=no\nRequiresMountsFor=/data\n"
+            "Before=kiosk-provision.service\n"
+            f"[Service]\nType=oneshot\nExecStart={self._restore_cmd}\n"
+            "[Install]\nWantedBy=sysinit.target\n"
+        )
 
     def sha256(self) -> str | None:
         """Read the sha256 of the live config.
@@ -94,7 +111,7 @@ class Config(Part):
         """
         board = self._board
         board.put(str(_RESTORE_SRC), _RESTORE_SCRIPT)
-        Unit(board, _RESTORE_UNIT).install(self._RESTORE_UNIT_TEXT)
+        Unit(board, _RESTORE_UNIT).install(self._restore_unit_text)
         board.cleanup.callback(self.restore_set_aside)
         board.run(f"echo 1 > {_RESTORE_COUNTER}", check=True)
         restarted_at = board.restart_with(f"mv {self.LIVE_PATH} {self._ASIDE_PATH} && systemctl reboot")
@@ -112,7 +129,7 @@ class Config(Part):
         board = self._board
         if board.run(f"test -e {_RESTORE_SCRIPT}").returncode != 0:
             return
-        board.run(f"echo 0 > {_RESTORE_COUNTER} && {self._RESTORE_CMD}", check=True)
+        board.run(f"echo 0 > {_RESTORE_COUNTER} && {self._restore_cmd}", check=True)
         board.app.kiosk.stop()
         self._restart_backend_and_wait()
         board.app.kiosk.start()

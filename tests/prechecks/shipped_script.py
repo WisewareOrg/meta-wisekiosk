@@ -3,26 +3,16 @@
 import re
 from collections.abc import Iterable
 from pathlib import Path
-from typing import NamedTuple
 
 # A path the script names on the board's own filesystems.
-BOARD_PATH = re.compile(r"(?<![\w./-])/(?:boot|data|etc|proc|run|sys)\b[\w./-]*")
+UNMOVED_BOARD_PATH = re.compile(r"(?<![\w./-])/(?:boot|data|etc|proc|run|sys)\b[\w./-]*")
 
 
-class Rewrite(NamedTuple):
-    """The copy, and what the rewrite missed.
-
-    Attributes:
-        path: the copy, at `root` under the source's name.
-        left: each board path left unmoved and each mocked tool named by absolute path, as `line N: text`.
-    """
-
-    path: Path
-    left: list[str]
-
-
-def rewrite(source: Path, root: Path, board_paths: re.Pattern[str], tools: Iterable[str]) -> Rewrite:
+def rewrite_or_fail(source: Path, root: Path, board_paths: re.Pattern[str], tools: Iterable[str]) -> Path:
     """Copy a shipped script under `root`, each match of `board_paths` moved under `root`.
+
+    Fails the caller's arrange when the copy still names a board path the pattern did not move, or a mocked
+    tool by absolute path, which would run the host's own; the message lists each as `line N: text`.
 
     Args:
         source: the shipped script.
@@ -31,7 +21,8 @@ def rewrite(source: Path, root: Path, board_paths: re.Pattern[str], tools: Itera
         tools: the commands the caller mocks on `PATH`, which the script must not name by absolute path.
 
     Returns:
-        The copy, and what it still names on the board.
+        The copy.
+
     """
     text = board_paths.sub(lambda m: f"{root}{m.group(0)}", source.read_text())
     path = root / source.name
@@ -40,7 +31,8 @@ def rewrite(source: Path, root: Path, board_paths: re.Pattern[str], tools: Itera
     left = [
         f"line {number}: {match.group(0)}"
         for number, line in enumerate(text.replace(str(root), "ROOT").splitlines(), start=1)
-        for pattern in (BOARD_PATH, *named_absolute)
+        for pattern in (UNMOVED_BOARD_PATH, *named_absolute)
         for match in pattern.finditer(line)
     ]
-    return Rewrite(path, left)
+    assert not left, f"the script names board paths or tools the rewrite does not move: {left}"
+    return path

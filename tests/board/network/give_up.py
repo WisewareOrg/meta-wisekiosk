@@ -12,13 +12,21 @@ TAG = "kiosk-test-give-up"
 
 
 class GiveUp(Part):
-    """A timer in `/etc` that restarts any boot where `wlan0` has no IPv4 address at `Board.GIVE_UP_SECONDS` of uptime.
+    """A timer in `/etc` that restarts any boot where `wlan0` has no IPv4 address at `UPTIME_SECONDS` of uptime.
 
     It logs `gave up at <uptime>` under `kiosk-test-give-up` before the restart; an `ip` that fails reads as no
     address. It holds for every boot until it is removed. The restarts it makes are bounded by the
     bootloader: three boots in a row that are not marked good fall back to the other slot, which carries no
     give-up. It is not `outage.sh`'s give-up, which is timed from the network's return.
+
+    Attributes:
+        UPTIME_SECONDS: the board uptime at which the timer fires. It is later than every bound TST041 and
+            TST042 set (`tests/target_suite/test_back_on_the_panel.py`), and early enough that the boot it
+            restarts into answers inside the wait of `Board.restart`, which `ChipFailure.restart_with` is
+            inside while the give-up counts.
     """
+
+    UPTIME_SECONDS = 180
 
     def __init__(self, board: "Board") -> None:
         """Bind to the board and name its two units.
@@ -53,7 +61,7 @@ class GiveUp(Part):
             "[Unit]\n"
             "Description=Restart a board a test left with no address\n"
             "[Timer]\n"
-            f"OnBootSec={self._board.GIVE_UP_SECONDS}\n"
+            f"OnBootSec={self.UPTIME_SECONDS}\n"
             "AccuracySec=1s\n"
             "[Install]\n"
             "WantedBy=timers.target\n"

@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 import pytest
 from repo_tree import ROOT
-from shipped_script import rewrite
+from shipped_script import rewrite_or_fail
 
 SCRIPT = ROOT / "meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-wifi-reload"
 BOARD_PATHS = re.compile(r"(?<![\w./-])(?:/sys/class/net/wlan0|/sys/module/brcmfmac)")
@@ -63,8 +63,7 @@ class TestKioskWifiReload:
         Args:
             tmp_path: the scratch board root.
         """
-        self.script, left = rewrite(SCRIPT, tmp_path, BOARD_PATHS, tools=("modprobe", "udevadm", "systemctl"))
-        assert not left, f"the script names board paths or tools the rewrite does not move: {left}"
+        self.script = rewrite_or_fail(SCRIPT, tmp_path, BOARD_PATHS, tools=("modprobe", "udevadm", "systemctl"))
         self.calls = tmp_path / "calls"
         self.bin = tmp_path / "bin"
         self.bin.mkdir()
