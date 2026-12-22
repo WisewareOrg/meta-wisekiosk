@@ -1,6 +1,6 @@
 #!/bin/sh
 # Bring back a WiFi chip that failed to take its firmware at boot: reload brcmfmac until wlan0
-# appears, and restart the board if it does not. Both outcomes exit 0; see the README.
+# appears, and exit 1 if it does not, which the unit's FailureAction turns into a restart; see the README.
 
 set -u
 
@@ -12,9 +12,8 @@ log() { echo "kiosk-wifi-reload: $*"; }
 attempt=0
 until [ -e /sys/class/net/wlan0 ]; do
     if [ "$attempt" -eq "$ATTEMPTS" ]; then
-        log "RESTARTING: no wlan0 after $ATTEMPTS reloads"
-        systemctl --no-block reboot
-        exit 0
+        log "FAILED: no wlan0 after $ATTEMPTS reloads"
+        exit 1
     fi
     attempt=$((attempt + 1))
     if [ -e /sys/module/brcmfmac ]; then

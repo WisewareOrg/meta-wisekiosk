@@ -34,7 +34,8 @@ when `wlan0` is absent. Two triggers start it: a udev rule on the kernel's `unbi
 function (`SDIO_ID` `02D0:*`), which brcmfmac sends when it gives the chip back after a failed
 firmware download, and `kiosk-wifi-reload.timer` at a deadline after boot, for a failure that sends no such
 event. While `wlan0` is absent, the script unloads and loads brcmfmac up to `ATTEMPTS` times, each
-time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
+time waiting up to `WAIT` seconds for `wlan0`. If `wlan0` is still absent, it exits 1, and the unit's
+`FailureAction=reboot` restarts the board.
 
 ### How it fits
 
@@ -42,7 +43,9 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
   [`updates.md`](../../../docs/updates.md) §"Falling back".
 - `wpa_supplicant` waits on the `wlan0` device, so a recovered `wlan0` lets its pending start go ahead
   or its next restart succeed.
-- It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (`systemctl`).
+- It reads nothing of RAUC, `/data` or the U-Boot environment. Whether a slot is healthy is
+  [`kiosk-netcheck`](#kiosk-netcheck)'s decision.
+- It depends on `kmod` (`modprobe`), `udev` (`udevadm`) and `systemd` (the rule's `systemctl`).
 
 ### Conventions
 
@@ -56,18 +59,20 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
   changes between kernel versions. Not a start from `kiosk-netcheck`'s poll, which owns the slot-health
   decision. Not `OnFailure=` on the `wlan0` device job, which never fires: a device job that times out
   does not fail the device unit.
-- **The restart is a plain `systemctl --no-block reboot`.** U-Boot counts it like any boot, so nothing
-  here reads RAUC's slot status or keeps a count of its own. Not systemd's `FailureAction=reboot`: a
-  oneshot killed by `SIGTERM` has failed, so stopping the unit or a shutdown during the reloads would
-  restart the board.
+- **A reload that fails or hangs fails the unit, and `FailureAction=reboot` restarts the board.** The
+  script exits 1 when the reloads have not brought `wlan0` back, and `TimeoutStartSec=120` fails a
+  reload that never returns. U-Boot counts the restart like any boot, so nothing here reads RAUC's slot
+  status or keeps a count of its own. A oneshot stopped by `SIGTERM` has failed too, so stopping the
+  unit by hand, or a shutdown during the reloads, also restarts the board. A reload that `SIGTERM`
+  does not end is killed after the unit's `TimeoutStopSec`, and the restart waits for that. Not a
+  `systemctl --no-block reboot` in the script: it restarts no hung reload, and would be a second path
+  to the same restart.
 - **The udev rule hands off to systemd** with `RUN+="systemctl --no-block start …"`. Not `modprobe` in
   the rule itself: `RUN` is for short tasks and its output is attributed to nothing. Not
   `ENV{SYSTEMD_WANTS}`: it applies when a device unit is activated, and an SDIO function is not one.
-- **A reload that never returns is not restarted.** A `modprobe` that hangs leaves the unit running
-  and the board off its network for that boot. Not systemd's `FailureAction=reboot` (see the restart
-  convention above), and no evidence shows a hanging load: the observed fault returns an error.
-- **Once per boot** comes from `RemainAfterExit=yes` and exit 0 on both outcomes: a second trigger
-  merges into a running job, and a later start is a no-op on the active unit. Not `StartLimitBurst=1`
+- **Once per boot** comes from `RemainAfterExit=yes` and exit 0 when `wlan0` comes back: a second
+  trigger merges into a running job, and a later start is a no-op on the active unit. When the reloads
+  fail, the restart is already under way. Not `StartLimitBurst=1`
   (a second mechanism for the same rule, which fails a later start where `RemainAfterExit=yes` skips it),
   not a marker in `/run`.
 - **The unload runs only when `/sys/module/brcmfmac` exists**, and it is judged by
@@ -81,6 +86,8 @@ time waiting up to `WAIT` seconds for `wlan0`, and then restarts the board.
 
 - `ATTEMPTS` and `WAIT` in `files/kiosk-wifi-reload`.
 - `OnBootSec` in `files/kiosk-wifi-reload.timer`: the deadline trigger.
+- `TimeoutStartSec` in `files/kiosk-wifi-reload.service`: how long the reloads may run before the
+  unit fails.
 
 To keep WiFi down on purpose, mask the unit: `systemctl mask kiosk-wifi-reload.service`. A plain
 `modprobe -r brcmfmac` already fails on a healthy board because the vendor module holds it, and a
