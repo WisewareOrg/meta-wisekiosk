@@ -58,7 +58,7 @@ event.
 - `ATTEMPTS` and `WAIT` in `files/kiosk-wifi-reload`.
 - `OnBootSec` in `files/kiosk-wifi-reload.timer`: the deadline trigger.
 - `TimeoutStartSec` in `files/kiosk-wifi-reload.service`: how long the reloads may run before the
-  unit fails.
+  unit fails. It must exceed the reloads' own waits, `ATTEMPTS` times the unload's wait plus `WAIT`, and their loads.
 
 To keep WiFi down on purpose, mask the unit: `systemctl mask kiosk-wifi-reload.service`. A plain
 `modprobe -r brcmfmac` already fails on a healthy board because the vendor module holds it, and a
