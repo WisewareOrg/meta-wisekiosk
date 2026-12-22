@@ -23,7 +23,7 @@ event.
 - **The recovery reloads brcmfmac with its holders**, which re-probes the chip's SDIO functions in the
   kernel's order. Not a bind of the SDIO functions (it needs their names and the kernel's probe order),
   not a rebind of the SD host controller (its device name differs per SoC), not a brcmfmac patch that
-  retries the download (the layer carries only upstream kernel commits), and not toggling the chip's
+  retries the download (it rebuilds the kernel), and not toggling the chip's
   `WL_ON` line (a board GPIO the GPU firmware owns). A fault a reload does not clear is left to the restart that follows.
 - **Two triggers, the `unbind` event and a deadline.** Not the deadline alone, which starts later than
   the event and leaves the Zero W little margin under TST041<!-- WiFi chip fails at boot -->'s bound. Not a match on the kernel's failure message, whose text
@@ -31,7 +31,7 @@ event.
   decision. Not `OnFailure=` on the `wlan0` device job, which never fires: a device job that times out
   does not fail the device unit.
 - **A reload that fails or hangs fails the unit, and `FailureAction=reboot` restarts the board.** The
-  script exits 1 when the reloads have not brought `wlan0` back, and `TimeoutStartSec=120` fails a
+  script exits 1 when the reloads have not brought `wlan0` back, and `TimeoutStartSec` fails a
   reload that never returns. U-Boot counts the restart like any boot, so nothing here reads RAUC's slot
   status or keeps a count of its own. A oneshot stopped by `SIGTERM` has failed too, so stopping the
   unit by hand, or a shutdown during the reloads, also restarts the board. A reload that `SIGTERM`
