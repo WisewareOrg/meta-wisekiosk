@@ -2,7 +2,6 @@
 
 import contextlib
 import dataclasses
-import json
 import re
 import uuid
 from collections.abc import Generator
@@ -217,13 +216,7 @@ class ChipFailure(Part):
             Each later boot's id, in order, with its brcmf kernel lines, the recovery's lines, the give-up's and
             the hook's, as `journalctl -o short-monotonic` prints them.
         """
-        listed = self._board.run(
-            "journalctl --list-boots -o json", check=True, timeout=_JOURNAL_READ_TIMEOUT_SECONDS
-        ).stdout
-        # journalctl lists boot ids without the dashes /proc/sys/kernel/random/boot_id has
-        ids = [boot["boot_id"] for boot in sorted(json.loads("\n".join(listed)), key=lambda boot: boot["index"])]
-        later = ids[ids.index(boot_id.replace("-", "")) + 1 :]
-        return {later_id: self._chip_lines(later_id) for later_id in later}
+        return {later_id: self._chip_lines(later_id) for later_id in self._boots_after(boot_id)}
 
     def remove(self) -> None:
         """Remove the hook, if a dead run left it."""
@@ -238,8 +231,19 @@ class ChipFailure(Part):
         Returns:
             Its WiFi chip.
         """
-        _first_id, lines = next(iter(self.boots_since(boot_id).items()))
-        return FaultBoot.parse(lines)
+        return FaultBoot.parse(self._chip_lines(self._boots_after(boot_id)[0]))
+
+    def _boots_after(self, boot_id: str) -> list[str]:
+        """Read the ids of the boots after `boot_id`, in order.
+
+        Args:
+            boot_id: the boot to read after, as `Board.boot_id` gives it.
+
+        Returns:
+            Their ids, as journalctl lists them.
+        """
+        ids, _stderr = self._board.journal_boot_ids(timeout=_JOURNAL_READ_TIMEOUT_SECONDS)
+        return ids[ids.index(boot_id.replace("-", "")) + 1 :]
 
     def _chip_lines(self, boot_id: str) -> list[str]:
         """Read one boot's lines about the WiFi chip.

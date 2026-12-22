@@ -403,13 +403,13 @@ class Updates(Part):
             The boot ids, without dashes, and a line saying how many the read listed, what journalctl
             printed to stderr, the board's uptime and the journal directory's files just after it.
         """
-        result = self._board.run("journalctl --list-boots -o json", check=True, timeout=None)
-        ids = {boot["boot_id"] for boot in json.loads("\n".join(result.stdout))}
+        listed, stderr = self._board.journal_boot_ids(timeout=None)
+        ids = set(listed)
         state = self._board.run(
             "cut -d' ' -f1 /proc/uptime; mountpoint /data; ls /var/log/journal/*/ | wc -l; df -h /data | tail -n 1",
             timeout=None,
         )
-        return ids, f"listed {len(ids)}, stderr {result.stderr}, then {' | '.join(state.stdout + state.stderr)}"
+        return ids, f"listed {len(ids)}, stderr {stderr}, then {' | '.join(state.stdout + state.stderr)}"
 
     def _is_writing(self, installing: Future, device: str, since: int) -> bool:
         """Whether an install still running is copying the image into `device`, written to since `since`.
