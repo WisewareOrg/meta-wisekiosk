@@ -94,6 +94,34 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
     assert failures == [], "\n".join(failures)
 
 
+def test_the_wifi_reload_decides_before_good_marking(rootfs: Path) -> None:
+    """kiosk-wifi-reload.service is ordered before boot-complete.target, so good-marking waits for its decision.
+
+    ADR 0007's ordering: the slot rule reads boot counters that good-marking in the same boot has not yet
+    reset. The unit and every drop-in are read as systemd reads them, an empty `Before=` clearing the list.
+
+    Args:
+        rootfs: the unpacked root filesystem of the built image.
+    """
+    config = subprocess.run(
+        ["systemd-analyze", f"--root={rootfs}", "cat-config", "systemd/system/kiosk-wifi-reload.service"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    section, before = "", []
+    for line in (raw.strip() for raw in config.splitlines()):
+        if not line or line.startswith(("#", ";")):
+            continue
+        if line.startswith("["):
+            section = line
+        elif section == "[Unit]" and line.partition("=")[0].strip() == "Before":
+            names = line.partition("=")[2].split()
+            before = [*before, *names] if names else []
+
+    assert "boot-complete.target" in before, f"kiosk-wifi-reload.service is ordered before {before} only:\n{config}"
+
+
 MANIFEST_OTHER = "unrelated-a armv6 1.0\nunrelated-b armv6 2.0\n"
 
 
