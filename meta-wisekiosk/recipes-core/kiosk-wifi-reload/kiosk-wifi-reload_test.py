@@ -35,7 +35,7 @@ rewrite_or_fail = _load_rewrite_or_fail()
 
 
 def knob(pattern: str, source: Path = SCRIPT) -> int:
-    """Read a number from a shipped file, which holds its one definition (the README beside it, §Knobs, lists the knobs).
+    """Read a number from a shipped file, which holds its one definition (the README beside it, §Knobs).
 
     Args:
         pattern: a regular expression for the line, with one group for the value.
