@@ -25,6 +25,11 @@ exit_if_up() {
     fi
 }
 
+give_up() {
+    log "GIVING UP: $*"
+    exit 0
+}
+
 restart() {
     count_restart
     log "RESTARTING: $*"
@@ -48,9 +53,17 @@ done
 
 exit_if_up
 
-read_rauc
+read_rauc || give_up "cannot read the RAUC slot status"
 find_slots
 
-if [ "$booted_status" = "good" ]; then
+if [ -z "$booted_name" ] || [ -z "$booted_status" ]; then
+    all_slots_proven || give_up "RAUC gives no booted slot or no status for it, and not every slot reached the network"
+    restart "RAUC gives no booted slot or no status for it; every slot reached the network"
+elif [ "$booted_status" = "good" ]; then
     restart "no wlan0 after $ATTEMPTS reloads; slot $booted_name has a boot attempt left"
+elif [ -n "$fallback" ] && proven "$fallback" "$fallback_hash"; then
+    restart "no wlan0 after $ATTEMPTS reloads; slot $booted_name has no attempt left;" \
+        "falling back to slot $fallback, which reached the network"
 fi
+
+give_up "slot $booted_name has no attempt left and no good slot that reached the network to fall back to"
