@@ -1,5 +1,6 @@
 # shellcheck shell=sh
-# Slot health and the proof that a slot's image has reached the network, sourced by kiosk-netcheck.
+# Slot health, the proof that a slot's image has reached the network, and the recovery-restart count,
+# sourced by kiosk-netcheck and kiosk-wifi-reload.
 
 PROOF_DIR=/data/kiosk-netcheck
 

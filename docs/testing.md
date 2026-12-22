@@ -99,8 +99,9 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
   (`tests/board/network/chip_failure.py`) arms `GiveUp` (`give_up.py`), a timer in `/etc` that
   restarts any boot whose `wlan0` has no address at `GIVE_UP_AT_SECONDS` of uptime, then puts in `/etc` a one-boot
-  hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts; both stay until
-  the test ends, and `install_candidate` removes what a dead run left of either. Each unit a test
+  hook that fails the WiFi chip as `wlan0` appears and removes itself before it acts; the give-up stays
+  until the test ends, the cleanup registered for both runs then, and `install_candidate` removes what a
+  dead run left of either. Each unit a test
   puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
   the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and
   each docstring says how it is undone.

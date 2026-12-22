@@ -6,9 +6,8 @@
 # the slot from BOOT_ORDER.
 #
 # It never marks a slot bad. It restarts the boot only for a slot whose current image has never
-# reached the network, and only toward a good fallback slot whose current image has. A slot's proof
-# is /data/kiosk-netcheck/reached.<bootname>, holding the slot's RAUC bundle hash; a slot written by
-# the card flash has no bundle hash and is never proven. With no good fallback slot known it exits 0.
+# reached the network, and only toward a good fallback slot whose current image has; kiosk-slots.sh
+# holds what counts as proof. With no good fallback slot known it exits 0.
 
 set -u
 
