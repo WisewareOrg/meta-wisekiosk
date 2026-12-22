@@ -6,20 +6,50 @@
 # the slot from BOOT_ORDER.
 #
 # It never marks a slot bad. It restarts the boot only for a slot whose current image has never
-# reached the network, and only toward a good fallback slot whose current image has; kiosk-slots.sh
-# holds what counts as proof. With no good fallback slot known it exits 0.
+# reached the network, and only toward a good fallback slot whose current image has. A slot's proof
+# is /data/kiosk-netcheck/reached.<bootname>, holding the slot's RAUC bundle hash; a slot written by
+# the card flash has no bundle hash and is never proven. With no good fallback slot known it exits 0.
 
 set -u
 
 DEADLINE=120
 IFACE=wlan0
 
-# shellcheck source-path=SCRIPTDIR
-# shellcheck source=kiosk-slots.sh
-. /usr/lib/kiosk-netcheck/kiosk-slots.sh
+PROOF_DIR=/data/kiosk-netcheck
 
 log() { echo "kiosk-netcheck: $*"; }
 now() { cut -d. -f1 /proc/uptime; }   # uptime, not the wall clock
+
+# Read RAUC's slot status into the shell. Returns non-zero, with the variables
+# untouched, when the read fails.
+read_rauc() {
+    rauc_out=$(rauc status --detailed --output-format=shell) || return 1
+    eval "$rauc_out"
+}
+
+# Whether slot $1's image, with bundle hash $2, has reached the network.
+proven() {
+    [ -n "$2" ] && [ -r "$PROOF_DIR/reached.$1" ] && [ "$(cat "$PROOF_DIR/reached.$1")" = "$2" ]
+}
+
+# Set booted_name, booted_hash, fallback and fallback_hash from the slots read_rauc
+# gave. The fallback is a good slot other than the booted one.
+find_slots() {
+    booted_name='' booted_hash='' fallback='' fallback_hash=''
+    for i in $RAUC_SLOTS; do
+        # Cleared per slot so a slot missing a field cannot inherit the last one's.
+        state='' status='' bootname='' hash=''
+        eval "state=\${RAUC_SLOT_STATE_$i:-}"
+        eval "status=\${RAUC_SLOT_BOOT_STATUS_$i:-}"
+        eval "bootname=\${RAUC_SLOT_BOOTNAME_$i:-}"
+        eval "hash=\${RAUC_SLOT_STATUS_BUNDLE_HASH_$i:-}"
+        if [ "$state" = "booted" ]; then
+            booted_name=$bootname booted_hash=$hash
+        elif [ "$status" = "good" ]; then
+            fallback=$bootname fallback_hash=$hash
+        fi
+    done
+}
 
 deadline=$(( $(now) + DEADLINE ))
 
@@ -29,12 +59,14 @@ while :; do
     if [ -n "$gw" ] && ping -c 1 -W 2 "$gw" > /dev/null; then
         log "LAN reachable via $gw at $(now)s uptime"
         if grep -q ' /data ' /proc/mounts; then
-            clear_restarts
             if read_rauc; then
                 find_slots
-                if [ -n "$booted_name" ] && ! proven "$booted_name" "$booted_hash"; then
-                    record_reached "$booted_name" "$booted_hash" ||
+                if [ -n "$booted_name" ] && [ -n "$booted_hash" ] &&
+                    ! proven "$booted_name" "$booted_hash"; then
+                    if ! { mkdir -p "$PROOF_DIR" &&
+                        printf '%s\n' "$booted_hash" > "$PROOF_DIR/reached.$booted_name"; }; then
                         log "could not record slot $booted_name as reached"
+                    fi
                 fi
             else
                 log "could not read the RAUC slot status; recording nothing"

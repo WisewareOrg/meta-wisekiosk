@@ -1,1 +1,0 @@
-ACTION=="unbind", SUBSYSTEM=="sdio", ENV{SDIO_ID}=="02D0:*", RUN+="/usr/bin/systemctl --no-block start kiosk-wifi-reload.service"
