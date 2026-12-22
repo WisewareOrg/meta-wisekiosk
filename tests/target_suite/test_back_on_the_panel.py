@@ -68,6 +68,28 @@ class TestBackOnThePanel(BoardTest):
         self.record(back_s=back_s)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
 
+    @pytest.mark.parametrize(
+        ("requirement", "every_load", "bound_s"),
+        [case("TST041", False, 60), case("TST042", True, 150)],
+    )
+    def test_back_after_the_wifi_chip_fails(self, requirement: str, every_load: bool, bound_s: float) -> None:
+        """A restart whose next boot has its WiFi chip fail before it joins its network, then the time until up.
+
+        Args:
+            requirement: the item.
+            every_load: whether the chip also fails every time it is started again in that boot.
+            bound_s: the item's bound.
+        """
+        self.record(requirement=requirement)
+        self.board.app.turn_the_inspector_on()
+        self.board.app.wait_until_on_panel()
+
+        failure = self.board.network.chip_failure.restart_with(every_load=every_load)
+        back_s = self.board.seconds_until(self.board.app.is_up, since=failure.since)
+
+        self.record(stimulus=failure.stimulus, back_s=back_s)
+        assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
+
     def test_comes_up_on_default_config(self) -> None:
         """TST036: restart the board holding no config; the page is served on the image default config within 60 s.
 

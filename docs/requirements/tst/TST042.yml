@@ -1,0 +1,32 @@
+active: true
+derived: false
+header: |
+  WiFi chip fails for a whole boot
+level: 1.1.12
+links:
+- SRS001: AgauZ0qJaMlOEbRsn-JU3og-7PKri_bZTGf-n179uQk=
+normative: true
+rationale: |
+  In the boot where a chip was seen to reject its firmware, the controller it is attached to also
+  reported a fault, so the chip may not start again until the appliance restarts. Nobody is at the
+  panel to restart it.
+ref: ''
+references:
+- keyword: def test_back_after_the_wifi_chip_fails
+  path: tests/target_suite/test_back_on_the_panel.py
+  sha: 03ab4b602116844150b78fbf739d067f1b61051242b80df28bd09b6cce4c2c5f
+  type: file
+reviewed: Xp-z_y-iE-guFh_Duq3IZ22kEJ3C1Ru83MomwWbcryY=
+status: proposed
+text: |
+  With nobody at the panel, restart the appliance over the network so that, early in the boot that
+  follows and before the appliance joins its network, its WiFi chip fails and cannot be started
+  again in that boot. Pass if, within 150 s of the restart, the appliance serves the WiseKiosk
+  instance's page with the browser running. The check is invalid if the chip never worked in that
+  boot, did not fail before the appliance joined its network, or was started again after it failed.
+verification-justification: |
+  Test. It takes a healthy chip out of the appliance's use for the whole of one boot and observes the
+  result from outside the appliance, so the pass condition needs no judgement. Unproven: that a
+  restart brings back a chip the real failure left unable to start, since the stimulus ends with its
+  boot by construction.
+verification-method: test
