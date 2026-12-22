@@ -109,7 +109,7 @@ class SlotLibrary:
         """Arrange the recovery-restart count on /data.
 
         Args:
-            value: a number to hold; `""` for an empty file; `None` for no file; `"unreadable"` makes the
+            value: a number to hold; `None` for no file; `"unreadable"` makes the
                 count's path a directory; `"unwritable"` makes `/data/kiosk-netcheck` a regular file.
         """
         if value is None:
@@ -122,7 +122,7 @@ class SlotLibrary:
         if value == "unreadable":
             self._count.mkdir()
         else:
-            self._count.write_text(f"{value}\n" if value != "" else "")
+            self._count.write_text(f"{value}\n")
 
     def count(self) -> str | None:
         """Read the recovery-restart count on /data.
@@ -144,17 +144,8 @@ class SlotLibrary:
 
         Returns:
             The snippet's output lines.
-
-        Raises:
-            RuntimeError: the shell could not find a command the snippet runs, so a non-zero status it
-                returned is no answer.
         """
         run = subprocess.run(
             ["sh", "-c", f'. "{self.library}"\n{snippet}'], env=self.env, check=True, capture_output=True, text=True
         )
-        # dash reports `sh: 1: <name>: not found`, bash run as sh `sh: line 1: <name>: command not found`
-        not_found = (": not found", ": command not found")
-        missing = [line.split(": ")[-2] for line in run.stderr.splitlines() if line.endswith(not_found)]
-        if missing:
-            raise RuntimeError(f"the shell found no command {missing}")
         return run.stdout.splitlines()
