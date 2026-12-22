@@ -16,8 +16,8 @@ class GiveUp(Part):
 
     It logs `gave up at <uptime>` under `kiosk-test-give-up` before the restart; an `ip` that fails reads as no
     address. It holds for every boot until it is removed. The restarts it makes are bounded by the
-    bootloader: three boots in a row that are not marked good fall back to the other slot, which carries no
-    give-up. It is not `outage.sh`'s give-up, which is timed from the network's return.
+    bootloader's boot attempts (docs/updates.md, "Falling back"), after which the board falls back to the other
+    slot, which carries no give-up. It is not `outage.sh`'s give-up, which is timed from the network's return.
 
     Attributes:
         UPTIME_SECONDS: the board uptime at which the timer fires. It is later than every bound TST041 and
