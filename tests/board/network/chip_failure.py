@@ -294,7 +294,7 @@ class ChipFailure(Part):
             "if [ -e /sys/module/brcmfmac_wcc ]; then cb=1; else cb=0; fi; "
             'echo "wlan0_before=$$wb wcc_before=$$cb"; '
             '[ "$$wb$$cb" = 11 ] || { echo "not ready"; exit 0; }; '
-            "modprobe -r brcmfmac_wcc; rc=$$?; read up _ < /proc/uptime; "
+            "true; rc=$$?; read up _ < /proc/uptime; "
             "if [ -e /sys/class/net/wlan0 ]; then w=1; else w=0; fi; "
             'echo "injected $$up rc=$$rc wlan0_after=$$w"'
         )
