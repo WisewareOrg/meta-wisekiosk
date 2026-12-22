@@ -1,4 +1,4 @@
-"""The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or restarts the board."""
+"""The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or fails its unit."""
 
 import re
 import subprocess
@@ -38,7 +38,7 @@ class Run(NamedTuple):
         unloads: the `modprobe -r` calls.
         loads: the other `modprobe` calls.
         waits: the `udevadm wait` calls.
-        systemctl: each `systemctl` call's arguments, sorted.
+        systemctl: each `systemctl` call.
         log: its output.
     """
 
@@ -46,7 +46,7 @@ class Run(NamedTuple):
     unloads: int
     loads: int
     waits: int
-    systemctl: list[list[str]]
+    systemctl: list[str]
     log: str
 
 
@@ -115,34 +115,35 @@ mkdir -p "{wlan0}"
             unloads=sum("-r" in args for args in modprobe),
             loads=sum("-r" not in args for args in modprobe),
             waits=sum(call.startswith("udevadm wait") for call in calls),
-            systemctl=[sorted(call.split()[1:]) for call in calls if call.startswith("systemctl ")],
+            systemctl=[call for call in calls if call.startswith("systemctl ")],
             log=run.stdout + run.stderr,
         )
 
     @pytest.mark.parametrize(
-        ("comes_back", "reloads", "systemctl"),
+        ("comes_back", "reloads"),
         [
-            pytest.param(True, 1, [], id="back-past-the-vendor-module"),
-            pytest.param(False, ATTEMPTS, [["--no-block", "reboot"]], id="reloads-fail"),
+            pytest.param(True, 1, id="back-past-the-vendor-module"),
+            pytest.param(False, ATTEMPTS, id="reloads-fail"),
         ],
     )
-    def test_the_reload_brings_wlan0_back_or_restarts(
-        self, comes_back: bool, reloads: int, systemctl: list[list[str]]
-    ) -> None:
-        """Reloads get past the vendor module that holds brcmfmac; after `ATTEMPTS` that fail, one non-blocking reboot.
+    def test_the_reload_brings_wlan0_back_or_fails_the_unit(self, comes_back: bool, reloads: int) -> None:
+        """Reloads get past the vendor module that holds brcmfmac; after `ATTEMPTS` that fail, the script exits non-zero.
+
+        The unit's `FailureAction=` is the only restart path, so no row may see a `systemctl` call.
 
         Args:
             comes_back: whether a load that probes the driver brings `wlan0` back.
             reloads: how many unloads, loads and waits the script must have made.
-            systemctl: each `systemctl` call the script must have made, its arguments sorted.
         """
         if comes_back:
             self.wlan0_returns.touch()
 
         run = self.reload()
 
-        assert run.exit_code == 0, f"exited {run.exit_code}; both outcomes exit 0\n{run.log}"
+        assert (run.exit_code == 0) == comes_back, (
+            f"exited {run.exit_code}; want 0 exactly when wlan0 came back ({comes_back})\n{run.log}"
+        )
         assert run.unloads == reloads, f"unloaded {run.unloads} times, want {reloads}\n{run.log}"
         assert run.loads == reloads, f"loaded {run.loads} times, want {reloads}\n{run.log}"
         assert run.waits == reloads, f"waited for wlan0 {run.waits} times, want {reloads}\n{run.log}"
-        assert run.systemctl == systemctl, f"asked systemctl {run.systemctl}, want {systemctl}\n{run.log}"
+        assert run.systemctl == [], f"asked systemctl {run.systemctl}, want no call\n{run.log}"
