@@ -158,8 +158,7 @@ class ChipFailure(Part):
     """A one-boot hook in `/etc` that fails the WiFi chip as soon as `wlan0` appears, and the journal it leaves.
 
     The hook takes the chip from the driver by removing the vendor module `brcmfmac_wcc`, which releases the
-    chip as a rejected firmware does. It acts only once it has removed itself, and only while
-    `Network.give_up` is armed.
+    chip as a rejected firmware does.
     """
 
     def __init__(self, board: "Board") -> None:
@@ -264,11 +263,6 @@ class ChipFailure(Part):
 
     def _hook_unit(self, nonce: str, *, every_load: bool) -> str:
         """The hook's unit, which runs once `wlan0` appears, before the supplicant can join the network.
-
-        It starts only once `wlan0` exists, and after the rootfs is remounted so that it can remove itself. It
-        removes itself before anything else and stops if that fails, so it injects at most once. It injects only
-        while the give-up is armed, once it can tell the appliance's recovery has not run, and with both `wlan0`
-        and `brcmfmac_wcc` present; each line it logs is one `restart_with` reads.
 
         Args:
             nonce: this run's mark on the hook's first line.

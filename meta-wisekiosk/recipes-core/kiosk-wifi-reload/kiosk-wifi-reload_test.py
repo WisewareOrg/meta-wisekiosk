@@ -89,7 +89,7 @@ class TestKioskWifiReload:
         wlan0 = tmp_path / "sys/class/net/wlan0"
         probed = tmp_path / "probed"
         self.wlan0_returns = tmp_path / "wlan0-returns"
-        # kmod 31 exits 1 from an unload with --remove-holders that removed the module (the X1 record, both boards)
+        # kmod 31 exits 1 from an unload with --remove-holders that removed the module (the README, §Conventions)
         mocks = {
             "modprobe": f"""
 case " $* " in
