@@ -149,10 +149,13 @@ class Unit(Part):
     def removal(self) -> str:
         """The command line a unit runs to remove itself: disabled with no reload, its file deleted, synced.
 
+        It exits 0 only if the file is gone, so an `ExecStartPre=` without `-` stops a unit that could not
+        remove itself.
+
         Returns:
             The command.
         """
-        return f"systemctl disable --no-reload {self.name}; rm -f {self._path}; sync"
+        return f"systemctl disable --no-reload {self.name}; rm -f {self._path}; sync; [ ! -e {self._path} ]"
 
     def install(self, text: str) -> None:
         """Put the unit in `/etc` with `text`, mode 644, and enable it, until the test ends.

@@ -102,7 +102,7 @@ class ChipFailure(Part):
     """A one-boot hook in `/etc` that fails the WiFi chip as soon as `wlan0` appears, and the journal it leaves.
 
     The hook takes the chip from the driver by removing the vendor module `brcmfmac_wcc`, which releases the
-    chip as a rejected firmware does. It removes itself before it acts, and it acts only while
+    chip as a rejected firmware does. It acts only once it has removed itself, and only while
     `Network.give_up` is armed.
     """
 
@@ -122,8 +122,9 @@ class ChipFailure(Part):
         then the hook installed, until the test ends; the board is restarted, and the first boot after it is
         read from its journal. With `every_load`, every later load of the driver in that boot fails too. The
         check is invalid if the chip never worked in that boot, or did not fail before the appliance joined
-        its network; with `every_load`, also if the chip was started again after it failed, or had already
-        failed and been started again before the hook ran.
+        its network, which includes a hook that could not remove itself or ran more than once; with
+        `every_load`, also if the chip was started again after it failed, or had already failed and been
+        started again before the hook ran.
 
         Args:
             every_load: also fail every later load of the driver in that boot.
@@ -149,8 +150,11 @@ class ChipFailure(Part):
                 assert boot.firmware_s, f"no injection line and no firmware start in boot {first_id}"
             with invalid_if(_DID_NOT_FAIL):
                 assert hook, f"the injection did not run; the boot's firmware download failure: {boot.fault}"
+        starts = [line for line in hook if line.startswith("start nonce=")]
         with invalid_if(_DID_NOT_FAIL):
-            assert hook[0].startswith(f"start nonce={nonce} "), f"the hook that ran is not this run's: {hook}"
+            assert starts, f"the hook could not remove itself, so it did not inject: {hook}"
+            assert len(starts) == 1, f"the hook ran more than once: {starts}"
+            assert starts[0].startswith(f"start nonce={nonce} "), f"the hook that ran is not this run's: {hook}"
             assert "skipped: no give-up" not in hook, f"the hook found no give-up armed: {hook}"
         if "real-fault" in hook:
             with invalid_if(_STARTED_AGAIN):
@@ -215,8 +219,9 @@ class ChipFailure(Part):
     def _hook_unit(self, nonce: str, *, every_load: bool) -> str:
         """The hook's unit, which runs once `wlan0` appears, before the supplicant can join the network.
 
-        It is ordered after the `wlan0` device, so it starts only once `wlan0` exists. In order, it removes
-        itself; logs `nonce`, the boot and the uptime; stops with `skipped: no give-up` unless the give-up's
+        It is ordered after the `wlan0` device, so it starts only once `wlan0` exists, and after the rootfs is
+        remounted, so it can remove itself. It removes itself first, and runs nothing more if that fails. Then it
+        logs `nonce`, the boot and the uptime; stops with `skipped: no give-up` unless the give-up's
         timer is enabled, or with `real-fault` if the appliance's recovery has already run in this boot; with
         `every_load`, writes the rule that fails every later load of the driver and logs `rule=<1|0>`,
         stopping on 0; logs `wlan0_before=<1|0> wcc_before=<1|0>`, stopping with `not ready` unless both are
@@ -256,7 +261,7 @@ class ChipFailure(Part):
             "[Unit]\n"
             "Description=Fail the WiFi chip once, as soon as it appears in the next boot\n"
             "DefaultDependencies=no\n"
-            "After=systemd-journald.service sys-subsystem-net-devices-wlan0.device\n"
+            "After=systemd-journald.service systemd-remount-fs.service sys-subsystem-net-devices-wlan0.device\n"
             "Before=wpa_supplicant.service\n"
             "[Service]\n"
             "Type=oneshot\n"
