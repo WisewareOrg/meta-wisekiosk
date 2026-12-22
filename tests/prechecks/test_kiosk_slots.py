@@ -1,11 +1,11 @@
 """The shipped slot library holds the one definition of a good slot and of an image that reached the network."""
 
+from collections.abc import Sequence
 from pathlib import Path
-from types import EllipsisType
 from typing import NamedTuple
 
 import pytest
-from slot_library import Slot, SlotLibrary
+from slot_library import BOOTED_BAD, BOOTED_STATUS_UNKNOWN, BOTH_BAD, DEFAULT_SLOTS, Slot, SlotLibrary
 
 READ_SLOTS = """read_rauc
 find_slots
@@ -47,21 +47,13 @@ class TestKioskSlots:
     @pytest.mark.parametrize(
         ("listed", "expected"),
         [
-            pytest.param(
-                [Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "good", "hB")],
-                Slots("A", "hA", "good", "B", "hB"),
-                id="booted-good-other-good",
-            ),
+            pytest.param(DEFAULT_SLOTS, Slots("A", "hA", "good", "B", "hB"), id="booted-good-other-good"),
             pytest.param(
                 [Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "bad", "hB")],
                 Slots("A", "hA", "good", "", ""),
                 id="booted-good-other-bad",
             ),
-            pytest.param(
-                [Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "good", "hB")],
-                Slots("A", "hA", "bad", "B", "hB"),
-                id="booted-bad-other-good",
-            ),
+            pytest.param(BOOTED_BAD, Slots("A", "hA", "bad", "B", "hB"), id="booted-bad-other-good"),
             pytest.param(
                 [Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "good", None)],
                 Slots("A", "hA", "good", "B", ""),
@@ -69,7 +61,7 @@ class TestKioskSlots:
             ),
         ],
     )
-    def test_the_slots_are_read(self, listed: list[Slot], expected: Slots) -> None:
+    def test_the_slots_are_read(self, listed: Sequence[Slot], expected: Slots) -> None:
         """The booted slot and the good fallback are read from RAUC's status, each field from its own slot.
 
         Args:
@@ -146,29 +138,14 @@ class TestKioskSlots:
     @pytest.mark.parametrize(
         ("listed", "proofs", "expected"),
         [
-            pytest.param(
-                [Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB")],
-                (("A", "hA"), ("B", "hB")),
-                True,
-                id="every-slot-proven-one-good",
-            ),
-            pytest.param(
-                [Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB")],
-                (("A", "hA"),),
-                False,
-                id="a-slot-unproven",
-            ),
-            pytest.param(
-                [Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "bad", "hB")],
-                (("A", "hA"), ("B", "hB")),
-                False,
-                id="every-slot-proven-none-good",
-            ),
+            pytest.param(BOOTED_STATUS_UNKNOWN, (("A", "hA"), ("B", "hB")), True, id="every-slot-proven-one-good"),
+            pytest.param(BOOTED_STATUS_UNKNOWN, (("A", "hA"),), False, id="a-slot-unproven"),
+            pytest.param(BOTH_BAD, (("A", "hA"), ("B", "hB")), False, id="every-slot-proven-none-good"),
             pytest.param([], (), False, id="no-slot-listed"),
         ],
     )
     def test_all_slots_are_proven(
-        self, listed: list[Slot], proofs: tuple[tuple[str, str], ...], expected: bool
+        self, listed: Sequence[Slot], proofs: tuple[tuple[str, str], ...], expected: bool
     ) -> None:
         """Wherever U-Boot boots next is proven only when RAUC lists a slot, one is good, and every one is proven.
 
@@ -188,15 +165,15 @@ class TestKioskSlots:
     @pytest.mark.parametrize(
         ("count", "call", "succeeds", "printed", "left"),
         [
-            pytest.param(None, "restart_count", True, "0", ..., id="read-no-file"),
-            pytest.param(3, "restart_count", True, "3", ..., id="read-a-count"),
-            pytest.param("unreadable", "restart_count", False, ..., ..., id="read-a-directory"),
-            pytest.param("", "restart_count", False, ..., ..., id="read-an-empty-file"),
-            pytest.param(None, "count_restart", True, ..., "1", id="add-to-no-file"),
-            pytest.param(4, "count_restart", True, ..., "5", id="add-to-a-count"),
-            pytest.param("unwritable", "count_restart", False, ..., ..., id="add-with-the-directory-a-file"),
-            pytest.param(3, "clear_restarts", True, ..., None, id="clear-a-count"),
-            pytest.param(None, "clear_restarts", True, ..., ..., id="clear-no-file"),
+            pytest.param(None, "restart_count", True, "0", None, id="read-no-file"),
+            pytest.param(3, "restart_count", True, "3", "3", id="read-a-count"),
+            pytest.param("unreadable", "restart_count", False, "", "unreadable", id="read-a-directory"),
+            pytest.param("", "restart_count", False, "", "", id="read-an-empty-file"),
+            pytest.param(None, "count_restart", True, "", "1", id="add-to-no-file"),
+            pytest.param(4, "count_restart", True, "", "5", id="add-to-a-count"),
+            pytest.param("unwritable", "count_restart", False, "", None, id="add-with-the-directory-a-file"),
+            pytest.param(3, "clear_restarts", True, "", None, id="clear-a-count"),
+            pytest.param(None, "clear_restarts", True, "", None, id="clear-no-file"),
         ],
     )
     def test_the_restart_count(
@@ -204,26 +181,25 @@ class TestKioskSlots:
         count: int | str | None,
         call: str,
         succeeds: bool,
-        printed: str | EllipsisType,
-        left: str | None | EllipsisType,
+        printed: str,
+        left: str | None,
     ) -> None:
         """The restart count reads a missing file as 0 and a count it cannot tell as an error, and is kept on /data.
+
+        Only a read that succeeds prints, and it prints only the count; a read leaves the count as it found it.
 
         Args:
             count: the count arranged on /data before the call, as `SlotLibrary.set_count` takes it.
             call: the library function run.
             succeeds: whether it returns 0.
-            printed: what it prints; `...` when its output is not part of the row.
-            left: the count file's text afterwards, `None` for no file; `...` when it is not part of the row.
+            printed: what it prints.
+            left: the count afterwards, as `SlotLibrary.count` reads it.
         """
         self.slots.set_count(count)
-        count_file = self.slots.proof_dir / "wifi-restarts"
 
         returned, *output = self.slots.source(f'out=$({call})\necho $?\nprintf "%s\\n" "$out"')
+        recorded = self.slots.count()
 
         assert (returned == "0") == succeeds, f"{call} with count {count!r} returned {returned}"
-        if printed is not ...:
-            assert output == [printed], f"{call} with count {count!r} printed {output}, want {printed!r}"
-        if left is not ...:
-            recorded = count_file.read_text().strip() if count_file.exists() else None
-            assert recorded == left, f"{call} with count {count!r} left the count as {recorded!r}, want {left!r}"
+        assert output == [printed], f"{call} with count {count!r} printed {output}, want {printed!r}"
+        assert recorded == left, f"{call} with count {count!r} left the count as {recorded!r}, want {left!r}"

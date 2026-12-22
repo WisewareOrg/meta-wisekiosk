@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import just_values
+from unit_order import ordered_before
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -98,29 +99,14 @@ def test_the_wifi_reload_decides_before_good_marking(rootfs: Path) -> None:
     """kiosk-wifi-reload.service is ordered before boot-complete.target, so good-marking waits for its decision.
 
     The ordering is the kiosk-netcheck README's convention: the slot rule never reads a counter that good-marking
-    in the same boot has reset. The unit and every drop-in are read as systemd reads them, an empty `Before=`
-    clearing the list.
+    in the same boot has reset.
 
     Args:
         rootfs: the unpacked root filesystem of the built image.
     """
-    config = subprocess.run(
-        ["systemd-analyze", f"--root={rootfs}", "cat-config", "systemd/system/kiosk-wifi-reload.service"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    section, before = "", []
-    for line in (raw.strip() for raw in config.splitlines()):
-        if not line or line.startswith(("#", ";")):
-            continue
-        if line.startswith("["):
-            section = line
-        elif section == "[Unit]" and line.partition("=")[0].strip() == "Before":
-            names = line.partition("=")[2].split()
-            before = [*before, *names] if names else []
+    before = ordered_before(rootfs, "kiosk-wifi-reload.service")
 
-    assert "boot-complete.target" in before, f"kiosk-wifi-reload.service is ordered before {before} only:\n{config}"
+    assert "boot-complete.target" in before, f"kiosk-wifi-reload.service is ordered before {before} only"
 
 
 MANIFEST_OTHER = "unrelated-a armv6 1.0\nunrelated-b armv6 2.0\n"

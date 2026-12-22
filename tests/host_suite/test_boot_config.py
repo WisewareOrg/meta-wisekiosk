@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from unit_order import ordered_before
 
 SYSTEM_UNIT_DIRS = ("etc/systemd/system", "usr/lib/systemd/system", "lib/systemd/system")
 CONFIG_READERS = ("wpa_supplicant.service", "kiosk.service", "systemd-timesyncd.service")
@@ -116,9 +117,9 @@ class TestBootConfig:
         Args:
             reader: the reader's unit file name.
         """
-        before = self.matching_lines(self.unit_text("kiosk-provision.service"), r"^Before=(.*)$")
+        before = ordered_before(self.rootfs, "kiosk-provision.service")
 
-        assert reader in " ".join(before).split(), f"kiosk-provision.service has no Before= naming {reader}"
+        assert reader in before, f"kiosk-provision.service is ordered before {before}, not {reader}"
 
     def test_the_recovery_script_is_in_the_image(self) -> None:
         """A recipe that installs nothing leaves a board with no recovery script."""

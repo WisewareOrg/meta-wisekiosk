@@ -9,7 +9,7 @@ from typing import NamedTuple
 import pytest
 from repo_tree import ROOT
 from shipped_script import rewrite
-from slot_library import DEFAULT_SLOTS, Slot, SlotLibrary
+from slot_library import BOOTED_BAD, BOOTED_STATUS_UNKNOWN, BOTH_BAD, DEFAULT_SLOTS, Slot, SlotLibrary
 
 SCRIPT = ROOT / "meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-wifi-reload"
 BOARD_PATHS = re.compile(
@@ -17,9 +17,26 @@ BOARD_PATHS = re.compile(
     r"|/usr/lib/kiosk-netcheck/kiosk-slots\.sh)"
 )
 REBOOT = ["--no-block reboot"]
-BOOTED_BAD = (Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "good", "hB"))
-BOOTED_STATUS_UNKNOWN = (Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB"))
 UNLOAD_FAILED = re.compile(r"unload failed \(attempt (\d+)\)")
+
+
+def knob(name: str) -> int:
+    """Read a knob from the script, which holds its one definition (the kiosk-netcheck README, §Knobs).
+
+    Args:
+        name: the knob's variable.
+
+    Returns:
+        Its value.
+    """
+    values = re.findall(rf"^{name}=(\d+)$", SCRIPT.read_text(), re.MULTILINE)
+    assert len(values) == 1, f"the script sets {name} to a number {len(values)} times, not once: {values}"
+    return int(values[0])
+
+
+ATTEMPTS = knob("ATTEMPTS")
+MAX_RESTARTS = knob("MAX_RESTARTS")
+assert ATTEMPTS >= 2, f"ATTEMPTS is {ATTEMPTS}: with one attempt, back-between-attempts is back-before-decision"
 
 
 class Wlan0(NamedTuple):
@@ -96,7 +113,7 @@ class Then(NamedTuple):
         loads: the loads.
         waits: the `udevadm wait` calls.
         systemctl: each `systemctl` call's arguments.
-        count: the recovery-restart count afterwards, `None` for no file.
+        count: the recovery-restart count afterwards, as `SlotLibrary.count` reads it.
         unload_failed: the attempts whose unload its log reports failed.
     """
 
@@ -117,7 +134,7 @@ class Decision(NamedTuple):
         loads: the loads.
         waits: the `udevadm wait` calls.
         systemctl: each `systemctl` call's arguments.
-        count: the count file's text stripped, `None` for no file, `"unreadable"` for a path not a regular file.
+        count: the count afterwards, as `SlotLibrary.count` reads it.
         unload_failed: the attempts whose unload its log reports failed.
         log: its output.
     """
@@ -208,26 +225,18 @@ mkdir -p "{self.wlan0}"
         self.slots.set_count(given.count)
         self.slots.mount_data(given.data_mounted)
 
-        env = {"PATH": f"{self.slots.bin}:/usr/bin:/bin", "LC_ALL": "C"}
-        run = subprocess.run(["sh", str(self.script)], env=env, capture_output=True, text=True)
+        run = subprocess.run(["sh", str(self.script)], env=self.slots.env, capture_output=True, text=True)
 
         log = run.stdout + run.stderr
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         modprobe = [call.split()[1:] for call in calls if call.startswith("modprobe ")]
-        count_file = self.slots.proof_dir / "wifi-restarts"
-        if not count_file.exists():
-            count = None
-        elif not count_file.is_file():
-            count = "unreadable"
-        else:
-            count = count_file.read_text().strip()
         return Decision(
             exit_code=run.returncode,
             unloads=sum("-r" in args for args in modprobe),
             loads=sum("-r" not in args for args in modprobe),
             waits=sum(call.startswith("udevadm wait") for call in calls),
             systemctl=[call.removeprefix("systemctl ") for call in calls if call.startswith("systemctl ")],
-            count=count,
+            count=self.slots.count(),
             unload_failed=tuple(int(attempt) for attempt in UNLOAD_FAILED.findall(log)),
             log=log,
         )
@@ -240,51 +249,65 @@ mkdir -p "{self.wlan0}"
             pytest.param(Given(wlan0=back(1), loaded=False), Then(0, 1, 1, [], None), id="not-loaded"),
             pytest.param(
                 Given(wlan0=back(1), unloads_fail=True),
-                Then(3, 3, 3, REBOOT, "1", unload_failed=(1, 2, 3)),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, "1", unload_failed=tuple(range(1, ATTEMPTS + 1))),
                 id="unload-fails",
             ),
-            pytest.param(Given(loads_fail=True), Then(1, 3, 3, REBOOT, "1"), id="load-fails"),
+            pytest.param(Given(loads_fail=True), Then(1, ATTEMPTS, ATTEMPTS, REBOOT, "1"), id="load-fails"),
             pytest.param(Given(wlan0=back(1), held=True), Then(1, 1, 1, [], None), id="held-by-vendor-module"),
             pytest.param(Given(wlan0=late(1)), Then(1, 1, 1, [], None), id="back-between-attempts"),
-            pytest.param(Given(), Then(3, 3, 3, REBOOT, "1"), id="restart-booted-good"),
-            pytest.param(Given(wlan0=late(3)), Then(3, 3, 3, [], None), id="back-before-decision"),
+            pytest.param(Given(), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, "1"), id="restart-booted-good"),
             pytest.param(
-                Given(slots=BOOTED_BAD, proven=(("B", "hB"),)), Then(3, 3, 3, REBOOT, "1"), id="fallback-proven"
+                Given(wlan0=late(ATTEMPTS)), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="back-before-decision"
             ),
-            pytest.param(Given(slots=BOOTED_BAD), Then(3, 3, 3, [], None), id="fallback-unproven"),
             pytest.param(
-                Given(slots=(Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "bad", "hB"))),
-                Then(3, 3, 3, [], None),
-                id="no-good-fallback",
+                Given(slots=BOOTED_BAD, proven=(("B", "hB"),)),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, "1"),
+                id="fallback-proven",
             ),
-            pytest.param(Given(slots=None), Then(3, 3, 3, [], None), id="rauc-unreadable"),
+            pytest.param(Given(slots=BOOTED_BAD), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="fallback-unproven"),
+            pytest.param(Given(slots=BOTH_BAD), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="no-good-fallback"),
+            pytest.param(Given(slots=None), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="rauc-unreadable"),
             pytest.param(
                 Given(
                     slots=(Slot("A", "inactive", "good", "hA"), Slot("B", "inactive", "good", "hB")),
                     proven=(("B", "hB"),),
                 ),
-                Then(3, 3, 3, [], None),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None),
                 id="no-booted-slot",
             ),
             pytest.param(
                 Given(slots=BOOTED_STATUS_UNKNOWN, proven=(("B", "hB"),)),
-                Then(3, 3, 3, [], None),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None),
                 id="booted-status-unknown",
             ),
             pytest.param(
                 Given(slots=BOOTED_STATUS_UNKNOWN, proven=(("A", "hA"), ("B", "hB"))),
-                Then(3, 3, 3, REBOOT, "1"),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, "1"),
                 id="booted-status-unknown-all-proven",
             ),
-            pytest.param(Given(count=5), Then(3, 3, 3, [], "5"), id="count-at-cap"),
-            pytest.param(Given(count=4), Then(3, 3, 3, REBOOT, "5"), id="count-below-cap"),
-            pytest.param(Given(count="unreadable"), Then(3, 3, 3, [], "unreadable"), id="count-unreadable"),
-            pytest.param(Given(count="unwritable"), Then(3, 3, 3, [], None), id="count-unwritable"),
-            pytest.param(Given(data_mounted=False), Then(3, 3, 3, [], None), id="data-not-mounted"),
+            pytest.param(
+                Given(count=MAX_RESTARTS),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], str(MAX_RESTARTS)),
+                id="count-at-cap",
+            ),
+            pytest.param(
+                Given(count=MAX_RESTARTS - 1),
+                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, str(MAX_RESTARTS)),
+                id="count-below-cap",
+            ),
+            pytest.param(
+                Given(count="unreadable"), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], "unreadable"), id="count-unreadable"
+            ),
+            pytest.param(
+                Given(count="unwritable"), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="count-unwritable"
+            ),
+            pytest.param(
+                Given(data_mounted=False), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="data-not-mounted"
+            ),
         ],
     )
     def test_the_reload_decides(self, given: Given, then: Then) -> None:
-        """Up to three reloads bring `wlan0` back; only when they fail does it restart, and only where that is safe.
+        """Up to `ATTEMPTS` reloads bring `wlan0` back; only when they fail does it restart, and only where it is safe.
 
         Args:
             given: the board.

@@ -31,12 +31,15 @@ class Slot(NamedTuple):
 
 
 DEFAULT_SLOTS = (Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "good", "hB"))
+BOOTED_BAD = (Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "good", "hB"))
+BOOTED_STATUS_UNKNOWN = (Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB"))
+BOTH_BAD = (Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "bad", "hB"))
 
 
 class SlotLibrary:
     """The library at its installed path under `root`, with `/data/kiosk-netcheck` there too.
 
-    `bin` holds the mocked commands, `rauc` among them, and is first on `PATH`; `proof_dir` is the
+    `bin` holds the mocked commands, `rauc` among them, and is first on `env`'s `PATH`; `proof_dir` is the
     library's `/data/kiosk-netcheck` under `root`; `left` is what the library's rewrite missed, which each
     fixture asserts empty.
     """
@@ -50,6 +53,8 @@ class SlotLibrary:
         self.root = root
         self.bin = root / "bin"
         self.proof_dir = root / "data/kiosk-netcheck"
+        self.env = {"PATH": f"{self.bin}:/usr/bin:/bin", "LC_ALL": "C"}
+        self._count = self.proof_dir / "wifi-restarts"
         self.library, self.left = rewrite(LIBRARY, INSTALLED_AT, root, BOARD_PATHS, tools=("rauc",))
         self._status = root / "rauc-status"
         self._fails = root / "rauc-fails"
@@ -113,12 +118,23 @@ class SlotLibrary:
             self.proof_dir.parent.mkdir(parents=True, exist_ok=True)
             self.proof_dir.write_text("")
             return
-        count = self.proof_dir / "wifi-restarts"
         self.proof_dir.mkdir(parents=True, exist_ok=True)
         if value == "unreadable":
-            count.mkdir()
+            self._count.mkdir()
         else:
-            count.write_text(f"{value}\n" if value != "" else "")
+            self._count.write_text(f"{value}\n" if value != "" else "")
+
+    def count(self) -> str | None:
+        """Read the recovery-restart count on /data.
+
+        Returns:
+            Its text stripped; `None` for no file; `"unreadable"` for a path that is not a regular file.
+        """
+        if not self._count.exists():
+            return None
+        if not self._count.is_file():
+            return "unreadable"
+        return self._count.read_text().strip()
 
     def source(self, snippet: str) -> list[str]:
         """Run a shell snippet with the library sourced.
@@ -133,9 +149,8 @@ class SlotLibrary:
             RuntimeError: the shell could not find a command the snippet runs, so a non-zero status it
                 returned is no answer.
         """
-        env = {"PATH": f"{self.bin}:/usr/bin:/bin", "LC_ALL": "C"}
         run = subprocess.run(
-            ["sh", "-c", f'. "{self.library}"\n{snippet}'], env=env, check=True, capture_output=True, text=True
+            ["sh", "-c", f'. "{self.library}"\n{snippet}'], env=self.env, check=True, capture_output=True, text=True
         )
         # dash reports `sh: 1: <name>: not found`, bash run as sh `sh: line 1: <name>: command not found`
         not_found = (": not found", ": command not found")

@@ -18,17 +18,17 @@ references:
   type: file
 - keyword: def test_wpa_supplicant_reads_its_conf_from_the_cleaned_copy
   path: tests/host_suite/test_boot_config.py
-  sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
+  sha: c66a5d02052c6af097cd4fa2e2688dd018420d6e6deddf0377a940fd9757a48a
   type: file
 - keyword: def test_kiosk_reads_its_environment_from_the_cleaned_copy
   path: tests/host_suite/test_boot_config.py
-  sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
+  sha: c66a5d02052c6af097cd4fa2e2688dd018420d6e6deddf0377a940fd9757a48a
   type: file
 - keyword: def test_resolv_conf_is_a_link_to_the_runtime_copy
   path: tests/host_suite/test_boot_config.py
-  sha: 2c90e9cde9d4920ad4768fc545718e4c0436e12f0279035a68946d2cb334b195
+  sha: c66a5d02052c6af097cd4fa2e2688dd018420d6e6deddf0377a940fd9757a48a
   type: file
-reviewed: mS-OGYwab5bYjwwdE05WXkCGbUL9De6ZIdsGLsd-z5Q=
+reviewed: WapbXB0qqnpCPte10uxnpTf0sq9a5E-RPyP7YHTNeGc=
 status: proposed
 text: |
   Give the appliance's start-up step for the network settings each network settings file saved four
