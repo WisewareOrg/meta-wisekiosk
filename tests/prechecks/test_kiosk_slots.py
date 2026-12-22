@@ -1,5 +1,6 @@
 """The shipped slot library holds the one definition of a good slot and of an image that reached the network."""
 
+from pathlib import Path
 from typing import NamedTuple
 
 import pytest
@@ -12,7 +13,15 @@ printf '%s\\n' "$booted_name" "$booted_hash" "$booted_status" "$fallback" "$fall
 
 
 class Slots(NamedTuple):
-    """What `find_slots` sets."""
+    """What `find_slots` sets.
+
+    Attributes:
+        booted_name: the booted slot's bootname.
+        booted_hash: its bundle hash.
+        booted_status: its boot status.
+        fallback: the bootname of a good slot other than the booted one.
+        fallback_hash: that slot's bundle hash.
+    """
 
     booted_name: str
     booted_hash: str
@@ -25,7 +34,7 @@ class TestKioskSlots:
     """kiosk-slots.sh, sourced as both of its users source it."""
 
     @pytest.fixture(autouse=True)
-    def setup(self, tmp_path) -> None:
+    def setup(self, tmp_path: Path) -> None:
         """Place the library at its installed path under `tmp_path`, with `rauc` mocked.
 
         Args:
@@ -124,7 +133,9 @@ class TestKioskSlots:
         """
         proof = self.slots.proof_dir / "reached.A"
 
-        returned, proven = self.slots.source(f'record_reached A "{slot_hash}"\necho $?\nproven A "{slot_hash}"\necho $?')
+        returned, proven = self.slots.source(
+            f'record_reached A "{slot_hash}"\necho $?\nproven A "{slot_hash}"\necho $?'
+        )
         recorded = proof.read_bytes() if proof.exists() else None
 
         assert returned == "0", f"record_reached A {slot_hash!r} returned {returned}"

@@ -36,11 +36,9 @@ DEFAULT_SLOTS = (Slot("A", "booted", "good", "hA"), Slot("B", "inactive", "good"
 class SlotLibrary:
     """The library at its installed path under `root`, with `/data/kiosk-netcheck` there too.
 
-    Attributes:
-        root: the scratch board root.
-        bin: the directory of mocked commands, first on `PATH`; `rauc` is in it.
-        proof_dir: the library's `/data/kiosk-netcheck` under `root`.
-        left: what the library's rewrite missed; each fixture asserts it empty.
+    `bin` holds the mocked commands, `rauc` among them, and is first on `PATH`; `proof_dir` is the
+    library's `/data/kiosk-netcheck` under `root`; `left` is what the library's rewrite missed, which each
+    fixture asserts empty.
     """
 
     def __init__(self, root: Path) -> None:
