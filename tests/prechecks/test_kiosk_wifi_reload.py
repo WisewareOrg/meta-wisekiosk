@@ -17,6 +17,8 @@ BOARD_PATHS = re.compile(
     r"|/usr/lib/kiosk-netcheck/kiosk-slots\.sh)"
 )
 REBOOT = ["--no-block reboot"]
+BOOTED_BAD = (Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "good", "hB"))
+BOOTED_STATUS_UNKNOWN = (Slot("A", "booted", None, "hA"), Slot("B", "inactive", "good", "hB"))
 
 
 class Wlan0(NamedTuple):
@@ -240,6 +242,34 @@ mkdir -p "{self.wlan0}"
             pytest.param(Given(wlan0=late(1)), Then(1, 1, 1, [], None), id="back-between-attempts"),
             pytest.param(Given(), Then(3, 3, 3, REBOOT, "1"), id="restart-booted-good"),
             pytest.param(Given(wlan0=late(3)), Then(3, 3, 3, [], None), id="back-before-decision"),
+            pytest.param(
+                Given(slots=BOOTED_BAD, proven=(("B", "hB"),)), Then(3, 3, 3, REBOOT, "1"), id="fallback-proven"
+            ),
+            pytest.param(Given(slots=BOOTED_BAD), Then(3, 3, 3, [], None), id="fallback-unproven"),
+            pytest.param(
+                Given(slots=(Slot("A", "booted", "bad", "hA"), Slot("B", "inactive", "bad", "hB"))),
+                Then(3, 3, 3, [], None),
+                id="no-good-fallback",
+            ),
+            pytest.param(Given(slots=None), Then(3, 3, 3, [], None), id="rauc-unreadable"),
+            pytest.param(
+                Given(
+                    slots=(Slot("A", "inactive", "good", "hA"), Slot("B", "inactive", "good", "hB")),
+                    proven=(("B", "hB"),),
+                ),
+                Then(3, 3, 3, [], None),
+                id="no-booted-slot",
+            ),
+            pytest.param(
+                Given(slots=BOOTED_STATUS_UNKNOWN, proven=(("B", "hB"),)),
+                Then(3, 3, 3, [], None),
+                id="booted-status-unknown",
+            ),
+            pytest.param(
+                Given(slots=BOOTED_STATUS_UNKNOWN, proven=(("A", "hA"), ("B", "hB"))),
+                Then(3, 3, 3, REBOOT, "1"),
+                id="booted-status-unknown-all-proven",
+            ),
         ],
     )
     def test_the_reload_decides(self, given: Given, then: Then) -> None:
