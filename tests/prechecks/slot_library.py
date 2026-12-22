@@ -90,6 +90,16 @@ class SlotLibrary:
         self.proof_dir.mkdir(parents=True, exist_ok=True)
         (self.proof_dir / f"reached.{bootname}").write_text(f"{bundle_hash}\n")
 
+    def mount_data(self, mounted: bool) -> None:
+        """Write `/proc/mounts` with `/data` mounted or not.
+
+        Args:
+            mounted: whether `/data` is in it.
+        """
+        mounts = self.root / "proc/mounts"
+        mounts.parent.mkdir(parents=True, exist_ok=True)
+        mounts.write_text(f"/dev/mmcblk0p4 {self.root}/data ext4 rw 0 0\n" if mounted else "/dev/root / ext4 rw 0 0\n")
+
     def set_count(self, value: int | str | None) -> None:
         """Arrange the recovery-restart count on /data.
 
