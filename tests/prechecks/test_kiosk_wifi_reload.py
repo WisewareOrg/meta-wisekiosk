@@ -238,6 +238,7 @@ mkdir -p "{self.wlan0}"
             pytest.param(Given(loads_fail=True), Then(1, 3, 3, REBOOT, "1"), id="load-fails"),
             pytest.param(Given(wlan0=back(1), held=True), Then(1, 1, 1, [], None), id="held-by-vendor-module"),
             pytest.param(Given(wlan0=late(1)), Then(1, 1, 1, [], None), id="back-between-attempts"),
+            pytest.param(Given(), Then(3, 3, 3, REBOOT, "1"), id="restart-booted-good"),
         ],
     )
     def test_the_reload_decides(self, given: Given, then: Then) -> None:
