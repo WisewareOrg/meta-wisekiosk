@@ -137,7 +137,9 @@ class SlotLibrary:
         run = subprocess.run(
             ["sh", "-c", f'. "{self.library}"\n{snippet}'], env=env, check=True, capture_output=True, text=True
         )
-        missing = [line.split(": ")[-2] for line in run.stderr.splitlines() if line.endswith(": not found")]
+        # dash reports `sh: 1: <name>: not found`, bash run as sh `sh: line 1: <name>: command not found`
+        not_found = (": not found", ": command not found")
+        missing = [line.split(": ")[-2] for line in run.stderr.splitlines() if line.endswith(not_found)]
         if missing:
             raise RuntimeError(f"the shell found no command {missing}")
         return run.stdout.splitlines()

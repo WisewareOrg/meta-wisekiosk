@@ -136,33 +136,33 @@ class ChipFailure(Part):
             assert board.network.give_up.arm(), "the give-up could not be armed, so no restart was made"
         nonce = str(uuid.uuid4())
         self._hook.install(self._hook_unit(nonce, every_load=every_load))
-        before = board.boot_id()
+        boot_before = board.boot_id()
 
         since = board.restart()
 
-        first_id, lines = next(iter(self.boots_since(before).items()))
+        first_id, lines = next(iter(self.boots_since(boot_before).items()))
         boot = FaultBoot.parse(lines)
         hook = [found["message"] for found in map(_LINE.match, lines) if found and found["identifier"] == HOOK_TAG]
-        if not hook:
-            with invalid_if(_NEVER_WORKED):
-                assert boot.firmware_s, f"no injection line and no firmware start in boot {first_id}"
-            with invalid_if(_DID_NOT_FAIL):
-                assert hook, f"the injection did not run; the boot's firmware download failure: {boot.fault}"
+        with invalid_if(_NEVER_WORKED):
+            assert hook or boot.firmware_s, f"no injection line and no firmware start in boot {first_id}"
+        with invalid_if(_DID_NOT_FAIL):
+            assert hook, f"the injection did not run; the boot's firmware download failure: {boot.fault}"
         starts = [line for line in hook if line.startswith("start nonce=")]
         with invalid_if(_DID_NOT_FAIL):
             assert starts, f"the hook could not remove itself, so it did not inject: {hook}"
             assert len(starts) == 1, f"the hook ran more than once: {starts}"
             assert starts[0].startswith(f"start nonce={nonce} "), f"the hook that ran is not this run's: {hook}"
             assert "skipped: no give-up" not in hook, f"the hook found no give-up armed: {hook}"
+            assert "cannot tell" not in hook, f"the hook could not tell whether the recovery had run: {hook}"
         if "real-fault" in hook:
             with invalid_if(_STARTED_AGAIN):
                 assert not every_load, f"the chip had already failed and been started again: {boot.recovery}"
             return Injection(since, "real-fault")
         with invalid_if(_DID_NOT_FAIL):
             assert not every_load or "rule=1" in hook, f"the every-load rule was not written: {hook}"
-            readings = next((line for line in hook if line.startswith("wlan0_before=")), "")
-            before = dict(field.split("=", 1) for field in readings.split())
-            assert before == {"wlan0_before": "1", "wcc_before": "1"}, f"the chip was not there to fail: {hook}"
+            line = next((line for line in hook if line.startswith("wlan0_before=")), "")
+            readings = dict(field.split("=", 1) for field in line.split())
+            assert readings == {"wlan0_before": "1", "wcc_before": "1"}, f"the chip was not there to fail: {hook}"
             injected_s = boot.injected_s
             assert injected_s is not None, f"the injection did not finish: {hook}"
             injected = next(line for line in hook if line.startswith("injected "))
@@ -218,9 +218,9 @@ class ChipFailure(Part):
         """The hook's unit, which runs once `wlan0` appears, before the supplicant can join the network.
 
         It starts only once `wlan0` exists, and after the rootfs is remounted so that it can remove itself. It
-        removes itself before anything else and stops if that fails, so it injects at most once. It injects only while
-        the give-up is armed, before the appliance's recovery has run, and with both `wlan0` and `brcmfmac_wcc`
-        present; each line it logs is one `restart_with` reads.
+        removes itself before anything else and stops if that fails, so it injects at most once. It injects only
+        while the give-up is armed, once it can tell the appliance's recovery has not run, and with both `wlan0`
+        and `brcmfmac_wcc` present; each line it logs is one `restart_with` reads.
 
         Args:
             nonce: this run's mark on the hook's first line.
@@ -241,8 +241,8 @@ class ChipFailure(Part):
             f'echo "start nonce={nonce} boot=$$(cat /proc/sys/kernel/random/boot_id) uptime=$$up"; '
             f'[ "$$(systemctl is-enabled {give_up.TAG}.timer)" = enabled ] || '
             '{ echo "skipped: no give-up"; exit 0; }; '
-            f'[ "$$(systemctl show -p InactiveExitTimestampMonotonic --value {_RECOVERY_UNIT})" = 0 ] || '
-            "{ echo real-fault; exit 0; }; "
+            f"left=$$(systemctl show -p InactiveExitTimestampMonotonic --value {_RECOVERY_UNIT}); "
+            'case "$$left" in ""|*[!0-9]*) echo "cannot tell"; exit 0 ;; 0) ;; *) echo real-fault; exit 0 ;; esac; '
             f"{rule}"
             "if [ -e /sys/class/net/wlan0 ]; then wb=1; else wb=0; fi; "
             "if [ -e /sys/module/brcmfmac_wcc ]; then cb=1; else cb=0; fi; "

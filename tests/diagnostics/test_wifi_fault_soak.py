@@ -27,13 +27,15 @@ def test_wifi_fault_soak(
     Args:
         board: the board under test.
         request: reaches the run's `--wifi-soak-restarts`.
-        record_property: records each boot's WiFi chip and each restart's seconds until the instance was back.
+        record_property: records each boot's WiFi chip, each restart's seconds until the instance was back, and
+            how many restarts were made.
     """
     restarts = request.config.getoption("--wifi-soak-restarts")
     armed = board.network.give_up.arm()
     assert armed, "the give-up is not armed; no crash was sent"
 
     boots = 0
+    restart = 0
     for restart in range(1, restarts + 1):
         board.system.wait_good_marked()
         last_boot = board.boot_id()
@@ -55,4 +57,5 @@ def test_wifi_fault_soak(
             )
             seen = seen or boot.fault is not None or bool(boot.recovery)
         if seen:
-            return
+            break
+    record_property("restarts", restart)
