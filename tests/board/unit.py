@@ -137,7 +137,7 @@ class Unit(Part):
         )
 
     @property
-    def _path(self) -> str:
+    def path(self) -> str:
         """The unit's file in `/etc`, where `install` puts it.
 
         Returns:
@@ -155,7 +155,7 @@ class Unit(Part):
         Returns:
             The command.
         """
-        return f"systemctl disable --no-reload {self.name}; rm -f {self._path}; sync; [ ! -e {self._path} ]"
+        return f"systemctl disable --no-reload {self.name}; rm -f {self.path}; sync; [ ! -e {self.path} ]"
 
     def install(self, text: str) -> None:
         """Put the unit in `/etc` with `text`, mode 644, and enable it, until the test ends.
@@ -170,9 +170,9 @@ class Unit(Part):
         with tempfile.NamedTemporaryFile("w", suffix=".unit") as local:
             local.write(text)
             local.flush()
-            self._board.put(local.name, self._path)
+            self._board.put(local.name, self.path)
         self._board.run(
-            f"chmod 644 {self._path} && systemctl daemon-reload && systemctl enable {self.name} && sync",
+            f"chmod 644 {self.path} && systemctl daemon-reload && systemctl enable {self.name} && sync",
             check=True,
             timeout=RELOAD_TIMEOUT_SECONDS,
         )
@@ -180,7 +180,7 @@ class Unit(Part):
     def remove(self) -> None:
         """Disable and stop the unit, delete its file, and reload systemd; quiet when the unit is absent."""
         self._board.run(
-            f"systemctl disable --now {self.name} 2>/dev/null; rm -f {self._path}; systemctl daemon-reload",
+            f"systemctl disable --now {self.name} 2>/dev/null; rm -f {self.path}; systemctl daemon-reload",
             check=True,
             timeout=RELOAD_TIMEOUT_SECONDS,
         )

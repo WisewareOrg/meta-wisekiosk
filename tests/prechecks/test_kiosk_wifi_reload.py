@@ -51,11 +51,11 @@ class Run(NamedTuple):
 
 
 class TestKioskWifiReload:
-    """kiosk-wifi-reload, run as its unit runs it, with the kernel, udev and systemd mocked and nothing else on `PATH`."""
+    """kiosk-wifi-reload, run as its unit runs it, with the kernel, udev and systemd mocked and nothing else on PATH."""
 
     @pytest.fixture(autouse=True)
     def setup(self, tmp_path: Path) -> None:
-        """Place the script under `tmp_path` with the driver loaded, as it is after the real fault, and the tools mocked.
+        """Place the script under `tmp_path` with the driver loaded, as after the real fault, and the tools mocked.
 
         The vendor module holds brcmfmac on both boards, so the `modprobe` mock refuses an unload without
         `--remove-holders`.
@@ -63,34 +63,34 @@ class TestKioskWifiReload:
         Args:
             tmp_path: the scratch board root.
         """
-        self.root = tmp_path
         self.script, left = rewrite(SCRIPT, tmp_path, BOARD_PATHS, tools=("modprobe", "udevadm", "systemctl"))
         assert not left, f"the script names board paths or tools the rewrite does not move: {left}"
         self.calls = tmp_path / "calls"
         self.bin = tmp_path / "bin"
         self.bin.mkdir()
-        self.module = tmp_path / "sys/module/brcmfmac"
-        self.module.mkdir(parents=True)
+        module = tmp_path / "sys/module/brcmfmac"
+        module.mkdir(parents=True)
         wlan0 = tmp_path / "sys/class/net/wlan0"
         probed = tmp_path / "probed"
-        comes_back = tmp_path / "comes-back"
+        self.wlan0_returns = tmp_path / "wlan0-returns"
         # kmod 31 exits 1 from an unload with --remove-holders that removed the module (the X1 record, both boards)
         mocks = {
             "modprobe": f"""
 case " $* " in
 *" -r "*)
     case " $* " in *" --remove-holders "*) ;; *) exit 1 ;; esac
-    rm -rf "{self.module}"
+    rm -rf "{module}"
     exit 1 ;;
 esac
-[ -e "{self.module}" ] && exit 0
-mkdir -p "{self.module}"
+# modprobe of a loaded module exits 0 and does nothing (modprobe(8), --first-time)
+[ -e "{module}" ] && exit 0
+mkdir -p "{module}"
 touch "{probed}"
 """,
             "udevadm": f"""
 [ "$1" = wait ] || exit 1
 rm "{probed}" 2>/dev/null || exit 1
-[ -e "{comes_back}" ] || exit 1
+[ -e "{self.wlan0_returns}" ] || exit 1
 mkdir -p "{wlan0}"
 """,
             "systemctl": "",
@@ -99,19 +99,13 @@ mkdir -p "{wlan0}"
             mock = self.bin / tool
             mock.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{self.calls}"\nPATH=/usr/bin:/bin\n{body}')
             mock.chmod(0o755)
-        self.comes_back = comes_back
 
-    def reload(self, comes_back: bool) -> Run:
+    def reload(self) -> Run:
         """Run the script once and read what it did.
-
-        Args:
-            comes_back: whether a load that probes the driver brings `wlan0` back.
 
         Returns:
             What the script did.
         """
-        if comes_back:
-            self.comes_back.touch()
         run = subprocess.run(
             ["/bin/sh", str(self.script)], env={"PATH": str(self.bin)}, capture_output=True, text=True, check=False
         )
@@ -143,7 +137,10 @@ mkdir -p "{wlan0}"
             reloads: how many unloads, loads and waits the script must have made.
             systemctl: each `systemctl` call the script must have made, its arguments sorted.
         """
-        run = self.reload(comes_back)
+        if comes_back:
+            self.wlan0_returns.touch()
+
+        run = self.reload()
 
         assert run.exit_code == 0, f"exited {run.exit_code}; both outcomes exit 0\n{run.log}"
         assert run.unloads == reloads, f"unloaded {run.unloads} times, want {reloads}\n{run.log}"

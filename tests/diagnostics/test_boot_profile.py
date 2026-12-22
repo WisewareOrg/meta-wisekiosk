@@ -28,7 +28,6 @@ OUTPUT_DIR = "local"
 WAIT_SECONDS = 180
 
 _UNIT_NAME = "kiosk-bootprofile.service"
-_UNIT_REMOTE = f"/etc/systemd/system/{_UNIT_NAME}"
 _ENABLE_LINK = f"/etc/systemd/system/sysinit.target.wants/{_UNIT_NAME}"
 _RETRY_ATTEMPTS = 6
 _RETRY_INTERVAL_SECONDS = 20
@@ -78,18 +77,19 @@ def test_boot_profile(request: pytest.FixtureRequest, board: Board) -> None:
         if not state["rebooted"]:
             return
 
+        unit_file = Unit(board, _UNIT_NAME).path
         deadline = time.monotonic() + _CLEANUP_BOUND_SECONDS
         leftover = []
         while True:
             board.connect()
             active_out = board.run(f"systemctl is-active {_UNIT_NAME}", timeout=None).stdout
-            rc_unit = board.run(f"test -e {_UNIT_REMOTE}", timeout=None).returncode
+            rc_unit = board.run(f"test -e {unit_file}", timeout=None).returncode
             rc_link = board.run(f"test -e {_ENABLE_LINK}", timeout=None).returncode
             leftover = []
             if "".join(active_out).strip() == "active":
                 leftover.append(f"{_UNIT_NAME} still active")
             if rc_unit == 0:
-                leftover.append(_UNIT_REMOTE)
+                leftover.append(unit_file)
             if rc_link == 0:
                 leftover.append(_ENABLE_LINK)
             if not leftover:
