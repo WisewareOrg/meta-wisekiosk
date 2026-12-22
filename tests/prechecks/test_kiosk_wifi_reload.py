@@ -270,6 +270,11 @@ mkdir -p "{self.wlan0}"
                 Then(3, 3, 3, REBOOT, "1"),
                 id="booted-status-unknown-all-proven",
             ),
+            pytest.param(Given(count=5), Then(3, 3, 3, [], "5"), id="count-at-cap"),
+            pytest.param(Given(count=4), Then(3, 3, 3, REBOOT, "5"), id="count-below-cap"),
+            pytest.param(Given(count="unreadable"), Then(3, 3, 3, [], "unreadable"), id="count-unreadable"),
+            pytest.param(Given(count="unwritable"), Then(3, 3, 3, [], None), id="count-unwritable"),
+            pytest.param(Given(data_mounted=False), Then(3, 3, 3, [], None), id="data-not-mounted"),
         ],
     )
     def test_the_reload_decides(self, given: Given, then: Then) -> None:
