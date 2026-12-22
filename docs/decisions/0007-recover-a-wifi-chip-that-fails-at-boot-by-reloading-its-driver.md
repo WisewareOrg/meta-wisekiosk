@@ -19,7 +19,7 @@ stranded.
 
 The recovery needs a trigger, an action, an owner for the policy, a last resort that cannot loop, and
 a place to live. Each was weighed against three criteria: a boot with the fault recovers inside that
-boot within the 60 s of TST011; a healthy boot is unchanged; no sequence of failures can loop the
+boot within the 60 s of TST011<!-- Restart to the panel -->; a healthy boot is unchanged; no sequence of failures can loop the
 board or leave it needing hands.
 
 ## Decision
@@ -100,5 +100,5 @@ board or leave it needing hands.
 - No more than 5 recovery restarts happen in a row, whatever RAUC or U-Boot do.
 - A deliberate driver removal is undone unless `kiosk-wifi-reload.service` is masked.
 - The recipe's name now covers two jobs, and `kiosk-netcheck` gains one behaviour: clearing the count.
-- The deadline and restart paths do not meet TST011's 60 s; they serve "never stranded".
+- The deadline and restart paths do not meet the 60 s of TST011<!-- Restart to the panel -->; they serve "never stranded".
 - The claim against the real bus fault rests on the soak of real boots, not on the injected end state.
