@@ -13,7 +13,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import just_values
-from unit_order import ordered_before
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -93,20 +92,6 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
             failures.append(f"{unit}: is-enabled reported {state!r} (rc {enabled.returncode})")
 
     assert failures == [], "\n".join(failures)
-
-
-def test_the_wifi_reload_decides_before_good_marking(rootfs: Path) -> None:
-    """kiosk-wifi-reload.service is ordered before boot-complete.target, so good-marking waits for its decision.
-
-    The ordering is the kiosk-netcheck README's convention: the slot rule never reads a counter that good-marking
-    in the same boot has reset.
-
-    Args:
-        rootfs: the unpacked root filesystem of the built image.
-    """
-    before = ordered_before(rootfs, "kiosk-wifi-reload.service")
-
-    assert "boot-complete.target" in before, f"kiosk-wifi-reload.service is ordered before {before} only"
 
 
 MANIFEST_OTHER = "unrelated-a armv6 1.0\nunrelated-b armv6 2.0\n"

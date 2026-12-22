@@ -28,7 +28,7 @@ class TestKioskProvisionCleaning:
         (tmp_path / "boot/config").mkdir(parents=True)
         (tmp_path / "bin").mkdir()
         (tmp_path / "bin/hostname").symlink_to("/bin/true")
-        self.script, left = rewrite(SCRIPT, "/usr/bin/kiosk-provision", tmp_path, BOARD_PATHS, tools=("hostname",))
+        self.script, left = rewrite(SCRIPT, tmp_path, BOARD_PATHS, tools=("hostname",))
         assert not left, f"the script names board paths the rewrite does not move: {left}"
 
     def provision(self) -> dict[str, bytes]:

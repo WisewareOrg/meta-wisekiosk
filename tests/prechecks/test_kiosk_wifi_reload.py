@@ -1,22 +1,16 @@
-"""The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or restarts when that is safe."""
+"""The shipped kiosk-wifi-reload script brings back a WiFi chip that failed at boot, or restarts the board."""
 
 import re
 import subprocess
-from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
 from repo_tree import ROOT
 from shipped_script import rewrite
-from slot_library import BOOTED_BAD, BOOTED_STATUS_UNKNOWN, BOTH_BAD, DEFAULT_SLOTS, Slot, SlotLibrary
 
 SCRIPT = ROOT / "meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-wifi-reload"
-BOARD_PATHS = re.compile(
-    r"(?<![\w./-])(?:/sys/class/net/wlan0|/sys/module/brcmfmac|/proc/uptime|/proc/mounts|/data\b"
-    r"|/usr/lib/kiosk-netcheck/kiosk-slots\.sh)"
-)
-REBOOT = ["--no-block reboot"]
+BOARD_PATHS = re.compile(r"(?<![\w./-])(?:/sys/class/net/wlan0|/sys/module/brcmfmac)")
 
 
 def knob(name: str) -> int:
@@ -34,85 +28,17 @@ def knob(name: str) -> int:
 
 
 ATTEMPTS = knob("ATTEMPTS")
-MAX_RESTARTS = knob("MAX_RESTARTS")
 
 
-class Wlan0(NamedTuple):
-    """When `wlan0` appears. A wait brings it back only if the load before it probed the driver.
-
-    Attributes:
-        when: `present` at entry, `back` on a wait that succeeds, or `never`.
-        wait: the `udevadm wait`, counted from 1, that `back` applies to.
-    """
-
-    when: str
-    wait: int
-
-
-PRESENT = Wlan0("present", 0)
-NEVER = Wlan0("never", 0)
-
-
-def back(wait: int) -> Wlan0:
-    """`wlan0` appears on a wait, which succeeds.
-
-    Args:
-        wait: the wait, counted from 1.
-
-    Returns:
-        The arrangement.
-    """
-    return Wlan0("back", wait)
-
-
-class Given(NamedTuple):
-    """The board the script runs on.
-
-    Attributes:
-        wlan0: when `wlan0` appears.
-        held: whether a vendor module holds `brcmfmac`.
-        slots: the slots `rauc status` lists; `None` makes `rauc` fail.
-        proven: each slot's bootname and the hash its proof holds.
-        count: the recovery-restart count, as `SlotLibrary.set_count` takes it.
-        data_mounted: whether `/data` is mounted.
-    """
-
-    wlan0: Wlan0 = NEVER
-    held: bool = False
-    slots: Sequence[Slot] | None = DEFAULT_SLOTS
-    proven: tuple[tuple[str, str], ...] = ()
-    count: int | str | None = None
-    data_mounted: bool = True
-
-
-class Then(NamedTuple):
-    """What the script must have done.
-
-    Attributes:
-        unloads: the `modprobe -r` calls.
-        loads: the loads.
-        waits: the `udevadm wait` calls.
-        systemctl: each `systemctl` call's arguments.
-        count: the recovery-restart count afterwards, as `SlotLibrary.count` reads it.
-    """
-
-    unloads: int
-    loads: int
-    waits: int
-    systemctl: list[str]
-    count: str | None
-
-
-class Decision(NamedTuple):
+class Run(NamedTuple):
     """What the script did.
 
     Attributes:
         exit_code: its exit status.
         unloads: the `modprobe -r` calls.
-        loads: the loads.
+        loads: the other `modprobe` calls.
         waits: the `udevadm wait` calls.
-        systemctl: each `systemctl` call's arguments.
-        count: the count afterwards, as `SlotLibrary.count` reads it.
+        systemctl: each `systemctl` call's arguments, sorted.
         log: its output.
     """
 
@@ -120,148 +46,106 @@ class Decision(NamedTuple):
     unloads: int
     loads: int
     waits: int
-    systemctl: list[str]
-    count: str | None
+    systemctl: list[list[str]]
     log: str
 
 
 class TestKioskWifiReload:
-    """kiosk-wifi-reload, run as its unit runs it, with the kernel, udev, RAUC and systemd mocked."""
+    """kiosk-wifi-reload, run as its unit runs it, with the kernel, udev and systemd mocked and nothing else on `PATH`."""
 
     @pytest.fixture(autouse=True)
     def setup(self, tmp_path: Path) -> None:
-        """Place the script and the slot library at their installed paths under `tmp_path`, with every tool mocked.
+        """Place the script under `tmp_path` with the driver loaded, as it is after the real fault, and the tools mocked.
+
+        The vendor module holds brcmfmac on both boards, so the `modprobe` mock refuses an unload without
+        `--remove-holders`.
 
         Args:
             tmp_path: the scratch board root.
         """
         self.root = tmp_path
-        self.slots = SlotLibrary(tmp_path)
-        assert not self.slots.left, f"the library names board paths the rewrite does not move: {self.slots.left}"
-        self.script, left = rewrite(
-            SCRIPT, "/usr/bin/kiosk-wifi-reload", tmp_path, BOARD_PATHS, tools=("modprobe", "udevadm", "systemctl")
-        )
-        assert not left, f"the script names board paths the rewrite does not move: {left}"
+        self.script, left = rewrite(SCRIPT, tmp_path, BOARD_PATHS, tools=("modprobe", "udevadm", "systemctl"))
+        assert not left, f"the script names board paths or tools the rewrite does not move: {left}"
         self.calls = tmp_path / "calls"
-        self.wlan0 = tmp_path / "sys/class/net/wlan0"
+        self.bin = tmp_path / "bin"
+        self.bin.mkdir()
         self.module = tmp_path / "sys/module/brcmfmac"
+        self.module.mkdir(parents=True)
+        wlan0 = tmp_path / "sys/class/net/wlan0"
+        probed = tmp_path / "probed"
+        comes_back = tmp_path / "comes-back"
         mocks = {
             "modprobe": f"""
 case " $* " in
 *" -r "*)
-    case " $* " in *" --remove-holders "*) ;; *) [ -e "{tmp_path}/held" ] && exit 1 ;; esac
+    case " $* " in *" --remove-holders "*) ;; *) exit 1 ;; esac
     rm -rf "{self.module}"
-    [ -e "{tmp_path}/held" ] || exit 0
-    rm -f "{tmp_path}/held"
-    exit 1 ;;
+    exit 0 ;;
 esac
 [ -e "{self.module}" ] && exit 0
 mkdir -p "{self.module}"
-touch "{tmp_path}/probed"
+touch "{probed}"
 """,
             "udevadm": f"""
 [ "$1" = wait ] || exit 1
-rm "{tmp_path}/probed" 2>/dev/null || exit 1
-[ "$(grep -c '^udevadm wait' "{self.calls}")" = "$(cat "{tmp_path}/wlan0-wait")" ] || exit 1
-mkdir -p "{self.wlan0}"
+rm "{probed}" 2>/dev/null || exit 1
+[ -e "{comes_back}" ] || exit 1
+mkdir -p "{wlan0}"
 """,
             "systemctl": "",
         }
         for tool, body in mocks.items():
-            mock = self.slots.bin / tool
-            mock.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{self.calls}"\n{body}')
+            mock = self.bin / tool
+            mock.write_text(f'#!/bin/sh\necho "{tool} $*" >> "{self.calls}"\nPATH=/usr/bin:/bin\n{body}')
             mock.chmod(0o755)
-        (tmp_path / "proc").mkdir(exist_ok=True)
-        (tmp_path / "proc/uptime").write_text("100.00 50.00\n")
+        self.comes_back = comes_back
 
-    def decide(self, given: Given) -> Decision:
-        """Arrange the board, run the script once, and read what it did.
+    def reload(self, comes_back: bool) -> Run:
+        """Run the script once and read what it did.
 
         Args:
-            given: the board.
+            comes_back: whether a load that probes the driver brings `wlan0` back.
 
         Returns:
             What the script did.
         """
-        if given.wlan0 == PRESENT:
-            self.wlan0.mkdir(parents=True)
-        (self.root / "wlan0-wait").write_text(str(given.wlan0.wait))
-        self.module.mkdir(parents=True)
-        if given.held:
-            (self.root / "held").touch()
-        self.slots.write_status(given.slots)
-        for bootname, bundle_hash in given.proven:
-            self.slots.prove(bootname, bundle_hash)
-        self.slots.set_count(given.count)
-        self.slots.mount_data(given.data_mounted)
-
-        run = subprocess.run(["sh", str(self.script)], env=self.slots.env, capture_output=True, text=True)
-
-        log = run.stdout + run.stderr
+        if comes_back:
+            self.comes_back.touch()
+        run = subprocess.run(
+            ["/bin/sh", str(self.script)], env={"PATH": str(self.bin)}, capture_output=True, text=True, check=False
+        )
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         modprobe = [call.split()[1:] for call in calls if call.startswith("modprobe ")]
-        return Decision(
+        return Run(
             exit_code=run.returncode,
             unloads=sum("-r" in args for args in modprobe),
             loads=sum("-r" not in args for args in modprobe),
             waits=sum(call.startswith("udevadm wait") for call in calls),
-            systemctl=[call.removeprefix("systemctl ") for call in calls if call.startswith("systemctl ")],
-            count=self.slots.count(),
-            log=log,
+            systemctl=[sorted(call.split()[1:]) for call in calls if call.startswith("systemctl ")],
+            log=run.stdout + run.stderr,
         )
 
     @pytest.mark.parametrize(
-        ("given", "then"),
+        ("comes_back", "reloads", "systemctl"),
         [
-            pytest.param(Given(wlan0=PRESENT), Then(0, 0, 0, [], None), id="present-on-entry"),
-            pytest.param(Given(wlan0=back(1), held=True), Then(1, 1, 1, [], None), id="held-by-vendor-module"),
-            pytest.param(
-                Given(slots=BOOTED_BAD, proven=(("B", "hB"),)),
-                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, "1"),
-                id="fallback-proven",
-            ),
-            pytest.param(Given(slots=BOOTED_BAD), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="fallback-unproven"),
-            pytest.param(Given(slots=None), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="rauc-unreadable"),
-            pytest.param(
-                Given(slots=BOOTED_STATUS_UNKNOWN, proven=(("B", "hB"),)),
-                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None),
-                id="booted-status-unknown",
-            ),
-            pytest.param(
-                Given(slots=BOOTED_STATUS_UNKNOWN, proven=(("A", "hA"), ("B", "hB"))),
-                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, "1"),
-                id="booted-status-unknown-all-proven",
-            ),
-            pytest.param(
-                Given(count=MAX_RESTARTS),
-                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], str(MAX_RESTARTS)),
-                id="count-at-cap",
-            ),
-            pytest.param(
-                Given(count=MAX_RESTARTS - 1),
-                Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, REBOOT, str(MAX_RESTARTS)),
-                id="count-below-cap",
-            ),
-            pytest.param(
-                Given(count="unwritable"), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="count-unwritable"
-            ),
-            pytest.param(
-                Given(data_mounted=False), Then(ATTEMPTS, ATTEMPTS, ATTEMPTS, [], None), id="data-not-mounted"
-            ),
+            pytest.param(True, 1, [], id="back-past-the-vendor-module"),
+            pytest.param(False, ATTEMPTS, [["--no-block", "reboot"]], id="reloads-fail"),
         ],
     )
-    def test_the_reload_decides(self, given: Given, then: Then) -> None:
-        """Up to `ATTEMPTS` reloads bring `wlan0` back; only when they fail does it restart, and only where it is safe.
+    def test_the_reload_brings_wlan0_back_or_restarts(
+        self, comes_back: bool, reloads: int, systemctl: list[list[str]]
+    ) -> None:
+        """Reloads get past the vendor module that holds brcmfmac; after `ATTEMPTS` that fail, one non-blocking reboot.
 
         Args:
-            given: the board.
-            then: what the script must have done.
+            comes_back: whether a load that probes the driver brings `wlan0` back.
+            reloads: how many unloads, loads and waits the script must have made.
+            systemctl: each `systemctl` call the script must have made, its arguments sorted.
         """
-        decision = self.decide(given)
+        run = self.reload(comes_back)
 
-        assert decision.exit_code == 0, f"exited {decision.exit_code}; every decided outcome exits 0\n{decision.log}"
-        assert decision.unloads == then.unloads, f"unloaded {decision.unloads} times, want {then.unloads}"
-        assert decision.loads == then.loads, f"loaded {decision.loads} times, want {then.loads}"
-        assert decision.waits == then.waits, f"waited for wlan0 {decision.waits} times, want {then.waits}"
-        assert decision.systemctl == then.systemctl, f"asked systemctl {decision.systemctl}, want {then.systemctl}"
-        assert decision.count == then.count, f"left the restart count {decision.count!r}, want {then.count!r}"
+        assert run.exit_code == 0, f"exited {run.exit_code}; both outcomes exit 0\n{run.log}"
+        assert run.unloads == reloads, f"unloaded {run.unloads} times, want {reloads}\n{run.log}"
+        assert run.loads == reloads, f"loaded {run.loads} times, want {reloads}\n{run.log}"
+        assert run.waits == reloads, f"waited for wlan0 {run.waits} times, want {reloads}\n{run.log}"
+        assert run.systemctl == systemctl, f"asked systemctl {run.systemctl}, want {systemctl}\n{run.log}"

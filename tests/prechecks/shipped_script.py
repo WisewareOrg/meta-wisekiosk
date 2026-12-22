@@ -13,7 +13,7 @@ class Rewrite(NamedTuple):
     """The copy, and what the rewrite missed.
 
     Attributes:
-        path: the copy, at `root` plus its installed path.
+        path: the copy, at `root` under the source's name.
         left: each board path left unmoved and each mocked tool named by absolute path, as `line N: text`.
     """
 
@@ -21,12 +21,11 @@ class Rewrite(NamedTuple):
     left: list[str]
 
 
-def rewrite(source: Path, installed_at: str, root: Path, board_paths: re.Pattern[str], tools: Iterable[str]) -> Rewrite:
-    """Copy a shipped script to its installed path under `root`, each match of `board_paths` moved under `root`.
+def rewrite(source: Path, root: Path, board_paths: re.Pattern[str], tools: Iterable[str]) -> Rewrite:
+    """Copy a shipped script under `root`, each match of `board_paths` moved under `root`.
 
     Args:
         source: the shipped script.
-        installed_at: its absolute path on the board.
         root: the scratch board root.
         board_paths: the caller's pattern for the paths to move; each whole match is prefixed with `root`.
         tools: the commands the caller mocks on `PATH`, which the script must not name by absolute path.
@@ -35,8 +34,7 @@ def rewrite(source: Path, installed_at: str, root: Path, board_paths: re.Pattern
         The copy, and what it still names on the board.
     """
     text = board_paths.sub(lambda m: f"{root}{m.group(0)}", source.read_text())
-    path = root / installed_at.lstrip("/")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path = root / source.name
     path.write_text(text)
     named_absolute = [re.compile(rf"(?<![\w.-])/(?:usr/)?s?bin/{re.escape(tool)}\b") for tool in tools]
     left = [
