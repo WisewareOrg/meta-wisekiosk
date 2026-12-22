@@ -5,6 +5,7 @@ import dataclasses
 import re
 import uuid
 from collections.abc import Generator
+from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from board.network import give_up
@@ -19,8 +20,9 @@ HOOK_TAG = "kiosk-test-wifi-fault"
 RECOVERY_TAG = "kiosk-wifi-reload"
 _RECOVERY_UNIT = f"{RECOVERY_TAG}.service"
 # makes every later load of the driver fail, for the rest of the boot: /run is gone at the next
-_EVERY_LOAD_RULE_DIR = "/run/modprobe.d"
-_EVERY_LOAD_RULE = f"{_EVERY_LOAD_RULE_DIR}/kiosk-test-wifi-fault.conf"
+_EVERY_LOAD_RULE = "/run/modprobe.d/kiosk-test-wifi-fault.conf"
+_HOOK_SCRIPT_SRC = Path(__file__).resolve().parent / f"{HOOK_TAG}.sh"
+_HOOK_SCRIPT = f"/etc/{HOOK_TAG}.sh"
 # the kernel lines of a failed firmware download and of a chip started, which both boards' chips print
 _FAULT = "dongle image file download failed"
 _FIRMWARE = "brcmf_c_preinit_dcmds: Firmware:"
@@ -157,12 +159,13 @@ class FaultBoot(NamedTuple):
 class ChipFailure(Part):
     """A one-boot hook in `/etc` that fails the WiFi chip as soon as `wlan0` appears, and the journal it leaves.
 
-    The hook takes the chip from the driver by removing the vendor module `brcmfmac_wcc`, which releases the
+    The hook is a unit and the script it runs, both in `/etc`: the unit removes itself in the boot it runs
+    in, and the script goes with the test's cleanup, or `remove` after a dead run. The hook takes the chip from the driver by removing the vendor module `brcmfmac_wcc`, which releases the
     chip as a rejected firmware does.
     """
 
     def __init__(self, board: "Board") -> None:
-        """Bind to the board and name the hook's unit.
+        """Bind to the board and name the hook's unit and script.
 
         Args:
             board: the board under test.
@@ -195,6 +198,7 @@ class ChipFailure(Part):
         with invalid_if(_DID_NOT_FAIL):
             assert board.network.give_up.arm(), "the give-up could not be armed, so no restart was made"
         nonce = str(uuid.uuid4())
+        self._install_hook_script()
         self._hook.install(self._hook_unit(nonce, every_load=every_load))
         boot_before = board.boot_id()
         injection = Injection(board.restart())
@@ -218,8 +222,14 @@ class ChipFailure(Part):
         return {later_id: self._chip_lines(later_id) for later_id in self._boots_after(boot_id)}
 
     def remove(self) -> None:
-        """Remove the hook, if a dead run left it."""
+        """Remove the hook's unit and script, if a dead run left them."""
         self._hook.remove()
+        self._board.run(f"rm -f {_HOOK_SCRIPT}", check=True)
+
+    def _install_hook_script(self) -> None:
+        """Put the hook's script in `/etc`, until the test ends."""
+        self._board.cleanup.callback(self._board.run, f"rm -f {_HOOK_SCRIPT}", check=True)
+        self._board.put(str(_HOOK_SCRIPT_SRC), _HOOK_SCRIPT)
 
     def _first_boot_after(self, boot_id: str) -> FaultBoot:
         """Read the first boot after `boot_id` from its journal.
@@ -271,29 +281,7 @@ class ChipFailure(Part):
         Returns:
             The unit file.
         """
-        rule = (
-            f'if mkdir -p {_EVERY_LOAD_RULE_DIR} && echo "install brcmfmac /bin/false" > {_EVERY_LOAD_RULE}; '
-            "then echo rule=1; else echo rule=0; exit 0; fi; "
-            if every_load
-            else ""
-        )
-        # `$$` is systemd's literal `$`
-        hook = (
-            "read up _ < /proc/uptime; "
-            f'echo "start nonce={nonce} boot=$$(cat /proc/sys/kernel/random/boot_id) uptime=$$up"; '
-            f'[ "$$(systemctl is-enabled {give_up.TAG}.timer)" = enabled ] || '
-            '{ echo "skipped: no give-up"; exit 0; }; '
-            f"left=$$(systemctl show -p InactiveExitTimestampMonotonic --value {_RECOVERY_UNIT}); "
-            'case "$$left" in ""|*[!0-9]*) echo "cannot tell"; exit 0 ;; 0) ;; *) echo real-fault; exit 0 ;; esac; '
-            f"{rule}"
-            "if [ -e /sys/class/net/wlan0 ]; then wb=1; else wb=0; fi; "
-            "if [ -e /sys/module/brcmfmac_wcc ]; then cb=1; else cb=0; fi; "
-            'echo "wlan0_before=$$wb wcc_before=$$cb"; '
-            '[ "$$wb$$cb" = 11 ] || { echo "not ready"; exit 0; }; '
-            "modprobe -r brcmfmac_wcc; rc=$$?; read up _ < /proc/uptime; "
-            "if [ -e /sys/class/net/wlan0 ]; then w=1; else w=0; fi; "
-            'echo "injected $$up rc=$$rc wlan0_after=$$w"'
-        )
+        arguments = f"{nonce} {int(every_load)} {give_up.TAG}.timer {_RECOVERY_UNIT} {_EVERY_LOAD_RULE}"
         return (
             "[Unit]\n"
             "Description=Fail the WiFi chip once, as soon as it appears in the next boot\n"
@@ -305,7 +293,7 @@ class ChipFailure(Part):
             "RemainAfterExit=yes\n"
             f"SyslogIdentifier={HOOK_TAG}\n"
             f"ExecStartPre=/bin/sh -c '{self._hook.removal}'\n"
-            f"ExecStart=/bin/sh -c '{hook}'\n"
+            f"ExecStart=/bin/sh {_HOOK_SCRIPT} {arguments}\n"
             "[Install]\n"
             "WantedBy=sys-subsystem-net-devices-wlan0.device\n"
         )

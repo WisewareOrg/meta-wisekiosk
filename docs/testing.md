@@ -99,7 +99,8 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
   `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
   (`tests/board/network/chip_failure.py`) puts in `/etc` the timer of `GiveUp` (`give_up.py`) and a
-  one-boot hook, each described in its docstring. Each unit a
+  one-boot hook (a unit and the script it runs, `kiosk-test-wifi-fault.sh` beside it), each described in
+  its docstring. Each unit a
   test puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
   the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and each
   docstring says how it is undone.

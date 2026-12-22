@@ -34,21 +34,26 @@ def _load_rewrite_or_fail() -> Callable[..., Path]:
 rewrite_or_fail = _load_rewrite_or_fail()
 
 
-def knob(name: str) -> int:
-    """Read a knob from the script, which holds its one definition (the README beside it, §Knobs).
+def knob(pattern: str, source: Path = SCRIPT) -> int:
+    """Read a number from a shipped file, which holds its one definition (the README beside it, §Knobs).
 
     Args:
-        name: the knob's variable.
+        pattern: a regular expression for the line, with one group for the value.
+        source: the file that holds it.
 
     Returns:
         Its value.
     """
-    values = re.findall(rf"^{name}=(\d+)$", SCRIPT.read_text(), re.MULTILINE)
-    assert len(values) == 1, f"the script sets {name} to a number {len(values)} times, not once: {values}"
+    values = re.findall(pattern, source.read_text(), re.MULTILINE)
+    assert len(values) == 1, f"{source.name} matches {pattern} {len(values)} times, not once: {values}"
+    assert values[0].isdigit(), f"{source.name} gives {values[0]!r} where {pattern} wants a bare number"
     return int(values[0])
 
 
-ATTEMPTS = knob("ATTEMPTS")
+ATTEMPTS = knob(r"^ATTEMPTS=(\S+)$")
+WAIT = knob(r"^WAIT=(\S+)$")
+UNLOAD_WAIT_MS = knob(r"^\s*modprobe -r .*--wait=(\S+) ")
+TIMEOUT_START_S = knob(r"^TimeoutStartSec\s*=\s*(\S+)$", SCRIPT.with_name("kiosk-wifi-reload.service"))
 _TIMEOUT_S = 10
 
 
@@ -178,3 +183,16 @@ mkdir -p "{wlan0}"
         assert run.loads == reloads, f"loaded {run.loads} times, want {reloads}\n{run.log}"
         assert run.waits == reloads, f"waited for wlan0 {run.waits} times, want {reloads}\n{run.log}"
         assert run.systemctl == [], f"asked systemctl {run.systemctl}, want no call\n{run.log}"
+
+
+def test_the_unit_outlasts_the_reloads_own_waits() -> None:
+    """`TimeoutStartSec` is longer than `ATTEMPTS` reloads that each wait out the unload and `udevadm wait`.
+
+    A shorter timeout fails a recovery still reloading before it has made its last attempt.
+    """
+    floor_s = ATTEMPTS * (UNLOAD_WAIT_MS / 1000 + WAIT)
+
+    assert TIMEOUT_START_S > floor_s, (
+        f"TimeoutStartSec={TIMEOUT_START_S} s is not above {floor_s} s, the {ATTEMPTS} reloads' own waits: "
+        f"each waits {UNLOAD_WAIT_MS} ms for the unload and {WAIT} s for wlan0"
+    )
