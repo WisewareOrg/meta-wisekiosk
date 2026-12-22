@@ -97,8 +97,9 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
 def test_the_wifi_reload_decides_before_good_marking(rootfs: Path) -> None:
     """kiosk-wifi-reload.service is ordered before boot-complete.target, so good-marking waits for its decision.
 
-    ADR 0007's ordering: the slot rule reads boot counters that good-marking in the same boot has not yet
-    reset. The unit and every drop-in are read as systemd reads them, an empty `Before=` clearing the list.
+    The ordering is the kiosk-netcheck README's convention: the slot rule never reads a counter that good-marking
+    in the same boot has reset. The unit and every drop-in are read as systemd reads them, an empty `Before=`
+    clearing the list.
 
     Args:
         rootfs: the unpacked root filesystem of the built image.
