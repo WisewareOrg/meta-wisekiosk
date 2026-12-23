@@ -1,0 +1,9 @@
+[Unit]
+Description=Reload the WiFi driver if wlan0 is still missing at its deadline after boot
+
+[Timer]
+OnBootSec=30
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

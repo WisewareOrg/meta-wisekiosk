@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_sustained_network_load
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: fbb6f8f828ffa3dde4223e9a63315fe332ce2f0b4404913c05542155e5b64e5f
+  sha: 58f2a3597d04e3af6dd0bb9bcd07e318d932b8453c8675e360b7144390b77549
   type: file
-reviewed: 1fTiyHciAoJqZ35FODYObwtfTU7wXzk6G2P6lIfZDU8=
+reviewed: 0x1gr7f7zcAbGXyjVlLPfGPg5gazn8nhBUsTBcbfRjo=
 status: proposed
 text: |
   With the WiseKiosk instance on the panel, hold the appliance's network under sustained load from

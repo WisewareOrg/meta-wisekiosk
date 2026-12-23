@@ -1,6 +1,5 @@
 """The board's operating system: its clock and the network time that corrects it, its time zone, memory and log."""
 
-import tempfile
 import time
 import uuid
 from typing import TYPE_CHECKING
@@ -194,12 +193,10 @@ class System(Part):
         return order
 
     def remove_start_marker_files(self) -> None:
-        """Remove the marker unit, its enable link and record, and the journal snapshot with its script, if present."""
+        """Remove the marker unit, its record, and the journal snapshot with its script, if present."""
+        Unit(self._board, start_logs.MARKER_UNIT).remove()
         self._board.run(
-            f"systemctl disable {start_logs.MARKER_UNIT} 2>/dev/null; "
-            f"rm -rf {start_logs.SNAPSHOT_DIR} {start_logs.SCRIPT_PATH} {start_logs.MARKER_UNIT_PATH} "
-            f"{start_logs.MARKER_LINK_PATH} {start_logs.MARKER_RECORD_PATH}",
-            check=True,
+            f"rm -rf {start_logs.SNAPSHOT_DIR} {start_logs.SCRIPT_PATH} {start_logs.MARKER_RECORD_PATH}", check=True
         )
 
     def _arm_marker(self, marker: str) -> None:
@@ -215,13 +212,13 @@ class System(Part):
         Args:
             marker: the line the start logs.
         """
-        board = self._board
+        unit = Unit(self._board, start_logs.MARKER_UNIT)
         # `$$` is systemd's literal `$`
         command = (
             f"echo {marker} | systemd-cat -t kiosk-log-marker; echo {marker} > /dev/kmsg; "
             f'read up _ < /proc/uptime; echo "marker $$up" > {start_logs.MARKER_RECORD_PATH}'
         )
-        unit = (
+        unit.install(
             "[Unit]\n"
             "DefaultDependencies=no\n"
             "After=systemd-journald.service\n"
@@ -229,16 +226,9 @@ class System(Part):
             "[Service]\n"
             "Type=oneshot\n"
             f"ExecStart=/bin/sh -c '{command}'\n"
-            f"ExecStartPost=-/bin/rm -f {start_logs.MARKER_UNIT_PATH} {start_logs.MARKER_LINK_PATH}\n"
+            f"ExecStartPost=-/bin/sh -c '{unit.removal}'\n"
             "[Install]\n"
             "WantedBy=sysinit.target\n"
-        )
-        with tempfile.NamedTemporaryFile("w", suffix=".service") as local:
-            local.write(unit)
-            local.flush()
-            board.put(local.name, start_logs.MARKER_UNIT_PATH)
-        board.run(
-            f"chmod 644 {start_logs.MARKER_UNIT_PATH} && systemctl enable {start_logs.MARKER_UNIT} && sync", check=True
         )
 
     def utc_offset(self) -> str:

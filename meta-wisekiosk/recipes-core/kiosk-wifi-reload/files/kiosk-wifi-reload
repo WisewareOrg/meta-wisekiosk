@@ -1,0 +1,26 @@
+#!/bin/sh
+# Reload brcmfmac until wlan0 appears, and exit 1 if it does not; see the README.
+
+set -u
+
+ATTEMPTS=3
+WAIT=10
+
+log() { echo "kiosk-wifi-reload: $*"; }
+
+attempt=0
+until [ -e /sys/class/net/wlan0 ]; do
+    if [ "$attempt" -eq "$ATTEMPTS" ]; then
+        log "FAILED: no wlan0 after $ATTEMPTS reloads"
+        exit 1
+    fi
+    attempt=$((attempt + 1))
+    if [ -e /sys/module/brcmfmac ]; then
+        # sysfs judges the unload, not kmod's exit status; see the README.
+        modprobe -r --remove-holders --wait=5000 brcmfmac
+        [ ! -e /sys/module/brcmfmac ] || log "unload failed (attempt $attempt)"
+    fi
+    modprobe brcmfmac || log "load failed (attempt $attempt)"
+    udevadm wait --timeout="$WAIT" /sys/class/net/wlan0
+done
+log "wlan0 present after $attempt reloads"

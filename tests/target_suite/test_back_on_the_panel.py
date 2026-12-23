@@ -26,17 +26,19 @@ class TestBackOnThePanel(BoardTest):
     @pytest.mark.parametrize(
         ("requirement", "fault", "back", "bound_s"),
         [
-            case("TST001", lambda board: board.app.browser.kill(), ON_PANEL, 45),
-            case("TST032", lambda board: board.app.backend.kill(), ON_PANEL, 60),
-            case("TST034", lambda board: board.app.kill_backend_while_browser_starts(), ON_PANEL, 60),
-            case("TST004", lambda board: board.crash_kernel(), UP, 100),
-            case("TST002", lambda board: board.cut_power(), UP, 60, marks=[NEEDS_POWER_SWITCH]),
-            case("TST011", lambda board: board.restart(), UP, 60),
-            case("TST012", lambda board: board.cut_power(), LOADED, 110, marks=[NEEDS_POWER_SWITCH]),
-            case("TST033", lambda board: board.app.restart_with_backend_held(), ON_PANEL, 60),
+            case("TST001", lambda board: (board.app.browser.kill(), {}), ON_PANEL, 45),
+            case("TST032", lambda board: (board.app.backend.kill(), {}), ON_PANEL, 60),
+            case("TST034", lambda board: (board.app.kill_backend_while_browser_starts(), {}), ON_PANEL, 60),
+            case("TST004", lambda board: (board.crash_kernel(), {}), UP, 100),
+            case("TST002", lambda board: (board.cut_power(), {}), UP, 60, marks=[NEEDS_POWER_SWITCH]),
+            case("TST011", lambda board: (board.restart(), {}), UP, 60),
+            case("TST012", lambda board: (board.cut_power(), {}), LOADED, 110, marks=[NEEDS_POWER_SWITCH]),
+            case("TST033", lambda board: (board.app.restart_with_backend_held(), {}), ON_PANEL, 60),
+            case("TST041", lambda board: board.network.chip_failure.restart_with(whole_boot=False), UP, 60),
+            case("TST042", lambda board: board.network.chip_failure.restart_with(whole_boot=True), UP, 150),
             case(
                 "TST003",
-                lambda board: board.updates.cut_power_while_writing(board.updates.bundles.new_build),
+                lambda board: (board.updates.cut_power_while_writing(board.updates.bundles.new_build), {}),
                 UP,
                 60,
                 marks=[*SENDS_UPDATE, pytest.mark.periodic, NEEDS_POWER_SWITCH],
@@ -46,7 +48,7 @@ class TestBackOnThePanel(BoardTest):
     def test_back_after_a_fault(
         self,
         requirement: str,
-        fault: Callable[[Board], float],
+        fault: Callable[[Board], tuple[float, dict[str, object]]],
         back: Callable[[Board], Callable[[], bool]],
         bound_s: float,
     ) -> None:
@@ -54,7 +56,8 @@ class TestBackOnThePanel(BoardTest):
 
         Args:
             requirement: the item.
-            fault: the item's stimulus; returns the instant its time counts from.
+            fault: the item's stimulus; returns the instant its time counts from, and the record's properties that
+                tell its stimulus apart, none where it has one form.
             back: the board's read of whether the instance is back, as the item judges it.
             bound_s: the item's bound.
         """
@@ -62,7 +65,8 @@ class TestBackOnThePanel(BoardTest):
         self.board.app.turn_the_inspector_on()
         self.board.app.wait_until_on_panel()
 
-        since = fault(self.board)
+        since, stimulus_properties = fault(self.board)
+        self.record(**stimulus_properties)
         back_s = self.board.seconds_until(back(self.board), since=since)
 
         self.record(back_s=back_s)
