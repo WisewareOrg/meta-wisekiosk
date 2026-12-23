@@ -2,7 +2,6 @@
 
 import contextlib
 import itertools
-import json
 import os
 import subprocess
 import time
@@ -386,20 +385,6 @@ class Board:
             The boot id.
         """
         return self.run(self.BOOT_ID_CMD, check=True, retry_for=retry_for).text
-
-    def journal_boot_ids(self, timeout: float | None) -> tuple[list[str], list[str]]:
-        """Read the boot ids in the board's journal.
-
-        Args:
-            timeout: how long the read may take, as `run` takes it; None for no bound.
-
-        Returns:
-            The boot ids in boot order, without the dashes `BOOT_ID_CMD` prints (journalctl lists them
-            without), and what the read printed to stderr.
-        """
-        result = self.run("journalctl --list-boots -o json", check=True, timeout=timeout)
-        listed = sorted(json.loads("\n".join(result.stdout)), key=lambda boot: boot["index"])
-        return [boot["boot_id"] for boot in listed], result.stderr
 
     def uptime_s(self, retry_for: float | None = None) -> float:
         """Read the board's uptime.

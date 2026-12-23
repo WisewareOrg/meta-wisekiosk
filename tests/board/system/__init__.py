@@ -31,8 +31,6 @@ _STILL_WRONG_WITHIN_SECONDS = 24 * 3600
 _AGREES_WITHIN_SECONDS = 5
 # where a zone set lands instead of the rootfs's /etc
 _ETC_OVERLAY_DIR = "/run/tst026"
-# the boot attempts the bootloader gives a slot, which marking it good restores (docs/updates.md, "Falling back")
-_FULL_BOOT_ATTEMPTS = 3
 
 
 class System(Part):
@@ -77,39 +75,6 @@ class System(Part):
         with invalid_if("the clock was not still wrong after the restart"):
             assert abs(behind_s - _CLOCK_WRONG_BY_SECONDS) < _STILL_WRONG_WITHIN_SECONDS, f"{behind_s:.0f} s behind"
         return started_up
-
-    def wait_boot_complete(self) -> None:
-        """Wait for boot-complete.target, which kiosk-netcheck holds until it has decided on the boot."""
-        self._board.seconds_until(Unit(self._board, "boot-complete.target").is_active)
-
-    def wait_good_marked(self) -> None:
-        """Wait until this boot's slot is marked good and that mark is on the disk.
-
-        Waits for boot-complete.target, then for `rauc-mark-good.service` to be active with `Result=success`,
-        then reads the booted slot's boot attempts back as full, and syncs: a crash or a power cut after
-        it cannot land while the bootloader's environment is being written. The check is invalid if the board
-        did not start from a good-marked slot.
-        """
-        board = self._board
-        with invalid_if("the board did not start from a good-marked slot"):
-            self.wait_boot_complete()
-            board.seconds_until(self._mark_good_succeeded)
-            booted = board.updates.rauc_status()["booted"]
-            _order, attempts_left = board.updates.boot_order()
-            assert attempts_left[booted] == _FULL_BOOT_ATTEMPTS, (
-                f"slot {booted} has {attempts_left[booted]} boot attempts left, not {_FULL_BOOT_ATTEMPTS}"
-            )
-            board.run("sync", check=True)
-
-    def _mark_good_succeeded(self) -> bool:
-        """Whether `rauc-mark-good.service` is active and its last run succeeded.
-
-        Returns:
-            True if systemd says both.
-        """
-        shown = self._board.run("systemctl show -p ActiveState -p Result rauc-mark-good.service", check=True).stdout
-        fields = dict(line.split("=", 1) for line in shown if "=" in line)
-        return fields.get("ActiveState") == "active" and fields.get("Result") == "success"
 
     def clock_agrees(self) -> bool:
         """Whether the board's clock agrees with the network's time, which the host's is synchronised to.

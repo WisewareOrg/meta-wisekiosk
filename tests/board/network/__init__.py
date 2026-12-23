@@ -266,7 +266,7 @@ class Network(Part):
             the board's uptime then, mapped from an uptime read whose host instant is taken before it,
             so it is never later than the return.
         """
-        self._board.system.wait_boot_complete()
+        self.outage.wait_boot_complete()
         boot = self._board.boot_id()
         cut_at = time.monotonic() + Outage.CUT_DELAY_SECONDS
         self.outage.schedule(seconds)
