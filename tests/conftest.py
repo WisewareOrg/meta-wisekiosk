@@ -18,7 +18,7 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
     the live config, and the backend's runtime drop-ins and mask; then a config
     `Config.boot_without_config` set aside is put back (`Config.restore_set_aside`); the early-marker unit
     and journal snapshot of `System.restart_logging_marker` and `System.cleanup_order` are removed
-    (`System.remove_start_marker_files`); and the unit, script and record of ChipFailure.restart_with are removed
+    (`System.remove_start_marker_files`); and the unit, script and record of `ChipFailure.restart_with` are removed
     (`ChipFailure.remove_files`).
     Before the install, it reads the live config's sha256 and writes a uuid marker line to the board's log, then
     reads the log until the line is there, for as long as `Board.seconds_until` waits. It installs `bench_image` with

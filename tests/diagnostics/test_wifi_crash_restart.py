@@ -25,6 +25,7 @@ def test_wifi_crash_restart(board: Board, record_property: Callable[[str, object
         board: the board under test.
         record_property: records the seconds until the instance was back and the chip lines.
     """
+    # journalctl's ID+offset form takes the 32-character id, without dashes
     crashed = board.boot_id().replace("-", "")
 
     since = board.crash_kernel()
