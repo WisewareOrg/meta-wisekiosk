@@ -89,19 +89,16 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   tests that judge it skip.
   What a test changes on the board, and how it is undone, is in the docstring of the `tests/board/`
   method that changes it. Apart from an image update's slots, which the test returns to the
-  candidate, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead
-  run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
-  every session. The exception is `Config.boot_without_config` (`tests/board/app/config.py`): the
-  board's config set aside, a restore script and counter on `/data`, and a boot unit in `/etc`,
-  undone at the next boot and again by the bench. `System.restart_logging_marker`
-  (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
-  arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
-  `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with` (`tests/board/network/chip_failure.py`) puts a one-boot unit in `/etc` and its
-  script and record on `/data`. The unit removes itself in the boot it runs in, and `install_candidate` removes
-  what a dead run left. Each unit a
-  test puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
-  the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and each
-  docstring says how it is undone.
+  candidate, a change lives in `/run` or `/tmp`, so a real reboot clears any a dead run leaves, and
+  `install_candidate` clears the backend's runtime drop-ins and mask at the start of every session. A
+  change that persists across reboots is undone as its method's docstring says.
+  `Config.boot_without_config` (`tests/board/app/config.py`) sets the board's config aside, with a
+  restore script and counter on `/data` and a boot unit in `/etc`, undone at the next boot and again by
+  the bench. `System.restart_logging_marker` (`tests/board/system/__init__.py`) puts a one-shot unit in
+  `/etc` that removes itself in the start it arms, and `System.cleanup_order` hard-links the journal's
+  archived files into a snapshot on `/data`; `install_candidate` removes what a dead run left of either.
+  A unit a test puts in `/etc` goes through `Unit.install` (`tests/board/unit.py`), which registers its
+  removal on the board's cleanup.
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
