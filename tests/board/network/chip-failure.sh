@@ -10,6 +10,7 @@
 #   give_up=0|1                     GIVE_UP_UNIT is armed; with 0 it stops
 #   wlan0=0|1                       wlan0 appeared within GIVE_UP_S; with 0 it stops
 #   recovery=none|started|unknown   whether kiosk-wifi-reload.service had started; unless none it stops
+#   rule=ok|failed                  with WHOLE_BOOT 1, whether the every-load rule was written; with failed it stops
 #   rc=N                            the exit status of removing brcmfmac_wcc
 #   wlan0_after=0|1                 whether wlan0 was still there after it
 set -u
@@ -38,7 +39,12 @@ case "$started" in
 *) log recovery=started; exit 0 ;;
 esac
 if [ "$whole_boot" = 1 ]; then
-    mkdir -p /run/modprobe.d && echo "install brcmfmac /bin/false" > /run/modprobe.d/test-chip-failure.conf || exit 0
+    if mkdir -p /run/modprobe.d && echo "install brcmfmac /bin/false" > /run/modprobe.d/test-chip-failure.conf; then
+        log rule=ok
+    else
+        log rule=failed
+        exit 0
+    fi
 fi
 modprobe -r brcmfmac_wcc
 log "rc=$?"

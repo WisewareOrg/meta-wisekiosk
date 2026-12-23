@@ -81,6 +81,7 @@ class ChipFailure(Part):
                 assert record.get("recovery") == "none", (
                     f"the hook could not tell whether the recovery had run: {record}"
                 )
+                assert record.get("rule") != "failed", f"the hook could not write its every-load rule: {record}"
                 assert record.get("rc") == "0", f"removing brcmfmac_wcc returned {record.get('rc')}: {record}"
                 assert record.get("wlan0_after") == "0", f"wlan0 was still there after the injection: {record}"
         if whole_boot:
