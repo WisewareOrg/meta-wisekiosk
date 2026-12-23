@@ -40,7 +40,9 @@ class TestKioskWifiReload:
         """Place the script under `tmp_path` with the driver loaded, as after the real fault, and the tools mocked.
 
         The vendor module holds brcmfmac on both boards, so the `modprobe` mock refuses an unload without
-        `--remove-holders`, and with it removes the module and still exits 1, as kmod 31 does.
+        `--remove-holders`, and with it removes the module and still exits 1, as kmod 31 does. A load of a module
+        that is already present exits 0 and does nothing (modprobe(8): "Normally, modprobe will succeed (and do
+        nothing) if told to insert a module which is already present").
 
         Args:
             tmp_path: the scratch board root.
@@ -50,9 +52,9 @@ class TestKioskWifiReload:
         self.bin.mkdir()
         module = tmp_path / "sys/module/brcmfmac"
         module.mkdir(parents=True)
-        (tmp_path / "sys/class/net").mkdir(parents=True)
         wlan0 = tmp_path / "sys/class/net/wlan0"
         probed = tmp_path / "probed"
+        self.wlan0_returns = tmp_path / "wlan0-returns"
         calls = tmp_path / "calls"
         self.script = tmp_path / "kiosk-wifi-reload"
         self.script.write_text(SYSFS_PATHS.sub(lambda m: f"{tmp_path}{m.group(1)}", SCRIPT.read_text()))
@@ -73,7 +75,7 @@ touch "{probed}"
             "udevadm": f"""
 echo wait >> "{calls}"
 rm "{probed}" 2>/dev/null || exit 1
-[ -e "{tmp_path / "wlan0-returns"}" ] || exit 1
+[ -e "{self.wlan0_returns}" ] || exit 1
 mkdir -p "{wlan0}"
 """,
         }
@@ -114,7 +116,7 @@ mkdir -p "{wlan0}"
             reloads: how many reloads, each an unload, a load and a wait, the script must have made.
         """
         if comes_back:
-            (self.root / "wlan0-returns").touch()
+            self.wlan0_returns.touch()
 
         run = self.reload()
 
