@@ -153,9 +153,8 @@ The repository's own Python tooling — PyYAML and pytest for the prechecks, and
 shell startup file; each tool refuses rather than skips when its prerequisite is missing.
 
 The rest of the toolchain comes from mise, pinned in `mise.toml` and locked in `mise.lock`: `just`,
-`uv`, the prebuilt Python the `.venv` is built on, and the tools the checks run. The repository's own CI jobs install the same
-versions through `jdx/mise-action`; the `wise-ci` job installs uv through the shared workflow at the
-`mise.toml` version, which `tests/prechecks/test_ci_toolchain.py` holds equal. `mise.toml` also hands uv the path of mise's Python, so `uv sync`
+`uv`, the prebuilt Python the `.venv` is built on, and the tools the checks run. CI installs the same
+versions through `jdx/mise-action`. `mise.toml` also hands uv the path of mise's Python, so `uv sync`
 and every `uv run` build the `.venv` on it and rebuild one left on another Python. A build host needs
 mise with its shims first on `PATH`, the bench's service included, and installs the toolchain once
 per checkout:
