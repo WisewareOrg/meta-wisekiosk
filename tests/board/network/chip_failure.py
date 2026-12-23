@@ -43,18 +43,14 @@ class ChipFailure(Part):
     def restart_with(self, *, whole_boot: bool) -> float:
         """Restart the board, its next boot having the WiFi chip fail early, and read the hook's record.
 
-        The hook's script and record go on `/data` and its unit in `/etc` (`Unit.install`), enabled to run once
-        at the next boot. The unit removes itself first (`Unit.removal`), and the script then arms a restart of
-        that boot at `GIVE_UP_SECONDS` of uptime for when `wlan0` has no address, and waits for `wlan0`. Before
-        the supplicant starts, it removes the vendor module `brcmfmac_wcc`, which gives the chip back as a
-        rejected firmware does. It skips the removal when the appliance's recovery has already run: that is a
-        real failure, and it is recorded. With `whole_boot`, every later load of the driver in that boot
-        fails. The script, record, unit and give-up go when the test ends, and `remove_files` removes what a
-        dead run left. Once the board answers, the record is read in one command, which makes the same
-        one-read overstatement `Config.boot_without_config`'s check makes. The check is invalid if the chip
-        never worked in that boot or did not fail before the appliance joined its network. With `whole_boot`
-        it is also invalid if the chip was started again after it failed, which the board answering in the
-        faulted boot shows.
+        The hook's script (`chip-failure.sh`, which holds what it does) and record go on `/data`, and its unit
+        in `/etc` (`Unit.install`), enabled to run once at the next boot. The unit removes itself first
+        (`Unit.removal`). The script, record, unit and give-up go when the test ends, and `remove_files`
+        removes what a dead run left. The record is read once the board answers, so it can show a later state
+        than the one the check is about. The check is invalid if the chip never worked in that boot or did not
+        fail before the appliance joined its network. With `whole_boot` it is also invalid if the chip was
+        started again after it failed: WiFi is the board's only interface, so the board answering in
+        the boot the chip failed in means the chip started again.
 
         Args:
             whole_boot: whether every load of the driver in that boot fails, not only the first.
