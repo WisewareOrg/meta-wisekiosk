@@ -7,15 +7,15 @@ links:
 - SRS001: AgauZ0qJaMlOEbRsn-JU3og-7PKri_bZTGf-n179uQk=
 normative: true
 rationale: |
-  A WiFi chip that fails as the appliance boots, as one can when it rejects its firmware, leaves
-  the appliance off its network and the instance without its data until someone cuts the power. Nobody is at the panel to do that.
+  A WiFi chip can fail to take its firmware as the appliance boots, and nothing on the appliance
+  retries it: the appliance stays off its network until its power is cut. Nobody is at the panel to do that.
 ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
   sha: 629b53c493ff9ea862c5a9d2b8fc2f9439172385b5f0b672f3ca23dc86469c4f
   type: file
-reviewed: YABSAZYNmocncTwU0u4DBdhwFHPmEp8DUt2Ek9Ad2PE=
+reviewed: cMQpQ_SP-B5mGmCeU4fxsdgJN1G3HjeVXVRLgxiwHoA=
 status: proposed
 text: |
   With nobody at the panel, restart the appliance over the network so that, early in the boot that

@@ -7,16 +7,15 @@ links:
 - SRS001: AgauZ0qJaMlOEbRsn-JU3og-7PKri_bZTGf-n179uQk=
 normative: true
 rationale: |
-  When a chip rejects its firmware at boot, the controller it is attached to can report a fault too,
-  so the chip may not start again until the appliance restarts, and the appliance stays off its
-  network until then. Nobody is at the panel to restart it.
+  A WiFi chip that fails to take its firmware at boot may stay failed for the whole boot, and the
+  appliance stays off its network until it is restarted or its power is cut. Nobody is at the panel to do that.
 ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
   sha: 629b53c493ff9ea862c5a9d2b8fc2f9439172385b5f0b672f3ca23dc86469c4f
   type: file
-reviewed: DJZDJXa-RaEejOr9Njpk5fCGGUqefDhl8QD_PPA2Jpo=
+reviewed: Ghu_dDWysTW9hH9OeQbZQRWnHP_m6PYnwjFfeV14Ktg=
 status: proposed
 text: |
   With nobody at the panel, restart the appliance over the network so that, early in the boot that
