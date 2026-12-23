@@ -234,7 +234,9 @@ invalid read does not hide a late panel.
 `case(<TST id>, <values>…)`, which makes the item's id the case's id and its first value. A
 fault-to-back test's row is the item, its fault, the read that says the thing is back, and its
 bound: the fault returns the host instant its time counts from, mapped from the board's own record
-where only the board knows it, and `board.seconds_until(<read>, since=…)` times from it. Instants are
+where only the board knows it, and `board.seconds_until(<read>, since=…)` times from it. Where a row's run can show which of two
+stimuli it met, every fault in that table also returns the record's properties that tell them apart
+(none for the rest), and the test records them before it times. Instants are
 the host's `time.monotonic()`, taken on the side of the event that can only overstate a time.
 
 **A stimulus that did not take fails the check as invalid, from inside the stimulus.** A method that

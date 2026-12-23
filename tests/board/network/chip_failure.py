@@ -1,8 +1,7 @@
 """A restart whose next boot has its WiFi chip fail before the board joins its network, as a rejected firmware does."""
 
-from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from board.part import Part, invalid_if
 from board.unit import Unit
@@ -40,7 +39,7 @@ class ChipFailure(Part):
         super().__init__(board)
         self._hook = Unit(board, _UNIT)
 
-    def restart_with(self, *, whole_boot: bool) -> float:
+    def restart_with(self, *, whole_boot: bool) -> tuple[float, dict[str, object]]:
         """Restart the board, its next boot having the WiFi chip fail early, and read the hook's record.
 
         The hook's script (`chip-failure.sh`, which holds what it does) and record go on `/data`, and its unit
@@ -56,7 +55,9 @@ class ChipFailure(Part):
             whole_boot: whether every load of the driver in that boot fails, not only the first.
 
         Returns:
-            The host `time.monotonic()` before the restart, from `Board.restart`.
+            The host `time.monotonic()` before the restart, from `Board.restart`, and the record's properties that
+            tell the stimulus apart: `stimulus`, `real-fault` where the hook's record shows the appliance's recovery
+            had already started, else `injected`.
         """
         board = self._board
         board.put(str(_SRC), _SCRIPT)
@@ -87,8 +88,7 @@ class ChipFailure(Part):
         if whole_boot:
             with invalid_if(_STARTED_AGAIN):
                 assert booted != record["boot"], f"the board answered in the boot its chip failed in ({stimulus})"
-        cast("Callable[[str, object], None]", board.fixture("record_property"))("stimulus", stimulus)
-        return restarted_at
+        return restarted_at, {"stimulus": stimulus}
 
     def remove_files(self) -> None:
         """Remove the hook's unit, script and record, if a run left them."""
