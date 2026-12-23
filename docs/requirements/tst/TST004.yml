@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 415bdb28f59e3d0061a3f58975f0ed399a3bf357211ef5234e24c8b85a893322
+  sha: 629b53c493ff9ea862c5a9d2b8fc2f9439172385b5f0b672f3ca23dc86469c4f
   type: file
-reviewed: 2P-q2arftSb77M2CydJbN7v3Ws66RzZL0slOSlKaj_Y=
+reviewed: BjKAkEPtePj8267Nq8E0reTyZJLuvtlwT_fHcEZEaws=
 status: proposed
 text: |
   With nobody at the panel, crash the kernel over the network so that nothing on the appliance runs.

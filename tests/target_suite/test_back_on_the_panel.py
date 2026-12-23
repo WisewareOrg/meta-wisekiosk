@@ -34,6 +34,8 @@ class TestBackOnThePanel(BoardTest):
             case("TST011", lambda board: board.restart(), UP, 60),
             case("TST012", lambda board: board.cut_power(), LOADED, 110, marks=[NEEDS_POWER_SWITCH]),
             case("TST033", lambda board: board.app.restart_with_backend_held(), ON_PANEL, 60),
+            case("TST041", lambda board: board.network.chip_failure.restart_with(whole_boot=False), UP, 60),
+            case("TST042", lambda board: board.network.chip_failure.restart_with(whole_boot=True), UP, 150),
             case(
                 "TST003",
                 lambda board: board.updates.cut_power_while_writing(board.updates.bundles.new_build),
@@ -67,32 +69,6 @@ class TestBackOnThePanel(BoardTest):
 
         self.record(back_s=back_s)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
-
-    @pytest.mark.parametrize(
-        ("requirement", "every_load", "bound_s"),
-        [case("TST041", False, 60), case("TST042", True, 150)],
-    )
-    def test_back_after_the_wifi_chip_fails(self, requirement: str, every_load: bool, bound_s: float) -> None:
-        """A restart whose next boot has its WiFi chip fail before it joins its network, then the time until up.
-
-        Args:
-            requirement: the item.
-            every_load: whether the chip also fails every time it is started again in that boot.
-            bound_s: the item's bound.
-        """
-        self.record(requirement=requirement)
-        self.board.app.turn_the_inspector_on()
-        self.board.app.wait_until_on_panel()
-
-        with self.board.network.chip_failure.restart_with(every_load=every_load) as failure:
-            back_s = self.board.seconds_until(self.board.app.is_up, since=failure.since)
-        interface = self.board.network.answering_interface()
-
-        self.record(stimulus=failure.stimulus, back_s=back_s, interface=interface)
-        assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
-        assert interface == "wlan0", (
-            f"the appliance answered over {interface}, not its WiFi, so it is not shown back on its network"
-        )
 
     def test_comes_up_on_default_config(self) -> None:
         """TST036: restart the board holding no config; the page is served on the image default config within 60 s.

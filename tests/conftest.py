@@ -18,8 +18,8 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
     the live config, and the backend's runtime drop-ins and mask; then a config
     `Config.boot_without_config` set aside is put back (`Config.restore_set_aside`); the early-marker unit
     and journal snapshot of `System.restart_logging_marker` and `System.cleanup_order` are removed
-    (`System.remove_start_marker_files`); and the WiFi chip failure's hook and the give-up are removed
-    (`ChipFailure.remove`, `GiveUp.remove`).
+    (`System.remove_start_marker_files`); and the unit, script and record of ChipFailure.restart_with are removed
+    (`ChipFailure.remove_files`).
     Before the install, it reads the live config's sha256 and writes a uuid marker line to the board's log, then
     reads the log until the line is there, for as long as `Board.seconds_until` waits. It installs `bench_image` with
     `just kiosk-install`, restarts the board (`Board.restart`), and reads the live config's sha256 again, and the
@@ -39,8 +39,7 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
         board.app.backend.clear_runtime_changes()
         board.app.config.restore_set_aside()
         board.system.remove_start_marker_files()
-        board.network.chip_failure.remove()
-        board.network.give_up.remove()
+        board.network.chip_failure.remove_files()
         if bench_candidate is not None:
             config_before = board.app.config.sha256()
             marker = str(uuid.uuid4())

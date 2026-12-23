@@ -1,9 +1,7 @@
-"""Diagnostics: one crash restart, recording what the WiFi chip did at the boots after it.
+"""Diagnostics: one kernel crash, as TST004<!-- Kernel crash --> makes, and the WiFi chip's lines after it.
 
-Once the boot is marked good it sends a kernel crash, then records, for each boot after the crash, the
-kernel's firmware-download failure, the lines of the appliance's recovery (`kiosk-wifi-reload`), the test
-give-up's line, set when it restarted the boot, and when the chip's firmware started; and the seconds
-until the instance was back. It judges nothing.
+Records the seconds until the instance was back and, for each boot after the crash, that boot's brcmf kernel lines
+and the recovery's (`kiosk-wifi-reload`) lines, as `journalctl -o short-monotonic` prints them. It judges nothing.
 
     just kiosk-diagnose <board> -k wifi_crash_restart -rP
 """
@@ -11,33 +9,27 @@ until the instance was back. It judges nothing.
 from collections.abc import Callable
 
 from board import Board
-from board.network.chip_failure import FaultBoot
+
+# each boot after {boot}, from +1, until the journal holds no later one
+_CHIP_LINES = (
+    'n=1; while journalctl -b {boot}+$n -n 0 -q >/dev/null 2>&1; do echo "boot +$n"; '
+    "journalctl -b {boot}+$n -o short-monotonic --no-pager -q _TRANSPORT=kernel + SYSLOG_IDENTIFIER=kiosk-wifi-reload"
+    " | grep -e brcmf -e kiosk-wifi-reload; n=$((n + 1)); done; true"
+)
 
 
 def test_wifi_crash_restart(board: Board, record_property: Callable[[str, object], None]) -> None:
-    """Crash-restart the board once, then record when the instance was back and each later boot's WiFi chip.
+    """Crash-restart the board once, then record when the instance was back and each later boot's chip lines.
 
     Args:
         board: the board under test.
-        record_property: records the seconds until the instance was back and each boot's WiFi chip.
+        record_property: records the seconds until the instance was back and the chip lines.
     """
-    armed = board.network.give_up.arm()
-    assert armed, "the give-up is not armed; no crash was sent"
+    crashed = board.boot_id().replace("-", "")
 
-    board.system.wait_good_marked()
-    last_boot = board.boot_id()
     since = board.crash_kernel()
-    record_property("back_s", board.seconds_until(board.app.is_up, since=since))
-    boots = board.network.chip_failure.boots_since(last_boot).items()
-    for n, (boot_id, lines) in enumerate(boots, start=1):
-        boot = FaultBoot.parse(lines)
-        record_property(
-            f"boot_{n}",
-            {
-                "boot_id": boot_id,
-                "fault": boot.fault,
-                "recovery": list(boot.recovery),
-                "test_give_up": boot.test_give_up,
-                "wlan0_s": boot.wlan0_s,
-            },
-        )
+    back_s = board.seconds_until(board.app.is_up, since=since)
+    lines = board.run(_CHIP_LINES.format(boot=crashed), check=True, timeout=60).stdout
+
+    record_property("back_s", back_s)
+    record_property("chip_lines", lines)

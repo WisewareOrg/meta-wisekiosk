@@ -1,312 +1,124 @@
-"""A WiFi chip failed early in a boot, as the driver leaves one that rejects its firmware, and the boots that follow."""
+"""A restart whose next boot has its WiFi chip fail before the board joins its network, as a rejected firmware does."""
 
-import contextlib
-import dataclasses
-import re
-import uuid
-from collections.abc import Generator
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, cast
 
-from board.network import give_up
 from board.part import Part, invalid_if
 from board.unit import Unit
 
 if TYPE_CHECKING:
     from board import Board
 
-HOOK_TAG = "kiosk-test-wifi-fault"
-# the journal identifier of the appliance's own recovery, and its unit
-RECOVERY_TAG = "kiosk-wifi-reload"
-_RECOVERY_UNIT = f"{RECOVERY_TAG}.service"
-# makes every later load of the driver fail, for the rest of the boot: /run is gone at the next
-_EVERY_LOAD_RULE = "/run/modprobe.d/kiosk-test-wifi-fault.conf"
-_HOOK_SCRIPT_SRC = Path(__file__).resolve().parent / f"{HOOK_TAG}.sh"
-_HOOK_SCRIPT = f"/etc/{HOOK_TAG}.sh"
-# the kernel lines of a failed firmware download and of a chip started, which both boards' chips print
-_FAULT = "dongle image file download failed"
-_FIRMWARE = "brcmf_c_preinit_dcmds: Firmware:"
-_JOURNAL_READ_TIMEOUT_SECONDS = 60
+_SRC = Path(__file__).resolve().parent / "chip-failure.sh"
+_SCRIPT = "/data/test-chip-failure.sh"
+_RECORD = "/data/test-chip-failure.record"
+_UNIT = "test-chip-failure.service"
+_GIVE_UP_UNIT = "test-chip-failure-give-up"
 _NEVER_WORKED = "the chip never worked in that boot"
 _DID_NOT_FAIL = "the chip did not fail before the appliance joined its network"
 _STARTED_AGAIN = "the chip was started again after it failed"
-# a `journalctl -o short-monotonic` line: `[ uptime] host identifier[pid]: message`
-_LINE = re.compile(r"^\[\s*(?P<uptime>[\d.]+)\] \S+ (?P<identifier>[^\s\[:]+)(?:\[\d+\])?: (?P<message>.*)$")
-
-
-@dataclasses.dataclass
-class Injection:
-    """A restart in whose next boot the WiFi chip failed.
-
-    Attributes:
-        since: the host `time.monotonic()` taken before the restart was asked for, from `Board.restart`.
-        stimulus: `injected` when the hook failed the chip; `real-fault` when the chip had already failed and
-            been started again by the appliance before the hook could; None until `ChipFailure.restart_with`'s
-            block has left.
-    """
-
-    since: float
-    stimulus: str | None = None
-
-
-class FaultBoot(NamedTuple):
-    """One boot's WiFi chip, as its journal tells it.
-
-    Attributes:
-        fault: the kernel's line for a failed firmware download, None if the boot had none.
-        firmware_s: the uptime of each start of the chip's firmware, which comes just before `wlan0`.
-        recovery: the appliance's recovery lines.
-        test_give_up: the test give-up's line, set when it restarted the boot.
-        hook: the hook's lines.
-        injected_s: the uptime the hook logged its injection at, None if it did not inject.
-        injected: the fields of the hook's injection line, `rc` and `wlan0_after`; empty if it did not inject.
-    """
-
-    fault: str | None
-    firmware_s: tuple[float, ...]
-    recovery: tuple[str, ...]
-    test_give_up: str | None
-    hook: tuple[str, ...]
-    injected_s: float | None
-    injected: dict[str, str]
-
-    @property
-    def wlan0_s(self) -> float | None:
-        """The uptime the chip's firmware first started at, just before `wlan0` appeared; None if it never did."""
-        return self.firmware_s[0] if self.firmware_s else None
-
-    @classmethod
-    def parse(cls, lines: list[str]) -> "FaultBoot":
-        """Read one boot's lines, as `ChipFailure.boots_since` gives them.
-
-        Args:
-            lines: the boot's `journalctl -o short-monotonic` lines.
-
-        Returns:
-            The boot's WiFi chip.
-        """
-        fault, test_give_up, injected_s = None, None, None
-        firmware_s: list[float] = []
-        recovery: list[str] = []
-        hook: list[str] = []
-        injected: dict[str, str] = {}
-        for line in lines:
-            found = _LINE.match(line)
-            if not found:
-                continue
-            identifier, message = found["identifier"], found["message"]
-            if identifier == "kernel" and _FAULT in message and fault is None:
-                fault = message
-            elif identifier == "kernel" and _FIRMWARE in message:
-                firmware_s.append(float(found["uptime"]))
-            elif identifier == RECOVERY_TAG:
-                recovery.append(message)
-            elif identifier == give_up.TAG and message.startswith("gave up at"):
-                test_give_up = message
-            elif identifier == HOOK_TAG:
-                hook.append(message)
-                if message.startswith("injected "):
-                    injected_s = float(message.split()[1])
-                    injected = dict(field.split("=", 1) for field in message.split()[2:])
-        return cls(fault, tuple(firmware_s), tuple(recovery), test_give_up, tuple(hook), injected_s, injected)
-
-    def stimulus(self, nonce: str, *, every_load: bool) -> str:
-        """Judge whether the hook run marked `nonce` failed the chip in this boot, before it joined its network.
-
-        The check is invalid under TST041's conditions, and with `every_load` also TST042's. A hook that could
-        not remove itself, ran more than once, could not tell whether the recovery had run, or found the chip
-        absent is TST041's did-not-fail condition.
-
-        Args:
-            nonce: the run's mark on the hook's first line.
-            every_load: whether every later load of the driver in the boot was to fail too.
-
-        Returns:
-            `injected` when the hook failed the chip; `real-fault` when the chip had already failed and been
-            started again by the appliance before the hook could.
-        """
-        hook = self.hook
-        with invalid_if(_NEVER_WORKED):
-            assert hook or self.firmware_s, "no injection line and no firmware start in the boot"
-        with invalid_if(_DID_NOT_FAIL):
-            assert hook, f"the injection did not run; the boot's firmware download failure: {self.fault}"
-            starts = [line for line in hook if line.startswith("start nonce=")]
-            assert starts, f"the hook could not remove itself, so it did not inject: {hook}"
-            assert len(starts) == 1, f"the hook ran more than once: {starts}"
-            assert starts[0].startswith(f"start nonce={nonce} "), f"the hook that ran is not this run's: {hook}"
-            assert "skipped: no give-up" not in hook, f"the hook found no give-up armed: {hook}"
-            assert "cannot tell" not in hook, f"the hook could not tell whether the recovery had run: {hook}"
-        if "real-fault" in hook:
-            with invalid_if(_STARTED_AGAIN):
-                assert not every_load, f"the chip had already failed and been started again: {self.recovery}"
-            return "real-fault"
-        with invalid_if(_DID_NOT_FAIL):
-            assert not every_load or "rule=1" in hook, f"the every-load rule was not written: {hook}"
-            line = next((line for line in hook if line.startswith("wlan0_before=")), "")
-            readings = dict(field.split("=", 1) for field in line.split())
-            assert readings == {"wlan0_before": "1", "wcc_before": "1"}, f"the chip was not there to fail: {hook}"
-            injected_s = self.injected_s
-            assert injected_s is not None, f"the injection did not finish: {hook}"
-            assert self.injected["rc"] == "0", f"removing brcmfmac_wcc returned {self.injected['rc']}"
-            assert self.injected["wlan0_after"] == "0", "wlan0 was still present after the injection"
-        if every_load:
-            with invalid_if(_STARTED_AGAIN):
-                later = [s for s in self.firmware_s if s > injected_s]
-                assert not later, f"the firmware started at {later} s, after the injection at {injected_s} s"
-        return "injected"
 
 
 class ChipFailure(Part):
-    """A one-boot hook in `/etc` that fails the WiFi chip as soon as `wlan0` appears, and the journal it leaves.
+    """A restart whose next boot has its WiFi chip fail early, through a one-boot hook in /etc.
 
-    The hook is a unit and the script it runs, both in `/etc`: the unit removes itself in the boot it runs
-    in, and the script goes with the test's cleanup, or `remove` after a dead run. The hook takes the chip
-    from the driver by removing the vendor module `brcmfmac_wcc`, which releases the chip as a rejected
-    firmware does.
+    Attributes:
+        GIVE_UP_SECONDS: the uptime at which the hook's give-up restarts a boot whose `wlan0` has no IPv4
+            address. It is later than TST041's and TST042's bounds, and early enough that the boot after it
+            answers inside `Board.restart`'s wait.
     """
 
+    GIVE_UP_SECONDS = 180
+
     def __init__(self, board: "Board") -> None:
-        """Bind to the board and name the hook's unit and script.
+        """Bind to the board.
 
         Args:
             board: the board under test.
         """
         super().__init__(board)
-        self._hook = Unit(board, f"{HOOK_TAG}.service")
+        self._hook = Unit(board, _UNIT)
 
-    @contextlib.contextmanager
-    def restart_with(self, *, every_load: bool) -> Generator[Injection]:
-        """Restart the board with its WiFi chip failed early in the boot that follows, before it joins its network.
+    def restart_with(self, *, whole_boot: bool) -> float:
+        """Restart the board, its next boot having the WiFi chip fail early, and read the hook's record.
 
-        The board must first be marked good in a full boot (`System.wait_good_marked`). The give-up is armed,
-        then the hook installed, until the test ends, and the board is restarted before the block is entered.
-        With `every_load`, every later load of the driver in that boot fails too. As the block leaves, normally
-        or by an `AssertionError`, the first boot after the restart is read from its journal and judged by
-        `FaultBoot.stimulus`: an invalid stimulus replaces the block's `AssertionError`, a valid one re-raises it.
-        The journal is read only then, so it delays no timed read inside the block.
+        The hook's script and record go on `/data` and its unit in `/etc` (`Unit.install`), enabled to run once
+        at the next boot. The unit removes itself first (`Unit.removal`), and the script then arms a restart of
+        that boot at `GIVE_UP_SECONDS` of uptime for when `wlan0` has no address, and waits for `wlan0`. Before
+        the supplicant starts, it removes the vendor module `brcmfmac_wcc`, which gives the chip back as a
+        rejected firmware does. It skips the removal when the appliance's recovery has already run: that is a
+        real failure, and it is recorded. With `whole_boot`, every later load of the driver in that boot
+        fails. The script, record, unit and give-up go when the test ends, and `remove_files` removes what a
+        dead run left. Once the board answers, the record is read in one command, which makes the same
+        one-read overstatement `Config.boot_without_config`'s check makes. The check is invalid if the chip
+        never worked in that boot or did not fail before the appliance joined its network. With `whole_boot`
+        it is also invalid if the chip was started again after it failed, which the board answering in the
+        faulted boot shows.
 
         Args:
-            every_load: also fail every later load of the driver in that boot.
+            whole_boot: whether every load of the driver in that boot fails, not only the first.
 
-        Yields:
-            Injection: the instant the restart was asked for; which stimulus took is set as the block leaves.
-
-        Raises:
-            AssertionError: the block's own, when the stimulus took.
+        Returns:
+            The host `time.monotonic()` before the restart, from `Board.restart`.
         """
         board = self._board
-        board.system.wait_good_marked()
-        with invalid_if(_DID_NOT_FAIL):
-            assert board.network.give_up.arm(), "the give-up could not be armed, so no restart was made"
-        nonce = str(uuid.uuid4())
-        self._install_hook_script()
-        self._hook.install(self._hook_unit(nonce, every_load=every_load))
-        boot_before = board.boot_id()
-        injection = Injection(board.restart())
-        try:
-            yield injection
-        except AssertionError:
-            injection.stimulus = self._first_boot_after(boot_before).stimulus(nonce, every_load=every_load)
-            raise
-        injection.stimulus = self._first_boot_after(boot_before).stimulus(nonce, every_load=every_load)
+        board.put(str(_SRC), _SCRIPT)
+        board.cleanup.callback(board.run, f"rm -f {_SCRIPT} {_RECORD}", check=True)
+        board.cleanup.callback(board.run, f"systemctl stop {_GIVE_UP_UNIT}.timer")
+        board.run(f"rm -f {_RECORD}", check=True)
+        self._hook.install(self._hook_unit(whole_boot))
+        restarted_at = board.restart()
 
-    def boots_since(self, boot_id: str) -> dict[str, list[str]]:
-        """Read the journal of each boot after `boot_id`, kept to the lines about the WiFi chip.
-
-        Args:
-            boot_id: the boot to read after, as `Board.boot_id` gives it.
-
-        Returns:
-            Each later boot's id, in order, with its brcmf kernel lines, the recovery's lines, the give-up's and
-            the hook's, as `journalctl -o short-monotonic` prints them.
-        """
-        return {later_id: self._chip_lines(later_id) for later_id in self._boots_after(boot_id)}
-
-    def remove(self) -> None:
-        """Remove the hook's unit and script, if a dead run left them."""
-        self._hook.remove()
-        self._board.run(f"rm -f {_HOOK_SCRIPT}", check=True)
-
-    def _install_hook_script(self) -> None:
-        """Put the hook's script in `/etc`, until the test ends."""
-        self._board.cleanup.callback(self._board.run, f"rm -f {_HOOK_SCRIPT}", check=True)
-        self._board.put(str(_HOOK_SCRIPT_SRC), _HOOK_SCRIPT)
-
-    def _first_boot_after(self, boot_id: str) -> FaultBoot:
-        """Read the first boot after `boot_id` from its journal.
-
-        Args:
-            boot_id: the boot to read after, as `Board.boot_id` gives it.
-
-        Returns:
-            Its WiFi chip.
-        """
-        return FaultBoot.parse(self._chip_lines(self._boots_after(boot_id)[0]))
-
-    def _boots_after(self, boot_id: str) -> list[str]:
-        """Read the ids of the boots after `boot_id`, in order.
-
-        Args:
-            boot_id: the boot to read after, as `Board.boot_id` gives it.
-
-        Returns:
-            Their ids, as journalctl lists them.
-        """
-        ids, _stderr = self._board.journal_boot_ids(timeout=_JOURNAL_READ_TIMEOUT_SECONDS)
-        return ids[ids.index(boot_id.replace("-", "")) + 1 :]
-
-    def _chip_lines(self, boot_id: str) -> list[str]:
-        """Read one boot's lines about the WiFi chip.
-
-        Args:
-            boot_id: the boot, as journalctl lists it.
-
-        Returns:
-            Its brcmf kernel lines, and the recovery's, the give-up's and the hook's lines, in order.
-        """
-        tags = " + ".join(f"SYSLOG_IDENTIFIER={tag}" for tag in (RECOVERY_TAG, give_up.TAG, HOOK_TAG))
-        lines = self._board.run(
-            f"journalctl -b {boot_id} -o short-monotonic --no-pager _TRANSPORT=kernel + {tags}",
-            check=True,
-            timeout=_JOURNAL_READ_TIMEOUT_SECONDS,
+        booted, *lines = board.run(
+            f"cat /proc/sys/kernel/random/boot_id; cat {_RECORD} 2>/dev/null || true", check=True
         ).stdout
-        return [line for line in lines if (found := _LINE.match(line)) and _about_the_chip(found)]
+        record = dict(line.split("=", 1) for line in lines)
+        with invalid_if(_DID_NOT_FAIL):
+            assert "boot" in record, "the hook did not run, or could not remove its unit"
+            assert record.get("give_up") == "1", f"the hook could not arm its give-up: {record}"
+        with invalid_if(_NEVER_WORKED):
+            assert record.get("wlan0") == "1", f"wlan0 did not appear in the boot after the restart: {record}"
+        stimulus = "real-fault" if record.get("recovery") == "started" else "injected"
+        if stimulus == "injected":
+            with invalid_if(_DID_NOT_FAIL):
+                assert record.get("recovery") == "none", (
+                    f"the hook could not tell whether the recovery had run: {record}"
+                )
+                assert record.get("rc") == "0", f"removing brcmfmac_wcc returned {record.get('rc')}: {record}"
+                assert record.get("wlan0_after") == "0", f"wlan0 was still there after the injection: {record}"
+        if whole_boot:
+            with invalid_if(_STARTED_AGAIN):
+                assert booted != record["boot"], f"the board answered in the boot its chip failed in ({stimulus})"
+        cast("Callable[[str, object], None]", board.fixture("record_property"))("stimulus", stimulus)
+        return restarted_at
 
-    def _hook_unit(self, nonce: str, *, every_load: bool) -> str:
-        """The hook's unit, which runs once `wlan0` appears, before the supplicant can join the network.
+    def remove_files(self) -> None:
+        """Remove the hook's unit, script and record, if a run left them."""
+        self._hook.remove()
+        self._board.run(f"rm -f {_SCRIPT} {_RECORD}", check=True)
+
+    def _hook_unit(self, whole_boot: bool) -> str:
+        """The hook's unit file.
 
         Args:
-            nonce: this run's mark on the hook's first line.
-            every_load: write the rule that fails every later load of the driver.
+            whole_boot: whether every load of the driver in that boot fails.
 
         Returns:
-            The unit file.
+            The unit's text.
         """
-        arguments = f"{nonce} {int(every_load)} {give_up.TAG}.timer {_RECOVERY_UNIT} {_EVERY_LOAD_RULE}"
         return (
             "[Unit]\n"
-            "Description=Fail the WiFi chip once, as soon as it appears in the next boot\n"
+            "Description=Fail the WiFi chip once, early in the next boot\n"
             "DefaultDependencies=no\n"
-            "After=systemd-journald.service systemd-remount-fs.service sys-subsystem-net-devices-wlan0.device\n"
+            "RequiresMountsFor=/data\n"
+            "After=systemd-remount-fs.service\n"
             "Before=wpa_supplicant.service\n"
             "[Service]\n"
             "Type=oneshot\n"
-            "RemainAfterExit=yes\n"
-            f"SyslogIdentifier={HOOK_TAG}\n"
+            "TimeoutStartSec=infinity\n"
             f"ExecStartPre=/bin/sh -c '{self._hook.removal}'\n"
-            f"ExecStart=/bin/sh {_HOOK_SCRIPT} {arguments}\n"
+            f"ExecStart=/bin/sh {_SCRIPT} {_RECORD} {self.GIVE_UP_SECONDS} {_GIVE_UP_UNIT} {int(whole_boot)}\n"
             "[Install]\n"
-            "WantedBy=sys-subsystem-net-devices-wlan0.device\n"
+            "WantedBy=sysinit.target\n"
         )
-
-
-def _about_the_chip(found: re.Match[str]) -> bool:
-    """Whether a journal line is about the WiFi chip: a brcmf kernel line, or a line of the recovery, give-up or hook.
-
-    Args:
-        found: the line, matched by `_LINE`.
-
-    Returns:
-        True if it is.
-    """
-    return found["identifier"] != "kernel" or "brcmf" in found["message"]

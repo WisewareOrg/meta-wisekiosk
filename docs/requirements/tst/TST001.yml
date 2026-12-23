@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 415bdb28f59e3d0061a3f58975f0ed399a3bf357211ef5234e24c8b85a893322
+  sha: 629b53c493ff9ea862c5a9d2b8fc2f9439172385b5f0b672f3ca23dc86469c4f
   type: file
-reviewed: qYagwKZzo4ei68UKvWIdxQ4sHVq0ss5BolK2t0BnatU=
+reviewed: S5csv_NL0kJHFzwHW7q50xSHQKpjjvJMafccLs1PsfE=
 status: proposed
 text: |
   With nobody at the panel, kill the browser. Pass if the WiseKiosk instance is back on the panel

@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from board.network.chip_failure import ChipFailure
-from board.network.give_up import GiveUp
 from board.network.outage import Outage
 from board.part import Part, invalid_if
 
@@ -233,13 +232,11 @@ class Network(Part):
     """The board's network.
 
     Attributes:
-        chip_failure: a restart with the WiFi chip failed early in the next boot, and the journal of the boots after.
-        give_up: a restart of any boot left with no address, which depends on nothing the board's recovery ships.
+        chip_failure: a restart whose next boot has its WiFi chip fail early.
         outage: a scheduled network outage and its record.
     """
 
     chip_failure: ChipFailure
-    give_up: GiveUp
     outage: Outage
 
     def __init__(self, board: "Board") -> None:
@@ -250,7 +247,6 @@ class Network(Part):
         """
         super().__init__(board)
         self.chip_failure = ChipFailure(board)
-        self.give_up = GiveUp(board)
         self.outage = Outage(board)
 
     def cut_off(self, seconds: float) -> float:
@@ -286,15 +282,6 @@ class Network(Part):
             assert record.cut is not None and record.restored is not None
             assert record.offline_at((record.cut + record.restored) / 2)
         return read_at - (uptime_s - record.restored)
-
-    def answering_interface(self) -> str:
-        """Read the interface the board answers this host over: its route to the peer of the SSH session.
-
-        Returns:
-            The interface `ip -o route get` names, empty if it names none.
-        """
-        fields = self._board.run('set -- $SSH_CONNECTION; ip -o route get "$1"', check=True).text.split()
-        return fields[fields.index("dev") + 1] if "dev" in fields else ""
 
     def link(self) -> "Link | str":
         """Read the board's link once; `iw` exiting non-zero, or output with no tx bitrate, is returned as why.

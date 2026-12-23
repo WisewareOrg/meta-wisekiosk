@@ -96,10 +96,9 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   undone at the next boot and again by the bench. `System.restart_logging_marker`
   (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
   arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
-  `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with`
-  (`tests/board/network/chip_failure.py`) puts in `/etc` the timer of `GiveUp` (`give_up.py`) and a
-  one-boot hook (a unit and the script it runs, `kiosk-test-wifi-fault.sh` beside it), each described in
-  its docstring. Each unit a
+  `install_candidate` removes what a dead run left of either. `ChipFailure.restart_with` (`tests/board/network/chip_failure.py`) puts a one-boot unit in `/etc` and its
+  script and record on `/data`. The unit removes itself in the boot it runs in, and `install_candidate` removes
+  what a dead run left. Each unit a
   test puts in `/etc` is written by `Unit.install` (`tests/board/unit.py`), which registers its removal on
   the board's cleanup; one that removes itself runs `Unit.removal`. They persist across reboots, and each
   docstring says how it is undone.
@@ -249,10 +248,8 @@ or the board's starting state is in doubt, a `confirm_…` call ends the assert 
 observed breach fails first: TST008<!-- Sustained network load -->'s load, and the configuration
 tests' loss check. A stimulus that did not take is judged invalid from inside it, before its outcome
 is read, and so is one whose invalid condition can itself cause the breach, as a page reload makes
-frame stalls. Where judging that stimulus takes board reads that could delay the first timed read, the
-time is read first, inside the stimulus's `with` block, and the judgement runs as the block leaves,
-before any bound and when the wait gives up as well. A breach the stimulus itself reveals fails the
-test from inside it, as an assertion that is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,
+frame stalls. A breach the stimulus itself reveals fails the test from inside it, as an assertion that
+is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,
 which is TST004<!-- Kernel crash -->'s restart by itself, and `Network.cut_off` fails a board that
 restarted during the outage. A starting state that makes the stimulus impossible to apply is
 confirmed before it instead: TST008<!-- Sustained network load -->'s link, read by
