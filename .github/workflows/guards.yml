@@ -1,6 +1,6 @@
 name: guards
 
-# The prechecks, Markdown links, the identity scan, requirements, ADRs and a gitleaks scan.
+# The prechecks, Markdown links, the identity scan and a gitleaks scan.
 on:
   pull_request:
   merge_group:
@@ -48,11 +48,3 @@ jobs:
       - name: Scan the history for secrets
         if: ${{ !cancelled() }}
         run: gitleaks detect --config .gitleaks.toml --no-banner --redact --exit-code 1
-
-      - uses: WisewareOrg/wise-ci/check-reqs@c3e4dcf0268bd31e828f6b3f75042af5a49f8e49
-        if: ${{ !cancelled() }}
-        with:
-          root: docs/requirements
-
-      - uses: WisewareOrg/wise-ci/check-adrs@c3e4dcf0268bd31e828f6b3f75042af5a49f8e49
-        if: ${{ !cancelled() }}

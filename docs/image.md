@@ -27,7 +27,7 @@ The image is the union of every enabled layer. `meta-wisekiosk/` holds both kind
 recipes are this repository's own, and the bbappends adjust software that poky, meta-raspberrypi or
 meta-autonomos already package. A recipe that fails is this repository's code; a bbappend that fails
 usually means the upstream recipe under it changed. Each module of the layer has a README of its own,
-listed in [`../README.md`](../README.md) §"Documentation".
+listed in [`README.md`](README.md).
 
 Nothing in this repository outside `meta-wisekiosk/` is a layer, and BitBake reads none of it.
 
