@@ -1,9 +1,7 @@
 """The shipped kiosk-provision script copies each network settings file with the Windows editor's marks removed."""
 
-import importlib.util
 import re
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -13,23 +11,6 @@ SCRIPT = Path(__file__).parent / "files/kiosk-provision"
 SITE_FILES = sorted(p.name for p in (ROOT / "meta-wisekiosk/recipes-bsp/bootfiles/files/kiosk-config").iterdir())
 # The lookbehind keeps `/data/etc/` from being rewritten a second time as `/etc/`.
 BOARD_PATHS = re.compile(r"(?<![\w./-])(/boot/config|/run/kiosk|/etc/|/data)")
-
-
-def _load_rewrite_or_fail() -> Callable[..., Path]:
-    """Load `rewrite_or_fail` from the prechecks' shipped-script helper, by path, so no `sys.path` entry is added.
-
-    Returns:
-        The helper's `rewrite_or_fail` function.
-    """
-    path = ROOT / "tests" / "prechecks" / "shipped_script.py"
-    spec = importlib.util.spec_from_file_location("shipped_script", path)
-    assert spec is not None and spec.loader is not None, f"cannot load {path}"
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.rewrite_or_fail
-
-
-rewrite_or_fail = _load_rewrite_or_fail()
 
 
 class TestKioskProvisionCleaning:
@@ -46,7 +27,9 @@ class TestKioskProvisionCleaning:
         (tmp_path / "boot/config").mkdir(parents=True)
         (tmp_path / "bin").mkdir()
         (tmp_path / "bin/hostname").symlink_to("/bin/true")
-        self.script = rewrite_or_fail(SCRIPT, tmp_path, BOARD_PATHS, tools=("hostname",))
+        script = tmp_path / "kiosk-provision"
+        script.write_text(BOARD_PATHS.sub(lambda m: f"{tmp_path}{m.group(1)}", SCRIPT.read_text()))
+        self.script = script
 
     def provision(self) -> dict[str, bytes]:
         """Run the script once.
