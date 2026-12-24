@@ -14,6 +14,7 @@ import pytest
 
 HOOKS = Path(__file__).resolve().parent
 ADDRESS = ".".join(["10", "9", "8", "7"])
+ALLOW_COMMENT = "# gitleaks" + ":allow"
 KNOWN = "lobby" + "-kiosk-zz"
 PATTERN = "identity-private-ipv4"
 LINE = f"ssh root@{ADDRESS}\n"
@@ -174,7 +175,7 @@ class TestCommitHook(InCheckout):
             {"notes.txt": f"host {KNOWN}\n"},
             {"notes.txt": LINE, ".gitleaksignore": f"notes.txt:{PATTERN}:1\n"},
             {"sub/notes.txt": LINE, "sub/.gitleaksignore": f"sub/notes.txt:{PATTERN}:1\n"},
-            {"notes.txt": f"{LINE.rstrip()} # gitleaks:allow\n"},
+            {"notes.txt": f"{LINE.rstrip()} {ALLOW_COMMENT}\n"},
             {"notes.txt": "nothing to see\n", ".gitleaksignore": "", ".gitleaksignore.bak": LINE},
         ],
         ids=[
@@ -182,7 +183,7 @@ class TestCommitHook(InCheckout):
             "a known value",
             "a root .gitleaksignore",
             "a nested .gitleaksignore",
-            "a gitleaks:allow line",
+            "an allow-comment line",
             "a file named beside the root .gitleaksignore",
         ],
     )

@@ -1,6 +1,6 @@
 name: guards
 
-# The prechecks, Markdown links, the identity scan and a gitleaks scan.
+# The prechecks, Markdown links and the identity scan.
 on:
   pull_request:
   merge_group:
@@ -10,14 +10,19 @@ on:
 permissions:
   contents: read
 
+# A superseded pull-request run is cancelled; a merge-group or push run never is.
+concurrency:
+  group: guards-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   guards:
+    name: guards
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # gitleaks detect scans history; a shallow clone scans almost nothing.
-          fetch-depth: 0
+          persist-credentials: false
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
@@ -44,7 +49,3 @@ jobs:
       - name: Scan for device identity
         if: ${{ !cancelled() }}
         run: .githooks/identity-scan.sh
-
-      - name: Scan the history for secrets
-        if: ${{ !cancelled() }}
-        run: gitleaks detect --config .gitleaks.toml --no-banner --redact --exit-code 1

@@ -7,8 +7,14 @@ on:
 
 permissions: {}
 
+# A release is cut once: a second milestone event waits for the first.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   cut:
+    name: cut
     runs-on: ubuntu-latest
     permissions:
       contents: write # creates the tag and the release

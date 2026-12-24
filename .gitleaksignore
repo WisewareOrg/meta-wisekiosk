@@ -1,0 +1,3 @@
+# The upstream RAUC development private key, vendored in this repository's git history: public, and no
+# board or fleet key is signed by it (docs/updates.md).
+c2d73ed3dfbccce3b70683b5fd96dde34002fa1d:meta-autonomos-core/files/rauc-example-keys/development.key.pem:private-key:1

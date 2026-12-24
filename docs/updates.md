@@ -169,8 +169,8 @@ differs, or one whose image and rootfs come from different builds: a card writte
 keyring is repaired only by another flash.
 
 The development key upstream ships, `development.key.pem`, is public, and no board here trusts it.
-`.gitleaks.toml` allowlists the path of the copy in this repository's git history, which is where
-`gitleaks detect` looks; the entry goes only if that history is rewritten.
+`.gitleaksignore` records the finding of the copy in this repository's git history, which the secret
+scan of `wise-ci` walks; the entry goes only if that history is rewritten.
 
 ## Rotating the signing key
 
