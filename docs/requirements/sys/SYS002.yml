@@ -11,7 +11,7 @@ rationale: |
   need because it is done by flashing the card.
 ref: ''
 reviewed: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
-status: proposed
+status: accepted
 text: |
   Once provisioned, the appliance shall be maintained by its operator over the air.
 verification-justification: |

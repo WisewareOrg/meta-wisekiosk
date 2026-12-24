@@ -13,7 +13,7 @@ rationale: |
 ref: ''
 references: []
 reviewed: 79XbM_O_GB5kn-mOZdi9xisde2Kv8MFOAlLMvf3mYF4=
-status: proposed
+status: accepted
 text: |
   With nobody at the panel, install over the air an image update that cannot start, in each of
   three ways: its kernel cannot be loaded; its kernel starts and dies; its kernel runs but the

@@ -12,7 +12,7 @@ rationale: |
   has lost its operator's update with nobody told.
 ref: ''
 reviewed: oFzc4KpYM9M8L_184b90w2SRFGfyOlvfuSexgallFfQ=
-status: proposed
+status: accepted
 text: |
   After a power cut at any moment, an appliance whose card is sound shall start by itself on the
   image it last started successfully, or on one installed since.

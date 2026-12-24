@@ -10,7 +10,7 @@ rationale: |
   route over the air. With no way to recover it on site, it would then be lost to its operator.
 ref: ''
 reviewed: kFmYOccGUFaXb2IzStMFpvemZwOU46T4uFt6wokBSyY=
-status: proposed
+status: accepted
 text: |
   When the appliance cannot be reached over the air, its operator shall be able to recover it on
   site.

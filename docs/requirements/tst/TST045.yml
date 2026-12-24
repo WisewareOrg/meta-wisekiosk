@@ -13,7 +13,7 @@ rationale: |
 ref: ''
 references: []
 reviewed: 8lNsx_xk9hTnDh30GB5wv424qUsFKiNpGUdoPzn6Bi0=
-status: proposed
+status: accepted
 text: |
   With nobody at the panel and a valid image update installed, cut the appliance's power without
   warning at moments spread from the end of the installation to the update's first successful

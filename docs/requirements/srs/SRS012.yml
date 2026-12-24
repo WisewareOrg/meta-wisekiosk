@@ -11,7 +11,7 @@ rationale: |
   only by a visit.
 ref: ''
 reviewed: e-wXeBjWAl5bliJL7-7UC6pWJb6TDUt-i6YHp2xRZ98=
-status: proposed
+status: accepted
 text: |
   An image update that stops the operator opening a remote shell on the appliance shall be undone by
   the appliance itself.
