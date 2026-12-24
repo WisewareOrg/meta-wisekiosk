@@ -32,8 +32,10 @@ misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` i
 review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
 (`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
 `test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `unit-tests` job cannot.
-A unit test of a shipped script is `tests/prechecks/test_<script>.py`, run by the prechecks step, not shell beside the recipe
-(`kiosk-netcheck_test.sh` is the exception, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test").
+A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
+`files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
+`unit-tests` workflow. `kiosk-netcheck_test.sh` is the
+exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test".
 
 ## Running it
 
@@ -86,15 +88,16 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   tests that judge it skip.
   What a test changes on the board, and how it is undone, is in the docstring of the `tests/board/`
   method that changes it. Apart from an image update's slots, which the test returns to the
-  candidate, each change lives in `/run` or `/tmp`, so a real reboot clears any a dead
-  run leaves, and `install_candidate` clears the backend's runtime drop-ins and mask at the start of
-  every session. The exception is `Config.boot_without_config` (`tests/board/app/config.py`): the
-  board's config set aside, a restore script and counter on `/data`, and a boot unit in `/etc`,
-  undone at the next boot and again by the bench. `System.restart_logging_marker`
-  (`tests/board/system/__init__.py`) puts a one-shot unit in `/etc` that removes itself in the start it
-  arms, and `System.cleanup_order` hard-links the journal's archived files into a snapshot on `/data`;
-  `install_candidate` removes what a dead run left of either. They persist across reboots, and each
-  docstring says how it is undone.
+  candidate, a change lives in `/run` or `/tmp`, so a real reboot clears any a dead run leaves, and
+  `install_candidate` clears the backend's runtime drop-ins and mask at the start of every session. A
+  change that persists across reboots is undone as its method's docstring says.
+  `Config.boot_without_config` (`tests/board/app/config.py`) sets the board's config aside, with a
+  restore script and counter on `/data` and a boot unit in `/etc`, undone at the next boot and again by
+  the bench. `System.restart_logging_marker` (`tests/board/system/__init__.py`) puts a one-shot unit in
+  `/etc` that removes itself in the start it arms, and `System.cleanup_order` hard-links the journal's
+  archived files into a snapshot on `/data`; `install_candidate` removes what a dead run left of either.
+  A unit a test puts in `/etc` goes through `Unit.install` (`tests/board/unit.py`), which registers its
+  removal on the board's cleanup.
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
@@ -147,6 +150,10 @@ frames fall against when its DOM changes; and `-k update_cost` splits each long 
 own script and the engine's style, layout and paint. Each puts the board behind the replay and turns the
 inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs
 against a running board.
+
+`just kiosk-diagnose <board> -k wifi_crash_restart -rP` crash-restarts the board once and records what its
+WiFi chip did at the boots after; what it records is in the module docstring of
+`tests/diagnostics/test_wifi_crash_restart.py`.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
@@ -226,7 +233,9 @@ invalid read does not hide a late panel.
 `case(<TST id>, <values>…)`, which makes the item's id the case's id and its first value. A
 fault-to-back test's row is the item, its fault, the read that says the thing is back, and its
 bound: the fault returns the host instant its time counts from, mapped from the board's own record
-where only the board knows it, and `board.seconds_until(<read>, since=…)` times from it. Instants are
+where only the board knows it, and `board.seconds_until(<read>, since=…)` times from it. Where a row's run can show which of two
+stimuli it met, every fault in that table also returns the record's properties that tell them apart
+(none for the rest), and the test records them before it times. Instants are
 the host's `time.monotonic()`, taken on the side of the event that can only overstate a time.
 
 **A stimulus that did not take fails the check as invalid, from inside the stimulus.** A method that

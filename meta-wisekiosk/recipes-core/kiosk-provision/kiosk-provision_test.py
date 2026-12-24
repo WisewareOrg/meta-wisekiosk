@@ -5,9 +5,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from repo_tree import ROOT
 
-SCRIPT = ROOT / "meta-wisekiosk/recipes-core/kiosk-provision/files/kiosk-provision"
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = Path(__file__).parent / "files/kiosk-provision"
 SITE_FILES = sorted(p.name for p in (ROOT / "meta-wisekiosk/recipes-bsp/bootfiles/files/kiosk-config").iterdir())
 # The lookbehind keeps `/data/etc/` from being rewritten a second time as `/etc/`.
 BOARD_PATHS = re.compile(r"(?<![\w./-])(/boot/config|/run/kiosk|/etc/|/data)")
