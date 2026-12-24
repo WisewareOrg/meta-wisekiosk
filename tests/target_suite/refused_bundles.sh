@@ -20,13 +20,18 @@ fi
 
 cd "$run_dir"
 bitbake -e update-bundle >bitbake-env.txt
-bb_var() { sed -n "s/^$1=\"\(.*\)\"$/\1/p" "$2"; }
-operator_key="$(bb_var RAUC_KEY_FILE bitbake-env.txt)"
-operator_cert="$(bb_var RAUC_CERT_FILE bitbake-env.txt)"
+bb_var() {
+  bb_value=$(sed -n "s/^$1=\"\(.*\)\"$/\1/p" "$2")
+}
+bb_var RAUC_KEY_FILE bitbake-env.txt
+operator_key=$bb_value
+bb_var RAUC_CERT_FILE bitbake-env.txt
+operator_cert=$bb_value
 : "${operator_key:?}" "${operator_cert:?}"
 bitbake rauc-native -c addto_recipe_sysroot
 bitbake -e rauc-native >rauc-env.txt
-rauc_bin="$(bb_var STAGING_BINDIR_NATIVE rauc-env.txt)"
+bb_var STAGING_BINDIR_NATIVE rauc-env.txt
+rauc_bin=$bb_value
 : "${rauc_bin:?}"
 export PATH="$rauc_bin:$PATH"
 command -v rauc >/dev/null || {

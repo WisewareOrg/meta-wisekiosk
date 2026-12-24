@@ -27,7 +27,11 @@ case "$1" in
     if [ -s /data/etc/machine-id ]; then
       id=$(tr -d '[:space:]' </data/etc/machine-id)
       # systemd accepts only 32 lowercase hex characters.
-      if [ "${#id}" -eq 32 ] && [ -z "$(printf '%s' "$id" | tr -d '0-9a-f')" ]; then
+      case $id in
+        *[!0123456789abcdef]*) hex=no ;;
+        *) hex=yes ;;
+      esac
+      if [ "${#id}" -eq 32 ] && [ "$hex" = yes ]; then
         printf '%s\n' "$id" >"$RAUC_SLOT_MOUNT_POINT/etc/machine-id"
         chmod 0644 "$RAUC_SLOT_MOUNT_POINT/etc/machine-id"
         echo "kiosk-slot-hook: wrote machine-id into the new slot"

@@ -62,7 +62,8 @@ fi
 
 for var in SSTATE_DIR DL_DIR; do
   if [[ ! -d "${!var:-}" ]]; then
-    echo "tools/kas-run.sh: $var is '${!var:-}', not an existing directory: run under \`bench exec build --\`, which sets it from bench.env" >&2
+    echo "tools/kas-run.sh: $var is '${!var:-}', not an existing directory:" \
+      "run under \`bench exec build --\`, which sets it from bench.env" >&2
     exit 1
   fi
 done

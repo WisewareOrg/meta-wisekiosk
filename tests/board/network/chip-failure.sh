@@ -23,7 +23,8 @@ log() {
   echo "$*" >>"$record"
 }
 
-log "boot=$(cat /proc/sys/kernel/random/boot_id)"
+boot_id=$(cat /proc/sys/kernel/random/boot_id)
+log "boot=$boot_id"
 if ! systemd-run --unit="$give_up_unit" --on-boot="$give_up_s" --timer-property=AccuracySec=1s \
   /bin/sh -c 'ip -4 addr show dev wlan0 | grep -q inet || systemctl reboot'; then
   log give_up=0
