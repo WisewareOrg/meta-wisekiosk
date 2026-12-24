@@ -25,7 +25,7 @@ _INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-i
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
 _NONCE_PATH = "/tmp/kiosk-update-nonce"
-# what a test bundle's install-check hook prints when it refuses (update_bundles.sh)
+# what a test bundle's install-check hook prints when it refuses (update_bundles.py)
 _NO_NONCE = "test bundle: no run nonce"
 # prints BOOT_ORDER and each slot's BOOT_x_LEFT as name=value lines
 _BOOT_VARIABLES_CMD = "fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT"
