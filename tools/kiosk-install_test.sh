@@ -50,7 +50,7 @@ mkdir -p "$scratch/co/tools" "$scratch/bin" "$scratch/state" "$scratch/home"
 export HOME=$scratch/home LOG=$scratch/log STATE=$scratch/state BANNED=$scratch/banned
 : >"$LOG"
 cp "$shipped" "$scratch/co/tools/kiosk-install.sh"
-printf '#!/bin/sh\nexit 0\n' >"$scratch/co/tools/reproducibility-gate.sh"
+printf '#!/bin/sh\nexit 0\n' >"$scratch/co/tools/reproducibility_gate.py"
 touch "$scratch/bundle.raucb"
 
 cat >"$scratch/co/tools/kiosk-ssh.sh" <<'STUB'
@@ -68,7 +68,7 @@ case "$cmd" in
     *) echo ok ;;
 esac
 STUB
-chmod +x "$scratch/co/tools/"*.sh
+chmod +x "$scratch/co/tools/"*
 
 # calls an install under a place must not make: each records its call, then does what the real one does
 cat >"$scratch/bin/ssh" <<'STUB'

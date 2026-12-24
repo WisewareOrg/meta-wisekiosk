@@ -24,7 +24,7 @@ Any other check runs by hand with the command its workflow step gives.
 ## Unit tests
 
 A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;
-integration tests live in `tests/`. A test that covers several units (`tools/host-refusals_test.sh`)
+integration tests live in `tests/`. A test that covers several units
 sits beside them, in the directory they share. The `unit-tests` workflow
 finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
 tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
@@ -60,7 +60,7 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
 `[tests]` names the two suites:
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
-  test runs `tools/reproducibility-gate.sh --image` on the rootfs, so a candidate the gate refuses
+  test runs `tools/reproducibility_gate.py --image` on the rootfs, so a candidate the gate refuses
   never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
   ship that the build's package manifest lists, so a unit that would strand the board never reaches it either; a third runs the rootfs's
