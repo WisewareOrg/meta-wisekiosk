@@ -63,7 +63,7 @@ class TestGateWiring:
         )
 
 
-class _BuildStarted(Exception):
+class _BuildStartedError(Exception):
     """Raised by the recording stand-in for `subprocess.run`, so no build runs."""
 
 
@@ -88,10 +88,10 @@ class TestInSuiteBuildsRunThroughTheBench:
                 **_kwargs: the call's other keyword arguments, ignored.
 
             Raises:
-                _BuildStarted: always, so no build runs.
+                _BuildStartedError: always, so no build runs.
             """
             self.argv = [str(word) for word in argv]
-            raise _BuildStarted
+            raise _BuildStartedError
 
         monkeypatch.syspath_prepend(str(SUITE_DIR))
         monkeypatch.syspath_prepend(str(ROOT / "tests"))
@@ -150,7 +150,7 @@ class TestInSuiteBuildsRunThroughTheBench:
         with contextlib.ExitStack() as cleanup:
             directory = container_dir.ContainerDir(cleanup, "wiring")
 
-            with pytest.raises(_BuildStarted):
+            with pytest.raises(_BuildStartedError):
                 directory.run_script("any.sh")
 
         assert self.argv[:6] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh"), "shell"]
@@ -165,7 +165,7 @@ class TestInSuiteBuildsRunThroughTheBench:
         image = tmp_path / "any.raucb"
         image.write_bytes(b"")
         candidate_bundles = self.load("candidate_bundles")
-        with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStarted):
+        with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStartedError):
             candidate_bundles.CandidateBundles.build(cleanup, "any-commit", image)
 
         expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"

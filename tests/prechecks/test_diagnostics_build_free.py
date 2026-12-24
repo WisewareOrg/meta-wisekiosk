@@ -17,7 +17,7 @@ def collect_only(*args: str) -> subprocess.CompletedProcess[str]:
     Returns:
         The finished process, with its output as text.
     """
-    return subprocess.run(  # noqa: S603
+    return subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", *args],
         cwd=ROOT,
         text=True,

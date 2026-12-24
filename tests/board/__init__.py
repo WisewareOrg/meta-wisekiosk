@@ -266,7 +266,7 @@ class Board:
             path: the file on the board to mount it over; a stale mount a dead run left there is
                 unmounted first.
         """
-        copy = f"/tmp/kiosk-{Path(src).name}"
+        copy = f"/tmp/kiosk-{Path(src).name}"  # noqa: S108 -- a path on the board, whose /tmp the test owns
         self.put(str(src), copy)
         self.cleanup.callback(self.run, f"rm -f {copy}", check=True)
         self.unmount_if_mounted(path)

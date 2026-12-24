@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 _INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.py"
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
-_NONCE_PATH = "/tmp/kiosk-update-nonce"
+_NONCE_PATH = "/tmp/kiosk-update-nonce"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 # what a test bundle's install-check hook prints when it refuses (update_bundles.py)
 _NO_NONCE = "test bundle: no run nonce"
 # prints BOOT_ORDER and each slot's BOOT_x_LEFT as name=value lines

@@ -6,7 +6,7 @@ from typing import NamedTuple
 from board.virtual_input import VirtualInput
 
 _SRC_DIR = Path(__file__).resolve().parents[2] / "target_suite"
-_DIR = "/tmp/test-keyboard"
+_DIR = "/tmp/test-keyboard"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 _UNIT = "test-keyboard"
 _RESTORE_COMMAND_TIMEOUT_SECONDS = 30
 
