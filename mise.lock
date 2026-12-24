@@ -66,7 +66,7 @@ url_api = "https://api.github.com/repos/casey/just/releases/assets/908891807"
 version = "12.3.2"
 backend = "pypi:mitmproxy"
 specifiers = ["12.3.2"]
-uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:b0406f3431db8c41470a7993aec611d41be897e4db1eabea748b36b1f6d6fd49" }
+uv = { path = ".mise/locks/mitmproxy/12.3.2", digest = "sha256:920492454919b80922c0a2cbcaa06cc25c0f1d6b2fa7eeb21ec1c857eebdd49a" }
 
 [[tools.python]]
 version = "3.15.3"
