@@ -178,3 +178,5 @@ local_conf_header:
   buildhistory: |
     INHERIT += "buildhistory"
     BUILDHISTORY_COMMIT = "1"
+    # The builder builds merge-queue candidates that come and go, so a version lower than the last build's is routine.
+    ERROR_QA:remove = "version-going-backwards"

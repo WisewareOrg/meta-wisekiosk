@@ -4,10 +4,6 @@ DESCRIPTION = "The Go server that serves the frontend bundle from /srv/kiosk at 
 require wisekiosk-src.inc
 require wisekiosk-backend-go-mods.inc
 
-# PV carries the app commit hash, which need not sort forward.
-ERROR_QA:remove = "version-going-backwards"
-WARN_QA:append = " version-going-backwards"
-
 # Fatal when the gitignored wisekiosk-backend-go-mods.inc, written by app-deps.py, is
 # missing or stale for this SRCREV.
 python () {

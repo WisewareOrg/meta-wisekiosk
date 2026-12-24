@@ -5,10 +5,6 @@ require wisekiosk-src.inc
 
 LIC_FILES_CHKSUM = "file://LICENSE;md5=ff8f37ef1b2dd140232b20d67501377f"
 
-# PV carries the app commit hash, which need not sort forward.
-ERROR_QA:remove = "version-going-backwards"
-WARN_QA:append = " version-going-backwards"
-
 # `;dev=1`: every package in the shrinkwrap is a devDependency, so the closure is empty without it.
 # The npmsw path is literal, not searched through FILESPATH. destsuffix puts node_modules beside
 # the app's package.json, where node resolves imports by walking up.
