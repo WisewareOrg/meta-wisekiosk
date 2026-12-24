@@ -225,7 +225,7 @@ main() {
   root=$(cd "$(dirname "$0")/.." && pwd)
   cd "$root"
 
-  "$root/tools/reproducibility-gate.sh" --tree || exit 1
+  "$root/tools/reproducibility_gate.py" --tree || exit 1
   echo "== before"
   local before
   before=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')

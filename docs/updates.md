@@ -184,7 +184,7 @@ therefore moves the keyring in two bundles, in a fixed order:
   the slot that trusts the new key, it brings the other slot onto it.
 
 Each phase installs to the slot not booted and reboots into it, like any update, and the other slot
-keeps trusting a key it can verify, so a failed phase falls back. `tools/rotate.sh run` checks after
+keeps trusting a key it can verify, so a failed phase falls back. `tools/rotate.py run` checks after
 each reboot that the board switched slots and that the booted keyring is exactly the new certificate
 (its fingerprint, and one certificate), and stops with recovery guidance if either fails. Because
 the keyring is one self-signed certificate, a match already means old-signed bundles are refused.
@@ -217,4 +217,4 @@ earlier, and the build signs with a key the boards do not trust:
 
 `build/rotation/keydir` is scratch: `rotate build` copies both keys there, mode `700` and `600`, so
 the rotation build can sign with the old key while baking the new keyring. The tool is
-[`tools/rotate.sh`](../tools/rotate.sh), wrapped by the `rotate` recipe in [`Justfile`](../Justfile).
+[`tools/rotate.py`](../tools/rotate.py), wrapped by the `rotate` recipe in [`Justfile`](../Justfile).

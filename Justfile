@@ -82,7 +82,7 @@ kiosk-bundle:
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
 flash device:
     uv run --locked bench exec build -- just _fetch-image {{fetched-dir}}
-    tools/flash.sh "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
+    tools/flash.py "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
@@ -99,7 +99,7 @@ kiosk-rollback board:
 [doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <board> <new-keydir>; run needs both arguments and holds the board's labgrid place")]
 [positional-arguments]
 rotate *args:
-    OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.sh "$@"
+    OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.py "$@"
 
 [group('board')]
 [doc("Run the diagnostics bank against the board as it is, never building: just kiosk-diagnose <board> [-k <name>] [-rP]")]
