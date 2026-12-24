@@ -14,7 +14,7 @@ from repo_tree import ROOT, Repo
 SUITE_DIR = ROOT / "tests" / "target_suite"
 BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
-GATE_TREE = r'^[^#]*reproducibility-gate\.sh" --tree'
+GATE_TREE = r'^[^#]*reproducibility-gate\.sh"\), "--tree"'
 GATE_IMAGE = r'^[^#]*reproducibility-gate\.sh" --image'
 SCAN_CI = r"^[^#]*\.githooks/identity-scan\.sh"
 DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
@@ -31,9 +31,9 @@ class TestGateWiring:
 
     def test_kiosk_install_runs_the_gate_on_the_tree(self) -> None:
         """An install that skips the tree check ships a build nobody can name."""
-        hits = self.repo.grep(GATE_TREE, "tools/kiosk-install.sh")
+        hits = self.repo.grep(GATE_TREE, "tools/kiosk-install.py")
 
-        assert hits, "tools/kiosk-install.sh no longer runs reproducibility-gate.sh --tree on a non-comment line"
+        assert hits, "tools/kiosk-install.py no longer runs reproducibility-gate.sh --tree on a non-comment line"
 
     def test_flash_runs_the_gate_on_the_image(self) -> None:
         """A flash that skips the image check can write a stale or foreign image to a card."""

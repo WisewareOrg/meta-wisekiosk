@@ -87,7 +87,7 @@ flash device:
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
 kiosk-install board bundle:
-    uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{absolute_path(bundle)}}
+    uv run --locked bench exec {{board}} -- tools/kiosk-install.py {{board}} {{absolute_path(bundle)}}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]

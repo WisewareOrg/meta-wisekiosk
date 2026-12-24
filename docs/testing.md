@@ -116,7 +116,7 @@ without the run's nonce.
 The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
 `just kiosk-install <board> <bench_image>`, which takes the file as given.
 
-Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
+Every install the target suite makes goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py),
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the host's server fails to fetch the bundle.
 

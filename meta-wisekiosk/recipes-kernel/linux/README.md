@@ -31,7 +31,7 @@ Config fragments:
 
 - The recorders in `lockup-detect.cfg` and `pstore-ftrace.cfg` write to pstore, which survives a reset.
   The soft-lockup detector runs at the kernel's default threshold. The ftrace zone is recorded only when `/sys/kernel/debug/pstore/record_ftrace` is 1.
-  `tools/kiosk-install.sh` clears pstore before an install, so a read-back after a reset
+  `tools/kiosk-install.py` clears pstore before an install, so a read-back after a reset
   holds only that install's records.
 - The kernel version is held by `PREFERRED_VERSION_linux-raspberrypi` in `includes/kiosk.yaml`.
 - `linux-raspberrypi_6.12.bbappend` pins the kernel by its commit (`SRCREV_machine`) and the version that commit's `Makefile` states (`LINUX_VERSION`). Renovate moves both in one pull request, and poky's `do_kernel_version_sanity_check` fails a build where they disagree.

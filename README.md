@@ -50,7 +50,7 @@ flowchart LR
   subgraph host["Build host"]
     kas["kas + BitBake<br/>kiosk-&lt;machine&gt;.yaml"] --> wic["card image .wic"]
     kas --> raucb["update bundle .raucb"]
-    raucb --> install["tools/kiosk-install.sh<br/>nginx container"]
+    raucb --> install["tools/kiosk-install.py<br/>nginx container"]
   end
   subgraph card["SD card on the board"]
     boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt"]

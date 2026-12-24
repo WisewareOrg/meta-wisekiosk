@@ -64,7 +64,7 @@ It leaves the bundle at `build/tmp-<machine>/deploy/images/<machine>/update-bund
 the file `just kiosk-install` is given. The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
-by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
+by a test, goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py), whose docstring says
 what it does and what it records while the slot is written.
 
 The board streams the bundle over HTTP from a short-lived server on the installing host, and the

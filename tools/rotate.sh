@@ -217,7 +217,7 @@ reboot_and_wait() {
 # when the run is interrupted.
 install_bundle() {
   local rc=0
-  tools/kiosk-install.sh "$1" "$2" &
+  tools/kiosk-install.py "$1" "$2" &
   install_child=$!
   wait "$install_child" || rc=$?
   install_child=""
