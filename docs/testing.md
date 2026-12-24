@@ -36,6 +36,13 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
 `unit-tests` workflow. `kiosk-netcheck_test.sh` is the
 exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test".
+A unit test of a shipped C file is a C `<unit>_test.c` in its recipe's directory, which includes the recipe's own
+source file whole, so the code under test is the code the image builds. Libraries the file calls
+(libdrm, GLib, WPE WebKit, systemd) are mocks under the recipe's `mocks/`, and the system calls it makes are mocks
+the test names with macros before the include. `meta-wisekiosk/recipes-core/Makefile` builds and runs the three
+(`make -C meta-wisekiosk/recipes-core check`), and `wise-ci.toml`'s `[cpp] test` names that command, so the
+`wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds them to 100% of lines and
+branches.
 
 ## Running it
 

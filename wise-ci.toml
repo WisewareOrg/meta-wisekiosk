@@ -1,0 +1,3 @@
+[cpp]
+test = ["make", "-C", "meta-wisekiosk/recipes-core", "-j2", "check"]
+compile-commands = ["build/c-tests/compile_commands.json"]
