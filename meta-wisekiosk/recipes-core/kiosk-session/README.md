@@ -22,6 +22,9 @@
 - The page is the local app served by `wisekiosk.service`; `kiosk-drmgrab` captures what the panel
   scans out.
 
+`kiosk-browser_test.c`, beside the recipe, is the unit test of the C file;
+[the testing tiers](../../../docs/testing.md) §"Unit tests" say how it is built.
+
 Part of [the display](../../../docs/display.md).
 
 ## Knobs

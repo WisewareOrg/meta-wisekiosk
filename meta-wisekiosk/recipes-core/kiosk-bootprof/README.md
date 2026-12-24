@@ -19,6 +19,9 @@ into per-window CPU and I/O figures. The recipe installs the binary at `/usr/bin
   that missed their grid slot (`late`). `#M` lines list each kernel module with the time it first
   appeared in `/proc/modules`.
 
+`kiosk-bootprof_test.c`, beside the recipe, is the unit test of the C file;
+[the testing tiers](../../../docs/testing.md) §"Unit tests" say how it is built.
+
 Part of [the testing tiers](../../../docs/testing.md) §"Running it".
 
 ## Knobs
