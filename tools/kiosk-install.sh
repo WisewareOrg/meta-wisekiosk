@@ -30,22 +30,22 @@
 set -euo pipefail
 
 usage() {
-    awk 'NR==1{next} /^#/{sub(/^# ?/,""); print; next} {exit}' "$0"
+  awk 'NR==1{next} /^#/{sub(/^# ?/,""); print; next} {exit}' "$0"
 }
 
 # target_activated BEFORE AFTER -- true if AFTER shows the slot not booted in
 # BEFORE now leading BOOT_ORDER with its *_LEFT counter reset above 0.
 target_activated() {
-    local before=$1 after=$2 prev target new_order target_left
-    prev=$(sed -n 's/.*Booted from: rootfs\.[0-9] (\(.\)).*/\1/p' <<<"$before")
-    case "$prev" in
-        A) target=B ;;
-        B) target=A ;;
-        *) return 1 ;;
-    esac
-    new_order=$(sed -n 's/^BOOT_ORDER=//p' <<<"$after")
-    target_left=$(sed -n "s/^BOOT_${target}_LEFT=//p" <<<"$after")
-    [[ "$new_order" == "$target"* ]] && [ "${target_left:-0}" -gt 0 ]
+  local before=$1 after=$2 prev target new_order target_left
+  prev=$(sed -n 's/.*Booted from: rootfs\.[0-9] (\(.\)).*/\1/p' <<<"$before")
+  case "$prev" in
+    A) target=B ;;
+    B) target=A ;;
+    *) return 1 ;;
+  esac
+  new_order=$(sed -n 's/^BOOT_ORDER=//p' <<<"$after")
+  target_left=$(sed -n "s/^BOOT_${target}_LEFT=//p" <<<"$after")
+  [[ "$new_order" == "$target"* ]] && [[ "${target_left:-0}" -gt 0 ]]
 }
 
 nginx_image="nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
@@ -75,178 +75,194 @@ for f in /sys/fs/pstore/*; do [ -e "$f" ] || continue; echo "== $f"; cat "$f"; d
 # line_ts MSG -- writes "<host-ts> MSG" to stdout, reading $EPOCHREALTIME with
 # no subshell or date(1) fork.
 line_ts() {
-    local epoch=$EPOCHREALTIME
-    printf '%(%Y-%m-%dT%H:%M:%S)T.%s%(%z)T %s\n' "${epoch%.*}" "${epoch#*.}" "${epoch%.*}" "$1"
+  local epoch=$EPOCHREALTIME
+  printf '%(%Y-%m-%dT%H:%M:%S)T.%s%(%z)T %s\n' "${epoch%.*}" "${epoch#*.}" "${epoch%.*}" "$1"
 }
 
 # stamp TAG -- writes each stdin line to stdout as "<host-ts> [TAG] <line>".
 stamp() {
-    local tag=$1 line
-    while IFS= read -r line || [[ -n $line ]]; do
-        line_ts "[$tag] $line"
-    done
-    line_ts "[$tag] session ended" >&2
+  local tag=$1 line
+  while IFS= read -r line || [[ -n $line ]]; do
+    line_ts "[$tag] $line"
+  done
+  line_ts "[$tag] session ended" >&2
 }
 
 # stream TAG CMD -- runs CMD on the board in the background, stamped as TAG.
 stream() {
-    # The subshell becomes the ssh, so $! is the ssh.
-    (
-        exec "${ssh[@]}" "$place" "$2" > >(stamp "$1") 2>&1
-    ) &
-    capture_pids+=("$!")
+  # The subshell becomes the ssh, so $! is the ssh.
+  (
+    exec "${ssh[@]}" "$place" "$2" > >(stamp "$1") 2>&1
+  ) &
+  capture_pids+=("$!")
 }
 
 # clear_pstore -- deletes the dmesg and ftrace records already in pstore.
 clear_pstore() {
-    "${ssh[@]}" "$place" "$clear_cmd" 2>&1 | stamp clear || true
+  "${ssh[@]}" "$place" "$clear_cmd" 2>&1 | stamp clear || true
 }
 
 start_capture() {
-    line_ts "capture started" >&2
-    capturing=1
-    stream kernel 'dmesg -w --time-format iso'
-    stream journal 'journalctl -f -o short-iso-precise'
-    stream stats "$stats_cmd"
+  line_ts "capture started" >&2
+  capturing=1
+  stream kernel 'dmesg -w --time-format iso'
+  stream journal 'journalctl -f -o short-iso-precise'
+  stream stats "$stats_cmd"
 }
 
 # Stops the capture. Idempotent and failure-tolerant throughout: safe from
 # cleanup and as the explicit call.
 stop_capture() {
-    local pid
-    [ "$capturing" -eq 1 ] || return 0
-    capturing=0
-    line_ts "capture stopped" >&2
-    if [ "${#capture_pids[@]}" -gt 0 ]; then
-        for pid in "${capture_pids[@]}"; do
-            kill "$pid" 2>/dev/null || true
-        done
-        wait "${capture_pids[@]}" 2>/dev/null || true
-    fi
-    capture_pids=()
+  local pid
+  [[ "$capturing" -eq 1 ]] || return 0
+  capturing=0
+  line_ts "capture stopped" >&2
+  if [[ "${#capture_pids[@]}" -gt 0 ]]; then
+    for pid in "${capture_pids[@]}"; do
+      kill "$pid" 2>/dev/null || true
+    done
+    wait "${capture_pids[@]}" 2>/dev/null || true
+  fi
+  capture_pids=()
 }
 
 # serve BUNDLE -- serves BUNDLE on a port docker chooses and sets url to it at the
 # address the board's ssh session comes from.
 serve() {
-    local bundle=$1 addr t0 existing owner name port
-    # shellcheck disable=SC2016 # the board's shell expands SSH_CLIENT
-    addr=$("${ssh[@]}" "$place" 'echo "${SSH_CLIENT%% *}"')
-    [ -n "$addr" ] || { echo "the board did not report its ssh client address"; return 1; }
-    # one listing, so a failed read removes nothing; a server whose owner pid ps cannot see is removed: one
-    # left by an install killed before its cleanup ran, or a live install's whose pid this shell cannot see
-    # (another pid namespace)
-    while read -r existing owner; do
-        ps -p "$owner" >/dev/null 2>&1 || docker rm -f "$existing" >/dev/null 2>&1 || true
-    done < <(docker ps -a --filter "label=kiosk-install.pid" --format '{{.ID}} {{.Label "kiosk-install.pid"}}')
-    docker image inspect "$nginx_image" >/dev/null 2>&1 || docker pull -q "$nginx_image" >/dev/null \
-        || { echo "could not pull $nginx_image"; return 1; }
-    server=$(docker run -d --rm --label "kiosk-install.pid=$$" -p 80 \
-        --tmpfs /usr/share/nginx/html "$nginx_image") \
-        || { echo "could not start the bundle server"; return 1; }
-    served=1
-    port=$(docker port "$server" 80/tcp)
-    port=${port%%$'\n'*}
-    port=${port##*:}
-    [ -n "$port" ] || { echo "docker did not report the bundle server's port"; return 1; }
-    name=$(basename "$bundle")
-    docker exec -i "$server" sh -c 'cat > "/usr/share/nginx/html/$1"' sh "$name" < "$bundle" \
-        || { echo "could not copy the bundle into the server"; return 1; }
-    t0=$SECONDS
-    until curl -sf -o /dev/null -r 0-0 "http://127.0.0.1:$port/$name"; do
-        (( SECONDS - t0 < 30 )) || { echo "the bundle server did not answer within 30s"; return 1; }
-        sleep 1
-    done
-    url="http://$addr:$port/$name"
-    echo "== serving $bundle at $url"
+  local bundle=$1 addr t0 existing owner name port
+  # shellcheck disable=SC2016 # the board's shell expands SSH_CLIENT
+  addr=$("${ssh[@]}" "$place" 'echo "${SSH_CLIENT%% *}"')
+  [[ -n "$addr" ]] || {
+    echo "the board did not report its ssh client address"; return 1
+  }
+  # one listing, so a failed read removes nothing; a server whose owner pid ps cannot see is removed: one
+  # left by an install killed before its cleanup ran, or a live install's whose pid this shell cannot see
+  # (another pid namespace)
+  while read -r existing owner; do
+    ps -p "$owner" >/dev/null 2>&1 || docker rm -f "$existing" >/dev/null 2>&1 || true
+  done < <(docker ps -a --filter "label=kiosk-install.pid" --format '{{.ID}} {{.Label "kiosk-install.pid"}}')
+  docker image inspect "$nginx_image" >/dev/null 2>&1 || docker pull -q "$nginx_image" >/dev/null \
+    || {
+      echo "could not pull $nginx_image"; return 1
+    }
+  server=$(docker run -d --rm --label "kiosk-install.pid=$$" -p 80 \
+    --tmpfs /usr/share/nginx/html "$nginx_image") \
+    || {
+      echo "could not start the bundle server"; return 1
+    }
+  served=1
+  port=$(docker port "$server" 80/tcp)
+  port=${port%%$'\n'*}
+  port=${port##*:}
+  [[ -n "$port" ]] || {
+    echo "docker did not report the bundle server's port"; return 1
+  }
+  name=$(basename "$bundle")
+  docker exec -i "$server" sh -c 'cat > "/usr/share/nginx/html/$1"' sh "$name" <"$bundle" \
+    || {
+      echo "could not copy the bundle into the server"; return 1
+    }
+  t0=$SECONDS
+  until curl -sf -o /dev/null -r 0-0 "http://127.0.0.1:$port/$name"; do
+    ((SECONDS - t0 < 30)) || {
+      echo "the bundle server did not answer within 30s"; return 1
+    }
+    sleep 1
+  done
+  url="http://$addr:$port/$name"
+  echo "== serving $bundle at $url"
 }
 
 stop_server() {
-    [ "$served" -eq 1 ] || return 0
-    served=0
-    docker stop "$server" >/dev/null 2>&1 || true
+  [[ "$served" -eq 1 ]] || return 0
+  served=0
+  docker stop "$server" >/dev/null 2>&1 || true
 }
 
 # On any exit: stops the server, then the capture.
 cleanup() {
-    stop_server
-    stop_capture || true
+  stop_server
+  stop_capture || true
 }
 
 # reset_readback BOOT_ID -- waits up to 300 s for the board to answer, as after
 # `uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
 # A boot_id other than BOOT_ID means it reset, and its pstore is printed into the capture.
 reset_readback() {
-    local before=$1 t0=$SECONDS now
-    while :; do
-        now=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/random/boot_id') || now=
-        [ -n "$now" ] && break
-        if (( SECONDS - t0 > 300 )); then
-            echo "== board did not answer within 300s -- pstore not read" >&2
-            return 0
-        fi
-        sleep 5
-    done
-    if [ "$now" = "$before" ]; then
-        echo "== session lost with no reset (boot_id unchanged) -- the install may still be running on the board" >&2
-        return 0
+  local before=$1 t0=$SECONDS now
+  while :; do
+    now=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/random/boot_id') || now=
+    [[ -n "$now" ]] && break
+    if ((SECONDS - t0 > 300)); then
+      echo "== board did not answer within 300s -- pstore not read" >&2
+      return 0
     fi
-    echo "== board reset during install (boot_id $before -> $now); its pstore follows" >&2
-    "${ssh[@]}" "$place" "$pstore_cmd" 2>&1 | stamp pstore || true
+    sleep 5
+  done
+  if [[ "$now" = "$before" ]]; then
+    echo "== session lost with no reset (boot_id unchanged) -- the install may still be running on the board" >&2
+    return 0
+  fi
+  echo "== board reset during install (boot_id $before -> $now); its pstore follows" >&2
+  "${ssh[@]}" "$place" "$pstore_cmd" 2>&1 | stamp pstore || true
 }
 
 main() {
-    if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-        usage
-        exit 0
-    fi
-    if [ -z "${1:-}" ] || [ -z "${2:-}" ]; then
-        usage >&2
-        exit 2
-    fi
-    [ -f "$2" ] || { echo "no bundle at $2"; exit 1; }
-    place=$1
-    local root bundle
-    bundle=$(readlink -f "$2")
-    root=$(cd "$(dirname "$0")/.." && pwd)
-    cd "$root"
+  if [[ "${1:-}" = "-h" ]] || [[ "${1:-}" = "--help" ]]; then
+    usage
+    exit 0
+  fi
+  if [[ -z "${1:-}" ]] || [[ -z "${2:-}" ]]; then
+    usage >&2
+    exit 2
+  fi
+  [[ -f "$2" ]] || {
+    echo "no bundle at $2"; exit 1
+  }
+  place=$1
+  local root bundle
+  bundle=$(readlink -f "$2")
+  root=$(cd "$(dirname "$0")/.." && pwd)
+  cd "$root"
 
-    "$root/tools/reproducibility-gate.sh" --tree || exit 1
-    echo "== before"
-    local before
-    before=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
-    echo "$before"
-    local dev_epoch host_epoch skew
-    dev_epoch=$("${ssh[@]}" "$place" 'date +%s')
-    host_epoch=$(date +%s)
-    skew=$(( host_epoch - dev_epoch ))
-    echo "== clock: device epoch $dev_epoch, host $host_epoch, skew ${skew}s"
-    if [ "$skew" -gt 3600 ] || [ "$skew" -lt -3600 ]; then
-        echo "   WARNING: device clock off by ${skew}s -- if rauc rejects the cert below,"
-        echo "            this is why: clock persistence may have failed (see #31)."
-    fi
-    trap cleanup EXIT
-    serve "$bundle" || exit 1
-    local boot_id
-    boot_id=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/random/boot_id')
-    echo "== installing"
-    start_capture
-    clear_pstore
-    local rc=0
-    "${ssh[@]}" "$place" "rauc install $url" || rc=$?
-    stop_capture
-    stop_server
-    if [ "$rc" -ne 0 ]; then
-        [ "$rc" -ne 255 ] || reset_readback "$boot_id"
-        exit "$rc"
-    fi
-    echo "== after"
-    local after
-    after=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
-    echo "$after"
-    target_activated "$before" "$after" \
-        || { echo "REFUSING: install did not activate the target slot"; exit 1; }
-    echo "Now: uv run --locked bench exec $place -- tools/kiosk-ssh.sh $place 'systemctl reboot'   (fallback slot stays bootable if it fails)"
+  "$root/tools/reproducibility-gate.sh" --tree || exit 1
+  echo "== before"
+  local before
+  before=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
+  echo "$before"
+  local dev_epoch host_epoch skew
+  dev_epoch=$("${ssh[@]}" "$place" 'date +%s')
+  host_epoch=$(date +%s)
+  skew=$((host_epoch - dev_epoch))
+  echo "== clock: device epoch $dev_epoch, host $host_epoch, skew ${skew}s"
+  if [[ "$skew" -gt 3600 ]] || [[ "$skew" -lt -3600 ]]; then
+    echo "   WARNING: device clock off by ${skew}s -- if rauc rejects the cert below,"
+    echo "            this is why: clock persistence may have failed (see #31)."
+  fi
+  trap cleanup EXIT
+  serve "$bundle" || exit 1
+  local boot_id
+  boot_id=$("${ssh[@]}" "$place" 'cat /proc/sys/kernel/random/boot_id')
+  echo "== installing"
+  start_capture
+  clear_pstore
+  local rc=0
+  "${ssh[@]}" "$place" "rauc install $url" || rc=$?
+  stop_capture
+  stop_server
+  if [[ "$rc" -ne 0 ]]; then
+    [[ "$rc" -ne 255 ]] || reset_readback "$boot_id"
+    exit "$rc"
+  fi
+  echo "== after"
+  local after
+  after=$("${ssh[@]}" "$place" 'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"')
+  echo "$after"
+  target_activated "$before" "$after" \
+    || {
+      echo "REFUSING: install did not activate the target slot"; exit 1
+    }
+  echo "Now: uv run --locked bench exec $place -- tools/kiosk-ssh.sh $place 'systemctl reboot'   (fallback slot stays bootable if it fails)"
 }
 
 main "$@"

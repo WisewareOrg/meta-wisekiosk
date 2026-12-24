@@ -72,20 +72,25 @@ COMM=kiosk-browser
 PID=$(pidof "$COMM")
 
 # The browser family is kiosk-browser plus its WPE* children, found by walking /proc.
-NPROC=0; RSS_TOTAL=0
+NPROC=0
+RSS_TOTAL=0
 for d in /proc/[0-9]*; do
   c=$(cat "$d/comm" 2>/dev/null) || continue
   case "$c" in
-    WPE*|"$COMM")
+    WPE* | "$COMM")
       r=$(awk '/^VmRSS/{print $2}' "$d/status" 2>/dev/null)
-      [ -n "$r" ] && { NPROC=$((NPROC + 1)); RSS_TOTAL=$((RSS_TOTAL + r)); } ;;
+      [ -n "$r" ] && {
+        NPROC=$((NPROC + 1))
+        RSS_TOTAL=$((RSS_TOTAL + r))
+      }
+      ;;
   esac
 done
 
 RSS_MAIN=0
 [ -n "$PID" ] && RSS_MAIN=$(awk '/^VmRSS/{print $2}' "/proc/$PID/status" 2>/dev/null)
 
-read -r L1 L5 L15 _ < /proc/loadavg
+read -r L1 L5 L15 _ </proc/loadavg
 UP=$(cut -d. -f1 /proc/uptime)
 BOOT=$(cut -c1-8 /proc/sys/kernel/random/boot_id)
 TEMP=$(awk '{printf "%.1f", $1 / 1000}' /sys/class/thermal/thermal_zone0/temp)
@@ -98,10 +103,10 @@ MA=$(free | awk '/^Mem/{printf "%d", $7 / 1024}')
 printf 'ts=%s iso=%s boot=%s up=%s load1=%s load5=%s load15=%s temp=%s thr=%s memused=%s memavail=%s ent=%s disk=%s browser=%s pid=%s nproc=%s rss_main=%s rss_total=%s\n' \
   "$(date +%s)" "$(date +%Y-%m-%dT%H:%M:%S%z)" "$BOOT" "$UP" "$L1" "$L5" "$L15" "$TEMP" "${THR:-unknown}" \
   "$MU" "$MA" "$ENT" "$DISK" "$COMM" "${PID:-none}" "$NPROC" "$RSS_MAIN" "$RSS_TOTAL" \
-  >> "$LOG"
+  >>"$LOG"
 
 # Trim the log to MAXLINES through a temp file and mv, so a reader never sees a truncated file.
-lines=$(wc -l < "$LOG")
+lines=$(wc -l <"$LOG")
 if [ "$lines" -gt "$MAXLINES" ]; then
-  tail -n "$MAXLINES" "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  tail -n "$MAXLINES" "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"
 fi

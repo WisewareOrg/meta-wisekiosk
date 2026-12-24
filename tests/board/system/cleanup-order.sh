@@ -14,23 +14,23 @@ boot=$3
 rm -rf "$snapshot"
 mkdir -p "$snapshot"
 for file in /data/log/journal/*/*@*.journal /data/log/journal/*/*@*.journal~; do
-    [ -e "$file" ] && ln "$file" "$snapshot/"
+  [ -e "$file" ] && ln "$file" "$snapshot/"
 done
 
 report() {
-    files=$(find "$snapshot" -type f | wc -l)
-    marker_lines=$(journalctl -D "$snapshot" -t kiosk-log-marker -o cat --no-pager 2> /dev/null | grep -cx "$marker")
-    older=$(journalctl -D "$snapshot" --list-boots --no-pager 2> /dev/null | grep -E '[0-9a-f]{32}' | grep -vc "$boot")
-    marker_present=0
-    [ "$marker_lines" -gt 0 ] && marker_present=1
-    echo "step $deleted files=$files marker=$marker_present older=$older"
+  files=$(find "$snapshot" -type f | wc -l)
+  marker_lines=$(journalctl -D "$snapshot" -t kiosk-log-marker -o cat --no-pager 2>/dev/null | grep -cx "$marker")
+  older=$(journalctl -D "$snapshot" --list-boots --no-pager 2>/dev/null | grep -E '[0-9a-f]{32}' | grep -vc "$boot")
+  marker_present=0
+  [ "$marker_lines" -gt 0 ] && marker_present=1
+  echo "step $deleted files=$files marker=$marker_present older=$older"
 }
 
 total=$(find "$snapshot" -type f | wc -l)
 deleted=0
 report
 while [ "$deleted" -lt $((total - 1)) ] && { [ "$marker_present" = 1 ] || [ "$older" -gt 0 ]; }; do
-    deleted=$((deleted + 1))
-    journalctl -D "$snapshot" --vacuum-files=$((total - deleted)) > /dev/null 2>&1
-    report
+  deleted=$((deleted + 1))
+  journalctl -D "$snapshot" --vacuum-files=$((total - deleted)) >/dev/null 2>&1
+  report
 done

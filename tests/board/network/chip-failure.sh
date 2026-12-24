@@ -20,31 +20,37 @@ give_up_unit=$3
 whole_boot=$4
 
 log() {
-    echo "$*" >> "$record"
+  echo "$*" >>"$record"
 }
 
 log "boot=$(cat /proc/sys/kernel/random/boot_id)"
 if ! systemd-run --unit="$give_up_unit" --on-boot="$give_up_s" --timer-property=AccuracySec=1s \
-    /bin/sh -c 'ip -4 addr show dev wlan0 | grep -q inet || systemctl reboot'; then
-    log give_up=0
-    exit 0
+  /bin/sh -c 'ip -4 addr show dev wlan0 | grep -q inet || systemctl reboot'; then
+  log give_up=0
+  exit 0
 fi
 log give_up=1
-if ! udevadm wait --timeout="$give_up_s" /sys/class/net/wlan0; then log wlan0=0; exit 0; fi
+if ! udevadm wait --timeout="$give_up_s" /sys/class/net/wlan0; then
+  log wlan0=0; exit 0
+fi
 log wlan0=1
 started=$(systemctl show -p InactiveExitTimestampMonotonic --value kiosk-wifi-reload.service)
 case "$started" in
-0) log recovery=none ;;
-"" | *[!0-9]*) log recovery=unknown; exit 0 ;;
-*) log recovery=started; exit 0 ;;
+  0) log recovery=none ;;
+  "" | *[!0-9]*)
+    log recovery=unknown; exit 0
+    ;;
+  *)
+    log recovery=started; exit 0
+    ;;
 esac
 if [ "$whole_boot" = 1 ]; then
-    if mkdir -p /run/modprobe.d && echo "install brcmfmac /bin/false" > /run/modprobe.d/test-chip-failure.conf; then
-        log rule=ok
-    else
-        log rule=failed
-        exit 0
-    fi
+  if mkdir -p /run/modprobe.d && echo "install brcmfmac /bin/false" >/run/modprobe.d/test-chip-failure.conf; then
+    log rule=ok
+  else
+    log rule=failed
+    exit 0
+  fi
 fi
 modprobe -r brcmfmac_wcc
 log "rc=$?"

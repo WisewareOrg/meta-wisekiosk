@@ -13,11 +13,11 @@ counter=$3
 unit_file=$4
 
 if [ "$(cat "$counter" 2>/dev/null)" = 1 ]; then
-    echo 0 > "$counter"
-    exit 0
+  echo 0 >"$counter"
+  exit 0
 fi
 if [ -e "$aside" ]; then
-    mv -f "$aside" "$config" || exit 1
+  mv -f "$aside" "$config" || exit 1
 fi
 systemctl disable --no-reload "$(basename "$unit_file")"
 rm -f "$unit_file" "$counter" "$0"

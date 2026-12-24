@@ -22,7 +22,9 @@ set -uo pipefail
 PLACE=${1:?usage: kiosk-ssh.sh <place> <command>}
 shift
 
-[ "$#" -gt 0 ] || { echo "usage: kiosk-ssh.sh <place> <command>" >&2; exit 2; }
+[[ "$#" -gt 0 ]] || {
+  echo "usage: kiosk-ssh.sh <place> <command>" >&2; exit 2
+}
 
-[ -t 0 ] && exec </dev/null
+[[ -t 0 ]] && exec </dev/null
 exec uv run --locked --quiet --project "$(cd "$(dirname "$0")/.." && pwd)" labgrid-client -p "$PLACE" ssh "$@"

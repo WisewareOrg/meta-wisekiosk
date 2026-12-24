@@ -22,13 +22,13 @@ trap 'rc=$?; [ "$rc" -eq 0 ] && rm -rf "$scratch" || echo "kiosk-ssh_test: scrat
 mkdir -p "$scratch/bin"
 export CALLS=$scratch/calls STDIN_SEEN=$scratch/stdin
 
-cat > "$scratch/bin/labgrid-client" <<'STUB'
+cat >"$scratch/bin/labgrid-client" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$@" > "$CALLS"
 if [ -t 0 ]; then echo tty > "$CALLS.tty"; else echo notty > "$CALLS.tty"; cat > "$STDIN_SEEN" 2>/dev/null; fi
 exit "${STATUS:-0}"
 STUB
-cat > "$scratch/bin/uv" <<'STUB'
+cat >"$scratch/bin/uv" <<'STUB'
 #!/bin/bash
 : > "$CALLS.uv"
 while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do printf '%s\n' "$1" >> "$CALLS.uv"; shift; done
@@ -36,7 +36,7 @@ while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do printf '%s\n' "$1" >> "$C
 shift
 exec labgrid-client "$@"
 STUB
-cat > "$scratch/bin/ssh" <<'STUB'
+cat >"$scratch/bin/ssh" <<'STUB'
 #!/bin/sh
 echo ssh >> "$CALLS.ssh"
 exit 255
@@ -46,33 +46,33 @@ export PATH=$scratch/bin:$PATH
 
 fails=0
 check() { # name, then the command that must succeed
-    local name=$1
-    shift
-    if "$@"; then
-        echo "ok    $name"
-    else
-        echo "FAIL  $name"
-        echo "      ran: $*"
-        for f in "$CALLS" "$CALLS.uv" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; do
-            [ ! -e "$f" ] || sed "s|^|      ${f##*/}: |" "$f"
-        done
-        fails=$((fails + 1))
-    fi
+  local name=$1
+  shift
+  if "$@"; then
+    echo "ok    $name"
+  else
+    echo "FAIL  $name"
+    echo "      ran: $*"
+    for f in "$CALLS" "$CALLS.uv" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; do
+      [[ ! -e "$f" ]] || sed "s|^|      ${f##*/}: |" "$f"
+    done
+    fails=$((fails + 1))
+  fi
 }
 fresh() { rm -f "$CALLS" "$CALLS.uv" "$CALLS.tty" "$CALLS.ssh" "$STDIN_SEEN"; }
 
 # 1. the argv, one word per argument
 fresh
-bash "$shipped" board-a 'uptime -p' < /dev/null > /dev/null 2>&1
-argv_is() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-a ssh 'uptime -p')" ]; }
+bash "$shipped" board-a 'uptime -p' </dev/null >/dev/null 2>&1
+argv_is() { [[ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-a ssh 'uptime -p')" ]]; }
 check "labgrid-client runs on the named place with the command words straight after ssh" argv_is
 fresh
-bash "$shipped" board-b bash -s < /dev/null > /dev/null 2>&1
-argv_words() { [ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-b ssh bash -s)" ]; }
+bash "$shipped" board-b bash -s </dev/null >/dev/null 2>&1
+argv_words() { [[ "$(cat "$CALLS" 2>/dev/null)" = "$(printf '%s\n' -p board-b ssh bash -s)" ]]; }
 check "several command words stay separate arguments" argv_words
-uv_asked() { [ "$(cat "$CALLS.uv" 2>/dev/null)" = "$(printf '%s\n' run --locked --quiet --project "$(cd "$(dirname "$shipped")/.." && pwd)")" ]; }
+uv_asked() { [[ "$(cat "$CALLS.uv" 2>/dev/null)" = "$(printf '%s\n' run --locked --quiet --project "$(cd "$(dirname "$shipped")/.." && pwd)")" ]]; }
 check "uv is asked for the tree's locked labgrid-client" uv_asked
-no_ssh() { [ ! -e "$CALLS.ssh" ]; }
+no_ssh() { [[ ! -e "$CALLS.ssh" ]]; }
 check "the script never runs ssh itself" no_ssh
 
 # 2. a terminal on stdin is detached before labgrid-client runs
@@ -80,20 +80,20 @@ fresh
 python3 -c 'import os, subprocess, sys
 master, slave = os.openpty()
 subprocess.run(["bash", sys.argv[1], "board-a", "true"], stdin=slave, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)' "$shipped"
-detached() { [ "$(cat "$CALLS.tty" 2>/dev/null)" = notty ] && [ ! -s "$STDIN_SEEN" ]; }
+detached() { [[ "$(cat "$CALLS.tty" 2>/dev/null)" = notty ]] && [[ ! -s "$STDIN_SEEN" ]]; }
 check "a terminal on stdin is replaced by /dev/null" detached
 
 # 3. a piped stdin reaches labgrid-client
 fresh
-echo piped-script | bash "$shipped" board-a 'bash -s' > /dev/null 2>&1
-piped() { [ "$(cat "$STDIN_SEEN" 2>/dev/null)" = piped-script ]; }
+echo piped-script | bash "$shipped" board-a 'bash -s' >/dev/null 2>&1
+piped() { [[ "$(cat "$STDIN_SEEN" 2>/dev/null)" = piped-script ]]; }
 check "a piped stdin reaches labgrid-client" piped
 
 # 4. the exit status is labgrid-client's
 fresh
-STATUS=7 bash "$shipped" board-a true < /dev/null > /dev/null 2>&1
+STATUS=7 bash "$shipped" board-a true </dev/null >/dev/null 2>&1
 rc=$?
 check "labgrid-client's exit status is the script's" [ "$rc" -eq 7 ]
 
 echo "kiosk-ssh: $fails case(s) failed"
-[ "$fails" -eq 0 ]
+[[ "$fails" -eq 0 ]]

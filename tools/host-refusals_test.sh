@@ -47,46 +47,46 @@ trap 'rm -rf "$TOP"' EXIT
 pass=0
 fail=0
 ok() {
-    printf 'ok    %s\n' "$1"
-    pass=$((pass + 1))
+  printf 'ok    %s\n' "$1"
+  pass=$((pass + 1))
 }
 bad() {
-    printf 'FAIL  %s\n' "$1"
-    [ $# -gt 1 ] && printf '        %s\n' "$2"
-    fail=$((fail + 1))
+  printf 'FAIL  %s\n' "$1"
+  [[ $# -gt 1 ]] && printf '        %s\n' "$2"
+  fail=$((fail + 1))
 }
 expect() { # name, then 0 when the case held
-    local name=$1 held=$2 detail=${3:-}
-    if [ "$held" -eq 0 ]; then ok "$name"; else bad "$name" "$detail"; fi
+  local name=$1 held=$2 detail=${3:-}
+  if [[ "$held" -eq 0 ]]; then ok "$name"; else bad "$name" "$detail"; fi
 }
 
-if [ ! -b "$DEVICE" ] || [ "$(cat "/sys/block/$(basename "$DEVICE")/removable" 2>/dev/null)" != 0 ]; then
-    bad "$DEVICE is a block device whose sysfs removable is 0" "the removable-device cases need it; load the loop module"
-    printf '\npass=%s fail=%s\n' "$pass" "$fail"
-    exit 1
+if [[ ! -b "$DEVICE" ]] || [[ "$(cat "/sys/block/$(basename "$DEVICE")/removable" 2>/dev/null)" != 0 ]]; then
+  bad "$DEVICE is a block device whose sysfs removable is 0" "the removable-device cases need it; load the loop module"
+  printf '\npass=%s fail=%s\n' "$pass" "$fail"
+  exit 1
 fi
 
 # --- flash.sh: a device that is not removable -------------
 refuses_non_removable() { # the tool, then its arguments after the device
-    local tool=$1 out rc
-    shift
-    out=$(bash "$TOOLS/$tool" "$DEVICE" "$@" 2>&1)
-    rc=$?
-    expect "$tool refuses a device whose sysfs removable is 0" \
-        "$([ "$rc" -eq 1 ] && [[ $out == *"is not a removable device"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+  local tool=$1 out rc
+  shift
+  out=$(bash "$TOOLS/$tool" "$DEVICE" "$@" 2>&1)
+  rc=$?
+  expect "$tool refuses a device whose sysfs removable is 0" \
+    "$([[ "$rc" -eq 1 ]] && [[ $out == *"is not a removable device"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 }
 refuses_non_removable flash.sh "$TOP/no.wic.bz2" "$TOP/no.ext4" "$TOP/no.pem"
 
 out=$(bash "$TOOLS/flash.sh" "$DEVICE" a b 2>&1)
 rc=$?
 expect "flash.sh with three arguments exits 2 with the usage" \
-    "$([ "$rc" -eq 2 ] && [[ $out == *usage* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+  "$([[ "$rc" -eq 2 ]] && [[ $out == *usage* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 
 # --- rotate.sh: refusals that need only the host ---------------------------
 R=$TOP/checkout
 mkdir -p "$R/tools"
 cp "$TOOLS/rotate.sh" "$R/tools/"
-cat > "$R/tools/kas-run.sh" <<'STUB'
+cat >"$R/tools/kas-run.sh" <<'STUB'
 #!/bin/sh
 # stand-in build: records its argv, leaves the bundle rotate.sh looks for
 printf '%s\n' "$*" >> "${KAS_CALLS:-/dev/null}"
@@ -99,43 +99,43 @@ export LG_COORDINATOR=127.0.0.1:1
 UVBIN=$TOP/uvbin
 UV_CALLS=$TOP/uv-calls
 mkdir -p "$UVBIN"
-printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "$UV_CALLS" > "$UVBIN/uv"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' "$UV_CALLS" >"$UVBIN/uv"
 chmod +x "$UVBIN/uv"
 rotate() { (cd "$R" && PATH=$UVBIN:$PATH "$@"); }
-no_uv_call() { [ ! -e "$UV_CALLS" ]; }
+no_uv_call() { [[ ! -e "$UV_CALLS" ]]; }
 
 out=$(rotate bash tools/rotate.sh 2>&1)
 expect "the usage names no kas-config argument" \
-    "$([[ $out == *usage:* && $out != *kas-config* ]] && echo 0 || echo 1)" "$out"
+  "$([[ $out == *usage:* && $out != *kas-config* ]] && echo 0 || echo 1)" "$out"
 
 for args in "" "frobnicate" "keygen" "keygen a b c" "build" "run onlyboard"; do
-    # shellcheck disable=SC2086
-    out=$(rotate bash tools/rotate.sh $args 2>&1)
-    rc=$?
-    expect "rotate.sh '$args' exits 2 with the usage" \
-        "$([ "$rc" -eq 2 ] && [[ $out == *usage:* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+  # shellcheck disable=SC2086
+  out=$(rotate bash tools/rotate.sh $args 2>&1)
+  rc=$?
+  expect "rotate.sh '$args' exits 2 with the usage" \
+    "$([[ "$rc" -eq 2 ]] && [[ $out == *usage:* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 done
 
 mkdir -p "$TOP/taken"
-: > "$TOP/taken/signing.key.pem"
+: >"$TOP/taken/signing.key.pem"
 out=$(rotate bash tools/rotate.sh keygen "$TOP/taken" 2>&1)
 rc=$?
 expect "keygen refuses to overwrite key material and leaves it alone" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *"refusing to overwrite"* ]] && [ ! -s "$TOP/taken/signing.key.pem" ] \
-        && [ ! -e "$TOP/taken/signing.cert.pem" ] && echo 0 || echo 1)" "rc=$rc: $out"
+  "$([[ "$rc" -eq 1 ]] && [[ $out == *"refusing to overwrite"* ]] && [[ ! -s "$TOP/taken/signing.key.pem" ]] \
+    && [[ ! -e "$TOP/taken/signing.cert.pem" ]] && echo 0 || echo 1)" "rc=$rc: $out"
 out=$(rotate bash tools/rotate.sh keygen "$TOP/fresh" 2>&1)
 rc=$?
 expect "keygen writes a pair into a fresh directory" \
-    "$([ "$rc" -eq 0 ] && [ -s "$TOP/fresh/signing.key.pem" ] && [ -s "$TOP/fresh/signing.cert.pem" ] && echo 0 || echo 1)" \
-    "rc=$rc: $out"
+  "$([[ "$rc" -eq 0 ]] && [[ -s "$TOP/fresh/signing.key.pem" ]] && [[ -s "$TOP/fresh/signing.cert.pem" ]] && echo 0 || echo 1)" \
+  "rc=$rc: $out"
 
 mkdir -p "$TOP/old"
 cp "$TOP/fresh/signing.key.pem" "$TOP/fresh/signing.cert.pem" "$TOP/old/"
 out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build "$TOP/old" 2>&1)
 rc=$?
 expect "build refuses the same directory for the old and the new key" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *"same directory"* ]] && echo 0 || echo 1)" \
-    "rc=$rc: $out"
+  "$([[ "$rc" -eq 1 ]] && [[ $out == *"same directory"* ]] && echo 0 || echo 1)" \
+  "rc=$rc: $out"
 
 # build and run validate before the exec: the recording uv is never called by a refusal
 mkdir -p "$TOP/nokeys"
@@ -143,12 +143,12 @@ rm -f "$UV_CALLS"
 out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build "$TOP/nokeys" 2>&1)
 rc=$?
 expect "build refuses a new keydir without its signing key before the exec" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *signing.key.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
+  "$([[ "$rc" -eq 1 ]] && [[ $out == *signing.key.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
 rm -f "$UV_CALLS"
 out=$(rotate bash tools/rotate.sh run some-board "$TOP/nokeys" 2>&1)
 rc=$?
 expect "run refuses a new keydir without its certificate before the exec" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *signing.cert.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
+  "$([[ "$rc" -eq 1 ]] && [[ $out == *signing.cert.pem* ]] && no_uv_call && echo 0 || echo 1)" "rc=$rc: $out"
 
 # a valid call reaches the exec with the keydir and the output directory absolute, whatever the cwd it was given
 mkdir -p "$TOP/new"
@@ -159,40 +159,40 @@ rm -f "$UV_CALLS"
 out=$(OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build ../new 2>&1)
 rc=$?
 expect "build with a relative new keydir execs bench exec build with absolute paths" \
-    "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
-        "run --locked bench exec build -- tools/rotate.sh build-held $real_new $real_out" ] && echo 0 || echo 1)" \
-    "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
+  "$([[ "$rc" -eq 0 ]] && [[ "$(cat "$UV_CALLS" 2>/dev/null)" = \
+    "run --locked bench exec build -- tools/rotate.sh build-held $real_new $real_out" ]] && echo 0 || echo 1)" \
+  "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
 mkdir -p "$R/build/rotation"
-: > "$R/build/rotation/transition.raucb"
-: > "$R/build/rotation/new-signed.raucb"
+: >"$R/build/rotation/transition.raucb"
+: >"$R/build/rotation/new-signed.raucb"
 rm -f "$UV_CALLS"
 out=$(rotate bash tools/rotate.sh run some-board ../new 2>&1)
 rc=$?
 expect "run with a relative new keydir execs bench exec on the board with absolute paths" \
-    "$([ "$rc" -eq 0 ] && [ "$(cat "$UV_CALLS" 2>/dev/null)" = \
-        "run --locked bench exec some-board -- tools/rotate.sh run-held some-board $real_new $real_out" ] && echo 0 || echo 1)" \
-    "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
+  "$([[ "$rc" -eq 0 ]] && [[ "$(cat "$UV_CALLS" 2>/dev/null)" = \
+    "run --locked bench exec some-board -- tools/rotate.sh run-held some-board $real_new $real_out" ]] && echo 0 || echo 1)" \
+  "rc=$rc: $out; uv: $(cat "$UV_CALLS" 2>/dev/null)"
 
 # build past the key checks: the old and the new key differ, so it reaches the debugfs check
 NOBIN=$TOP/nodebugfs
 mkdir -p "$NOBIN"
 for tool in bash cat chmod cp dirname basename install mkdir openssl realpath sed; do
-    ln -s "$(type -P "$tool")" "$NOBIN/$tool"
+  ln -s "$(type -P "$tool")" "$NOBIN/$tool"
 done
 out=$(cd "$R" && PATH=$NOBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" "$TOP/out" 2>&1)
 rc=$?
 # the same-directory test compares realpaths, so a copy of the same key is a different directory
 expect "build-held fails closed when debugfs is missing" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *"debugfs missing"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+  "$([[ "$rc" -eq 1 ]] && [[ $out == *"debugfs missing"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 
 WITHBIN=$TOP/withdebugfs
 cp -a "$NOBIN" "$WITHBIN"
-printf '#!/bin/sh\nexit 1\n' > "$WITHBIN/debugfs"
+printf '#!/bin/sh\nexit 1\n' >"$WITHBIN/debugfs"
 chmod +x "$WITHBIN/debugfs"
 out=$(cd "$R" && PATH=$WITHBIN OLD_KEYDIR=$TOP/old MACHINE=m bash tools/rotate.sh build-held "$TOP/new" "$TOP/out" 2>&1)
 rc=$?
 expect "with a debugfs on PATH build-held reaches the rootfs check" \
-    "$([ "$rc" -eq 1 ] && [[ $out == *"no rootfs at"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
+  "$([[ "$rc" -eq 1 ]] && [[ $out == *"no rootfs at"* ]] && echo 0 || echo 1)" "rc=$rc: $out"
 
 # build-held derives the kas file from MACHINE: both builds name kiosk-<machine>.yaml. It is driven directly,
 # because `build` execs into the recording uv and never reaches kas-run.sh.
@@ -201,9 +201,9 @@ rm -f "$KAS_CALLS"
 out=$(KAS_CALLS=$KAS_CALLS OLD_KEYDIR=$TOP/old MACHINE=m rotate bash tools/rotate.sh build-held "$TOP/new" "$TOP/out" 2>&1)
 rc=$?
 expect "build-held with MACHINE=m builds both bundles from kiosk-m.yaml" \
-    "$([ "$(grep -c '^shell kiosk-m.yaml:' "$KAS_CALLS" 2>/dev/null)" = 2 ] && [ "$(wc -l < "$KAS_CALLS")" = 2 ] && echo 0 || echo 1)" \
-    "rc=$rc: $out; kas-run: $(cat "$KAS_CALLS" 2>/dev/null)"
+  "$([[ "$(grep -c '^shell kiosk-m.yaml:' "$KAS_CALLS" 2>/dev/null)" = 2 ]] && [[ "$(wc -l <"$KAS_CALLS")" = 2 ]] && echo 0 || echo 1)" \
+  "rc=$rc: $out; kas-run: $(cat "$KAS_CALLS" 2>/dev/null)"
 
 echo
 printf 'pass=%s fail=%s\n' "$pass" "$fail"
-[ "$fail" -eq 0 ]
+[[ "$fail" -eq 0 ]]
