@@ -1,0 +1,24 @@
+active: false
+derived: false
+header: |
+  Pending: Power cut while running
+level: 2.14.3
+links:
+- SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
+normative: true
+rationale: |
+  The appliance spends nearly all its time running, so most power cuts land there. Nobody would
+  know it had come back on an older image. Waits on its test.
+ref: ''
+references: []
+reviewed: zyZE_rbRO_oZnfHKIDZHf1w_PseYWB8VdrDjAUKOp9w=
+status: proposed
+text: |
+  With nobody at the panel and the appliance on an image that has started successfully, with an
+  older image also on its card, cut its power without warning at moments spread over its running
+  and its shutting down for a restart, then restore it. Pass if, within 60 s of power returning,
+  the operator can open a remote shell on the appliance and it is running the same image.
+verification-justification: |
+  Test. It injects the fault and observes the result from outside the appliance; the pass
+  condition needs no judgement. Unproven: a cut at a moment it does not sample.
+verification-method: test

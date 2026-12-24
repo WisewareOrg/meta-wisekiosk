@@ -177,7 +177,7 @@ why it is pinned.
 
 The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
 
-A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
+A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Pending: Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
 TST021<!-- Configuration held across a power cut --> and TST038<!-- Logs of a start after a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
 
@@ -224,7 +224,7 @@ it starts from the same board state, a `setup_method`; no class writes `teardown
 would run after the board's undo. A test whose stimulus must be judged taken before its outcome can
 be timed adds one act and assert pair, as TST006<!-- Image update with a new application build -->
 judges the update installed and restarted into before it times the panel from that restart. So does
-a test with a second stimulus: TST023<!-- Image that cannot start --> and
+a test with a second stimulus: TST023<!-- Pending: Image that cannot start --> and
 TST024<!-- Image that cannot reach the network --> judge the fallback before they install a
 valid update. So does a test whose second read can be invalid where the first can already show a
 breach: TST005<!-- Frozen page recovered --> judges its time before it reads the picture, so that an

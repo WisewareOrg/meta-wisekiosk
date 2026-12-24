@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Starts on its own image after a power cut
+level: 2.14
+links:
+- SYS002: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
+normative: true
+rationale: |
+  Power at a wall goes without warning, and a cut can land while the appliance is writing to its
+  card. An appliance that then stays dark needs a visit, and one that comes back on an older image
+  has lost its operator's update with nobody told.
+ref: ''
+reviewed: oFzc4KpYM9M8L_184b90w2SRFGfyOlvfuSexgallFfQ=
+status: proposed
+text: |
+  After a power cut at any moment, an appliance whose card is sound shall start by itself on the
+  image it last started successfully, or on one installed since.
+verification-justification: |
+  Test. Each check beneath it cuts the power and observes from outside the appliance which image
+  starts, so the result needs no judgement. Unproven: a cut at a moment the checks do not sample,
+  and a card that behaves differently from theirs when it loses power.
+verification-method: test

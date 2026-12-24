@@ -1,33 +1,26 @@
-active: true
+active: false
 derived: false
 header: |
-  Power cut during an image update
-level: 1.1.3
+  Pending: Power cut during an image update
+level: 2.14.1
 links:
-- SRS001: AgauZ0qJaMlOEbRsn-JU3og-7PKri_bZTGf-n179uQk=
+- SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
 normative: true
 rationale: |
-  An image update takes minutes to write, so a power cut can land in the middle of one, and nobody
-  at the panel can bring the appliance back. A half-written update must not stop the appliance
-  bringing itself and the instance back when power returns.
+  An image update takes minutes to install, so a power cut can land in the middle of one. A
+  half-installed update must not take away the image the appliance already runs. Waits on its
+  test.
 ref: ''
-references:
-- keyword: def test_back_after_a_fault
-  path: tests/target_suite/test_back_on_the_panel.py
-  sha: 58f2a3597d04e3af6dd0bb9bcd07e318d932b8453c8675e360b7144390b77549
-  type: file
-reviewed: mZjHe7-EWHk9BJ__032kCFcg22eA15QbNa79_R6Cisw=
+references: []
+reviewed: Y0iK6qgvkinhjhLoVgbPZriDrkHDy1ewWIwePTysGI0=
 status: proposed
 text: |
-  Cut the appliance's power without warning while an image update is being written to it, then
-  restore it. Pass if, within 60 s of power returning, the appliance serves the WiseKiosk
-  instance's page with the browser running, on either image.
+  With nobody at the panel and the appliance on an image that has started successfully, cut its
+  power without warning at moments spread over the installation of an image update, its beginning
+  and end included, then restore it. Pass if, within 60 s of power returning, the operator can
+  open a remote shell on the appliance and it is running the image it ran before the cut, or the
+  update's if that had been written whole.
 verification-justification: |
-  Test. It injects the fault and observes the result from outside the appliance; the pass condition
-  needs no judgement.
-  The cut lands while the update's image is being written, never during the brief writes of the
-  boot settings both images share, at the start and end of an install, which a cut could leave
-  unbootable on either image.
-  It stops at the page served with the browser running. A boot's own time to the instance on the
-  panel is TST012<!-- Cold boot to the panel -->'s.
+  Test. It injects the fault and observes the result from outside the appliance; the pass
+  condition needs no judgement. Unproven: a cut at a moment it does not sample.
 verification-method: test
