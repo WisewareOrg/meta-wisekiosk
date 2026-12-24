@@ -10,14 +10,14 @@ rationale: |
   An image update that puts the appliance out of its operator's reach could otherwise be put right
   only by a visit.
 ref: ''
-reviewed: MrCw4W6Y-Zi_xxx9SWLs9kPDiS9Qy0rtpiAeTkXjirI=
+reviewed: e-wXeBjWAl5bliJL7-7UC6pWJb6TDUt-i6YHp2xRZ98=
 status: proposed
 text: |
-  An image update that cuts the operator off from the appliance, by its remote shell or over the
-  air, shall be undone by the appliance itself, leaving it on its previous image.
+  An image update that stops the operator opening a remote shell on the appliance shall be undone by
+  the appliance itself.
 verification-justification: |
   Test. Each check beneath it injects the fault and observes the recovery from outside the
-  appliance, so the result needs no judgement. Unproven: an image update that cuts the operator off
-  in a way its checks do not induce, and whether the appliance mistakes a site network outage for a
-  bad image update.
+  appliance, so the result needs no judgement. Unproven: an image update that joins the
+  network but gives no remote shell, one that cannot start in a way its checks do not induce, and
+  whether the appliance mistakes a site network outage for a bad image update.
 verification-method: test

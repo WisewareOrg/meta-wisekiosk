@@ -4,7 +4,7 @@ header: |
   Image that cannot start
 level: 2.5.1
 links:
-- SRS012: _Jdp_bgAt1h6nDyiNTjI1xevHj6LFbqMDEb2NyNoHOw=
+- SRS012: Tf9GGXtrb-qkmxMTNllCv8nliRFMobOF7fn_cjI3DX4=
 normative: true
 rationale: |
   An image update that cannot start leaves the appliance dark with nobody at the panel to power it
