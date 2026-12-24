@@ -92,11 +92,19 @@ class TestJournalWindows:
     """The phase edges come from the journal beside the sample file."""
 
     def test_no_journal_gives_no_windows_and_no_marks(self, tmp_path: Path) -> None:
-        """A sample file with no journal beside it has nothing to derive."""
+        """A sample file with no journal beside it has nothing to derive.
+
+        Args:
+            tmp_path: the directory holding a sample file with no journal beside it.
+        """
         assert analyzer.journal_windows(str(tmp_path / "boot.txt")) == ([], None)
 
     def test_the_journal_milestones_become_windows(self, tmp_path: Path) -> None:
-        """Each phase whose two edges are in the journal is a window, from its edge times."""
+        """Each phase whose two edges are in the journal is a window, from its edge times.
+
+        Args:
+            tmp_path: the directory the sample file and its journal are written in.
+        """
         (tmp_path / "boot.journal.txt").write_text(JOURNAL)
 
         windows, marks = analyzer.journal_windows(str(tmp_path / "boot.txt"))
@@ -111,7 +119,11 @@ class TestJournalWindows:
         ]
 
     def test_a_phase_missing_an_edge_or_out_of_order_is_left_out(self, tmp_path: Path) -> None:
-        """A phase with an edge absent, or ending no later than it starts, makes no window."""
+        """A phase with an edge absent, or ending no later than it starts, makes no window.
+
+        Args:
+            tmp_path: the directory the sample file and its incomplete journal are written in.
+        """
         (tmp_path / "boot.journal.txt").write_text(
             "[    5.000000] x: Expecting device /sys/subsystem/net/devices/wlan0\n"
             "[    3.000000] x: Reached target Local File Systems.\n"
@@ -127,7 +139,11 @@ class TestLoad:
     """The sample file's header and rows are read, and a malformed line is skipped."""
 
     def test_the_header_pairs_stop_at_the_first_non_header_line(self, tmp_path: Path) -> None:
-        """Only the leading `#` lines are read, and a token with no `=` is ignored."""
+        """Only the leading `#` lines are read, and a token with no `=` is ignored.
+
+        Args:
+            tmp_path: the directory the sample file is written in.
+        """
         path = tmp_path / "boot.txt"
         path.write_text("# self_cpu_us=2500 note\n# late=1\n# after=blank-line-not-read\n")
         assert analyzer.load_meta(str(path)) == {"self_cpu_us": "2500", "late": "1", "after": "blank-line-not-read"}
@@ -135,7 +151,11 @@ class TestLoad:
         assert analyzer.load_meta(str(path)) == {"a": "1"}
 
     def test_rows_are_typed_and_malformed_lines_skipped(self, tmp_path: Path) -> None:
-        """Uptime is a float, counters are integers, and comment, blank and short lines are dropped."""
+        """Uptime is a float, counters are integers, and comment, blank and short lines are dropped.
+
+        Args:
+            tmp_path: the directory the sample file is written in.
+        """
         path = tmp_path / "boot.txt"
         write_samples(path, [sample(1.5, user=7)])
 
@@ -183,7 +203,11 @@ class TestFigures:
 
 
 class TestBracket:
-    """The samples straddling a window are chosen, and a window the samples do not span has none."""
+    """The samples straddling a window are chosen, and a window the samples do not span has none.
+
+    Attributes:
+        ROWS: three samples, at 1, 3 and 5 seconds, that the windows are bracketed against.
+    """
 
     ROWS = [sample(1.0), sample(3.0), sample(5.0)]
 
@@ -210,7 +234,12 @@ class TestReport:
     def test_a_journal_gives_windows_marks_and_the_boot_totals(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """The report names the instrument cost, the milestones, each window and the boot totals."""
+        """The report names the instrument cost, the milestones, each window and the boot totals.
+
+        Args:
+            tmp_path: the directory the sample file and its journal are written in.
+            capsys: the fixture that captures the report printed on stdout.
+        """
         path = tmp_path / "boot.txt"
         rows = boot_rows()
         write_samples(path, rows)
@@ -230,7 +259,12 @@ class TestReport:
     def test_a_window_the_samples_do_not_cover_or_span_no_cpu_in_is_left_out(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """A phase past the last sample, and one with no CPU time in it, print no row."""
+        """A phase past the last sample, and one with no CPU time in it, print no row.
+
+        Args:
+            tmp_path: the directory the sample file and its journal are written in.
+            capsys: the fixture that captures the report printed on stdout.
+        """
         path = tmp_path / "boot.txt"
         rows = [sample(0.0, user=1, idle=1), sample(2.0, user=2, idle=2), sample(4.0, user=2, idle=2)] + [
             sample(float(t), user=t, idle=t) for t in range(5, 61)
@@ -247,7 +281,12 @@ class TestReport:
         assert "waiting for wlan0" in out and "BOOT (to 60s)" in out
 
     def test_no_journal_is_said_so(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        """With no journal the report names the file that does not exist."""
+        """With no journal the report names the file that does not exist.
+
+        Args:
+            tmp_path: the directory holding a sample file with no journal.
+            capsys: the fixture that captures the report printed on stdout.
+        """
         path = tmp_path / "boot.txt"
         rows = boot_rows()
         write_samples(path, rows, header="# late=0")
@@ -261,7 +300,12 @@ class TestReport:
     def test_a_journal_with_no_milestone_pair_is_said_so(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """A journal holding no pair of milestones is told apart from a missing one."""
+        """A journal holding no pair of milestones is told apart from a missing one.
+
+        Args:
+            tmp_path: the directory the sample file and its milestone-free journal are written in.
+            capsys: the fixture that captures the report printed on stdout.
+        """
         path = tmp_path / "boot.txt"
         rows = boot_rows()
         write_samples(path, rows, header="# late=0")
@@ -272,7 +316,12 @@ class TestReport:
         assert "no phases: the journal holds no pair of boot milestones" in capsys.readouterr().out
 
     def test_a_boot_with_no_cpu_time_has_no_totals(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        """When the CPU counters never move the report says so on stderr and prints no totals."""
+        """When the CPU counters never move the report says so on stderr and prints no totals.
+
+        Args:
+            tmp_path: the directory the sample file is written in.
+            capsys: the fixture that captures the report on stdout and the notice on stderr.
+        """
         path = tmp_path / "boot.txt"
         rows = [sample(float(t)) for t in range(0, 5)]
         write_samples(path, rows, header="# late=0")
@@ -290,7 +339,13 @@ class TestMain:
     def test_each_file_is_reported_and_a_short_one_skipped(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """A file of three or more samples is reported; a shorter one is named on stderr."""
+        """A file of three or more samples is reported; a shorter one is named on stderr.
+
+        Args:
+            tmp_path: the directory the good and the short sample files are written in.
+            monkeypatch: the fixture that sets the command-line arguments.
+            capsys: the fixture that captures stdout and stderr.
+        """
         good, short = tmp_path / "good.txt", tmp_path / "short.txt"
         write_samples(good, boot_rows())
         write_samples(short, boot_rows()[:2])
@@ -305,7 +360,13 @@ class TestMain:
     def test_started_by_its_path_it_runs_main(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """Run as a script it reports the files named on its command line."""
+        """Run as a script it reports the files named on its command line.
+
+        Args:
+            tmp_path: the directory the sample file is written in.
+            monkeypatch: the fixture that sets the command-line arguments.
+            capsys: the fixture that captures stdout.
+        """
         good = tmp_path / "good.txt"
         write_samples(good, boot_rows())
         monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(good)])

@@ -380,11 +380,19 @@ class TestSeams:
         assert callable(_load_app_deps().main)
 
     def test_a_cache_without_a_download_directory_holds_no_modules(self, tmp_path: Path) -> None:
-        """A scratch GOMODCACHE that `go` never filled lists no module."""
+        """A scratch GOMODCACHE that `go` never filled lists no module.
+
+        Args:
+            tmp_path: the scratch module cache, left empty.
+        """
         assert list(_load_app_deps()._escaped_modules(tmp_path)) == []
 
     def test_only_zip_and_mod_files_of_a_version_directory_are_listed(self, tmp_path: Path) -> None:
-        """A file named `@v`, and a version directory's `.info` and `list` files, are not modules."""
+        """A file named `@v`, and a version directory's `.info` and `list` files, are not modules.
+
+        Args:
+            tmp_path: the scratch module cache the version directory is built in.
+        """
         version_dir = tmp_path / "cache" / "download" / "example.com" / "mod" / "@v"
         version_dir.mkdir(parents=True)
         (version_dir.parent.parent / "@v").write_text("not a directory")
