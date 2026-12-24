@@ -80,7 +80,7 @@ What follows from that design (and from `resize=true`, as
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md) says):
 
 - A slot's first adaptive install hashes the slot to build its index, so it is the slowest.
-- The installing host needs Docker, a port the board can reach at the address the host's ssh
+- The installing host needs Python 3 (the standard library alone), Docker, a port the board can reach at the address the host's ssh
   session comes from, and memory for one copy of the bundle; NAT or an ssh jump between the two
   breaks the install.
 - One install per board at a time: a second install's set-up would clear the first's crash records,
