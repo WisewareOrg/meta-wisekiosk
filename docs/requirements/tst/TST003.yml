@@ -12,14 +12,14 @@ rationale: |
   test.
 ref: ''
 references: []
-reviewed: Y0iK6qgvkinhjhLoVgbPZriDrkHDy1ewWIwePTysGI0=
+reviewed: tOgytq8o6mNVxjZ_hFuDX9wbeAnqWNOH--HETb-Bf04=
 status: proposed
 text: |
-  With nobody at the panel and the appliance on an image that has started successfully, cut its
-  power without warning at moments spread over the installation of an image update, its beginning
-  and end included, then restore it. Pass if, within 60 s of power returning, the operator can
-  open a remote shell on the appliance and it is running the image it ran before the cut, or the
-  update's if that had been written whole.
+  With nobody at the panel and the appliance on an image that has started successfully, in each
+  place its card can hold one, cut its power without warning at moments spread over the
+  installation of an image update, its beginning and end included, then restore it. Pass if,
+  within 60 s of power returning, the operator can open a remote shell on the appliance and it is
+  running the image it ran before the cut, or the update's if that had been written whole.
 verification-justification: |
   Test. It injects the fault and observes the result from outside the appliance; the pass
   condition needs no judgement. Unproven: a cut at a moment it does not sample.

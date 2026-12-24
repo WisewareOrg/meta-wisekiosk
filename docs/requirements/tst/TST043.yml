@@ -12,14 +12,15 @@ rationale: |
   its test.
 ref: ''
 references: []
-reviewed: zrPFMXrI_T9ZAwmebhDxTwwaedzajPYwHkWI1KWbVmw=
+reviewed: Vsc3j93AyGESTTMz9QG93DZf6cyVAZ_O2Sd_knqM34g=
 status: proposed
 text: |
-  With nobody at the panel and the appliance on an image that has started successfully, once with
-  an older image also on its card and once without, cut its power without warning at moments
-  spread over a start, both once and more times in a row than the failed starts that undo an image
-  update, then restore it. Pass if, within 60 s of power returning for the last time, the operator
-  can open a remote shell on the appliance and it is running the same image.
+  With nobody at the panel and the appliance on an image that has started successfully, in each
+  place its card can hold one, once with an older image also on its card and once without, cut its
+  power without warning at moments spread over a start, both once and more times in a row than the
+  failed starts that undo an image update, then restore it. Pass if, within 60 s of power
+  returning for the last time, the operator can open a remote shell on the appliance and it is
+  running the same image.
 verification-justification: |
   Test. It injects the fault and observes the result from outside the appliance; the pass
   condition needs no judgement. Unproven: a cut at a moment it does not sample.

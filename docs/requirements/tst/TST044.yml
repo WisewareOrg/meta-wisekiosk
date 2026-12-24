@@ -11,13 +11,14 @@ rationale: |
   know it had come back on an older image. Waits on its test.
 ref: ''
 references: []
-reviewed: zyZE_rbRO_oZnfHKIDZHf1w_PseYWB8VdrDjAUKOp9w=
+reviewed: 8vMfZRCgL2WrtHCwKgDObZgb4fl-2AnN_CaGoVjuDQY=
 status: proposed
 text: |
-  With nobody at the panel and the appliance on an image that has started successfully, with an
-  older image also on its card, cut its power without warning at moments spread over its running
-  and its shutting down for a restart, then restore it. Pass if, within 60 s of power returning,
-  the operator can open a remote shell on the appliance and it is running the same image.
+  With nobody at the panel and the appliance on an image that has started successfully, in each
+  place its card can hold one, with an older image also on its card, cut its power without warning
+  at moments spread over its running and its shutting down for a restart, then restore it. Pass
+  if, within 60 s of power returning, the operator can open a remote shell on the appliance and it
+  is running the same image.
 verification-justification: |
   Test. It injects the fault and observes the result from outside the appliance; the pass
   condition needs no judgement. Unproven: a cut at a moment it does not sample.
