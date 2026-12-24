@@ -2,7 +2,7 @@ active: true
 derived: false
 header: |
   Network settings on the card image
-level: 2.13.1
+level: 3.2.1
 links:
 - SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
 normative: true
