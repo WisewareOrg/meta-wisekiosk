@@ -9,12 +9,13 @@ rationale: |
   An appliance on a wall at a distant site is costly to visit, so its operator must keep it
   configured, updated and in service from wherever they are, or with its card in hand at the site.
 ref: ''
-reviewed: sYF83lqxw6ZwYNd3WBR8OndhKnlYkZEHiurySi8luos=
+reviewed: g2KGDTDCFDc5N5F_PPjuNNTJz9COEFMna8zrzruHo5U=
 status: proposed
 text: |
-  The operator shall be able to maintain the appliance.
+  The appliance shall be maintained by its operator.
 verification-justification: |
   Test. The automated tests of the requirements beneath it settle the need, apart from any
-  requirement whose tests are still pending. Unproven: any way of losing the operator's access that
-  its checks do not induce.
+  requirement whose tests are still pending. Unproven: that the operator can change the
+  configuration over the air, and any way of losing the operator's access that its checks do not
+  induce.
 verification-method: test
