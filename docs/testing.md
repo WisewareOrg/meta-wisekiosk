@@ -117,7 +117,7 @@ tests' bundles are built in the host's `/tmp`, which `tools/kas-run.sh` mounts t
 are kept only in memory (the host's `/tmp`, and the bundle server's memory for the length of an
 install), never in the build tree's deploy output (issue #252 image update behaviour). They are
 copies of the bench's image the start-of-run install used, staged in the run directory and handed to
-`update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
+`update_bundles.py`, never one read from a deploy directory. `update_bundles.py` takes `rauc`, `debugfs` and `e2fsck`, and
 `refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
@@ -125,7 +125,7 @@ without the run's nonce.
 The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
 `just kiosk-install <board> <bench_image>`, which takes the file as given.
 
-Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
+Every install the target suite makes goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py),
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the host's server fails to fetch the bundle.
 

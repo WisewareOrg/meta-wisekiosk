@@ -843,8 +843,8 @@ class TestRunHeld:
         bundles = self.checkout / "build" / "rotation"
         assert code == 0
         assert [child.argv for child in self.popens] == [
-            ["tools/kiosk-install.sh", "place", str(bundles / "transition.raucb")],
-            ["tools/kiosk-install.sh", "place", str(bundles / "new-signed.raucb")],
+            ["tools/kiosk-install.py", "place", str(bundles / "transition.raucb")],
+            ["tools/kiosk-install.py", "place", str(bundles / "new-signed.raucb")],
         ]
         assert out.splitlines()[:3] == [
             "device place: booted slot A, trusts CERT-old",

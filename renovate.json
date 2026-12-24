@@ -84,7 +84,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^tools/kiosk-install\\.sh$/"],
+      "managerFilePatterns": ["/^tools/kiosk-install\\.py$/"],
       "matchStrings": ["\"(?<depName>nginx):(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""],
       "autoReplaceStringTemplate": "\"{{depName}}:{{newValue}}@{{newDigest}}\"",
       "datasourceTemplate": "docker"

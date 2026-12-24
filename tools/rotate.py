@@ -475,7 +475,7 @@ class HeldRun:
             RefusalError: The install failed.
         """
         self.child = subprocess.Popen(
-            ["tools/kiosk-install.sh", self.place, bundle], stdin=subprocess.DEVNULL, process_group=0
+            ["tools/kiosk-install.py", self.place, bundle], stdin=subprocess.DEVNULL, process_group=0
         )
         code = self.child.wait()
         self.child = None

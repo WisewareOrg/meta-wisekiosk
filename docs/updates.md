@@ -64,7 +64,7 @@ It leaves the bundle at `build/tmp-<machine>/deploy/images/<machine>/update-bund
 the file `just kiosk-install` is given. The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
-by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
+by a test, goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py), whose docstring says
 what it does and what it records while the slot is written.
 
 The board streams the bundle over HTTP from a short-lived server on the installing host, and the
@@ -80,7 +80,7 @@ What follows from that design (and from `resize=true`, as
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md) says):
 
 - A slot's first adaptive install hashes the slot to build its index, so it is the slowest.
-- The installing host needs Docker, a port the board can reach at the address the host's ssh
+- The installing host needs Python 3 (the standard library alone), Docker, a port the board can reach at the address the host's ssh
   session comes from, and memory for one copy of the bundle; NAT or an ssh jump between the two
   breaks the install.
 - One install per board at a time: a second install's set-up would clear the first's crash records,

@@ -21,11 +21,11 @@ if TYPE_CHECKING:
     from target_suite.refused_offers import Offer, RefusedOffers
 
 
-_INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.sh"
+_INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.py"
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
 _NONCE_PATH = "/tmp/kiosk-update-nonce"
-# what a test bundle's install-check hook prints when it refuses (update_bundles.sh)
+# what a test bundle's install-check hook prints when it refuses (update_bundles.py)
 _NO_NONCE = "test bundle: no run nonce"
 # prints BOOT_ORDER and each slot's BOOT_x_LEFT as name=value lines
 _BOOT_VARIABLES_CMD = "fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT"
@@ -115,7 +115,7 @@ class Installed(NamedTuple):
 
 
 class Updates(Part):
-    """RAUC on the board, and the one install path `tools/kiosk-install.sh` takes to it.
+    """RAUC on the board, and the one install path `tools/kiosk-install.py` takes to it.
 
     Attributes:
         CANDIDATE_INSTALL_TIMEOUT_SECONDS: a hang backstop on one install, well past a slot's first adaptive
@@ -210,7 +210,7 @@ class Updates(Part):
         return line.split()[2].rsplit(":", 1)[-1]
 
     def install_bundle(self, bundle: pathlib.Path, timeout: float) -> tuple[int, str, float]:
-        """Install `bundle` through `tools/kiosk-install.sh`, the board's one install path.
+        """Install `bundle` through `tools/kiosk-install.py`, the board's one install path.
 
         An assertion fails the test if it is not marked `sends_update`, which runs it after every other.
 
