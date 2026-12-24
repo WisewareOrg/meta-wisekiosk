@@ -9,13 +9,13 @@ rationale: |
   A fault, or a change at the site, can cut the appliance off from the network and so from every
   route over the air. With no way to recover it on site, it would then be lost to its operator.
 ref: ''
-reviewed: 9-FTzraBnlE-wnOiKiyhEmIVlP_heR2HEcrcEe3_tFo=
+reviewed: kFmYOccGUFaXb2IzStMFpvemZwOU46T4uFt6wokBSyY=
 status: proposed
 text: |
   When the appliance cannot be reached over the air, its operator shall be able to recover it on
   site.
 verification-justification: |
   Test. The automated tests of the requirements beneath it show the means of recovery, each on its
-  own. Unproven: a whole recovery on site, from an appliance out of reach to one reached over the air
-  again.
+  own. Unproven: recovery of an appliance that does not start, and a whole recovery on site, from an
+  appliance out of reach to one reached over the air again.
 verification-method: test
