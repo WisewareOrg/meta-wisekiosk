@@ -6,10 +6,11 @@
 
 set -uo pipefail
 
-cd "$(git rev-parse --show-toplevel)" 2>/dev/null \
-  || {
-    printf 'write-build-rev: not inside a git repository\n' >&2; exit 1
-  }
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=
+if [[ -z "$top" ]] || ! cd "$top"; then
+  printf 'write-build-rev: not inside a git repository\n' >&2
+  exit 1
+fi
 
 DEST=meta-wisekiosk/conf/build-rev.inc
 
@@ -26,7 +27,9 @@ fi
 
 # Rewritten only when the value changes, leaving the mtime alone.
 new="KIOSK_BUILDINFO_REV = \"$rev\""
-if [[ -f "$DEST" ]] && [[ "$(tail -n 1 "$DEST")" = "$new" ]]; then
+last=
+[[ -f "$DEST" ]] && last=$(tail -n 1 "$DEST")
+if [[ "$last" = "$new" ]]; then
   printf 'build rev unchanged: %s\n' "$rev"
   exit 0
 fi

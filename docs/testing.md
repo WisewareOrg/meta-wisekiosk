@@ -26,16 +26,18 @@ Any other check runs by hand with the command its workflow step gives.
 A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;
 integration tests live in `tests/`. A test that covers several units (`tools/host-refusals_test.sh`)
 sits beside them, in the directory they share. The `unit-tests` workflow
-finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
-tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
-misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` is not run: both rest on
-review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
+finds the Python ones by name, with no list to maintain: pytest runs every tracked `*_test.py`, wherever
+they are. A shell test is a bats-core `.bats` file (`tools/kas-run_test.bats`, `tools/kiosk-ssh_test.bats`,
+`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
+runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
+test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
+`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
 (`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
 `test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `unit-tests` job cannot.
 A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
-`unit-tests` workflow. `kiosk-netcheck_test.sh` is the
-exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test".
+`unit-tests` workflow. A shell script that stays shell is tested by a `.bats` file beside it
+(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check.
 
 ## Running it
 

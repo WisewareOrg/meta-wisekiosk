@@ -12,7 +12,8 @@ aside=$2
 counter=$3
 unit_file=$4
 
-if [ "$(cat "$counter" 2>/dev/null)" = 1 ]; then
+count=$(cat "$counter" 2>/dev/null)
+if [ "$count" = 1 ]; then
   echo 0 >"$counter"
   exit 0
 fi

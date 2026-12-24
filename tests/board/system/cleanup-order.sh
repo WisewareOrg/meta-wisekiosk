@@ -17,16 +17,27 @@ for file in /data/log/journal/*/*@*.journal /data/log/journal/*/*@*.journal~; do
   [ -e "$file" ] && ln "$file" "$snapshot/"
 done
 
+count_files() {
+  files=0
+  for entry in "$snapshot"/*; do
+    [ -f "$entry" ] && files=$((files + 1))
+  done
+}
+
 report() {
-  files=$(find "$snapshot" -type f | wc -l)
-  marker_lines=$(journalctl -D "$snapshot" -t kiosk-log-marker -o cat --no-pager 2>/dev/null | grep -cx "$marker")
-  older=$(journalctl -D "$snapshot" --list-boots --no-pager 2>/dev/null | grep -E '[0-9a-f]{32}' | grep -vc "$boot")
+  count_files
+  marker_log=$(journalctl -D "$snapshot" -t kiosk-log-marker -o cat --no-pager 2>/dev/null)
+  marker_lines=$(printf '%s\n' "$marker_log" | grep -cx "$marker")
+  boot_list=$(journalctl -D "$snapshot" --list-boots --no-pager 2>/dev/null)
+  boots=$(printf '%s\n' "$boot_list" | grep -E '[0-9a-f]{32}')
+  older=$(printf '%s\n' "$boots" | grep -vc "$boot")
   marker_present=0
   [ "$marker_lines" -gt 0 ] && marker_present=1
   echo "step $deleted files=$files marker=$marker_present older=$older"
 }
 
-total=$(find "$snapshot" -type f | wc -l)
+count_files
+total=$files
 deleted=0
 report
 while [ "$deleted" -lt $((total - 1)) ] && { [ "$marker_present" = 1 ] || [ "$older" -gt 0 ]; }; do

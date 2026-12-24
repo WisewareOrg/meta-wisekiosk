@@ -27,4 +27,6 @@ shift
 }
 
 [[ -t 0 ]] && exec </dev/null
-exec uv run --locked --quiet --project "$(cd "$(dirname "$0")/.." && pwd)" labgrid-client -p "$PLACE" ssh "$@"
+script_dir=$(dirname "$0")
+tree=$(cd "$script_dir/.." && pwd)
+exec uv run --locked --quiet --project "$tree" labgrid-client -p "$PLACE" ssh "$@"
