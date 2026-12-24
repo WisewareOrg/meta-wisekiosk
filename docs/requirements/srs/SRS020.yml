@@ -4,7 +4,7 @@ header: |
   A start's logs deleted no sooner than older ones
 level: 2.12
 links:
-- SYS002: g2KGDTDCFDc5N5F_PPjuNNTJz9COEFMna8zrzruHo5U=
+- SYS002: Ft2E3pZ1hIO_1ukmsyH-XNHrAqkFBs4IsurWpVE6obo=
 normative: true
 rationale: |
   The logs a start writes are the operator's account of how the appliance came up after a restart or

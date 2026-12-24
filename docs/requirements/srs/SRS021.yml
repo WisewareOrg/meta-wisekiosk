@@ -2,9 +2,9 @@ active: true
 derived: false
 header: |
   Network settings edited from any computer
-level: 2.13
+level: 3.2
 links:
-- SYS002: g2KGDTDCFDc5N5F_PPjuNNTJz9COEFMna8zrzruHo5U=
+- SYS003: 9-FTzraBnlE-wnOiKiyhEmIVlP_heR2HEcrcEe3_tFo=
 normative: true
 rationale: |
   An operator with little technical skill and only an ordinary computer must still be able to set the
@@ -12,7 +12,7 @@ rationale: |
   from every route over the air. Where the network settings live, and the routes rejected, are
   recorded in ADR 0006 rev 1.
 ref: ''
-reviewed: 4DAv3muhinsgmKVv-A5oDfsDD7D03fiX1dn1ywuncwg=
+reviewed: UUJyO_ZQPPcaVJ3y1xBJmX5wsh3yFAt0Um4Sje2thrc=
 status: proposed
 text: |
   The operator shall be able to change the network settings the appliance acts on from any Windows,
