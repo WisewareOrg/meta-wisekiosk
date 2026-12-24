@@ -10,6 +10,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "coverage>=7.18.0",
     "kas>=5.5,<5.6",
     "pytest>=9.2.0",
     "python-kasa",
@@ -24,6 +25,10 @@ dev = [
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
 wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "ab42f9f924600d1276bfc0e34687ab5b0318a3f7" }
 wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0.10.0" }
+
+[tool.pytest.ini_options]
+# pytest's default norecursedirs holds ".*", which skips .claude and .githooks, where tracked tests live.
+norecursedirs = [".git", ".venv", ".mise", "*.egg", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}"]
 
 [tool.ruff]
 line-length = 120

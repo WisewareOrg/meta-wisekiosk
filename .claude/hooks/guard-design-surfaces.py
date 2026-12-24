@@ -56,7 +56,7 @@ DESIGN = [
 ]
 
 
-def reminder(path: str):
+def reminder(path: str) -> str | None:
     """The self-check reminder for an edited path, if it is a generated artifact or a design surface.
 
     Args:
@@ -105,7 +105,7 @@ def reminder(path: str):
     return None
 
 
-def main():
+def main() -> int:
     """Read the hook's input from stdin and inject the reminder for the edited path, if any.
 
     Returns:
