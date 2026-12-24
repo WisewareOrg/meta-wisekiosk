@@ -4,7 +4,7 @@ header: |
   Falls back from an image update that cuts it off
 level: 2.5
 links:
-- SYS002: XOWApfxiMLtQMFdoDjZCrEiFaJwN18kE4FYkNhSeDR8=
+- SYS002: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
 normative: true
 rationale: |
   An image update that puts the appliance out of its operator's reach could otherwise be put right

@@ -7,16 +7,16 @@ links: []
 normative: true
 rationale: |
   An appliance on a wall at a distant site is costly to visit, so its operator must keep it
-  configured, updated and in service from wherever they are. Provisioning stands outside the need
-  because it is done by flashing the card.
+  configured, updated and in service over the site's own network. Provisioning stands outside the
+  need because it is done by flashing the card.
 ref: ''
-reviewed: XOWApfxiMLtQMFdoDjZCrEiFaJwN18kE4FYkNhSeDR8=
+reviewed: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
 status: proposed
 text: |
   Once provisioned, the appliance shall be maintained by its operator over the air.
 verification-justification: |
   Test. The automated tests of the requirements beneath it settle the need, apart from any
   requirement whose tests are still pending. Unproven: that the operator can change the
-  configuration over the air, access from outside the site network, and any way of losing the
-  operator's access that its checks do not induce.
+  configuration over the air, and any way of losing the operator's access that its checks do not
+  induce.
 verification-method: test
