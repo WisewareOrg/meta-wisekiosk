@@ -4,19 +4,20 @@ header: |
   Falls back from an image update that cuts it off
 level: 2.5
 links:
-- SYS002: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
+- SYS002: sYF83lqxw6ZwYNd3WBR8OndhKnlYkZEHiurySi8luos=
 normative: true
 rationale: |
-  Settles fallback from an image update that cannot start and from one that starts but cannot join
-  the network. Unproven: an image update that cuts the operator off some other way, and whether the
-  appliance mistakes a site network outage for a bad image update.
+  An image update that puts the appliance out of its operator's reach could otherwise be put right
+  only by a visit.
 ref: ''
-reviewed: Je0AWeQhRE1mQyCAuWZRJsZZjQwu8pXMg-6VGKjLeac=
+reviewed: MrCw4W6Y-Zi_xxx9SWLs9kPDiS9Qy0rtpiAeTkXjirI=
 status: proposed
 text: |
   An image update that cuts the operator off from the appliance, by its remote shell or over the
   air, shall be undone by the appliance itself, leaving it on its previous image.
 verification-justification: |
   Test. Each check beneath it injects the fault and observes the recovery from outside the
-  appliance, so the result needs no judgement.
+  appliance, so the result needs no judgement. Unproven: an image update that cuts the operator off
+  in a way its checks do not induce, and whether the appliance mistakes a site network outage for a
+  bad image update.
 verification-method: test

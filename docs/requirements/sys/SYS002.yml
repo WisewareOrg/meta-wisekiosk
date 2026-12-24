@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Configured and maintained over the air
+  Maintained by its operator
 level: 2.0
 links: []
 normative: true
@@ -9,12 +9,12 @@ rationale: |
   An appliance on a wall at a distant site is costly to visit, so its operator must keep it
   configured, updated and in service from wherever they are, or with its card in hand at the site.
 ref: ''
-reviewed: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
+reviewed: sYF83lqxw6ZwYNd3WBR8OndhKnlYkZEHiurySi8luos=
 status: proposed
 text: |
-  Once provisioned, the appliance shall be configured and maintained by its operator, primarily over
-  the air.
+  The operator shall be able to maintain the appliance.
 verification-justification: |
-  Test. Every requirement beneath it is verified by automated tests, so the need is settled by them
-  alone. Unproven: any way of losing the operator's access that its checks do not induce.
+  Test. The automated tests of the requirements beneath it settle the need, apart from any
+  requirement whose tests are still pending. Unproven: any way of losing the operator's access that
+  its checks do not induce.
 verification-method: test

@@ -4,7 +4,7 @@ header: |
   Timezone set by the operator
 level: 2.7
 links:
-- SYS002: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
+- SYS002: sYF83lqxw6ZwYNd3WBR8OndhKnlYkZEHiurySi8luos=
 normative: true
 rationale: |
   The WiseKiosk application shows time in the appliance's timezone, so the panel shows local time

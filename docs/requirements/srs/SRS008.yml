@@ -4,7 +4,7 @@ header: |
   Takes an image update over the air
 level: 2.1
 links:
-- SYS002: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
+- SYS002: sYF83lqxw6ZwYNd3WBR8OndhKnlYkZEHiurySi8luos=
 normative: true
 rationale: |
   Settles that one valid image update, delivered over the air, leaves the appliance running the

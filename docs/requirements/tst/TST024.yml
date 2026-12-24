@@ -4,7 +4,7 @@ header: |
   Image that cannot reach the network
 level: 2.5.2
 links:
-- SRS012: g4fr8dj_fdpvkjPL1q-4VBxy9Gtng0JG2Uj35CMSJus=
+- SRS012: _Jdp_bgAt1h6nDyiNTjI1xevHj6LFbqMDEb2NyNoHOw=
 normative: true
 rationale: |
   An image update that starts but cannot join the network leaves the appliance running and out of
