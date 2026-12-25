@@ -4,24 +4,24 @@ header: |
   Pending: Working image that breaks
 level: 2.15.1
 links:
-- SRS023: rsGqxRMGu58wLyWW5Z8Jy8tGkzdBGgmbG3Ij4A8CseU=
+- SRS023: qugZ6ytkXCN9RZA958gVdv2NX9mc9oQTQb8IC-syIFc=
 normative: true
 rationale: |
   An appliance that protects a working image from power cuts could also hold on to it once it has
   broken, and be lost until someone visits. Waits on its test.
 ref: ''
 references: []
-reviewed: XT59pbOUm82w1nTEpR_SOPXuTtEnE0fvXJDegVb9ZnM=
+reviewed: -beu5bbkpor4PuRHX0aL-B3vNe5EHyJgxBlXNebkfEY=
 status: proposed
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each
   place its card can hold one, with a working image in the other, make the image it runs fail at
-  every start from then on, in each of three ways: its kernel cannot be loaded; it crashes while
-  starting; it cannot start the WiFi hardware. Restart the appliance and leave its power on. Pass if,
-  after no more than six failed starts, the operator can open a remote shell on the appliance and it
-  is running the other image.
+  more than six starts in a row, in each of two ways: it crashes while starting; it cannot start the
+  WiFi hardware. Restart the appliance and leave its power on. Pass if, after no more than six failed
+  starts, the operator can open a remote shell on the appliance and it is running the other image.
 verification-justification: |
   Test. It injects the fault and observes the result from outside the appliance; the pass
-  condition needs no judgement. Unproven: an image that hangs while starting instead of
-  crashing.
+  condition needs no judgement. Unproven: an image that hangs while starting, and one
+  whose kernel cannot be loaded, because a failed check of that would leave the appliance unable to
+  start.
 verification-method: test

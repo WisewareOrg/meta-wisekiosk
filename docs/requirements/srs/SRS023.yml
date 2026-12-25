@@ -11,7 +11,7 @@ rationale: |
   visit with a working image unused on its card. One that still reaches the network before it fails
   is outside this need, because its operator can still log in and change it.
 ref: ''
-reviewed: viAFb-o7P1QM2BCGUA_lMdVwsYMTDYvsWkvZ9wWS68M=
+reviewed: Ta5dWsG-84CYCj-crwVoeRf9UA1gFb068Ye5l7XsUz8=
 status: proposed
 text: |
   When its image has started successfully before but can no longer start, or can no longer start its
@@ -19,6 +19,6 @@ text: |
   works.
 verification-justification: |
   Test. Its check breaks a working image and observes from outside the appliance which image it
-  changes to, so the result needs no judgement. Unproven: an image that breaks in a way its check
-  does not induce.
+  changes to, so the result needs no judgement. Unproven: an image whose kernel can
+  no longer be loaded, and any other way of breaking that its check does not induce.
 verification-method: test
