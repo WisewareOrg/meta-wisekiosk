@@ -29,7 +29,7 @@ def built_card_image() -> Path:
 
 
 def first_partition(card: bz2.BZ2File) -> tuple[int, int, int]:
-    """Read the first partition's MBR entry: status, CHS start, type, CHS end, first LBA, sector count.
+    """Read the first partition's type, first sector and number of sectors from the card's MBR.
 
     Args:
         card: the card image, at its start.

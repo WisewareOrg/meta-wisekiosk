@@ -454,22 +454,13 @@ class Board:
             The host `time.monotonic()` at which the last `on` command started; power returns no earlier,
             so a time taken from it errs high.
         """
-        power = self._target.get_driver(self.POWER_SWITCH)
-        self.cleanup.callback(power.on)
+        self.cleanup.callback(self._target.get_driver(self.POWER_SWITCH).on)
         old_boot_id = self.boot_id()
         self.disconnect()
-        try:
-            power.off()
-            for powered_s in starts_cut_short:
-                time.sleep(self._POWER_OFF_SECONDS)
-                power.on()
-                time.sleep(powered_s)
-                power.off()
-            time.sleep(self._POWER_OFF_SECONDS)
-            on_began = time.monotonic()
-            power.on()
-        except (subprocess.CalledProcessError, OSError) as error:
-            pytest.exit(f"the bench's power switch failed: {error}", returncode=2)
+        on_began = self._switch_off_and_on()
+        for powered_s in starts_cut_short:
+            time.sleep(powered_s)
+            on_began = self._switch_off_and_on()
         self.reconnect()
         if self.boot_id() == old_boot_id:
             pytest.exit(
@@ -477,6 +468,22 @@ class Board:
                 "the plug or its supply did not cut power",
                 returncode=2,
             )
+        return on_began
+
+    def _switch_off_and_on(self) -> float:
+        """Switch the bench's plug off, wait, and switch it on again; the run exits if the plug fails.
+
+        Returns:
+            The host `time.monotonic()` at which the `on` command started.
+        """
+        power = self._target.get_driver(self.POWER_SWITCH)
+        try:
+            power.off()
+            time.sleep(self._POWER_OFF_SECONDS)
+            on_began = time.monotonic()
+            power.on()
+        except (subprocess.CalledProcessError, OSError) as error:
+            pytest.exit(f"the bench's power switch failed: {error}", returncode=2)
         return on_began
 
     @property
@@ -502,13 +509,10 @@ class Board:
 
     def _recover_by_plug(self) -> None:
         """Cut and restore the power while the board does not answer; fail if it never does."""
-        power = self._target.get_driver(self.POWER_SWITCH)
         for _ in range(self._RECOVERY_POWER_CUTS):
             if self._answers():
                 return
-            power.off()
-            time.sleep(self._POWER_OFF_SECONDS)
-            power.on()
+            self._switch_off_and_on()
         assert self._answers(), f"the board is dark: it did not answer after {self._RECOVERY_POWER_CUTS} power cuts"
 
     def _answers(self) -> bool:

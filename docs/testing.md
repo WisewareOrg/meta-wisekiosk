@@ -74,7 +74,11 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   from, by directory and not by module ([`test_kernel_spdx.py`](../tests/host_suite/test_kernel_spdx.py)). Another runs the CVE scan of the build
   ([`test_cve_scan.py`](../tests/host_suite/test_cve_scan.py)). Another reads the first partition of the
   built card image with the pinned 7-Zip and asserts it is FAT with the four site files in `config/`
-  ([`test_card_image.py`](../tests/host_suite/test_card_image.py)).
+  ([`test_card_image.py`](../tests/host_suite/test_card_image.py)); a second test there asserts that partition
+  starts after the sector the boot script keeps its backup in. Another asserts the emergency shell and a start that
+  never finishes each carry the limit that restarts the board
+  ([`test_units.py`](../tests/host_suite/test_units.py)). Another asserts the built U-Boot contains the Raspberry
+  Pi's watchdog driver ([`test_boot_loader.py`](../tests/host_suite/test_boot_loader.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
   through `just kiosk-install` of the bench's image (below) when there is one, and what it found

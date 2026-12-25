@@ -60,7 +60,7 @@ class FailingStart(Part):
         super().__init__(board)
         self._hook = Unit(board, _UNIT)
 
-    def restart_with(self, *, whole_boot: bool) -> tuple[float, dict[str, object]]:
+    def restart_with_wifi_chip_failed(self, *, whole_boot: bool) -> tuple[float, dict[str, object]]:
         """Restart the board, its next boot having the WiFi chip fail early, and read the hook's record.
 
         The hook runs once, at the next boot: its unit removes itself first (`Unit.removal`). The record is

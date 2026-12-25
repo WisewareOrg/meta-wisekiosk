@@ -40,7 +40,7 @@ _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
 _SETTINGS_PATH = "/boot/uboot.env"
-# the only places whose settings a test may spoil: the owner's leave for that write names them
+# the only places whose settings a test may spoil: a board that did not recover from it would need a visit
 _MAY_SPOIL_SETTINGS = ("bench", "bench3a")
 
 
@@ -278,19 +278,41 @@ class Updates(Part):
             slot: the slot's bootname.
         """
         self.return_to_candidate_after_test(self.bundles)
-        (other,) = {"A", "B"} - {slot}
-        with invalid_if(f"the board could not be brought to slot {slot} with an older image in slot {other}"):
+        with invalid_if(f"the board could not be brought to slot {slot} with an image able to start in the other"):
             for _ in range(2):
-                self._wait_until_started()
-                if self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0:
+                if self._runs_with_a_way_back(slot):
                     return
                 returncode, output, _seconds = self.install_bundle(
                     self.bundles.candidate, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS
                 )
                 assert returncode == 0, f"installing the candidate returned {returncode}: {output}"
                 self._board.restart()
-            self._wait_until_started()
-            assert self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0, str(self.boot_order())
+            assert self._runs_with_a_way_back(slot), str(self.boot_order())
+
+    def _runs_with_a_way_back(self, slot: str) -> bool:
+        """Whether the board runs `slot`, once its image has started successfully, with tries left for the other.
+
+        Args:
+            slot: the slot's bootname.
+
+        Returns:
+            True if both hold.
+        """
+        self._wait_until_started()
+        (other,) = {"A", "B"} - {slot}
+        return self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0
+
+    def marked_good_after_s(self) -> float:
+        """Wait until the image the board runs is marked good, and read when in this boot that was.
+
+        Returns:
+            The seconds from the kernel's start, so the time the firmware and the boot loader took is left out.
+        """
+        self._wait_until_started()
+        marked = self._board.run(
+            "systemctl show -p InactiveExitTimestampMonotonic --value rauc-mark-good.service", check=True
+        )
+        return int(marked.text) / 1_000_000
 
     def _wait_until_started(self) -> None:
         """Wait until the image the board runs has started successfully: RAUC has marked it good in this boot."""
@@ -299,15 +321,16 @@ class Updates(Part):
     def cut_power_with_settings_spoiled(self) -> float:
         """Leave the slot settings as a power cut during their writing can, cut the board's power, then restore it.
 
-        One 512-byte sector of `/boot/uboot.env` is overwritten with random bytes. The test fails, before it writes,
-        on any place but the bench's own. The check is invalid if the settings still read the same. Nothing here
-        restores the file: the boot script of the next start writes it whole.
+        One 512-byte sector of `/boot/uboot.env` is overwritten with random bytes. The check is
+        invalid, before anything is written, on any place but the bench's own, and if the settings still read the
+        same. Nothing here restores the file: the boot script of the next start writes it whole.
 
         Returns:
             The host `time.monotonic()` at which power began to return.
         """
         place = self._board.place
-        assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
+        with invalid_if("the settings were not spoiled"):
+            assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
         read_order = "fw_printenv BOOT_ORDER"
         order = self._board.run(read_order, check=True).text
         # the board's dd has no conv=notrunc, so the shell opens the file without truncating it
