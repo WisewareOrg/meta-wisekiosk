@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: class TestNetworkSettingsOnTheCard
   path: tests/host_suite/test_card_image.py
-  sha: 9f65172cda2dde49df3e258775245ddd2e57441238d5a8c1fcbe068228a79a0a
+  sha: 7732119976c15dce20af43a82fa2d1d36d5a80a70588bef2ba946e5da447526f
   type: file
-reviewed: kXMl5Lb3qj3peNRGCORU9sGGKX6hQ9FsvLN36cNWATw=
+reviewed: 478b7eBJc7uOOGKJWxcW8BdRyByBgU82mON6JxRcEks=
 status: proposed
 text: |
   Take the card image built for a board, as it is written to a card. Pass if its first partition is
