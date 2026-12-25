@@ -146,6 +146,9 @@ def test_a_start_that_stops_restarts_the_board(rootfs: Path, unit: str, limits: 
     It serves SRS023: an image that can no longer start gives way only once its stopped start has become a
     restart. That systemd acts on the limits is not shown here, only that it accepts them.
 
+    The values repeat the drop-ins' own on purpose: the design chose them against how long a real start takes, so
+    changing one takes a change here too.
+
     Args:
         rootfs: the unpacked root filesystem of the built image.
         unit: the unit that holds the limit.

@@ -3,6 +3,10 @@
 import pytest
 from board_base import NEEDS_POWER_SWITCH, BoardTest
 
+# the seconds of power each start gets: one start more than the three tries system.conf's boot-attempts-primary
+# gives an update
+STARTS_CUT_SHORT = (8, 12, 16, 20)
+
 
 class TestPowerCut(BoardTest):
     """The power is cut without warning and restored, with nobody at the panel."""
@@ -18,9 +22,9 @@ class TestPowerCut(BoardTest):
         self.record(requirement="TST043")
         self.board.updates.run_in("B")
 
-        power_returned = self.board.cut_power(starts_cut_short=(8, 12, 16, 20))
+        power_returned = self.board.cut_power(starts_cut_short=STARTS_CUT_SHORT)
         back_s = self.board.seconds_until(self.board.opens_a_shell, since=power_returned)
-        runs = self.board.updates.booted_slot()
+        runs = self.board.updates.rauc_status()["booted"]
 
         self.record(back_s=back_s, runs=runs)
         assert back_s <= 60, f"a remote shell opened after {back_s} s; TST043's bound is 60 s"

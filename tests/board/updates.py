@@ -279,7 +279,7 @@ class Updates(Part):
         with invalid_if(f"the board could not be brought to slot {slot} with an older image in slot {other}"):
             for _ in range(2):
                 self._wait_until_started()
-                if self.booted_slot() == slot and self.boot_order()[1][other] > 0:
+                if self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0:
                     return
                 returncode, output, _seconds = self.install_bundle(
                     self.bundles.candidate, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS
@@ -287,7 +287,7 @@ class Updates(Part):
                 assert returncode == 0, f"installing the candidate returned {returncode}: {output}"
                 self._board.restart()
             self._wait_until_started()
-            assert self.booted_slot() == slot and self.boot_order()[1][other] > 0, str(self.boot_order())
+            assert self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0, str(self.boot_order())
 
     def _wait_until_started(self) -> None:
         """Wait until the image the board runs has started successfully: RAUC has marked it good in this boot."""
@@ -375,14 +375,6 @@ class Updates(Part):
             with its state, device and installed bundle.
         """
         return json.loads(self._board.run("rauc status --detailed --output-format=json", check=True).text)
-
-    def booted_slot(self) -> str:
-        """Read which slot the board runs.
-
-        Returns:
-            Its bootname.
-        """
-        return self.rauc_status()["booted"]
 
     def running_bundle(self) -> str:
         """Read the hash of the bundle the booted slot was installed from.
