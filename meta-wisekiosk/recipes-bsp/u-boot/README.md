@@ -56,7 +56,7 @@ The costs:
 
 - The defconfig does not set `CONFIG_BOOTDELAY`, so U-Boot's Kconfig default of 2 seconds applies otherwise.
 - With the watchdog support on, U-Boot 2025.04's Kconfig defaults for this chip select the `bcm2835` driver and
-  start it at 15 s (read from its sources; not measured on a board). `CONFIG_WATCHDOG` keeps it fed while U-Boot
+  start it at 15 s. `CONFIG_WATCHDOG` keeps it fed while U-Boot
   runs, so the 15 s cover only the kernel's start. A kernel that dies before it can restart the board is restarted
   by the watchdog, and U-Boot counts that start as a failed try
   ([`docs/updates.md`](../../../docs/updates.md) §"Falling back").

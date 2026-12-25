@@ -74,19 +74,40 @@ class TestNetworkSettingsOnTheCard:
         assert missing == [], f"the first partition's config/ directory lacks {missing}"
 
 
+def sectors_of(command: str) -> set[range]:
+    """Read which sectors of the card the boot script's `mmc read` or `mmc write` commands cover.
+
+    U-Boot reads both numbers as hexadecimal, with or without `0x`. A command whose numbers cannot be read raises
+    `ValueError`, so it is never passed over.
+
+    Args:
+        command: `read` or `write`.
+
+    Returns:
+        The sectors of each such command.
+    """
+    lines = [line for line in BOOT_SCRIPT.read_text().splitlines() if not line.lstrip().startswith("#")]
+    sectors = set()
+    for arguments in re.findall(rf"\bmmc {command}\b([^&|;\n]*)", "\n".join(lines)):
+        _address, first, count = arguments.split()
+        sectors.add(range(int(first, 16), int(first, 16) + int(count, 16)))
+    return sectors
+
+
 def test_the_first_partition_starts_after_the_backup_sector() -> None:
     """The boot script's backup of the slot settings, which serves SRS022, is written outside any partition.
 
-    The sector is read from the script. The partition layout comes from another repository, so a change there could
-    move the first partition onto it, and a start would then overwrite that partition.
+    The sectors are read from the script. The partition layout comes from another repository, so a change there could
+    move the first partition onto them, and a start would then overwrite that partition.
     """
-    used = set(re.findall(r"\bmmc (?:read|write) \S+ (0x[0-9a-f]+) 1\b", BOOT_SCRIPT.read_text()))
+    written, read = sectors_of("write"), sectors_of("read")
     with bz2.open(built_card_image(), "rb") as card:
         _, first_lba, _ = first_partition(card)
 
-    assert len(used) == 1, f"{BOOT_SCRIPT.name} reads and writes its backup at {used}, not at one sector"
-    backup_sector = int(used.pop(), 16)
-    assert first_lba > backup_sector, (
-        f"the first partition starts at sector {first_lba}, so the boot script's write to sector {backup_sector} "
+    assert written, f"{BOOT_SCRIPT.name} writes no backup"
+    assert read == written, f"{BOOT_SCRIPT.name} writes its backup to {written} but reads it from {read}"
+    last_written = max(sectors.stop for sectors in written) - 1
+    assert first_lba > last_written, (
+        f"the first partition starts at sector {first_lba}, so the boot script's write to sector {last_written} "
         "would overwrite it"
     )

@@ -70,7 +70,7 @@ good when no good fallback is known.
 
 A restart by the WiFi recovery ([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md))
 is a restart, so it counts against the image: an update on trial leaves after three such boots, a good image
-after six, and if the other slot fails the same way, the board restarts at every boot.
+at the sixth restart in a row, and if the other slot fails the same way, the board restarts at every boot.
 
 `just kiosk-rollback` marks the booted slot bad by hand, and the next reboot takes the other one. A
 rollback undoes a bad rootfs only: `/data` and the boot partition are the same on both slots, so a
