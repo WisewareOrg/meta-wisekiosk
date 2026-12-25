@@ -102,7 +102,8 @@ A panic restarts the board. Before userspace is up only the kernel command line 
 so `panic=10` is there (on `/boot`, so set when the card is flashed: [`updates.md`](updates.md)
 §"The shared /boot"); once userspace is up,
 `kiosk-hardware`'s sysctls panic on any oops and reboot a second later, and systemd pets the hardware
-watchdog, which resets a board whose PID 1 stops answering.
+watchdog, which resets a board whose PID 1 stops answering. U-Boot starts the same hardware watchdog
+before it hands over, at 15 s, so a kernel that dies before it can panic is restarted too.
 
 ## Memory
 

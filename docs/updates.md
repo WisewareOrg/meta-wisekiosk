@@ -50,6 +50,15 @@ rollback undoes a bad rootfs only: `/data` and the boot partition are the same o
 fault in the site configuration survives it, and is fixed by editing the card's `/boot/config` files
 ([`device.md`](device.md) §"Configuring a card").
 
+A start that stops halfway is made to restart, so that it is counted. The kernel not loading
+makes the boot script restart the board, and a kernel that dies earlier than that is restarted by U-Boot's
+hardware watchdog. Two systemd settings in
+[`kiosk-hardware`](../meta-wisekiosk/recipes-core/kiosk-hardware/README.md) cover the rest: the emergency
+shell, which opens when a needed file system does not mount, lasts 5 minutes and then restarts the board, and
+a start with a job that never finishes is given up after 10 minutes. A keyboard still gets the emergency
+shell, but a repair typed in it is cut off at 5 minutes; typing `systemctl reboot` or pulling the plug opens
+it again. The login on the second console, used when only the network is gone, has no limit.
+
 ## Delivering an update
 
 ```sh

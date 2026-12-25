@@ -3,7 +3,7 @@ DESCRIPTION = "Drop-in configuration only: the module blacklist, the watchdog, p
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-SRC_URI = "file://kiosk-blacklist.conf file://watchdog.conf file://60-kiosk-panic.conf file://60-kiosk-mglru.conf"
+SRC_URI = "file://kiosk-blacklist.conf file://watchdog.conf file://60-kiosk-panic.conf file://60-kiosk-mglru.conf file://emergency-restart.conf file://start-timeout.conf"
 # scarthgap unpacks file:// SRC_URI straight into WORKDIR.
 S = "${WORKDIR}"
 
@@ -16,6 +16,12 @@ do_install() {
 
     install -d ${D}${sysconfdir}/sysctl.d
     install -m 0644 ${WORKDIR}/60-kiosk-panic.conf ${D}${sysconfdir}/sysctl.d/
+
+    install -d ${D}${sysconfdir}/systemd/system/emergency.service.d
+    install -m 0644 ${WORKDIR}/emergency-restart.conf ${D}${sysconfdir}/systemd/system/emergency.service.d/
+
+    install -d ${D}${sysconfdir}/systemd/system/boot-complete.target.d
+    install -m 0644 ${WORKDIR}/start-timeout.conf ${D}${sysconfdir}/systemd/system/boot-complete.target.d/
 
     install -d ${D}${nonarch_libdir}/tmpfiles.d
     install -m 0644 ${WORKDIR}/60-kiosk-mglru.conf ${D}${nonarch_libdir}/tmpfiles.d/
@@ -61,6 +67,8 @@ FILES:${PN} = " \
     ${sysconfdir}/modprobe.d/kiosk-blacklist.conf \
     ${sysconfdir}/systemd/system.conf.d/watchdog.conf \
     ${sysconfdir}/sysctl.d/60-kiosk-panic.conf \
+    ${sysconfdir}/systemd/system/emergency.service.d/emergency-restart.conf \
+    ${sysconfdir}/systemd/system/boot-complete.target.d/start-timeout.conf \
     ${nonarch_libdir}/tmpfiles.d/60-kiosk-mglru.conf \
     ${sysconfdir}/systemd/system/zram.service \
     ${sysconfdir}/systemd/system/systemd-resolved.service \

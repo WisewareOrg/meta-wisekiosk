@@ -8,6 +8,12 @@ Drop-in configuration only: no binaries and no services. `kiosk-hardware_1.0.bb`
   `drm_panel_orientation_quirks` must never be blacklisted: DRM is the display path.
 - `watchdog.conf` in `system.conf.d`: `RuntimeWatchdogSec=14` arms `/dev/watchdog0` (the BCM2835
   hardware caps near 15 s); `RebootWatchdogSec` and `ShutdownWatchdogSec` are 30 s.
+- `emergency-restart.conf` in `emergency.service.d`: `FailureAction=reboot` and `RuntimeMaxSec=5min`. A start
+  that stops in systemd's emergency shell restarts after 5 minutes, so U-Boot counts it as a failed start;
+  a keyboard has the shell until then.
+- `start-timeout.conf` in `boot-complete.target.d`: `JobTimeoutSec=10min` and `JobTimeoutAction=reboot`. A
+  start with a job that never finishes restarts after 10 minutes, so U-Boot counts it. The network check
+  gives up at 2 minutes, so a site outage ends in time and never restarts the board.
 - `60-kiosk-panic.conf` in `sysctl.d`: `kernel.panic = 1` and `kernel.panic_on_oops = 1`.
 - `60-kiosk-mglru.conf` in `tmpfiles.d`: writes `1000` to `/sys/kernel/mm/lru_gen/min_ttl_ms`, so
   memory thrash ends in a logged kernel OOM kill instead of a watchdog reset
@@ -36,4 +42,5 @@ Part of [the device](../../../docs/device.md).
   `70-uaccess`, `60-drm`, `60-persistent-storage`, the net rules and the input rules
   (`60-input-id`, `60-evdev`, libinput) stay unmasked.
 - `1000` in `60-kiosk-mglru.conf`: the `min_ttl_ms` threshold.
+- `5min` and `10min` in the two drop-ins above: the limits on a stopped start.
 - `RuntimeWatchdogSec` in `watchdog.conf`: systemd pings at half this interval.
