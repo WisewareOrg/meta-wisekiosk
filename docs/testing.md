@@ -251,8 +251,8 @@ applies a stimulus confirms it took and raises through `invalid_if(<how it did n
 (`tests/board/part.py`), so the message reads `INVALID CHECK, not an appliance failure: …` and the
 test body holds no validity logic of its own. Where the stimulus was applied and only its strength
 or the board's starting state is in doubt, a `confirm_…` call ends the assert block instead, so an
-observed breach fails first: TST008<!-- Sustained network load -->'s load, and the configuration
-tests' loss check. A stimulus that did not take is judged invalid from inside it, before its outcome
+observed breach fails first: TST008<!-- Sustained network load -->'s load, the configuration
+tests' loss check, and whether a start TST043<!-- Power cut while starting --> cut short could have been marked good. A stimulus that did not take is judged invalid from inside it, before its outcome
 is read, and so is one whose invalid condition can itself cause the breach, as a page reload makes
 frame stalls. A breach the stimulus itself reveals fails the test from inside it, as an assertion that
 is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,

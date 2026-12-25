@@ -4,7 +4,6 @@ from collections.abc import Callable
 
 import pytest
 from board import Board
-from board.part import invalid_if
 from board_base import NEEDS_POWER_SWITCH, BoardTest, case
 
 # the seconds of power each start gets. With the full start after them that is six power-ons: were a power-on
@@ -40,8 +39,7 @@ class TestPowerCut(BoardTest):
         Args:
             requirement: the item.
             cut: cuts the power and restores it, returning the host `time.monotonic()` at which it returned.
-            longest_short_start_s: the most seconds of power a start cut short got; 0 if none was. The check is invalid
-                if this image is marked good that soon, since the mark gives it its tries back.
+            longest_short_start_s: the most seconds of power a start cut short got; 0 if none was.
         """
         self.record(requirement=requirement)
         self.board.updates.run_in("B")
@@ -53,9 +51,4 @@ class TestPowerCut(BoardTest):
         self.record(back_s=back_s, runs=runs)
         assert back_s <= 60, f"a remote shell opened after {back_s} s; {requirement}'s bound is 60 s"
         assert runs == "B", f"the board runs slot {runs}, not B, which it ran before the power was cut"
-
-        marked_good_after_s = self.board.updates.marked_good_after_s()
-
-        self.record(marked_good_after_s=marked_good_after_s)
-        with invalid_if("a start could have been marked good before its power was cut"):
-            assert marked_good_after_s > longest_short_start_s, f"the mark came {marked_good_after_s} s into the start"
+        self.record(marked_good_after_s=self.board.updates.confirm_marked_good_after(longest_short_start_s))

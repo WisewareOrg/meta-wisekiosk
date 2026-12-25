@@ -302,17 +302,26 @@ class Updates(Part):
         (other,) = {"A", "B"} - {slot}
         return self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0
 
-    def marked_good_after_s(self) -> float:
-        """Wait until the image the board runs is marked good, and read when in this boot that was.
+    def confirm_marked_good_after(self, longest_short_start_s: float) -> float:
+        """Fail the check as invalid if a start cut short could have been marked good, which gives a slot its tries back.
+
+        Waits until the image the board runs is marked good, and reads when in this start that was, from the kernel's
+        start: the time the firmware and the boot loader took before it is left out.
+
+        Args:
+            longest_short_start_s: the most seconds of power a start cut short got; 0 if none was.
 
         Returns:
-            The seconds from the kernel's start, so the time the firmware and the boot loader took is left out.
+            The seconds from the kernel's start to the mark.
         """
         self._wait_until_started()
         marked = self._board.run(
             "systemctl show -p InactiveExitTimestampMonotonic --value rauc-mark-good.service", check=True
         )
-        return int(marked.text) / 1_000_000
+        marked_s = int(marked.text) / 1_000_000
+        with invalid_if("a start could have been marked good before its power was cut"):
+            assert marked_s > longest_short_start_s, f"the mark came {marked_s} s into the start"
+        return marked_s
 
     def _wait_until_started(self) -> None:
         """Wait until the image the board runs has started successfully: RAUC has marked it good in this boot."""
