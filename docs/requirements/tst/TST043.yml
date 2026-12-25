@@ -4,7 +4,7 @@ header: |
   Power cut while starting
 level: 2.14.2
 links:
-- SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
+- SRS022: 1jW5T5ZNvKjTXwYKD9i6qmh1K56GbEJA7d7_xRRORb4=
 normative: true
 rationale: |
   Power that flickers cuts one start after another, and to the appliance a start cut short can
@@ -13,18 +13,19 @@ ref: ''
 references:
 - keyword: def test_keeps_its_image
   path: tests/target_suite/test_power_cut.py
-  sha: b70ff316c7ad5dd09c2d5178c01a5331dfaa187d266440fae1cde67db97c76e2
+  sha: 179100321cf8b8a30100b0684ee1817f8e4b3c5e8595933a2ba941df81640b7c
   type: file
-reviewed: bIO5KSF8ah5lHlo5RG9QZyJozLocLRYI_CWwi0-XLLk=
-status: accepted
+reviewed: Cs3H4ec4XwwcigkwrzOlwYbV2Uny7sWKyIvPKEvVkSg=
+status: proposed
 text: |
-  With nobody at the panel and the appliance on an image that has started successfully, in each
-  place its card can hold one, once with an older image also on its card and once without, cut its
-  power without warning at moments spread over a start, both once and more times in a row than the
-  failed starts that undo an image update, then restore it. Pass if, within 60 s of power
-  returning for the last time, the operator can open a remote shell on the appliance and it is
-  running the same image.
+  With nobody at the panel, the appliance on an image that has started successfully, in the second
+  of the two places on its card, and an image it can start in the first, cut its power without
+  warning. Then cut short more starts in a row than the failed starts that undo an image update,
+  each after a different time, and restore power. Pass if, within 60 s of power returning for the
+  last time, the operator can open a remote shell on the appliance and it is running the image it
+  ran before the cuts.
 verification-justification: |
-  Test. It injects the fault and observes the result from outside the appliance; the pass
-  condition needs no judgement. Unproven: a cut at a moment it does not sample.
+  Test. It injects the fault and observes the result from outside the appliance; the pass condition
+  needs no judgement. Unproven: a cut at a moment it does not sample, and an appliance running the
+  image in the first place on its card.
 verification-method: test

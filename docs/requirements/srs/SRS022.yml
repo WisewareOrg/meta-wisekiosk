@@ -11,13 +11,14 @@ rationale: |
   card. An appliance that then stays dark needs a visit, and one that comes back on an older image
   has lost its operator's update with nobody told.
 ref: ''
-reviewed: oFzc4KpYM9M8L_184b90w2SRFGfyOlvfuSexgallFfQ=
+reviewed: PEQStKI6yKkthOMNUmovq8O4BQ9nG50X6xowRcrDmQU=
 status: accepted
 text: |
   After a power cut at any moment, an appliance whose card is sound shall start by itself on the
   image it last started successfully, or on one installed since.
 verification-justification: |
-  Test. Each check beneath it cuts the power and observes from outside the appliance which image
-  starts, so the result needs no judgement. Unproven: a cut at a moment the checks do not sample,
-  and a card that behaves differently from theirs when it loses power.
+  Test. Its check cuts the power and observes from outside the appliance which image starts, so
+  the result needs no judgement. Unproven: a cut at a moment the check does not sample, such as
+  during an image update or before the update's first successful start, and a card that behaves
+  differently from the check's when it loses power.
 verification-method: test

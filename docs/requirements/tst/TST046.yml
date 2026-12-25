@@ -1,21 +1,18 @@
-active: true
+active: false
 derived: false
 header: |
-  Working image that breaks
+  Pending: Working image that breaks
 level: 2.15.1
 links:
-- SRS023: q0TCL2VqoA0Lhkm-d4z3JOr0ejf3xldNMiBgfSn9T_g=
+- SRS023: FmkrJuWvqOo55hMHPkUa--nAeVREtt_ImRErxBtGdX8=
 normative: true
 rationale: |
   A working image that breaks could leave the appliance out of its operator's reach, with nobody at
-  the panel to put it right.
+  the panel to put it right. It waits on its test: none exists, and the behaviour has been shown
+  in emulation only.
 ref: ''
-references:
-- keyword: def test_leaves_an_image_that_breaks
-  path: tests/target_suite/test_broken_image.py
-  sha: 86b63f5f3cf6309cae929fd1de00b8cac7e398f7da57b353e3832c423bdd9efa
-  type: file
-reviewed: SRyWBuTOBYOiJvp-sZgUGxUoMEXMQmdCz5ad17oIjoA=
+references: []
+reviewed: WIbngSDf3PNjK8qhXhirer3mkbIk9_TuBIWh87QXX2Q=
 status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each

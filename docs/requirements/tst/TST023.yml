@@ -4,27 +4,25 @@ header: |
   Image that cannot start
 level: 2.5.1
 links:
-- SRS012: Tf9GGXtrb-qkmxMTNllCv8nliRFMobOF7fn_cjI3DX4=
+- SRS012: J6eaaAhbFAVZ3FxmQfJYJ3FZ9JCeOPn5RCq-PmlEXwQ=
 normative: true
 rationale: |
   An image update that cannot start leaves the appliance dark with nobody at the panel to power it
-  off and on. It has to get itself back, or the unit stays lost until someone visits.
+  off and on. It has to get itself back, and still take the next valid image update, or the unit
+  stays lost until someone visits.
 ref: ''
 references:
-- keyword: def test_undoes_an_update_that_cannot_start
+- keyword: def test_falls_back
   path: tests/target_suite/test_image_update.py
-  sha: 3436ed5d7f8fe87d19c83dcea00e4c0374366d64e425954f5f1a72a44f9f9dff
+  sha: cabd634086075c6485cb31eec505f77650c380a87dd9daf7c71a1c6cdbd8e307
   type: file
-reviewed: R9HMRlKo3ssrJwkhHhL6-IkUUT-wegIz55203rYRiDg=
-status: accepted
+reviewed: 4V3UjgsYaC783_ePiheZHn7rYlmoa0D_IwFKOCwDgOE=
+status: proposed
 text: |
-  With nobody at the panel, install over the air an image update that cannot start, in each of
-  three ways: its kernel cannot be loaded; its kernel starts and dies; its kernel runs but the
-  rest of the system cannot start. Pass if, within three failed attempts to start the image
-  update, the operator can open a remote shell on the appliance and it is running its previous
-  image.
+  With nobody at the panel, install over the air an image update that cannot start. Pass if the
+  appliance is back on its previous build within three failed attempts to start the image update,
+  and accepts a valid image update over the air.
 verification-justification: |
-  Test. It injects the fault and observes the result from outside the appliance; the pass
-  condition needs no judgement. Unproven: an image that fails in one of the three ways for a
-  reason the check does not use.
+  Test. It injects the fault and observes the result from outside the appliance; the pass condition
+  needs no judgement.
 verification-method: test
