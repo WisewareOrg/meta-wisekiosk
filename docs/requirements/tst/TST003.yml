@@ -16,7 +16,7 @@ references:
   path: tests/target_suite/test_back_on_the_panel.py
   sha: 58f2a3597d04e3af6dd0bb9bcd07e318d932b8453c8675e360b7144390b77549
   type: file
-reviewed: mZjHe7-EWHk9BJ__032kCFcg22eA15QbNa79_R6Cisw=
+reviewed: yIHpcLYx2wamCs6AfXURTlNoKGpyxygzWvuKe7hdhws=
 status: proposed
 text: |
   Cut the appliance's power without warning while an image update is being written to it, then
@@ -25,9 +25,8 @@ text: |
 verification-justification: |
   Test. It injects the fault and observes the result from outside the appliance; the pass condition
   needs no judgement.
-  The cut lands while the update's image is being written, never during the brief writes of the
-  boot settings both images share, at the start and end of an install, which a cut could leave
-  unbootable on either image.
+  The cut lands while the update's image is being written. Unproven: a cut during the brief writes
+  of the boot settings both images share, at the start and end of an install.
   It stops at the page served with the browser running. A boot's own time to the instance on the
   panel is TST012<!-- Cold boot to the panel -->'s.
 verification-method: test
