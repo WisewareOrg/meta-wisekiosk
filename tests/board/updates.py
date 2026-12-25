@@ -310,9 +310,8 @@ class Updates(Part):
         assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
         read_order = "fw_printenv BOOT_ORDER"
         order = self._board.run(read_order, check=True).text
-        self._board.run(
-            f"dd if=/dev/urandom of={_SETTINGS_PATH} bs=512 count=1 conv=notrunc && sync", check=True, timeout=None
-        )
+        # the board's dd has no conv=notrunc, so the shell opens the file without truncating it
+        self._board.run(f"dd if=/dev/urandom bs=512 count=1 1<>{_SETTINGS_PATH} && sync", check=True, timeout=None)
         with invalid_if("the settings were not spoiled"):
             assert self._board.run(read_order).text != order, f"they still read {order}"
         return self._board.cut_power()
