@@ -4,7 +4,7 @@ header: |
   Pending: Working image that breaks
 level: 2.15.1
 links:
-- SRS023: O5_yKID__oB2o3LCHMke-dffZ6j9DacF5zyhqali4E0=
+- SRS023: rsGqxRMGu58wLyWW5Z8Jy8tGkzdBGgmbG3Ij4A8CseU=
 normative: true
 rationale: |
   An appliance that protects a working image from power cuts could also hold on to it once it has

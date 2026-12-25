@@ -7,11 +7,11 @@ links:
 - SYS002: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
 normative: true
 rationale: |
-  An image can work for months and then break. If the appliance held on to it, only a visit would
-  bring the appliance back, with a working image unused on its card. An image that still reaches the
-  network before it fails is outside this need, because its operator can still log in and change it.
+  An image can work for months and then break, and an appliance that held on to it would need a
+  visit with a working image unused on its card. One that still reaches the network before it fails
+  is outside this need, because its operator can still log in and change it.
 ref: ''
-reviewed: IF_eJCxz2qnpPDXKz2TswwSM_oIAi4e7RPXuKuWDN70=
+reviewed: viAFb-o7P1QM2BCGUA_lMdVwsYMTDYvsWkvZ9wWS68M=
 status: proposed
 text: |
   When its image has started successfully before but can no longer start, or can no longer start its
