@@ -17,6 +17,9 @@ bootloader `uboot`, the keyring at
   [`docs/updates.md`](../../../docs/updates.md) §"The one-way lock".
 - `resize=true` is read from the running system's `system.conf`, so an install made from an image whose
   file lacks it leaves that slot's filesystem at its content size until the slot is next written.
+- `boot-attempts-primary=3` and `boot-attempts=9` are the tries RAUC writes when it installs an image and when
+  it marks one good. 3 is RAUC's default, written out because the U-Boot script depends on it
+  ([`recipes-bsp/u-boot`](../../recipes-bsp/u-boot/README.md)); the two files must agree.
 - `/data/rauc` holds the status file and each slot's adaptive-update index.
 
 Part of [the updates path](../../../docs/updates.md).
@@ -24,4 +27,5 @@ Part of [the updates path](../../../docs/updates.md).
 ## Knobs
 
 - Slot devices and `bootname`: the `[slot.rootfs.N]` sections.
+- `boot-attempts-primary`, `boot-attempts`: 3 and 9, as the boot script counts them.
 - `compatible`, `[keyring] path`: the one-way lock of [`docs/updates.md`](../../../docs/updates.md) §"The one-way lock".

@@ -20,10 +20,15 @@ flowchart LR
 
 | Partition | Holds | Written by |
 |---|---|---|
-| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the site configuration in `config/` | the card flash; `uboot.env` by updates; `config/` by the card's owner |
+| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the site configuration in `config/` | the card flash; `uboot.env` by updates and the boot script; `config/` by the card's owner |
 | 2, slot A | a complete rootfs | the card flash, then updates |
 | 3, slot B | a complete rootfs, empty until the first update | updates |
 | 4, `/data` | the app's configuration, RAUC's status and indexes, the journal, the saved clock | the card flash (empty), then the running system |
+
+Outside the partitions, one sector at 1 MiB, in the empty space before partition 1, holds a backup of the slot
+settings and the slot last started. The boot script writes it, and uses it when a power cut has spoiled
+`uboot.env`; without it the defaults would start slot A whichever image was in use
+([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md) §"The backup sector").
 
 RAUC's slot table, compatible string and keyring path are in
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md); the rootfs is sized to its
@@ -32,8 +37,24 @@ content and grown to its slot after each write
 
 ## Falling back
 
-U-Boot keeps a boot order and an attempt count per slot in its environment. A slot that fails to
-boot three times leaves the order, and the other slot boots. A slot counts as booted only when
+U-Boot keeps a number of tries for each slot. A new image has three, and every start uses one up until the image is
+marked good. If none succeeds, the other slot starts.
+
+Once an image is marked good, only a restart counts against it, never a power-on. A power cut during a start looks the
+same as a crash, so counting power-ons would let a flickering supply move the board off an image that works. A good
+image that can no longer start gives way at the sixth restart in a row without a successful start. A successful start
+gives it all its tries back.
+
+This has limits:
+
+- **An image that starts fully but never reaches the network stays.** The board cannot tell it from a site network
+  outage, so it does not restart, and pulling the plug does not change the image. On site, log in with a keyboard and
+  run `rauc status mark-bad booted && reboot`.
+- **An image that crashes after it has reached the network stays**, because each start is marked good first.
+- **An update on its last try can be lost to a power cut** that falls after it has reached the network and before it is
+  marked good. The older image then starts.
+
+A slot counts as booted only when
 `rauc-mark-good.service` marks it good, which waits on `boot-complete.target`, and
 [`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) holds that target back
 until the board has reached its LAN. A slot that boots but cannot reach the network is therefore
@@ -42,8 +63,8 @@ reached only over WiFi. `kiosk-netcheck` never marks a slot bad itself, and lets
 good when no good fallback is known.
 
 A restart by the WiFi recovery ([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md))
-is a boot that did not reach the network, counted like any other: after three such boots the slot leaves the
-order and the other boots, and if the other slot fails the same way, the board restarts at every boot.
+is a restart, so it counts against the image: an update on trial leaves after three such boots, a good image
+after six, and if the other slot fails the same way, the board restarts at every boot.
 
 `just kiosk-rollback` marks the booted slot bad by hand, and the next reboot takes the other one. A
 rollback undoes a bad rootfs only: `/data` and the boot partition are the same on both slots, so a

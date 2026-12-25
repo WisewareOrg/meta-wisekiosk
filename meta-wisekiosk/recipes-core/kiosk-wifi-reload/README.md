@@ -32,7 +32,7 @@ event.
   does not fail the device unit.
 - **A reload that fails or hangs fails the unit, and `FailureAction=reboot` restarts the board.** The
   script exits 1 when the reloads have not brought `wlan0` back, and `TimeoutStartSec` fails a
-  reload that never returns. U-Boot counts the restart like any boot, so nothing here reads RAUC's slot
+  reload that never returns. U-Boot counts it as a restart, which counts against a good image and an update on trial alike, so nothing here reads RAUC's slot
   status or keeps a count of its own. A oneshot stopped by `SIGTERM` has failed too, so stopping the
   unit by hand, or a shutdown during the reloads, also restarts the board. A reload that `SIGTERM`
   does not end is killed after the unit's `TimeoutStopSec`, and the restart waits for that. Not a
