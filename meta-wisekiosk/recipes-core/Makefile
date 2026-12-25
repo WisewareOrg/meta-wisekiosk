@@ -4,10 +4,11 @@
 # compilation database cppcheck reads.
 #   make -C meta-wisekiosk/recipes-core check
 
-# gcc and not make's default cc: the shared C check reads the coverage counts with the gcov of the gcc first on
-# its PATH, which cannot read the counts of another compiler's version.
+# g++ as a C compiler: the shared C check puts only g++ of its pinned toolchain on the PATH, and reads the coverage
+# counts with that toolchain's gcov, which cannot read the counts of another compiler's version, such as the cc of
+# the host.
 ifeq ($(origin CC),default)
-CC := gcc
+CC := g++ -x c
 endif
 
 build := $(abspath ../../build/c-tests)
