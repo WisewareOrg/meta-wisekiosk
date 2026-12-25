@@ -6,6 +6,7 @@ generator-produced dependency (data.mount, from /etc/fstab) that a static extrac
 never has, even though the named unit itself is fine.
 """
 
+import configparser
 import glob
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import just_values
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -53,6 +55,40 @@ def expected_units(units: Mapping[str, Sequence[str]], manifest: str) -> set[str
     }
 
 
+def verify(rootfs: Path, unit: str) -> subprocess.CompletedProcess[str]:
+    """Run `systemd-analyze verify` on a unit of the unpacked root filesystem.
+
+    Args:
+        rootfs: the unpacked root filesystem of the built image.
+        unit: the unit's name.
+
+    Returns:
+        How it ended.
+    """
+    return subprocess.run(
+        ["systemd-analyze", "verify", f"--root={rootfs}", "--recursive-errors=no", unit],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def drop_in_settings(rootfs: Path, unit: str) -> dict[tuple[str, str], str]:
+    """Read what a unit's drop-ins in `/etc/systemd/system` set.
+
+    Args:
+        rootfs: the unpacked root filesystem of the built image.
+        unit: the unit's name.
+
+    Returns:
+        Each section and key to its value; empty if the unit has no drop-in there.
+    """
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = lambda optionstr: optionstr  # systemd's keys are case-sensitive
+    parser.read(sorted((rootfs / "etc/systemd/system" / f"{unit}.d").glob("*.conf")))
+    return {(section, key): value for section in parser.sections() for key, value in parser.items(section)}
+
+
 def test_units_verify_and_are_enabled(rootfs: Path) -> None:
     """Every unit the built image installs passes `systemd-analyze verify` and reports enabled or static.
 
@@ -69,14 +105,9 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
 
     failures = []
     for unit in unit_names:
-        verify = subprocess.run(
-            ["systemd-analyze", "verify", f"--root={rootfs}", "--recursive-errors=no", unit],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if verify.returncode != 0:
-            failures.append(f"{unit}: verify exited {verify.returncode}: {verify.stdout}{verify.stderr}")
+        verified = verify(rootfs, unit)
+        if verified.returncode != 0:
+            failures.append(f"{unit}: verify exited {verified.returncode}: {verified.stdout}{verified.stderr}")
             continue
 
         enabled = subprocess.run(
@@ -92,6 +123,39 @@ def test_units_verify_and_are_enabled(rootfs: Path) -> None:
             failures.append(f"{unit}: is-enabled reported {state!r} (rc {enabled.returncode})")
 
     assert failures == [], "\n".join(failures)
+
+
+@pytest.mark.parametrize(
+    ("unit", "limits"),
+    [
+        pytest.param(
+            "emergency.service",
+            {("Unit", "FailureAction"): "reboot", ("Service", "RuntimeMaxSec"): "5min"},
+            id="emergency.service",
+        ),
+        pytest.param(
+            "boot-complete.target",
+            {("Unit", "JobTimeoutSec"): "10min", ("Unit", "JobTimeoutAction"): "reboot"},
+            id="boot-complete.target",
+        ),
+    ],
+)
+def test_a_start_that_stops_restarts_the_board(rootfs: Path, unit: str, limits: dict[tuple[str, str], str]) -> None:
+    """A start that stops in the emergency shell, or on a job that never finishes, is limited, then restarts the board.
+
+    It serves SRS023: an image that can no longer start gives way only once its stopped start has become a
+    restart. That systemd acts on the limits is not shown here, only that it accepts them.
+
+    Args:
+        rootfs: the unpacked root filesystem of the built image.
+        unit: the unit that holds the limit.
+        limits: each section and key its drop-ins must set, to its value.
+    """
+    settings = drop_in_settings(rootfs, unit)
+    verified = verify(rootfs, unit)
+
+    assert settings.items() >= limits.items(), f"{unit}'s drop-ins set {settings}, not {limits}"
+    assert verified.returncode == 0, f"{unit}: verify exited {verified.returncode}: {verified.stdout}{verified.stderr}"
 
 
 MANIFEST_OTHER = "unrelated-a armv6 1.0\nunrelated-b armv6 2.0\n"
