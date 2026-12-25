@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Leaves an image that stops working
+level: 2.15
+links:
+- SYS002: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
+normative: true
+rationale: |
+  An image can work for months and then break, and an appliance that held on to it would need a
+  visit with a working image unused on its card. An image that fails only after it has reached the
+  network, or that starts fully without reaching it, is outside this need.
+ref: ''
+reviewed: VnBbOSFg5d6NIs_c_i8A8wm33_QQ6IqjD_lBshaYc-c=
+status: accepted
+text: |
+  When its image has started successfully before but can no longer start, or can no longer start its
+  WiFi hardware, the appliance shall by itself change to the other image on its card, if that one
+  works.
+verification-justification: |
+  Test. Its check breaks a working image and observes from outside the appliance that the operator
+  can open a remote shell on the other one, so the result needs no judgement. Unproven: an image
+  that hangs while starting, one whose kernel can no longer be loaded, and any other way of breaking
+  that its check does not induce.
+verification-method: test

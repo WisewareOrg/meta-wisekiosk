@@ -2,7 +2,7 @@ active: true
 derived: false
 header: |
   Network settings on the card image
-level: 2.13.1
+level: 3.2.1
 links:
 - SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
 normative: true
@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: class TestNetworkSettingsOnTheCard
   path: tests/host_suite/test_card_image.py
-  sha: 3fe07780fc36451ca9ae56505dce74ac7d98976b0053596e51529590f7aead28
+  sha: 7732119976c15dce20af43a82fa2d1d36d5a80a70588bef2ba946e5da447526f
   type: file
-reviewed: IsWcZjSl3329ipoj02JW1ImZp28MnkcQ96ztcDKvEM0=
+reviewed: 478b7eBJc7uOOGKJWxcW8BdRyByBgU82mON6JxRcEks=
 status: proposed
 text: |
   Take the card image built for a board, as it is written to a card. Pass if its first partition is

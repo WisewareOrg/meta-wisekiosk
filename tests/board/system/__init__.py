@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from board.part import ExecutionError, Part, invalid_if
 from board.system import start_logs
+from board.system.failing_start import FailingStart
 from board.system.memory import Memory
 from board.system.start_logs import CleanupOrder, StartMarker
 from board.unit import Unit
@@ -37,9 +38,11 @@ class System(Part):
     """The board's operating system.
 
     Attributes:
+        failing_start: starts that fail early.
         memory: memory over a long run, and the kernel's record of what it killed for it.
     """
 
+    failing_start: FailingStart
     memory: Memory
 
     def __init__(self, board: "Board") -> None:
@@ -49,6 +52,7 @@ class System(Part):
             board: the board under test.
         """
         super().__init__(board)
+        self.failing_start = FailingStart(board)
         self.memory = Memory(board)
 
     def restart_with_clock_wrong(self) -> float:

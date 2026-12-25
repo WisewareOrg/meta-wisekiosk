@@ -13,17 +13,22 @@ flowchart LR
   rauc -- "post-install hook" --> other
   other -- "reboot: U-Boot tries it" --> boot{"boot reaches<br/>boot-complete.target?"}
   boot -- "yes: rauc-mark-good" --> good["slot marked good"]
-  boot -- "no, three times" --> fallback["U-Boot boots the other slot"]
+  boot -- "no, three times, for an update on trial" --> fallback["U-Boot boots the other slot"]
 ```
 
 ## The card
 
 | Partition | Holds | Written by |
 |---|---|---|
-| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the site configuration in `config/` | the card flash; `uboot.env` by updates; `config/` by the card's owner |
+| 1, FAT, `/boot` | U-Boot, its environment, `config.txt`, `cmdline.txt`, the site configuration in `config/` | the card flash; `uboot.env` by updates and the boot script; `config/` by the card's owner |
 | 2, slot A | a complete rootfs | the card flash, then updates |
 | 3, slot B | a complete rootfs, empty until the first update | updates |
 | 4, `/data` | the app's configuration, RAUC's status and indexes, the journal, the saved clock | the card flash (empty), then the running system |
+
+Outside the partitions, one sector at 1 MiB, in the empty space before partition 1, holds a backup of the slot
+settings and the slot last started. The boot script writes it, and uses it when a power cut has spoiled
+`uboot.env`; without it the defaults would start slot A whichever image was in use
+([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md) §"The backup sector").
 
 RAUC's slot table, compatible string and keyring path are in
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md); the rootfs is sized to its
@@ -32,23 +37,54 @@ content and grown to its slot after each write
 
 ## Falling back
 
-U-Boot keeps a boot order and an attempt count per slot in its environment. A slot that fails to
-boot three times leaves the order, and the other slot boots. A slot counts as booted only when
+U-Boot keeps a number of tries for each slot. A new image has three, and every start uses one up until the image is
+marked good. If none succeeds, the other slot starts.
+
+Once an image is marked good, only a restart counts against it, never a power-on. A power cut during a start looks the
+same as a crash, so counting power-ons would let a flickering supply move the board off an image that works. A good
+image that can no longer start gives way at the sixth restart in a row without a successful start. A successful start
+gives it all its tries back.
+
+This has limits:
+
+- **An image that is marked good and then starts fully but never reaches the network stays.** The board cannot tell it
+  from a site network outage, so it does not restart, and pulling the plug does not change the image. On site, log in
+  with a keyboard and run `rauc status mark-bad booted && reboot`. An update on trial that never reaches the network
+  still loses a try at each start.
+- **An update restored from the backup sector can stay too.** If a power cut spoiled `uboot.env` while the update was
+  on trial, the backup cannot tell that from a good image, so the update gets nine tries and only restarts count. If it
+  then starts but never reaches the network, it stays when the other image has no record of having reached the
+  network, normally the one the card was flashed with. Otherwise `kiosk-netcheck` restarts the board at each such
+  start and the update gives way. Where it stays, a keyboard is the way back, with the command above.
+- **An image that crashes after it has reached the network stays**, because each start is marked good first.
+- **An update on its last try can be lost to a power cut** that falls after it has reached the network and before it is
+  marked good. The older image then starts.
+
+A slot counts as booted only when
 `rauc-mark-good.service` marks it good, which waits on `boot-complete.target`, and
 [`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) holds that target back
-until the board has reached its LAN. A slot that boots but cannot reach the network is therefore
+until the board has reached its LAN. An update on trial that boots but cannot reach the network is therefore
 treated like one that does not boot — the failure an A/B scheme does not otherwise see on a board
-reached only over WiFi. `kiosk-netcheck` never marks a slot bad itself, and lets a slot be marked
+reached only over WiFi. An image already marked good is not: see the limits above. `kiosk-netcheck` never marks a slot bad itself, and lets a slot be marked
 good when no good fallback is known.
 
 A restart by the WiFi recovery ([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md))
-is a boot that did not reach the network, counted like any other: after three such boots the slot leaves the
-order and the other boots, and if the other slot fails the same way, the board restarts at every boot.
+is a restart, so it counts against the image: an update on trial leaves after three such boots, a good image
+at the sixth restart in a row, and if the other slot fails the same way, the board restarts at every boot.
 
 `just kiosk-rollback` marks the booted slot bad by hand, and the next reboot takes the other one. A
 rollback undoes a bad rootfs only: `/data` and the boot partition are the same on both slots, so a
 fault in the site configuration survives it, and is fixed by editing the card's `/boot/config` files
 ([`device.md`](device.md) §"Configuring a card").
+
+A start that stops halfway is made to restart, so that it is counted. If the kernel cannot be
+loaded, the boot script restarts the board. If it loads but dies before it can restart the board itself, the
+hardware watchdog does. Two systemd settings in
+[`kiosk-hardware`](../meta-wisekiosk/recipes-core/kiosk-hardware/README.md) cover the rest: the emergency
+shell, which opens when a needed file system does not mount, lasts 5 minutes and then restarts the board, and
+a start with a job that never finishes is given up after 10 minutes. A keyboard still gets the emergency
+shell, but a repair typed in it is cut off at 5 minutes; typing `systemctl reboot` or pulling the plug opens
+it again. The login on the second console, used when only the network is gone, has no limit.
 
 ## Delivering an update
 
@@ -113,8 +149,10 @@ slows everything else on that boot, so a steady-state figure is read from the se
 The card's first partition, FAT and mounted at `/boot`, holds U-Boot, its environment
 (`uboot.env`), `config.txt` and `cmdline.txt`, and both slots share it. RAUC writes only the
 rootfs slots (`RAUC_BUNDLE_SLOTS = "rootfs"`), so nothing on `/boot` travels in an update: a
-`config.txt` key, the kernel command line, a device-tree overlay and U-Boot's settings reach a board
-only when its card is flashed. The kernel and its modules load from the rootfs slot, so they do
+`config.txt` key, the kernel command line, a device-tree overlay, U-Boot's settings and the boot script reach a
+board only when its card is flashed. A card that is updated but not flashed keeps its old script, which counts every
+power-on, also against an image that RAUC has marked good with nine tries. The kernel and its modules load
+from the rootfs slot, so they do
 travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs
 against the device trees, overlays and `config.txt` its card was flashed with; that is accepted
 within the kernel's 6.12 series, and a move to another series needs a card flash.

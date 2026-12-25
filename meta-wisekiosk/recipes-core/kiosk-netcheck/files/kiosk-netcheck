@@ -2,8 +2,8 @@
 # Withhold RAUC good-marking when a boot comes up without a usable LAN.
 #
 # Ordered Before=boot-complete.target, which rauc-mark-good.service Requires. A non-zero exit
-# leaves that target unreached, so the U-Boot boot counter is not reset and three such boots drop
-# the slot from BOOT_ORDER.
+# leaves that target unreached, so the slot is not marked good: an update on trial leaves after
+# three such starts, and a good image, which only restarts count against, stays.
 #
 # It never marks a slot bad. It restarts the boot only for a slot whose current image has never
 # reached the network, and only toward a good fallback slot whose current image has. A slot's proof

@@ -19,11 +19,12 @@ _BUNDLES_SCRIPT = "/work/tests/target_suite/update_bundles.sh"
 
 
 class CandidateBundles(NamedTuple):
-    """The three test bundles, this run's nonce, and the candidate they were made from.
+    """The four test bundles, this run's nonce, and the candidate they were made from.
 
     Attributes:
         new_build: a bundle whose page carries a stamp of this run's.
         cannot_start: a bundle whose image cannot start.
+        no_kernel: a bundle whose image has no kernel to load.
         no_network: a bundle whose image starts but cannot join the network.
         nonce: what the board's `/tmp` must hold for a test bundle's install-check hook to accept it.
         hash: the candidate bundle's hash, as RAUC records it for the slot it installs.
@@ -32,6 +33,7 @@ class CandidateBundles(NamedTuple):
 
     new_build: Path
     cannot_start: Path
+    no_kernel: Path
     no_network: Path
     nonce: str
     hash: str
@@ -41,7 +43,7 @@ class CandidateBundles(NamedTuple):
     def build(
         cls, cleanup: contextlib.ExitStack, bench_candidate: str | None, bench_image: Path | None
     ) -> "CandidateBundles":
-        """Build the three test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
+        """Build the test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
 
         They are copies of the bench's image the start-of-run install used, which is copied into the run
         directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
@@ -79,6 +81,7 @@ class CandidateBundles(NamedTuple):
         return cls(
             run_dir / "new-build.raucb",
             run_dir / "cannot-start.raucb",
+            run_dir / "no-kernel.raucb",
             run_dir / "no-network.raucb",
             nonce,
             (run_dir / "candidate.hash").read_text().strip(),

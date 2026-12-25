@@ -2,15 +2,15 @@ active: true
 derived: false
 header: |
   Keyboard at the appliance as the last resort
-level: 2.8
+level: 3.1
 links:
-- SYS002: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
+- SYS003: kFmYOccGUFaXb2IzStMFpvemZwOU46T4uFt6wokBSyY=
 normative: true
 rationale: |
   The last way in once the operator's remote shell, image updates and configuration changes over the
   air have all failed.
 ref: ''
-reviewed: J9K5coaM1HFrE9VNFKTw3FaU4qtemQTiSM-jDa45HnE=
+reviewed: RKivF8vr9DYV3RgkQCPosrnikKLAUNDUXKYBfG7mApg=
 status: proposed
 text: |
   When every path over the network is gone, a keyboard attached to the appliance shall give the
