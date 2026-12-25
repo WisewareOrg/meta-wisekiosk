@@ -191,7 +191,7 @@ keyed_call() {
 
 # 6. the script takes no place: it calls only `uv run --locked kas-container`, never bench or labgrid-client, so it
 # cannot deadlock under `bench exec build`; the teardown of every case checks the same
-@test "kas-run.sh calls none of uv (but uv run --locked kas-container), bench, labgrid-client or a kas-container on PATH" {
+@test "kas-run.sh calls only uv run --locked kas-container, never bench or labgrid-client" {
   keyed_call
   mkcheckout refused
   run in_checkout refused tools/kas-run.sh build x.yaml --runtime-args y

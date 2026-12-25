@@ -94,15 +94,19 @@ read -r L1 L5 L15 _ </proc/loadavg
 UP=$(cut -d. -f1 /proc/uptime)
 BOOT=$(cut -c1-8 /proc/sys/kernel/random/boot_id)
 TEMP=$(awk '{printf "%.1f", $1 / 1000}' /sys/class/thermal/thermal_zone0/temp)
-THR=$(vcgencmd get_throttled 2>/dev/null | cut -d= -f2)
+THR=$(vcgencmd get_throttled 2>/dev/null) || THR=
+THR=${THR#*=}
 ENT=$(cat /proc/sys/kernel/random/entropy_avail)
-DISK=$(df / | awk 'NR==2{print $5}' | tr -d ' %')
-MU=$(free | awk '/^Mem/{printf "%d", $3 / 1024}')
-MA=$(free | awk '/^Mem/{printf "%d", $7 / 1024}')
+DISK=$(awk 'BEGIN { "df /" | getline; "df /" | getline; gsub(/[ %]/, "", $5); print $5 }')
+MU=$(awk 'BEGIN { while (("free" | getline) > 0) if ($0 ~ /^Mem/) printf "%d", $3 / 1024 }')
+MA=$(awk 'BEGIN { while (("free" | getline) > 0) if ($0 ~ /^Mem/) printf "%d", $7 / 1024 }')
 
-printf 'ts=%s iso=%s boot=%s up=%s load1=%s load5=%s load15=%s temp=%s thr=%s memused=%s memavail=%s ent=%s disk=%s browser=%s pid=%s nproc=%s rss_main=%s rss_total=%s\n' \
-  "$(date +%s)" "$(date +%Y-%m-%dT%H:%M:%S%z)" "$BOOT" "$UP" "$L1" "$L5" "$L15" "$TEMP" "${THR:-unknown}" \
-  "$MU" "$MA" "$ENT" "$DISK" "$COMM" "${PID:-none}" "$NPROC" "$RSS_MAIN" "$RSS_TOTAL" \
+TS=$(date +%s)
+ISO=$(date +%Y-%m-%dT%H:%M:%S%z)
+FIRST=$(printf 'ts=%s iso=%s boot=%s up=%s load1=%s load5=%s load15=%s temp=%s thr=%s memused=%s memavail=%s' \
+  "$TS" "$ISO" "$BOOT" "$UP" "$L1" "$L5" "$L15" "$TEMP" "${THR:-unknown}" "$MU" "$MA")
+printf '%s ent=%s disk=%s browser=%s pid=%s nproc=%s rss_main=%s rss_total=%s\n' \
+  "$FIRST" "$ENT" "$DISK" "$COMM" "${PID:-none}" "$NPROC" "$RSS_MAIN" "$RSS_TOTAL" \
   >>"$LOG"
 
 # Trim the log to MAXLINES through a temp file and mv, so a reader never sees a truncated file.
