@@ -178,8 +178,10 @@ why it is pinned.
 The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
 
 A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
-TST021<!-- Configuration held across a power cut -->, TST038<!-- Logs of a start after a power cut -->
-and TST043<!-- Power cut while starting -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
+TST021<!-- Configuration held across a power cut -->, TST038<!-- Logs of a start after a power cut -->,
+TST043<!-- Power cut while starting -->,
+TST047<!-- Power cut that damages the record of which image to start --> and the case of TST023<!-- Image that cannot start --> whose
+update has no kernel, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
@@ -288,4 +290,4 @@ goes.
 **Ordering and selection.** `@pytest.mark.sends_update` is the only ordering rule:
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
-`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
+`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. No queue entry runs a changed boot file, which reaches a board only by a card flash: before such a change merges, flash the bench board that has the switched plug and run the suite on it with `--periodic`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.

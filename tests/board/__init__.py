@@ -14,6 +14,7 @@ import pytest
 from labgrid import Target
 from labgrid.binding import StateError
 from labgrid.driver import exception as labgrid_exception
+from labgrid.exceptions import NoDriverFoundError
 from tenacity import RetryCallState, Retrying, retry_if_exception_type, retry_if_result, stop_after_delay, wait_fixed
 
 from board.app import App
@@ -110,6 +111,8 @@ class Board:
     _RESTART_WAIT_SECONDS = 300
     _FAULT_SSH_TIMEOUT_SECONDS = 30
     _POWER_OFF_SECONDS = 10
+    # one more than the tries an update that cannot start uses up before the board leaves it
+    _RECOVERY_POWER_CUTS = 4
 
     def __init__(self, target: Target, fixtures: Callable[[str], object] | None = None) -> None:
         """Bind to the target's SSHDriver, NetworkService and RemotePlace, and build the board's parts.
@@ -475,6 +478,50 @@ class Board:
                 returncode=2,
             )
         return on_began
+
+    @property
+    def has_power_switch(self) -> bool:
+        """Whether the bench has a switched plug for this board.
+
+        Returns:
+            True if the env file configures its driver.
+        """
+        try:
+            self._target.get_driver(self.POWER_SWITCH, activate=False)
+        except NoDriverFoundError:
+            return False
+        return True
+
+    def recover_by_plug_after_test(self) -> None:
+        """When the test ends, bring a board that does not answer back by the bench's switched plug.
+
+        An update that never starts loses one of its tries at every power-on until the board leaves it. The test
+        fails if the board does not answer after `_RECOVERY_POWER_CUTS` power cuts.
+        """
+        self.cleanup.callback(self._recover_by_plug)
+
+    def _recover_by_plug(self) -> None:
+        """Cut and restore the power while the board does not answer; fail if it never does."""
+        power = self._target.get_driver(self.POWER_SWITCH)
+        for _ in range(self._RECOVERY_POWER_CUTS):
+            if self._answers():
+                return
+            power.off()
+            time.sleep(self._POWER_OFF_SECONDS)
+            power.on()
+        assert self._answers(), f"the board is dark: it did not answer after {self._RECOVERY_POWER_CUTS} power cuts"
+
+    def _answers(self) -> bool:
+        """Reconnect the SSHDriver, one attempt a second for `GIVE_UP_SECONDS`.
+
+        Returns:
+            Whether the board answered.
+        """
+        try:
+            self._reconnect_in_new_boot(self.GIVE_UP_SECONDS, self.BOOT_ID_CMD)
+        except AssertionError:
+            return False
+        return True
 
     def seconds_until(self, condition: Callable[[], object], *, since: float | None = None, reads: int = 1) -> float:
         """Read `condition` about once a second until it holds on `reads` reads in a row.

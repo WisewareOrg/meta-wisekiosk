@@ -34,8 +34,8 @@ class TestBackOnThePanel(BoardTest):
             case("TST011", lambda board: (board.restart(), {}), UP, 60),
             case("TST012", lambda board: (board.cut_power(), {}), LOADED, 110, marks=[NEEDS_POWER_SWITCH]),
             case("TST033", lambda board: (board.app.restart_with_backend_held(), {}), ON_PANEL, 60),
-            case("TST041", lambda board: board.network.chip_failure.restart_with(whole_boot=False), UP, 60),
-            case("TST042", lambda board: board.network.chip_failure.restart_with(whole_boot=True), UP, 150),
+            case("TST041", lambda board: board.system.failing_start.restart_with(whole_boot=False), UP, 60),
+            case("TST042", lambda board: board.system.failing_start.restart_with(whole_boot=True), UP, 150),
             case(
                 "TST003",
                 lambda board: (board.updates.cut_power_while_writing(board.updates.bundles.new_build), {}),

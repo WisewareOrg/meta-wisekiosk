@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the three bundles the image-update tests offer, inside the kas container.
+# Build the bundles the image-update tests offer, inside the kas container.
 #
 # The image is merged-usr: /sbin, /bin and /lib are symlinks, so paths here are the /usr ones.
 #
@@ -7,7 +7,8 @@
 # refuses without this run's nonce, and the operator's signature.
 #
 # Usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env> <candidate>
-#   run-dir   receives new-build.raucb, cannot-start.raucb, no-network.raucb and candidate.hash
+#   run-dir   receives new-build.raucb, cannot-start.raucb, no-kernel.raucb, no-network.raucb and
+#             candidate.hash
 #   nonce     the content /tmp/kiosk-update-nonce must hold on the board for the hook to accept
 #   stamp     the value the new-build bundle's page carries in its kiosk-test-stamp meta tag
 #   inspector-env the VARIABLE=value that turns the browser's remote inspector on
@@ -190,6 +191,19 @@ remove_paths() {
     done
 }
 
+# Remove the name the boot script loads the kernel by.
+remove_kernel() {
+    local image=$1 name
+    for name in Image uImage; do
+        if exists "$image" "/boot/$name"; then
+            remove_paths "$image" "/boot/$name"
+            return
+        fi
+    done
+    echo "update_bundles.sh: no Image or uImage in the image's /boot" >&2
+    exit 1
+}
+
 remove_firmware() {
     local image=$1 name
     local -a paths=()
@@ -258,6 +272,9 @@ build_bundle() {
         cannot-start)
             remove_paths "$dir/$rootfs_name" /usr/sbin/init /usr/bin/sh
             ;;
+        no-kernel)
+            remove_kernel "$dir/$rootfs_name"
+            ;;
         no-network)
             remove_firmware "$dir/$rootfs_name"
             ;;
@@ -273,6 +290,6 @@ build_bundle() {
     rm -rf "$dir"
 }
 
-for kind in new-build cannot-start no-network; do
+for kind in new-build cannot-start no-kernel no-network; do
     build_bundle "$kind"
 done

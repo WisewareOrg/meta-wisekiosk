@@ -39,6 +39,9 @@ _OFFER_TIMEOUT_SECONDS = 120
 _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
+_SETTINGS_PATH = "/boot/uboot.env"
+# the only places whose settings a test may spoil: the owner's leave for that write names them
+_MAY_SPOIL_SETTINGS = ("bench", "bench3a")
 
 
 class Update(NamedTuple):
@@ -293,6 +296,27 @@ class Updates(Part):
         """Wait until the image the board runs has started successfully: RAUC has marked it good in this boot."""
         self._board.seconds_until(Unit(self._board, "rauc-mark-good.service").is_active)
 
+    def cut_power_with_settings_spoiled(self) -> float:
+        """Leave the slot settings as a power cut during their writing can, cut the board's power, then restore it.
+
+        One 512-byte sector of `/boot/uboot.env` is overwritten with random bytes. The test fails, before it writes,
+        on any place but the bench's own. The check is invalid if the settings still read the same. Nothing here
+        restores the file: the boot script of the next start writes it whole.
+
+        Returns:
+            The host `time.monotonic()` at which power began to return.
+        """
+        place = self._board.place
+        assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
+        read_order = "fw_printenv BOOT_ORDER"
+        order = self._board.run(read_order, check=True).text
+        self._board.run(
+            f"dd if=/dev/urandom of={_SETTINGS_PATH} bs=512 count=1 conv=notrunc && sync", check=True, timeout=None
+        )
+        with invalid_if("the settings were not spoiled"):
+            assert self._board.run(read_order).text != order, f"they still read {order}"
+        return self._board.cut_power()
+
     def cut_power_while_writing(self, bundle: pathlib.Path) -> float:
         """Cut the board's power while `bundle` is being written into the slot not booted, then restore it.
 
@@ -390,9 +414,9 @@ class Updates(Part):
     def install_and_fall_back(self, bundle: pathlib.Path, starts: bool) -> int:
         """Install `bundle` over the air, restart into it, and wait for the board to fall back from it.
 
-        The board returns to the candidate when the test ends. The check is invalid if no attempt to start
-        the update was used, or an update that starts did not leave one boot in the journal for each failed
-        attempt.
+        The board returns to the candidate when the test ends, brought back by the plug first where it stays dark
+        and the bench has one. The check is invalid if no attempt to start the update was used, or an update that
+        starts did not leave one boot in the journal for each failed attempt.
 
         Args:
             bundle: one of this run's test bundles, whose boots fail.
@@ -403,6 +427,8 @@ class Updates(Part):
         """
         self.return_to_candidate_after_test(self.bundles)
         self.allow_test_bundle(bundle)
+        if self._board.has_power_switch:
+            self._board.recover_by_plug_after_test()
         update_slot = ({"A", "B"} - {self.rauc_status()["booted"]}).pop()
         returncode, output, _seconds = self.install_bundle(bundle, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS)
         with invalid_if(f"the update did not install, so there was nothing to fall back from: {output}"):

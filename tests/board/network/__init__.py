@@ -11,7 +11,6 @@ from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from board.network.chip_failure import ChipFailure
 from board.network.outage import Outage
 from board.part import Part, invalid_if
 
@@ -232,11 +231,9 @@ class Network(Part):
     """The board's network.
 
     Attributes:
-        chip_failure: a restart whose next boot has its WiFi chip fail early.
         outage: a scheduled network outage and its record.
     """
 
-    chip_failure: ChipFailure
     outage: Outage
 
     def __init__(self, board: "Board") -> None:
@@ -246,7 +243,6 @@ class Network(Part):
             board: the board under test.
         """
         super().__init__(board)
-        self.chip_failure = ChipFailure(board)
         self.outage = Outage(board)
 
     def cut_off(self, seconds: float) -> float:
