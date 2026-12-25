@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_new_application_build
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 58f2a3597d04e3af6dd0bb9bcd07e318d932b8453c8675e360b7144390b77549
+  sha: dc3fa0fa95d8aac4de293aa6460905cf267076846ebd9069a3e0a81af166488c
   type: file
-reviewed: 6rG2dBv3UtOPuJGza0IOpi8wVYwTUZ0lj42_rCnmBDQ=
+reviewed: 8509L3R4DP5D3T0SvinlBGrU8vR5vYubrkDDjf5Sj84=
 status: proposed
 text: |
   With nobody at the panel, install over the air a valid image update carrying a different WiseKiosk

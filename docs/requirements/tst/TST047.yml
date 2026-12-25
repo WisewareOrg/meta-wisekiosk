@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Power cut that damages the record of which image to start
+level: 2.14.3
+links:
+- SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
+normative: true
+rationale: |
+  The appliance writes down which image to start, and a power cut can land in that writing. An
+  appliance that then starts an older image has lost its operator's update with nobody told.
+ref: ''
+references:
+- keyword: def test_keeps_its_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b60901fb2f1e0f265faa56d6fb5ed5b2917d57b221aeb664bc1d4e1530251801
+  type: file
+reviewed: 1qxzDxsQ-njllMytNUd8OeZhSvDxx6ku8UfsXZsV-RA=
+status: accepted
+text: |
+  With nobody at the panel and the appliance on an image that has started successfully, in the
+  second of the two places on its card, with an image it can start in the first, damage its record
+  of which image to start, as a power cut during its writing can, then cut its power without
+  warning and restore it. Pass if, within 60 s of power returning, the operator can open a remote
+  shell on the appliance and it is running the image it ran before the cut.
+verification-justification: |
+  Test. It injects the fault and observes the result from outside the appliance; the pass condition
+  needs no judgement. Unproven: a power cut that itself lands in that writing, and an appliance
+  running the image in the first place on its card.
+verification-method: test
