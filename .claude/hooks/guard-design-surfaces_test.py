@@ -54,7 +54,8 @@ class TestRelative:
         """A `ValueError` from the path library leaves the path as passed.
 
         Args:
-            monkeypatch: the fixture that sets the project directory and replaces `os.path.relpath` with a function that raises.
+            monkeypatch: the fixture that sets the project directory and replaces `os.path.relpath` with a
+                function that raises.
         """
 
         def refuse(*_args: str) -> str:

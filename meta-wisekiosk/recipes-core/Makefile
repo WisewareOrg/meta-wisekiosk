@@ -4,6 +4,12 @@
 # compilation database cppcheck reads.
 #   make -C meta-wisekiosk/recipes-core check
 
+# gcc and not make's default cc: the shared C check reads the coverage counts with the gcov of the gcc first on
+# its PATH, which cannot read the counts of another compiler's version.
+ifeq ($(origin CC),default)
+CC := gcc
+endif
+
 build := $(abspath ../../build/c-tests)
 sources := kiosk-bootprof/kiosk-bootprof kiosk-drmgrab/kiosk-drmgrab kiosk-session/kiosk-browser
 
