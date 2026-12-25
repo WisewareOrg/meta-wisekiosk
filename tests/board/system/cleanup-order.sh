@@ -30,7 +30,8 @@ report() {
   marker_lines=$(printf '%s\n' "$marker_log" | grep -cx "$marker")
   boot_list=$(journalctl -D "$snapshot" --list-boots --no-pager 2>/dev/null)
   boots=$(printf '%s\n' "$boot_list" | grep -E '[0-9a-f]{32}')
-  older=$(printf '%s\n' "$boots" | grep -vc "$boot")
+  older=0
+  [ -z "$boots" ] || older=$(printf '%s\n' "$boots" | grep -vc "$boot")
   marker_present=0
   [ "$marker_lines" -gt 0 ] && marker_present=1
   echo "step $deleted files=$files marker=$marker_present older=$older"
