@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Leaves an image that stops working
+level: 2.15
+links:
+- SYS002: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
+normative: true
+rationale: |
+  An image can work for months and then break. If the appliance held on to it, only a visit would
+  bring the appliance back, with a working image unused on its card.
+ref: ''
+reviewed: 3uaHdK8C-9aDcxoB2J7zeUSNdCaf4Mi0zD_AGciKEJY=
+status: proposed
+text: |
+  When its image has started successfully before but can no longer start, keep running or start its
+  WiFi hardware, the appliance shall by itself change to the other image on its card, if that one
+  works.
+verification-justification: |
+  Test. Its check breaks a working image and observes from outside the appliance which image it
+  changes to, so the result needs no judgement. Unproven: an image that breaks in a way its check
+  does not induce.
+verification-method: test
