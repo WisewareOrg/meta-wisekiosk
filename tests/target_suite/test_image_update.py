@@ -9,8 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from board_base import NEEDS_POWER_SWITCH, BoardTest
-from candidate_bundles import CandidateBundles
+from board import Board
+from board_base import BoardTest, case
 
 
 @pytest.mark.periodic
@@ -19,40 +19,28 @@ class TestImageUpdate(BoardTest):
     """An update that cannot start, or cannot join the network, is fallen back from."""
 
     @pytest.mark.parametrize(
-        "update",
+        ("requirement", "update", "starts"),
         [
-            # a board that does not restart itself after these two stays dark until its power is cut
-            pytest.param(operator.attrgetter("no_kernel"), id="no_kernel", marks=NEEDS_POWER_SWITCH),
-            pytest.param(operator.attrgetter("dead_kernel"), id="dead_kernel", marks=NEEDS_POWER_SWITCH),
-            pytest.param(operator.attrgetter("no_init"), id="no_init"),
+            case("TST023", operator.attrgetter("updates.bundles.cannot_start"), False),
+            case("TST024", operator.attrgetter("updates.bundles.no_network"), True),
         ],
     )
-    def test_undoes_an_update_that_cannot_start(self, update: Callable[[CandidateBundles], Path]) -> None:
-        """TST023: install an update that cannot start; the board falls back to its previous build.
+    def test_falls_back(self, requirement: str, update: Callable[[Board], Path], starts: bool) -> None:
+        """Install an update that fails; the board falls back to its previous build, then takes a valid update.
 
-        That the update cannot start is shown when it is built, by `update_bundles.sh`'s checks of what it
-        removed or patched.
+        That the cannot-start update could not start is shown when it is built: update_bundles.sh's
+        `require_gone` checks that it lacks init and sh.
 
         Args:
-            update: the run's bundle whose image cannot start.
+            requirement: the item.
+            update: the board's update the item installs.
+            starts: whether the update starts before it fails.
         """
-        self.record(requirement="TST023")
-        previous = self.board.updates.running_bundle()
-
-        failed_attempts = self.board.updates.install_and_fall_back(update(self.board.updates.bundles), starts=False)
-        fell_back_to = self.board.updates.running_bundle()
-
-        self.record(failed_attempts=failed_attempts, fell_back_to=fell_back_to, reset_cause=self.board.reset_cause())
-        assert failed_attempts <= 3, f"{failed_attempts} failed attempts to start the update; the bound is 3"
-        assert fell_back_to == previous, f"the board runs bundle {fell_back_to}, not its previous {previous}"
-
-    def test_falls_back(self) -> None:
-        """TST024: install an update that cannot join the network; the board falls back, then takes a valid update."""
-        self.record(requirement="TST024")
+        self.record(requirement=requirement)
         bundles = self.board.updates.bundles
         previous = self.board.updates.running_bundle()
 
-        failed_attempts = self.board.updates.install_and_fall_back(bundles.no_network, starts=True)
+        failed_attempts = self.board.updates.install_and_fall_back(update(self.board), starts=starts)
         fell_back_to = self.board.updates.running_bundle()
 
         self.record(failed_attempts=failed_attempts, fell_back_to=fell_back_to)

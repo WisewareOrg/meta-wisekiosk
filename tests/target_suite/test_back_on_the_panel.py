@@ -15,6 +15,7 @@ ON_PANEL = operator.attrgetter("app.on_panel")
 UP = operator.attrgetter("app.is_up")
 LOADED = operator.attrgetter("app.loaded_the_instance")
 CLOCK_WITH_SECONDS = Path(__file__).resolve().parent / "clock-seconds.json"
+SENDS_UPDATE = [pytest.mark.sends_update]
 # how long after any stop the panel has to be back: TST008 Sustained network load
 BACK_WITHIN_SECONDS = 60
 
@@ -33,8 +34,15 @@ class TestBackOnThePanel(BoardTest):
             case("TST011", lambda board: (board.restart(), {}), UP, 60),
             case("TST012", lambda board: (board.cut_power(), {}), LOADED, 110, marks=[NEEDS_POWER_SWITCH]),
             case("TST033", lambda board: (board.app.restart_with_backend_held(), {}), ON_PANEL, 60),
-            case("TST041", lambda board: board.system.failing_start.restart_with(whole_boot=False), UP, 60),
-            case("TST042", lambda board: board.system.failing_start.restart_with(whole_boot=True), UP, 150),
+            case("TST041", lambda board: board.network.chip_failure.restart_with(whole_boot=False), UP, 60),
+            case("TST042", lambda board: board.network.chip_failure.restart_with(whole_boot=True), UP, 150),
+            case(
+                "TST003",
+                lambda board: (board.updates.cut_power_while_writing(board.updates.bundles.new_build), {}),
+                UP,
+                60,
+                marks=[*SENDS_UPDATE, pytest.mark.periodic, NEEDS_POWER_SWITCH],
+            ),
         ],
     )
     def test_back_after_a_fault(

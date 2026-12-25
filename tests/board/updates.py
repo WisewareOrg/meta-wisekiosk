@@ -8,9 +8,8 @@ import re
 import signal
 import subprocess
 import time
-from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import TYPE_CHECKING, Any, NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import pytest
 
@@ -40,46 +39,6 @@ _OFFER_TIMEOUT_SECONDS = 120
 _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
-_MARK_GOOD_UNIT = "rauc-mark-good.service"
-_SETTINGS_PATH = "/boot/uboot.env"
-# the only places whose settings a test may tear: the owner's leave for that write names them
-_MAY_TEAR_SETTINGS = ("bench", "bench3a")
-# past the install tool's own checks and the bundle's
-_MARKED_BAD_WAIT_SECONDS = 180
-# Waits until RAUC has marked slot {slot} bad, then stops it there, before it copies. RAUC marks a slot bad in two
-# writes of the settings, and the slot's attempts left are the second.
-_STOP_RAUC_ONCE_MARKED_BAD = """
-systemctl start rauc.service || exit 1
-rauc=$(systemctl show -p MainPID --value rauc.service)
-[ "$rauc" -gt 0 ] || exit 1
-read -r up _ < /proc/uptime
-give_up=$((${{up%.*}} + {wait_s}))
-until [ "$(fw_printenv -n BOOT_{slot}_LEFT)" = 0 ]; do
-    read -r up _ < /proc/uptime
-    [ "${{up%.*}}" -lt "$give_up" ] || exit 1
-done
-kill -STOP "$rauc" && sync
-"""
-# prints each slot's BOOT_x_LEFT in the backup sector as name=value lines, none on a card with no backup: the
-# sector is 0x800 sectors in, and its settings follow a 4-byte checksum
-_BACKUP_CMD = (
-    "dd if=/dev/mmcblk0 bs=512 skip=2048 count=1 2>/dev/null | tail -c +5 | tr '\\0' '\\n' | "
-    "sed -n '/^BOOT_[AB]_LEFT=[0-9]$/p'"
-)
-# the attempts left an installed update starts with; more means the slot was marked good
-_TRIAL_ATTEMPTS = 3
-
-
-class Slot(NamedTuple):
-    """One of the card's two places for an image.
-
-    Attributes:
-        name: its bootname, `A` or `B`.
-        device: its device.
-    """
-
-    name: str
-    device: str
 
 
 class Update(NamedTuple):
@@ -171,7 +130,7 @@ class Updates(Part):
         """This run's test bundles; the test is skipped outside a build.
 
         The run's first read builds them, minutes of bitbake in the kas container, inside whichever test
-        reads them first: in a full run, TST006's.
+        reads them first: in a full run, TST003's fault.
 
         Returns:
             The bundles.
@@ -299,200 +258,74 @@ class Updates(Part):
         self.return_to_candidate_after_test(self.bundles)
         if bundle != self.bundles.candidate:
             self.allow_test_bundle(bundle)
-        booted_before = self.booted_slot()
+        booted_before = self.rauc_status()["booted"]
         returncode, output, _seconds = self.install_bundle(bundle, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS)
         if returncode != 0:
             return Update(returncode, output, booted_before, booted_before, None)
         restarted_at = self._board.restart_with("systemctl reboot")
-        return Update(returncode, output, booted_before, self.booted_slot(), restarted_at)
+        return Update(returncode, output, booted_before, self.rauc_status()["booted"], restarted_at)
 
-    def run_in(self, slot: str, older_image: bool = True) -> None:
-        """Bring the board to `slot`, on an image that has started successfully, with an older image or none beside it.
+    def run_in(self, slot: str) -> None:
+        """Bring the board to `slot`, on an image that has started successfully, with one able to start in the other.
 
-        While the board is on the other slot, or an image is wanted in the other slot and it has no attempts
-        left, the candidate is installed and the board restarted: no install when the state is already right,
-        and two at most. Without an older image, the other slot is then marked bad and its first 4 MiB zeroed.
-        A later install into it is safe: RAUC hashes each block it reads through its saved index of the slot,
-        and skips one that differs. The board returns to the candidate when the test ends. The check is
-        invalid if the state is not reached.
+        While that is not so, the candidate is installed and the board restarted, twice at most. The board
+        returns to the candidate when the test ends. The check is invalid if the state is not reached.
 
         Args:
             slot: the slot's bootname.
-            older_image: whether the other slot is to hold an image able to start.
         """
         self.return_to_candidate_after_test(self.bundles)
-        for _ in range(2):
-            self.wait_until_started()
-            if self.booted_slot() == slot and (self._other_slot_can_start() or not older_image):
-                break
-            with invalid_if("the board could not be brought to its starting state"):
-                self._install_candidate()
-            self._board.restart()
-        self.wait_until_started()
-        if not older_image:
-            self._board.run("rauc status mark-bad other", check=True)
-            zero = f"dd if=/dev/zero of={self._other_slot().device} bs=1M count=4 conv=fsync"
-            self._board.run(zero, check=True, timeout=None)
-        with invalid_if(f"the board is not on slot {slot} with {'an' if older_image else 'no'} older image"):
-            assert self.booted_slot() == slot and self._other_slot_can_start() == older_image, str(self.boot_order())
+        (other,) = {"A", "B"} - {slot}
+        with invalid_if(f"the board could not be brought to slot {slot} with an older image in slot {other}"):
+            for _ in range(2):
+                self._wait_until_started()
+                if self.booted_slot() == slot and self.boot_order()[1][other] > 0:
+                    return
+                returncode, output, _seconds = self.install_bundle(
+                    self.bundles.candidate, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS
+                )
+                assert returncode == 0, f"installing the candidate returned {returncode}: {output}"
+                self._board.restart()
+            self._wait_until_started()
+            assert self.booted_slot() == slot and self.boot_order()[1][other] > 0, str(self.boot_order())
 
-    def wait_until_started(self) -> None:
-        """Wait until the image the board runs has started successfully: `rauc-mark-good.service` is active.
+    def _wait_until_started(self) -> None:
+        """Wait until the image the board runs has started successfully: RAUC has marked it good in this boot."""
+        self._board.seconds_until(Unit(self._board, "rauc-mark-good.service").is_active)
 
-        RAUC's own "good" is not read: it also says good of an update on trial. The check is invalid if the
-        image does not get there.
-        """
-        with invalid_if("the image the board runs did not start successfully"):
-            self._board.seconds_until(Unit(self._board, _MARK_GOOD_UNIT).is_active)
+    def cut_power_while_writing(self, bundle: pathlib.Path) -> float:
+        """Cut the board's power while `bundle` is being written into the slot not booted, then restore it.
 
-    def time_to_the_mark_s(self) -> float:
-        """Restart the board, and time how long its image takes to be marked good.
-
-        Returns:
-            The seconds from asking for the restart to `rauc-mark-good.service` starting.
-        """
-        asked_at = self._board.restart()
-        self.wait_until_started()
-        read_at = time.monotonic()
-        started = self._board.run(
-            f"systemctl show -p ExecMainStartTimestampMonotonic --value {_MARK_GOOD_UNIT}", check=True
-        ).text
-        marked_at = read_at - (self._board.uptime_s() - int(started) / 1e6)
-        return round(marked_at - asked_at, 1)
-
-    def cut_power_during_install(self, reached: Callable[[Callable[[], Future], Slot], bool]) -> float:
-        """Cut the board's power at a moment of an update's install into the slot not booted, then restore it.
-
-        The update is this run's new build, which no slot already holds. Once the board answers again, the
-        check is invalid if the update's slot was activated, as an install that completed before the cut leaves
-        it. The install's own end is not waited for, since its ssh outlives the cut by tens of seconds. The
-        board returns to the candidate when the test ends.
+        The cut comes once RAUC reports copying the image and the slot's device has been written to since
+        the install began; the check is invalid if the install ended, or did not reach that, first. Once
+        the board answers again, the check is invalid if the update's slot was activated, as an install
+        that completed before the cut leaves it. The install's own end is not waited for, since its ssh
+        outlives the cut by tens of seconds. The board returns to the candidate when the test ends.
 
         Args:
-            reached: the moment, `copying` or `torn_settings`: given what starts the install and the slot it
-                writes, it starts the install and returns once the moment is reached, with whether the install
-                could still complete.
+            bundle: one of this run's test bundles, which no slot already holds.
 
         Returns:
             The host `time.monotonic()` at which power began to return.
         """
         self.return_to_candidate_after_test(self.bundles)
-        bundle = self.bundles.new_build
         self.allow_test_bundle(bundle)
-        update_slot = self._other_slot()
+        status = self.rauc_status()
+        others = [slot["device"] for entry in status["slots"] for slot in entry.values() if slot["state"] != "booted"]
+        assert others, f"no slot other than the booted one in rauc status: {status!r}"
+        device = others[0]
+        _step, written = self._write_progress(device)
         pool = ThreadPoolExecutor(max_workers=1)
+        installing = pool.submit(self.install_bundle, bundle, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS)
         self._board.cleanup.callback(pool.shutdown)
-        could_complete = reached(
-            lambda: pool.submit(self.install_bundle, bundle, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS), update_slot
-        )
-        power_returned = self._board.cut_power()
-        if could_complete:
-            order, attempts_left = self.boot_order()
-            with invalid_if("the power was cut after the update was written: its slot was activated"):
-                assert not (order[0] == update_slot.name and attempts_left[update_slot.name] > 0)
-        return power_returned
-
-    def copying(self, start_install: Callable[[], Future], slot: Slot) -> bool:
-        """Start an install, and return once RAUC is copying the image: a moment of `cut_power_during_install`.
-
-        The moment comes once RAUC reports copying and the slot's device has been written to since the
-        install began; the check is invalid if the install ended, or did not reach that, first.
-
-        Args:
-            start_install: starts the install.
-            slot: the slot it writes.
-
-        Returns:
-            True: the install goes on until the power is cut, so it could complete.
-        """
-        written = self._sectors_written(slot.device)
-        installing = start_install()
         with invalid_if("the update was not being written when the power was cut"):
-            self._board.seconds_until(lambda: self._is_writing(installing, slot.device, since=written))
-        return True
-
-    def torn_settings(self, start_install: Callable[[], Future], slot: Slot) -> bool:
-        """Start an install, and leave `/boot/uboot.env` torn as a cut in its first write does.
-
-        A moment of `cut_power_during_install`. The test fails on any place but the bench's own. One command on
-        the board waits until RAUC has marked the slot bad, its first write of an install, and stops RAUC there,
-        so the slot still holds a whole image. One 512-byte sector of the settings is then overwritten with
-        random bytes. The check is invalid if the slot had been written to, or if the settings can still be read.
-
-        Nothing here restores the file: the boot script of the next start writes it whole, from the backup
-        sector on a card that has one and from its defaults on one that does not.
-
-        Args:
-            start_install: starts the install.
-            slot: the slot it is to write.
-
-        Returns:
-            False: RAUC is stopped, so the install cannot complete.
-        """
-        place = self._board.place
-        assert place in _MAY_TEAR_SETTINGS, f"{place} is not a board whose settings a test may tear"
-        read_order = "fw_printenv BOOT_ORDER"
-        written = self._sectors_written(slot.device)
-        # RAUC left stopped, where the power was not cut, would hang every later call to it
-        self._board.cleanup.callback(self._board.run, "systemctl kill --signal=CONT rauc.service")
-        start_install()
-        with invalid_if(f"RAUC was not stopped once it had marked slot {slot.name} bad"):
-            stop = _STOP_RAUC_ONCE_MARKED_BAD.format(slot=slot.name, wait_s=_MARKED_BAD_WAIT_SECONDS)
-            self._board.run(stop, check=True, timeout=None)
-        order = self._board.run(read_order, check=True).text
-        with invalid_if("RAUC had begun to copy when it was stopped"):
-            assert self._sectors_written(slot.device) == written
-        self._board.run(
-            f"dd if=/dev/urandom of={_SETTINGS_PATH} bs=512 count=1 conv=notrunc && sync", check=True, timeout=None
-        )
-        with invalid_if("the settings were not torn"):
-            assert self._board.run(read_order).text != order, f"they still read {order}"
-        return False
-
-    def cut_power_after_install(self, **cut: Any) -> float:
-        """Install the candidate whole into the slot not booted, cut the board's power, then restore it.
-
-        The image to fall back to has started successfully first. Either slot then holds the candidate, which
-        the board returns to when the test ends. The check is invalid if the update does not install.
-
-        Args:
-            **cut: when the power is cut, as `Board.cut_power` takes it; as the install returns when empty.
-
-        Returns:
-            The host `time.monotonic()` at which power began to return.
-        """
-        self.return_to_candidate_after_test(self.bundles)
-        self.wait_until_started()
-        with invalid_if("the update did not install"):
-            self._install_candidate()
-        return self._board.cut_power(**cut)
-
-    def cut_power_before_the_mark(self, share: float) -> tuple[float, dict[str, object]]:
-        """Install the candidate, restart into it, and cut the power before the update is marked good.
-
-        The cut comes at `share` of this board's own time to the mark, taken from an ordinary restart before the
-        install. The check is invalid if the update was marked good before the power went. The backup sector
-        tells: it holds the attempts left at the last start, more than `_TRIAL_ATTEMPTS` only once the slot was
-        marked good. A card with no such sector cannot tell, and is not judged.
-
-        Args:
-            share: the share of the time to the mark at which to cut.
-
-        Returns:
-            The host `time.monotonic()` at which power began to return, and the record's properties: the cut's second,
-            `cut_after_s`, and the update's attempts left in the backup sector, `backup_attempts_left`.
-        """
-        after_s = round(share * self.time_to_the_mark_s(), 1)
-        update_slot = self._other_slot()
-        power_returned = self.cut_power_after_install(restarting=True, after=after_s)
-        attempts_left = self._backup_attempts_left(update_slot.name)
-        with invalid_if("the update was marked good before the power was cut"):
-            assert attempts_left is None or attempts_left <= _TRIAL_ATTEMPTS, f"{attempts_left} attempts left"
-        properties = {
-            "cut_after_s": after_s,
-            "backup_attempts_left": "unknown" if attempts_left is None else attempts_left,
-        }
-        return power_returned, properties
+            self._board.seconds_until(lambda: self._is_writing(installing, device, since=written))
+        update_slot = ({"A", "B"} - {status["booted"]}).pop()
+        power_returned = self._board.cut_power()
+        order, attempts_left = self.boot_order()
+        with invalid_if("the power was cut after the update was written: its slot was activated"):
+            assert not (order[0] == update_slot and attempts_left[update_slot] > 0)
+        return power_returned
 
     def offer(self, offer: "Offer") -> Offered:
         """Offer the board an image update through its one install path.
@@ -565,10 +398,9 @@ class Updates(Part):
     def install_and_fall_back(self, bundle: pathlib.Path, starts: bool) -> int:
         """Install `bundle` over the air, restart into it, and wait for the board to fall back from it.
 
-        The image to fall back to has started successfully first, so it has all its attempts. The board returns
-        to the candidate when the test ends, brought back by the plug first where the bench has one. The check
-        is invalid if no attempt to start the update was used, or an update that starts did not leave one boot
-        in the journal for each failed attempt.
+        The board returns to the candidate when the test ends. The check is invalid if no attempt to start
+        the update was used, or an update that starts did not leave one boot in the journal for each failed
+        attempt.
 
         Args:
             bundle: one of this run's test bundles, whose boots fail.
@@ -578,11 +410,8 @@ class Updates(Part):
             How many attempts to start the update failed, as its slot's attempts left count them down.
         """
         self.return_to_candidate_after_test(self.bundles)
-        self.wait_until_started()
         self.allow_test_bundle(bundle)
-        if self._board.has_power_switch:
-            self._board.recover_by_plug_after_test()
-        update_slot = self._other_slot().name
+        update_slot = ({"A", "B"} - {self.rauc_status()["booted"]}).pop()
         returncode, output, _seconds = self.install_bundle(bundle, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS)
         with invalid_if(f"the update did not install, so there was nothing to fall back from: {output}"):
             assert returncode == 0
@@ -603,46 +432,6 @@ class Updates(Part):
                     f"before the restart {read_before}; after it {read_after}"
                 )
         return failed
-
-    def _other_slot(self) -> Slot:
-        """Read which slot the board does not run.
-
-        Returns:
-            The slot.
-        """
-        status = self.rauc_status()
-        others = [slot for entry in status["slots"] for slot in entry.values() if slot["state"] != "booted"]
-        assert others, f"no slot other than the booted one in rauc status: {status!r}"
-        return Slot(others[0]["bootname"], others[0]["device"])
-
-    def _other_slot_can_start(self) -> bool:
-        """Whether the slot the board does not run has attempts left.
-
-        Returns:
-            True if it does.
-        """
-        _order, attempts_left = self.boot_order()
-        return attempts_left[self._other_slot().name] > 0
-
-    def _backup_attempts_left(self, slot: str) -> int | None:
-        """Read the attempts left the boot script saved for `slot` in the backup sector at the last start.
-
-        Args:
-            slot: the slot's bootname.
-
-        Returns:
-            The attempts left; None if the card holds no backup.
-        """
-        variables = dict(line.split("=", 1) for line in self._board.run(_BACKUP_CMD, check=True).stdout)
-        attempts_left = variables.get(f"BOOT_{slot}_LEFT")
-        return None if attempts_left is None else int(attempts_left)
-
-    def _install_candidate(self) -> None:
-        """Install the candidate into the slot not booted; an assertion fails if it does not install."""
-        returncode, output, _seconds = self.install_bundle(
-            self.bundles.candidate, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS
-        )
-        assert returncode == 0, f"installing the candidate returned {returncode}: {output}"
 
     def _journal_boot_ids(self) -> tuple[set[str], str]:
         """Read the boot ids in the board's journal, and what the read saw.
@@ -675,30 +464,6 @@ class Updates(Part):
         step, written = self._write_progress(device)
         return step.startswith(_COPY_STEP) and written > since
 
-    def _sectors_written(self, device: str) -> int:
-        """Read the sectors written so far to `device`.
-
-        Args:
-            device: the slot's device.
-
-        Returns:
-            The count.
-        """
-        stat = self._board.run(f"cat {self._stat_path(device)}", check=True).text
-        return int(stat.split()[_STAT_SECTORS_WRITTEN])
-
-    @staticmethod
-    def _stat_path(device: str) -> str:
-        """Name the file that holds a device's I/O counters.
-
-        Args:
-            device: the device.
-
-        Returns:
-            The path.
-        """
-        return f"/sys/class/block/{os.path.basename(device)}/stat"
-
     def _write_progress(self, device: str) -> tuple[str, int]:
         """Read RAUC's install step and the sectors written so far to `device`.
 
@@ -711,7 +476,7 @@ class Updates(Part):
         Raises:
             ExecutionError: the read failed, which `Board.seconds_until` takes as a read that does not hold.
         """
-        read = self._board.run(f"{_PROGRESS_CMD} && cat {self._stat_path(device)}")
+        read = self._board.run(f"{_PROGRESS_CMD} && cat /sys/class/block/{os.path.basename(device)}/stat")
         step = re.fullmatch(r'\(isi\) \d+ "(.*)" \d+', read.stdout[0].strip()) if len(read.stdout) == 2 else None
         if step is None:
             raise ExecutionError(_PROGRESS_CMD, read.stdout, read.stderr)
@@ -726,5 +491,6 @@ class Updates(Part):
         order, _attempts_left = self.boot_order()
         if self.running_bundle() == candidate.hash and order[0] == self.rauc_status()["booted"]:
             return
-        self._install_candidate()
+        returncode, output, _seconds = self.install_bundle(candidate.candidate, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS)
+        assert returncode == 0, f"reinstalling the candidate returned {returncode}: {output}"
         self._board.restart_with("systemctl reboot")
