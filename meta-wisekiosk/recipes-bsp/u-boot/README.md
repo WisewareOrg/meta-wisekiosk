@@ -22,7 +22,9 @@ of the slot settings.
   lock the board onto a broken image.
 - **When neither slot has tries left, both get 9.** With 3, power cuts would count against an image that had been good.
 - **A slot restored from the backup sector gets 9**, because it may have been marked good after the backup was written.
-  An image still on trial gets the longer count once, and still gives way.
+  An image still on trial gets the longer count once, and gives way only if its failures end in
+  restarts. One that starts fully but never reaches the network stays, and a keyboard is the way back
+  ([`docs/updates.md`](../../../docs/updates.md) §"Falling back").
 - The 3 and the 9 are also in RAUC's `system.conf`, and the two files must agree.
 
 ## The backup sector

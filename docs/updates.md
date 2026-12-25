@@ -13,7 +13,7 @@ flowchart LR
   rauc -- "post-install hook" --> other
   other -- "reboot: U-Boot tries it" --> boot{"boot reaches<br/>boot-complete.target?"}
   boot -- "yes: rauc-mark-good" --> good["slot marked good"]
-  boot -- "no, three times" --> fallback["U-Boot boots the other slot"]
+  boot -- "no, three times, for an update on trial" --> fallback["U-Boot boots the other slot"]
 ```
 
 ## The card
@@ -47,9 +47,13 @@ gives it all its tries back.
 
 This has limits:
 
-- **An image that starts fully but never reaches the network stays.** The board cannot tell it from a site network
-  outage, so it does not restart, and pulling the plug does not change the image. On site, log in with a keyboard and
-  run `rauc status mark-bad booted && reboot`.
+- **An image that is marked good and then starts fully but never reaches the network stays.** The board cannot tell it
+  from a site network outage, so it does not restart, and pulling the plug does not change the image. On site, log in
+  with a keyboard and run `rauc status mark-bad booted && reboot`. An update on trial that never reaches the network
+  still loses a try at each start.
+- **An update restored from the backup sector can stay too.** If a power cut spoiled `uboot.env` while the update was
+  on trial, the backup cannot tell that from a good image, so the update gets nine tries and only restarts count. If it
+  then starts but never reaches the network, it stays; a keyboard is the way back, with the command above.
 - **An image that crashes after it has reached the network stays**, because each start is marked good first.
 - **An update on its last try can be lost to a power cut** that falls after it has reached the network and before it is
   marked good. The older image then starts.
@@ -57,9 +61,9 @@ This has limits:
 A slot counts as booted only when
 `rauc-mark-good.service` marks it good, which waits on `boot-complete.target`, and
 [`kiosk-netcheck`](../meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) holds that target back
-until the board has reached its LAN. A slot that boots but cannot reach the network is therefore
+until the board has reached its LAN. An update on trial that boots but cannot reach the network is therefore
 treated like one that does not boot — the failure an A/B scheme does not otherwise see on a board
-reached only over WiFi. `kiosk-netcheck` never marks a slot bad itself, and lets a slot be marked
+reached only over WiFi. An image already marked good is not: see the limits above. `kiosk-netcheck` never marks a slot bad itself, and lets a slot be marked
 good when no good fallback is known.
 
 A restart by the WiFi recovery ([`kiosk-wifi-reload`](../meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md))
@@ -71,9 +75,9 @@ rollback undoes a bad rootfs only: `/data` and the boot partition are the same o
 fault in the site configuration survives it, and is fixed by editing the card's `/boot/config` files
 ([`device.md`](device.md) §"Configuring a card").
 
-A start that stops halfway is made to restart, so that it is counted. The kernel not loading
-makes the boot script restart the board, and a kernel that dies earlier than that is restarted by U-Boot's
-hardware watchdog. Two systemd settings in
+A start that stops halfway is made to restart, so that it is counted. If the kernel cannot be
+loaded, the boot script restarts the board. If it loads but dies before it can restart the board itself, the
+hardware watchdog does. Two systemd settings in
 [`kiosk-hardware`](../meta-wisekiosk/recipes-core/kiosk-hardware/README.md) cover the rest: the emergency
 shell, which opens when a needed file system does not mount, lasts 5 minutes and then restarts the board, and
 a start with a job that never finishes is given up after 10 minutes. A keyboard still gets the emergency
