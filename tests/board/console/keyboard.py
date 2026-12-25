@@ -84,7 +84,7 @@ class Keyboard(VirtualInput):
         )
 
     def install(self, nonce: str) -> None:
-        """Put the keyboard on the board until the test ends: `keyboard.sh`, and the events it plays.
+        """Put the keyboard on the board until the test ends: `keyboard.sh`, its wait script, and the events it plays.
 
         The events type the login, then a command that writes `nonce`, the terminal and the uptime to
         the marker.
@@ -96,6 +96,7 @@ class Keyboard(VirtualInput):
             _DIR,
             {
                 "keyboard.sh": (_SRC_DIR / "keyboard.sh").read_text(),
+                "keyboard-wait.sh": (_SRC_DIR / "keyboard-wait.sh").read_text(),
                 "keyboard.desc": _DESC,
                 "chord.events": self._chord_events(_KEY_F2),
                 "login.events": self._typing_events(_LOGIN),

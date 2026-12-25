@@ -1,3 +1,8 @@
 [cpp]
 test = ["make", "-C", "meta-wisekiosk/recipes-core", "-j2", "check"]
 compile-commands = ["build/c-tests/compile_commands.json"]
+
+[[advisory]]
+advisory = "PYSEC-2026-1325"
+package = "ecdsa"
+reason = "Minerva timing attack on SigningKey.sign_digest with P-256; the project states no fix and calls side channels out of scope. This repository does not import ecdsa; the only dependent is python-kasa, the bench plug's login, which uses ecdsa for P-256 curve arithmetic and verifies signatures with cryptography, so no signing with a secret key reaches the advisory. Remove the entry when python-kasa drops ecdsa."
