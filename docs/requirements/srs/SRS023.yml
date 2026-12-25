@@ -8,17 +8,18 @@ links:
 normative: true
 rationale: |
   An image can work for months and then break, and an appliance that held on to it would need a
-  visit with a working image unused on its card. One that still reaches the network before it fails
-  is outside this need, because its operator can still log in and change it.
+  visit with a working image unused on its card. An image that fails only after it has reached the
+  network, or that runs without reaching it, is outside this need.
 ref: ''
-reviewed: Ta5dWsG-84CYCj-crwVoeRf9UA1gFb068Ye5l7XsUz8=
+reviewed: NRAU8hB_Fs5_zZII8LOAqvMOKEzQH3dYFlqS0nrFXg0=
 status: proposed
 text: |
   When its image has started successfully before but can no longer start, or can no longer start its
   WiFi hardware, the appliance shall by itself change to the other image on its card, if that one
   works.
 verification-justification: |
-  Test. Its check breaks a working image and observes from outside the appliance which image it
-  changes to, so the result needs no judgement. Unproven: an image whose kernel can
-  no longer be loaded, and any other way of breaking that its check does not induce.
+  Test. Its check breaks a working image and observes from outside the appliance that the operator
+  can open a remote shell on the other one, so the result needs no judgement. Unproven: an image
+  that hangs while starting, one whose kernel can no longer be loaded, and any other way of breaking
+  that its check does not induce.
 verification-method: test

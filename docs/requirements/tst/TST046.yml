@@ -4,14 +4,14 @@ header: |
   Pending: Working image that breaks
 level: 2.15.1
 links:
-- SRS023: qugZ6ytkXCN9RZA958gVdv2NX9mc9oQTQb8IC-syIFc=
+- SRS023: xLCqM8bfVzBc3KtdJkWlX5rCBaI8oxhUouguRJ-Wjvs=
 normative: true
 rationale: |
-  An appliance that protects a working image from power cuts could also hold on to it once it has
-  broken, and be lost until someone visits. Waits on its test.
+  A working image that breaks could leave the appliance out of its operator's reach, with nobody at
+  the panel to put it right. Waits on its test.
 ref: ''
 references: []
-reviewed: -beu5bbkpor4PuRHX0aL-B3vNe5EHyJgxBlXNebkfEY=
+reviewed: lqFVdyPb8rHWUqGWiy31xf3luTs9nOgKSCtrhcBvrtY=
 status: proposed
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each
@@ -21,7 +21,6 @@ text: |
   starts, the operator can open a remote shell on the appliance and it is running the other image.
 verification-justification: |
   Test. It injects the fault and observes the result from outside the appliance; the pass
-  condition needs no judgement. Unproven: an image that hangs while starting, and one
-  whose kernel cannot be loaded, because a failed check of that would leave the appliance unable to
-  start.
+  condition needs no judgement. Unproven: an image that hangs while starting, and one whose kernel
+  cannot be loaded.
 verification-method: test
