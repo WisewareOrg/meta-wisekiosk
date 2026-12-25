@@ -303,7 +303,9 @@ class Updates(Part):
         return self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0
 
     def confirm_marked_good_after(self, longest_short_start_s: float) -> float:
-        """Fail the check as invalid if a start cut short could have been marked good, which gives a slot its tries back.
+        """Fail the check as invalid if a start cut short could have been marked good.
+
+        The mark gives a slot its tries back, so it would hide a start wrongly counted.
 
         Waits until the image the board runs is marked good, and reads when in this start that was, from the kernel's
         start: the time the firmware and the boot loader took before it is left out.
