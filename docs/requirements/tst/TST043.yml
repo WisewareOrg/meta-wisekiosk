@@ -1,18 +1,21 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Power cut while starting
+  Power cut while starting
 level: 2.14.2
 links:
 - SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
 normative: true
 rationale: |
   Power that flickers cuts one start after another, and to the appliance a start cut short can
-  look like an image that does not work. It must not give up a working image for that. Waits on
-  its test.
+  look like an image that does not work. It must not give up a working image for that.
 ref: ''
-references: []
-reviewed: Vsc3j93AyGESTTMz9QG93DZf6cyVAZ_O2Sd_knqM34g=
+references:
+- keyword: def test_keeps_its_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b70ff316c7ad5dd09c2d5178c01a5331dfaa187d266440fae1cde67db97c76e2
+  type: file
+reviewed: bIO5KSF8ah5lHlo5RG9QZyJozLocLRYI_CWwi0-XLLk=
 status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each

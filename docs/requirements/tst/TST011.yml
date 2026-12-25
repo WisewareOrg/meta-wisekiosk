@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 58f2a3597d04e3af6dd0bb9bcd07e318d932b8453c8675e360b7144390b77549
+  sha: 4e6741dc8435e9f095760cafaa477a8d74eacc6792b04f5e54d5a357c8a7722d
   type: file
-reviewed: QWlJvTh7Uh4bLIzN_xcy2FoOoXSf4HvyfEWV8oEfSeo=
+reviewed: ebOumzogruBg2vsy0KMGfQIzraF3k9A29FbzwROk0gE=
 status: proposed
 text: |
   Restart the appliance over the network, with nobody at the panel. Pass if, within 60 s of the

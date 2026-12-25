@@ -55,6 +55,8 @@ bench run                                      # on a timer: the CI tick, one jo
 
 `--periodic` (`bench test --board <board> <ref> -- --periodic`) adds the tests marked `periodic` to the selected run ("Ordering and selection"); `bench run` never passes it. `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> to the selected run, and does not judge that run's growth bound; `bench run` never passes it. The two are independent.
 
+An image update does not carry the card's boot files ([`updates.md`](updates.md) §"The shared /boot"), so when one of them changes, flash a bench card and run `--periodic` on it.
+
 `bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
 A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
 ([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
@@ -109,7 +111,7 @@ tests' bundles are built in the host's `/tmp`, which `tools/kas-run.sh` mounts t
 are kept only in memory (the host's `/tmp`, and the bundle server's memory for the length of an
 install), never in the build tree's deploy output (issue #252 image update behaviour). They are
 copies of the bench's image the start-of-run install used, staged in the run directory and handed to
-`update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
+`update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs`, `e2fsck`, `dumpimage` and `mkimage`, and
 `refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
@@ -177,8 +179,11 @@ why it is pinned.
 
 The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
 
-A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Pending: Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
-TST021<!-- Configuration held across a power cut --> and TST038<!-- Logs of a start after a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
+A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
+TST021<!-- Configuration held across a power cut -->, TST038<!-- Logs of a start after a power cut -->,
+TST043<!-- Power cut while starting -->, TST044<!-- Power cut while running -->,
+TST045<!-- Power cut before an update's first successful start --> and the two cases of
+TST023<!-- Image that cannot start --> whose kernel does not start, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
@@ -224,10 +229,9 @@ it starts from the same board state, a `setup_method`; no class writes `teardown
 would run after the board's undo. A test whose stimulus must be judged taken before its outcome can
 be timed adds one act and assert pair, as TST006<!-- Image update with a new application build -->
 judges the update installed and restarted into before it times the panel from that restart. So does
-a test with a second stimulus: TST023<!-- Pending: Image that cannot start --> and
-TST024<!-- Image that cannot reach the network --> judge the fallback before they install a
-valid update. So does a test whose second read can be invalid where the first can already show a
-breach: TST005<!-- Frozen page recovered --> judges its time before it reads the picture, so that an
+a test with a second stimulus: TST024<!-- Image that cannot reach the network --> judges the
+fallback before it installs a valid update. So does a test whose second read can be invalid where
+the first can already show a breach: TST005<!-- Frozen page recovered --> judges its time before it reads the picture, so that an
 invalid read does not hide a late panel.
 
 **Tests that differ only in stimulus and bound are one parametrized test.** Each row is

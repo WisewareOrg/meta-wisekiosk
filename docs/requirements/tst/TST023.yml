@@ -1,18 +1,21 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Image that cannot start
+  Image that cannot start
 level: 2.5.1
 links:
 - SRS012: Tf9GGXtrb-qkmxMTNllCv8nliRFMobOF7fn_cjI3DX4=
 normative: true
 rationale: |
   An image update that cannot start leaves the appliance dark with nobody at the panel to power it
-  off and on. It has to get itself back, or the unit stays lost until someone visits. Waits on its
-  test.
+  off and on. It has to get itself back, or the unit stays lost until someone visits.
 ref: ''
-references: []
-reviewed: 79XbM_O_GB5kn-mOZdi9xisde2Kv8MFOAlLMvf3mYF4=
+references:
+- keyword: def test_undoes_an_update_that_cannot_start
+  path: tests/target_suite/test_image_update.py
+  sha: 3436ed5d7f8fe87d19c83dcea00e4c0374366d64e425954f5f1a72a44f9f9dff
+  type: file
+reviewed: R9HMRlKo3ssrJwkhHhL6-IkUUT-wegIz55203rYRiDg=
 status: accepted
 text: |
   With nobody at the panel, install over the air an image update that cannot start, in each of

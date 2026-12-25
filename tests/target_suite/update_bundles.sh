@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the three bundles the image-update tests offer, inside the kas container.
+# Build the bundles the image-update tests offer, inside the kas container.
 #
 # The image is merged-usr: /sbin, /bin and /lib are symlinks, so paths here are the /usr ones.
 #
@@ -7,7 +7,8 @@
 # refuses without this run's nonce, and the operator's signature.
 #
 # Usage: update_bundles.sh <run-dir> <nonce> <stamp> <inspector-env> <candidate>
-#   run-dir   receives new-build.raucb, cannot-start.raucb, no-network.raucb and candidate.hash
+#   run-dir   receives new-build.raucb, no-kernel.raucb, dead-kernel.raucb, no-init.raucb, no-network.raucb and
+#             candidate.hash
 #   nonce     the content /tmp/kiosk-update-nonce must hold on the board for the hook to accept
 #   stamp     the value the new-build bundle's page carries in its kiosk-test-stamp meta tag
 #   inspector-env the VARIABLE=value that turns the browser's remote inspector on
@@ -43,9 +44,18 @@ bitbake e2fsprogs-native -c addto_recipe_sysroot
 bitbake -e e2fsprogs-native > "$work/e2fsprogs-env.txt"
 e2fs_sbin="$(bb_var STAGING_DIR_NATIVE "$work/e2fsprogs-env.txt")$(bb_var base_sbindir_native "$work/e2fsprogs-env.txt")"
 : "${e2fs_sbin:?}"
-export PATH="$rauc_bin:$e2fs_sbin:$PATH"
-for tool in rauc debugfs e2fsck; do
-    command -v "$tool" > /dev/null || { echo "update_bundles.sh: no $tool in $rauc_bin or $e2fs_sbin" >&2; exit 1; }
+
+bitbake u-boot-tools-native -c addto_recipe_sysroot
+bitbake -e u-boot-tools-native > "$work/u-boot-tools-env.txt"
+uboot_bin="$(bb_var STAGING_BINDIR_NATIVE "$work/u-boot-tools-env.txt")"
+: "${uboot_bin:?}"
+
+export PATH="$rauc_bin:$e2fs_sbin:$uboot_bin:$PATH"
+for tool in rauc debugfs e2fsck dumpimage mkimage; do
+    command -v "$tool" > /dev/null || {
+        echo "update_bundles.sh: no $tool in $rauc_bin, $e2fs_sbin or $uboot_bin" >&2
+        exit 1
+    }
 done
 
 eval "$(rauc info --keyring="$keyring" --output-format=shell "$candidate")"
@@ -124,6 +134,29 @@ require_present() {
     fi
 }
 
+# Replace the file `$2` in the image `$1` with the host file `$3`, keeping its owner and mode.
+replace_file() {
+    local image=$1 path=$2 new=$3 fields uid gid mode
+    fields="$(debugfs -R "stat $path" "$image" 2> /dev/null)"
+    uid="$(sed -n 's/.*User: *\([0-9]*\).*/\1/p' <<< "$fields" | head -n 1)"
+    gid="$(sed -n 's/.*Group: *\([0-9]*\).*/\1/p' <<< "$fields" | head -n 1)"
+    mode="$(sed -n 's/.*Mode: *\([0-7]*\).*/\1/p' <<< "$fields" | head -n 1)"
+    : "${uid:?}" "${gid:?}" "${mode:?}"
+    edit "$image" <<EOF
+rm $path
+write $new $path
+set_inode_field $path uid $uid
+set_inode_field $path gid $gid
+set_inode_field $path mode $(printf '0%o' $((0100000 | 8#$mode)))
+EOF
+    debugfs -R "dump $path $work/replaced.check" "$image" 2> /dev/null
+    cmp -s "$new" "$work/replaced.check" || {
+        echo "update_bundles.sh: the new $path did not reach the image intact" >&2
+        exit 1
+    }
+    require_inode "$image" "$path" "$uid" "$gid" "$mode"
+}
+
 stamp_the_page() {
     local image=$1 page=/srv/kiosk/index.html
     require_present "$image" "$page"
@@ -133,25 +166,7 @@ stamp_the_page() {
         echo "update_bundles.sh: the page has no <head> to stamp" >&2
         exit 1
     }
-    local fields uid gid mode
-    fields="$(debugfs -R "stat $page" "$image" 2> /dev/null)"
-    uid="$(sed -n 's/.*User: *\([0-9]*\).*/\1/p' <<< "$fields" | head -n 1)"
-    gid="$(sed -n 's/.*Group: *\([0-9]*\).*/\1/p' <<< "$fields" | head -n 1)"
-    mode="$(sed -n 's/.*Mode: *\([0-7]*\).*/\1/p' <<< "$fields" | head -n 1)"
-    : "${uid:?}" "${gid:?}" "${mode:?}"
-    edit "$image" <<EOF
-rm $page
-write $work/index.html $page
-set_inode_field $page uid $uid
-set_inode_field $page gid $gid
-set_inode_field $page mode $(printf '0%o' $((0100000 | 8#$mode)))
-EOF
-    debugfs -R "dump $page $work/index.check.html" "$image" 2> /dev/null
-    grep -qF "content=\"$stamp\"" "$work/index.check.html" || {
-        echo "update_bundles.sh: the stamp did not reach $page in the image" >&2
-        exit 1
-    }
-    require_inode "$image" "$page" "$uid" "$gid" "$mode"
+    replace_file "$image" "$page" "$work/index.html"
 }
 
 turn_the_inspector_on() {
@@ -201,6 +216,61 @@ remove_firmware() {
         exit 1
     fi
     remove_paths "$image" "${paths[@]}"
+}
+
+# Print the name the boot script loads the kernel by in the image `$1`: a link to the kernel's file beside it.
+kernel_link() {
+    local image=$1 name
+    for name in Image uImage; do
+        if exists "$image" "/boot/$name"; then
+            echo "/boot/$name"
+            return
+        fi
+    done
+    echo "update_bundles.sh: no Image or uImage in the image's /boot" >&2
+    return 1
+}
+
+# Overwrite the first instruction of the kernel `$1` with `$2`, given as printf escapes.
+patch_first_instruction() {
+    # shellcheck disable=SC2059 # the escapes are the format
+    printf "$2" | dd of="$1" bs=4 count=1 conv=notrunc status=none
+}
+
+# Print the field `$2` that `dumpimage -l` gives of the uImage `$1`.
+uimage_field() {
+    dumpimage -l "$1" | sed -n "s/^$2: *//p"
+}
+
+# Make the kernel's first instruction a branch to itself, so it hangs there.
+hang_the_kernel() {
+    local image=$1 link target kernel="$work/kernel" patched="$work/kernel.patched"
+    link="$(kernel_link "$image")"
+    target="$(debugfs -R "stat $link" "$image" 2> /dev/null | sed -n 's/^Fast link dest: "\(.*\)"$/\1/p')"
+    : "${target:?}"
+    debugfs -R "dump /boot/$target $kernel" "$image" 2> /dev/null
+    case "$link" in
+        /boot/Image)
+            cp "$kernel" "$patched"
+            patch_first_instruction "$patched" '\x00\x00\x00\x14'
+            ;;
+        /boot/uImage)
+            dumpimage -T kernel -p 0 -o "$work/zImage" "$kernel" > /dev/null
+            patch_first_instruction "$work/zImage" '\xfe\xff\xff\xea'
+            mkimage -A arm -O linux -T kernel -C none -n "$(uimage_field "$kernel" 'Image Name')" \
+                -a "$(uimage_field "$kernel" 'Load Address')" -e "$(uimage_field "$kernel" 'Entry Point')" \
+                -d "$work/zImage" "$patched" > /dev/null
+            diff <(dumpimage -l "$kernel" | grep -v '^Created:') <(dumpimage -l "$patched" | grep -v '^Created:') || {
+                echo "update_bundles.sh: the rewrapped kernel's header is not the original's" >&2
+                exit 1
+            }
+            ;;
+    esac
+    if cmp -s "$kernel" "$patched"; then
+        echo "update_bundles.sh: the kernel is unchanged" >&2
+        exit 1
+    fi
+    replace_file "$image" "/boot/$target" "$patched"
 }
 
 # The hook runs in place of RAUC's own compatible check, so it keeps that refusal.
@@ -255,7 +325,13 @@ build_bundle() {
             stamp_the_page "$dir/$rootfs_name"
             turn_the_inspector_on "$dir/$rootfs_name"
             ;;
-        cannot-start)
+        no-kernel)
+            remove_paths "$dir/$rootfs_name" "$(kernel_link "$dir/$rootfs_name")"
+            ;;
+        dead-kernel)
+            hang_the_kernel "$dir/$rootfs_name"
+            ;;
+        no-init)
             remove_paths "$dir/$rootfs_name" /usr/sbin/init /usr/bin/sh
             ;;
         no-network)
@@ -273,6 +349,6 @@ build_bundle() {
     rm -rf "$dir"
 }
 
-for kind in new-build cannot-start no-network; do
+for kind in new-build no-kernel dead-kernel no-init no-network; do
     build_bundle "$kind"
 done

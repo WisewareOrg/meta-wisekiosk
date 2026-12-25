@@ -1,18 +1,25 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Power cut during an image update
+  Power cut during an image update
 level: 2.14.1
 links:
 - SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
 normative: true
 rationale: |
   An image update takes minutes to install, so a power cut can land in the middle of one. A
-  half-installed update must not take away the image the appliance already runs. Waits on its
-  test.
+  half-installed update must not take away the image the appliance already runs.
 ref: ''
-references: []
-reviewed: tOgytq8o6mNVxjZ_hFuDX9wbeAnqWNOH--HETb-Bf04=
+references:
+- keyword: def test_keeps_its_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b70ff316c7ad5dd09c2d5178c01a5331dfaa187d266440fae1cde67db97c76e2
+  type: file
+- keyword: def test_starts_either_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b70ff316c7ad5dd09c2d5178c01a5331dfaa187d266440fae1cde67db97c76e2
+  type: file
+reviewed: OZsSbfPvaA40De4o-MFEQpX2gX5xS1npBfHdRVj206M=
 status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each

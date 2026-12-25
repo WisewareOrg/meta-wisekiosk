@@ -1,7 +1,7 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Power cut before an update's first successful start
+  Power cut before an update's first successful start
 level: 2.14.4
 links:
 - SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
@@ -9,10 +9,14 @@ normative: true
 rationale: |
   Until a new image has started successfully the appliance has two images it may use, and a cut
   then must still leave it with one that starts. Either serves the operator, who has yet to rely
-  on the new one. Waits on its test.
+  on the new one.
 ref: ''
-references: []
-reviewed: 8lNsx_xk9hTnDh30GB5wv424qUsFKiNpGUdoPzn6Bi0=
+references:
+- keyword: def test_starts_either_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b70ff316c7ad5dd09c2d5178c01a5331dfaa187d266440fae1cde67db97c76e2
+  type: file
+reviewed: hmozztFsDbAG8ApsFIxIaBYZMaGgpKmAT_Go8s1SKtE=
 status: accepted
 text: |
   With nobody at the panel and a valid image update installed, cut the appliance's power without

@@ -6,7 +6,7 @@ import os
 import subprocess
 import time
 import types
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -14,6 +14,7 @@ import pytest
 from labgrid import Target
 from labgrid.binding import StateError
 from labgrid.driver import exception as labgrid_exception
+from labgrid.exceptions import NoDriverFoundError
 from tenacity import RetryCallState, Retrying, retry_if_exception_type, retry_if_result, stop_after_delay, wait_fixed
 
 from board.app import App
@@ -21,7 +22,7 @@ from board.app.inspector import NoPageError
 from board.console import Console
 from board.mouse import Mouse
 from board.network import Network
-from board.part import ExecutionError
+from board.part import ExecutionError, invalid_if
 from board.screen import Screen
 from board.system import System
 from board.updates import Updates
@@ -110,6 +111,10 @@ class Board:
     _RESTART_WAIT_SECONDS = 300
     _FAULT_SSH_TIMEOUT_SECONDS = 30
     _POWER_OFF_SECONDS = 10
+    # one more than the starts an image that cannot start may use before the board leaves it
+    _RECOVERY_POWER_CUTS = 4
+    # the reset register as the firmware read it at power-on or reset, one big-endian 32-bit cell
+    _RESET_CAUSE_PATH = "/proc/device-tree/chosen/bootloader/rsts"
 
     def __init__(self, target: Target, fixtures: Callable[[str], object] | None = None) -> None:
         """Bind to the target's SSHDriver, NetworkService and RemotePlace, and build the board's parts.
@@ -359,16 +364,7 @@ class Board:
         started = time.monotonic()
         old_boot = self.run(boot_cmd, check=True).text
         self.disconnect()
-        try:
-            sent = subprocess.run(
-                [*self.fresh_ssh_argv(*self.FAULT_SSH_OPTIONS), cmd],
-                capture_output=True,
-                text=True,
-                timeout=self._FAULT_SSH_TIMEOUT_SECONDS,
-            )
-            sent_as = f"rc {sent.returncode}, stderr {sent.stderr.strip()[-200:]!r}"
-        except subprocess.TimeoutExpired:
-            sent_as = f"timed out after {self._FAULT_SSH_TIMEOUT_SECONDS} s"
+        _reached, sent_as = self._send_fault(cmd)
         try:
             self._reconnect_in_new_boot(within, boot_cmd, old_boot)
         except AssertionError as error:
@@ -438,27 +434,48 @@ class Board:
         """
         return self.restart_with("echo c > /proc/sysrq-trigger")
 
-    def cut_power(self) -> float:
-        """Cut the board's power through the bench's switched plug, restore it, and reconnect in a new boot.
-
-        Power is switched back on when the test ends. The run exits if the plug fails, or if the board
-        answers in the same boot after the power was off.
+    def reset_cause(self) -> str:
+        """Read what the Pi's firmware gave as the cause of the start the board is in.
 
         Returns:
-            The host `time.monotonic()` at which the `on` command started; power returns no earlier,
+            The reset register's value, as `0x` and eight hex digits; empty if the firmware gave none.
+        """
+        return self.run(f'hexdump -v -e \'"0x" 4/1 "%02x"\' {self._RESET_CAUSE_PATH}').text
+
+    def cut_power(self, *, restarting: bool = False, after: float = 0, starts_cut_short: Sequence[float] = ()) -> float:
+        """Cut the board's power through the bench's switched plug, restore it, and reconnect in a new boot.
+
+        `recover_by_plug_after_test` is registered first. The run exits if the plug fails, or if the board
+        answers in the same boot after the power was off. With `restarting` the board is in a new boot either
+        way, so there that check cannot show a plug that cut nothing; the check is invalid if the request to
+        restart did not reach the board.
+
+        Args:
+            restarting: ask the board to restart first.
+            after: how long to wait before the cut, in seconds; with `restarting`, from the request's end.
+            starts_cut_short: further starts after the cut, each given this many seconds of power and cut again.
+
+        Returns:
+            The host `time.monotonic()` at which the last `on` command started; power returns no earlier,
             so a time taken from it errs high.
         """
-        power = self._target.get_driver(self.POWER_SWITCH)
-        self.cleanup.callback(power.on)
+        self.recover_by_plug_after_test()
         old_boot_id = self.boot_id()
         self.disconnect()
-        try:
-            power.off()
+        if restarting:
+            reached, sent_as = self._send_fault("systemctl reboot")
+            with invalid_if("the board was not asked to restart before its power was cut"):
+                assert reached, sent_as
+        time.sleep(after)
+        self._switch_power(on=False)
+        for powered_s in starts_cut_short:
             time.sleep(self._POWER_OFF_SECONDS)
-            on_began = time.monotonic()
-            power.on()
-        except (subprocess.CalledProcessError, OSError) as error:
-            pytest.exit(f"the bench's power switch failed: {error}", returncode=2)
+            self._switch_power(on=True)
+            time.sleep(powered_s)
+            self._switch_power(on=False)
+        time.sleep(self._POWER_OFF_SECONDS)
+        on_began = time.monotonic()
+        self._switch_power(on=True)
         self.reconnect()
         if self.boot_id() == old_boot_id:
             pytest.exit(
@@ -467,6 +484,86 @@ class Board:
                 returncode=2,
             )
         return on_began
+
+    @property
+    def has_power_switch(self) -> bool:
+        """Whether the bench has a switched plug for this board.
+
+        Returns:
+            True if the env file configures its driver.
+        """
+        try:
+            self._target.get_driver(self.POWER_SWITCH, activate=False)
+        except NoDriverFoundError:
+            return False
+        return True
+
+    def recover_by_plug_after_test(self) -> None:
+        """When the test ends, switch the board's power on, and bring a board that does not answer back by the plug.
+
+        An image that never starts loses one of its tries at every power-on until the board leaves it. The test
+        fails if the board does not answer after `_RECOVERY_POWER_CUTS` power cuts.
+        """
+        self.cleanup.callback(self._recover_by_plug)
+
+    def _recover_by_plug(self) -> None:
+        """Switch the power on, and off and on again while the board does not answer; fail if it never does."""
+        self._switch_power(on=True)
+        for _ in range(self._RECOVERY_POWER_CUTS):
+            if self._answers():
+                return
+            self._switch_power(on=False)
+            time.sleep(self._POWER_OFF_SECONDS)
+            self._switch_power(on=True)
+        assert self._answers(), f"the board is dark: it did not answer after {self._RECOVERY_POWER_CUTS} power cuts"
+
+    def _answers(self) -> bool:
+        """Reconnect the SSHDriver, one attempt a second for `GIVE_UP_SECONDS`.
+
+        Returns:
+            Whether the board answered.
+        """
+        try:
+            self._reconnect_in_new_boot(self.GIVE_UP_SECONDS, self.BOOT_ID_CMD)
+        except AssertionError:
+            return False
+        return True
+
+    def _switch_power(self, *, on: bool) -> None:
+        """Switch the bench's plug; the run exits if it fails.
+
+        Args:
+            on: whether to switch it on, or off.
+        """
+        power = self._target.get_driver(self.POWER_SWITCH)
+        try:
+            if on:
+                power.on()
+            else:
+                power.off()
+        except (subprocess.CalledProcessError, OSError) as error:
+            pytest.exit(f"the bench's power switch failed: {error}", returncode=2)
+
+    def _send_fault(self, cmd: str) -> tuple[bool, str]:
+        """Send a command that takes the board down, over a one-shot ssh.
+
+        Args:
+            cmd: the command.
+
+        Returns:
+            Whether the board's shell began to run it, and how the ssh ended.
+        """
+        began = "began"
+        try:
+            sent = subprocess.run(
+                [*self.fresh_ssh_argv(*self.FAULT_SSH_OPTIONS), f"echo {began}; {cmd}"],
+                capture_output=True,
+                timeout=self._FAULT_SSH_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired as error:
+            return began.encode() in (error.stdout or b""), f"timed out after {self._FAULT_SSH_TIMEOUT_SECONDS} s"
+        stderr = sent.stderr.decode(errors="replace").strip()[-200:]
+        return began.encode() in sent.stdout, f"rc {sent.returncode}, stderr {stderr!r}"
 
     def seconds_until(self, condition: Callable[[], object], *, since: float | None = None, reads: int = 1) -> float:
         """Read `condition` about once a second until it holds on `reads` reads in a row.

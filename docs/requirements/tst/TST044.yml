@@ -1,17 +1,21 @@
-active: false
+active: true
 derived: false
 header: |
-  Pending: Power cut while running
+  Power cut while running
 level: 2.14.3
 links:
 - SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
 normative: true
 rationale: |
   The appliance spends nearly all its time running, so most power cuts land there. Nobody would
-  know it had come back on an older image. Waits on its test.
+  know it had come back on an older image.
 ref: ''
-references: []
-reviewed: 8vMfZRCgL2WrtHCwKgDObZgb4fl-2AnN_CaGoVjuDQY=
+references:
+- keyword: def test_keeps_its_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b70ff316c7ad5dd09c2d5178c01a5331dfaa187d266440fae1cde67db97c76e2
+  type: file
+reviewed: IqE04ZNUjMIoFk00tfi_vyRiudsbhv704B9IKJkAblY=
 status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each
