@@ -13,6 +13,8 @@ SITE_FILES = ("wpa_supplicant.conf", "hostname", "resolv.conf", "kiosk.conf")
 SECTOR = 512
 FIRST_ENTRY_OFFSET = 446
 CHUNK = 1 << 20
+# where boot.cmd.in keeps its copy of the slot settings, outside any partition
+BACKUP_SECTOR = 0x800
 
 
 class TestNetworkSettingsOnTheCard:
@@ -51,3 +53,7 @@ class TestNetworkSettingsOnTheCard:
         assert "Type = FAT" in listing, "7-Zip does not list the first partition as FAT"
         missing = [name for name in SITE_FILES if f"Path = config/{name}" not in listing]
         assert missing == [], f"the first partition's config/ directory lacks {missing}"
+        assert first_lba > BACKUP_SECTOR, (
+            f"the first partition starts at sector {first_lba}, so the boot script's write to sector {BACKUP_SECTOR} "
+            "would overwrite it"
+        )
