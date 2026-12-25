@@ -8,12 +8,13 @@ links:
 normative: true
 rationale: |
   An image can work for months and then break. If the appliance held on to it, only a visit would
-  bring the appliance back, with a working image unused on its card.
+  bring the appliance back, with a working image unused on its card. An image that still reaches the
+  network before it fails is outside this need, because its operator can still log in and change it.
 ref: ''
-reviewed: 3uaHdK8C-9aDcxoB2J7zeUSNdCaf4Mi0zD_AGciKEJY=
+reviewed: IF_eJCxz2qnpPDXKz2TswwSM_oIAi4e7RPXuKuWDN70=
 status: proposed
 text: |
-  When its image has started successfully before but can no longer start, keep running or start its
+  When its image has started successfully before but can no longer start, or can no longer start its
   WiFi hardware, the appliance shall by itself change to the other image on its card, if that one
   works.
 verification-justification: |
