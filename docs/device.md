@@ -103,7 +103,8 @@ so `panic=10` is there (on `/boot`, so set when the card is flashed: [`updates.m
 §"The shared /boot"); once userspace is up,
 `kiosk-hardware`'s sysctls panic on any oops and reboot a second later, and systemd pets the hardware
 watchdog, which resets a board whose PID 1 stops answering. U-Boot starts the same hardware watchdog
-before it hands over, at 15 s, so a kernel that dies before it can panic is restarted too.
+before it hands over, so a kernel that dies before it can panic is restarted too
+([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md) §"How it fits").
 
 ## Memory
 

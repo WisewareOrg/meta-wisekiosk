@@ -53,7 +53,9 @@ This has limits:
   still loses a try at each start.
 - **An update restored from the backup sector can stay too.** If a power cut spoiled `uboot.env` while the update was
   on trial, the backup cannot tell that from a good image, so the update gets nine tries and only restarts count. If it
-  then starts but never reaches the network, it stays; a keyboard is the way back, with the command above.
+  then starts but never reaches the network, it stays when the other image has no record of having reached the
+  network, normally the one the card was flashed with. Otherwise `kiosk-netcheck` restarts the board at each such
+  start and the update gives way. Where it stays, a keyboard is the way back, with the command above.
 - **An image that crashes after it has reached the network stays**, because each start is marked good first.
 - **An update on its last try can be lost to a power cut** that falls after it has reached the network and before it is
   marked good. The older image then starts.
@@ -147,8 +149,10 @@ slows everything else on that boot, so a steady-state figure is read from the se
 The card's first partition, FAT and mounted at `/boot`, holds U-Boot, its environment
 (`uboot.env`), `config.txt` and `cmdline.txt`, and both slots share it. RAUC writes only the
 rootfs slots (`RAUC_BUNDLE_SLOTS = "rootfs"`), so nothing on `/boot` travels in an update: a
-`config.txt` key, the kernel command line, a device-tree overlay and U-Boot's settings reach a board
-only when its card is flashed. The kernel and its modules load from the rootfs slot, so they do
+`config.txt` key, the kernel command line, a device-tree overlay, U-Boot's settings and the boot script reach a
+board only when its card is flashed. A card that is updated but not flashed keeps its old script, which counts every
+power-on, also against an image that RAUC has marked good with nine tries. The kernel and its modules load
+from the rootfs slot, so they do
 travel in an update and fall back with their slot. A kernel that arrives in an update therefore runs
 against the device trees, overlays and `config.txt` its card was flashed with; that is accepted
 within the kernel's 6.12 series, and a move to another series needs a card flash.
