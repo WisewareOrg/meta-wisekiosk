@@ -4,7 +4,7 @@ header: |
   Pending: Working image that breaks
 level: 2.15.1
 links:
-- SRS023: xLCqM8bfVzBc3KtdJkWlX5rCBaI8oxhUouguRJ-Wjvs=
+- SRS023: q0TCL2VqoA0Lhkm-d4z3JOr0ejf3xldNMiBgfSn9T_g=
 normative: true
 rationale: |
   A working image that breaks could leave the appliance out of its operator's reach, with nobody at
@@ -12,7 +12,7 @@ rationale: |
 ref: ''
 references: []
 reviewed: lqFVdyPb8rHWUqGWiy31xf3luTs9nOgKSCtrhcBvrtY=
-status: proposed
+status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each
   place its card can hold one, with a working image in the other, make the image it runs fail at
