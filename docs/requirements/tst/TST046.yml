@@ -8,11 +8,10 @@ links:
 normative: true
 rationale: |
   A working image that breaks could leave the appliance out of its operator's reach, with nobody at
-  the panel to put it right. It waits on its test: none exists, and the behaviour has been shown
-  in emulation only.
+  the panel to put it right. It waits on its test.
 ref: ''
 references: []
-reviewed: WIbngSDf3PNjK8qhXhirer3mkbIk9_TuBIWh87QXX2Q=
+reviewed: Pt4BG-UyWJ8k-0WU0zKFZ3JsUfcQXKa97ZnyvYljss4=
 status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in each
