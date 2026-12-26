@@ -22,6 +22,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,6 +104,7 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
 static uint64_t parse_decimal(const char** s) {
     uint64_t value = 0;
 
+    assert(s != NULL && *s != NULL);
     for (uint32_t k = 0; k < RAWBUF; k++) {
         const int32_t c = **s;
 
@@ -181,7 +183,9 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     const size_t end = (size_t)length;
 
     /* Stops one past the third space, or at the end of the text. */
-    for (k = 0; k < end && buf[k] != '\0' && spaces < 3; k++) {
+    for (k = 0; k < end; k++) {
+        if (buf[k] == '\0' || spaces == 3)
+            break;
         if (buf[k] == ' ')
             spaces++;
     }
@@ -204,6 +208,28 @@ static int32_t same_chars(const char* a, const char* b, size_t len) {
     return 1;
 }
 
+/* Add the module named by the len characters at p, first seen at now, unless the table holds it already. */
+static void note_module(const char* p, size_t len, uint64_t now) {
+    uint32_t i;
+    uint32_t count = n_mods;
+
+    assert(len > 0 && len < MODNAME && count <= MAX_MODS);
+    for (i = 0; i < count; i++) {
+        if (mods[i].name[len] == '\0' && same_chars(mods[i].name, p, len))
+            return;
+    }
+    if (count == MAX_MODS) {
+        mods_overflow = 1;
+        return;
+    }
+    for (size_t k = 0; k < len; k++)
+        mods[count].name[k] = p[k];
+    mods[count].name[len] = '\0';
+    mods[count].first_ns = now;
+    count++;
+    n_mods = count;
+}
+
 /* Record the first time each module appears in /proc/modules. Entries are
  * appended on first sight, so discovery order is already time order. */
 static void scan_modules(uint64_t now) {
@@ -211,11 +237,8 @@ static void scan_modules(uint64_t now) {
     const char* p = buf;
     const char* e;
     size_t len;
-    uint32_t i;
-    uint32_t count = n_mods;
     ssize_t length;
 
-    assert(count <= MAX_MODS);
     if (fd_mods < 0)
         return;
     length = reread(fd_mods, buf, sizeof buf);
@@ -224,28 +247,16 @@ static void scan_modules(uint64_t now) {
     const size_t size = (size_t)length;
     const char* const end = buf + size;
 
+    assert(size < sizeof buf);
     /* Each line is at least one character, so there are at most size lines. */
-    for (size_t line = 0; line < size && *p != '\0'; line++) {
+    for (size_t line = 0; line < size; line++) {
+        if (*p == '\0')
+            break;
         for (e = p; e < end && *e != '\0' && *e != ' ' && *e != '\n'; e++)
             ;
         len = (size_t)(e - p);
-        if (len > 0 && len < MODNAME) {
-            for (i = 0; i < count; i++)
-                if (mods[i].name[len] == '\0' && same_chars(mods[i].name, p, len))
-                    break;
-            if (i == count) {
-                if (count < MAX_MODS) {
-                    for (size_t k = 0; k < len; k++)
-                        mods[count].name[k] = p[k];
-                    mods[count].name[len] = '\0';
-                    mods[count].first_ns = now;
-                    count++;
-                    n_mods = count;
-                } else {
-                    mods_overflow = 1;
-                }
-            }
-        }
+        if (len > 0 && len < MODNAME)
+            note_module(p, len, now);
         while (e < end && *e != '\0' && *e != '\n')
             e++;
         if (*e == '\n')
@@ -281,6 +292,7 @@ static void read_bootid(char bootid[BOOTID]) {
     if (len > 0) {
         const size_t n = (size_t)len;
 
+        assert(n < BOOTID);
         bootid[n] = '\0';
         for (size_t i = 0; i < n; i++)
             if (bootid[i] == '\n')
@@ -303,16 +315,17 @@ static uint64_t self_cpu_us(void) {
     return user_s * 1000000U + user_us + sys_s * 1000000U + sys_us;
 }
 
-/* Write the len bytes snprintf put in line. Returns 0, or -1 if they were not all written. */
-static int32_t put_line(int fd, const char* line, int32_t len) {
+/* Write the len bytes snprintf put in line. Returns whether they were all written. */
+static bool put_line(int fd, const char* line, int32_t len) {
     ssize_t written;
 
     assert(len >= 0 && len < LINE);
     written = write(fd, line, (size_t)len);
-    return written == (ssize_t)len ? 0 : -1;
+    return written == (ssize_t)len;
 }
 
-static int32_t write_header(int fd, uint64_t self_us) {
+/* Returns whether the header was written. */
+static bool write_header(int fd, uint64_t self_us) {
     char line[LINE];
     const int32_t len =
         snprintf(line, sizeof line,
@@ -326,8 +339,8 @@ static int32_t write_header(int fd, uint64_t self_us) {
     return put_line(fd, line, len);
 }
 
-/* Write every sample, stopping at the first line not written. Returns 0, or -1 if one was not written. */
-static int32_t write_samples(int fd) {
+/* Write every sample, stopping at the first line not written. Returns whether all were written. */
+static bool write_samples(int fd) {
     char line[LINE];
 
     for (uint32_t i = 0; i < n_samples; i++) {
@@ -338,26 +351,30 @@ static int32_t write_samples(int fd) {
             " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %u %u\n",
             (double)s->up_ns / 1e9, s->cpu[0], s->cpu[1], s->cpu[2], s->cpu[3], s->cpu[4], s->cpu[5], s->cpu[6],
             s->disk[0], s->disk[3], s->disk[4], s->disk[7], s->disk[8], s->disk[9], s->nrun, s->nproc);
-        const int32_t put = put_line(fd, line, len);
+        const bool put = put_line(fd, line, len);
 
-        if (put < 0)
-            return -1;
+        if (!put)
+            return false;
     }
-    return 0;
+    return true;
 }
 
-/* Module first-seen timeline, in discovery order. '#' prefixed so the sample analyzer skips it. Returns 0, or -1 at
- * the first line not written. */
-static int32_t write_modules(int fd) {
+/* Module first-seen timeline, in discovery order. '#' prefixed so the sample analyzer skips it. Returns whether
+ * every line was written, stopping at the first that was not. */
+static bool write_modules(int fd) {
     char line[LINE];
     int32_t len = snprintf(line, sizeof line, "#M count=%u overflow=%d\n", n_mods, mods_overflow);
-    int32_t put = put_line(fd, line, len);
+    bool put = put_line(fd, line, len);
 
-    for (uint32_t i = 0; i < n_mods && put == 0; i++) {
+    if (!put)
+        return false;
+    for (uint32_t i = 0; i < n_mods; i++) {
         len = snprintf(line, sizeof line, "#M %.2f %s\n", (double)mods[i].first_ns / 1e9, mods[i].name);
         put = put_line(fd, line, len);
+        if (!put)
+            return false;
     }
-    return put;
+    return true;
 }
 
 /* Write the profile to <out_path>.<boot id>.txt. The samples are written only after the header is, and a sample line
@@ -365,8 +382,9 @@ static int32_t write_modules(int fd) {
 static int32_t flush_output(void) {
     char bootid[BOOTID] = "unknown";
     char path[512];
-    int32_t status;
+    bool written;
 
+    assert(out_path != NULL);
     read_bootid(bootid);
     const uint64_t self_us = self_cpu_us();
     const int32_t named = snprintf(path, sizeof path, "%s.%s.txt", out_path, bootid);
@@ -378,21 +396,21 @@ static int32_t flush_output(void) {
 
     if (fd < 0)
         return -1;
-    status = write_header(fd, self_us);
-    if (status == 0) {
-        const int32_t samples_status = write_samples(fd);
-        const int32_t modules_status = write_modules(fd);
+    written = write_header(fd, self_us);
+    if (written) {
+        const bool samples_written = write_samples(fd);
+        const bool modules_written = write_modules(fd);
 
-        status = samples_status == 0 && modules_status == 0 ? 0 : -1;
+        written = samples_written && modules_written;
     }
     const int32_t synced = fsync(fd);
     const int32_t closed = close(fd);
 
-    return status == 0 && synced == 0 && closed == 0 ? 0 : -1;
+    return written && synced == 0 && closed == 0 ? 0 : -1;
 }
 
-/* Open the sources and parse each once. Returns 0, or -1 with the reason on stderr. */
-static int32_t open_sources(void) {
+/* Open the sources and parse each once. Returns whether they parsed; if not, the reason is on stderr. */
+static bool open_sources(void) {
     char diskpath[256];
     uint64_t c[NCPU];
     uint64_t d[NDISK];
@@ -404,7 +422,7 @@ static int32_t open_sources(void) {
     /* A negative result converts to a size past the buffer too. */
     if ((size_t)named >= sizeof diskpath) {
         (void)dprintf(STDERR_FILENO, "kiosk-bootprof: the device name is too long: %s\n", dev_name);
-        return -1;
+        return false;
     }
     fd_stat = open("/proc/stat", O_RDONLY);
     fd_disk = open(diskpath, O_RDONLY);
@@ -412,24 +430,24 @@ static int32_t open_sources(void) {
     fd_mods = open("/proc/modules", O_RDONLY); /* optional; -1 is tolerated */
     if (fd_stat < 0 || fd_disk < 0 || fd_load < 0) {
         (void)dprintf(STDERR_FILENO, "kiosk-bootprof: open failed (%s): %s\n", diskpath, strerror(errno));
-        return -1;
+        return false;
     }
     status = read_cpu(c);
     if (status < 0) {
         (void)dprintf(STDERR_FILENO, "kiosk-bootprof: /proc/stat cpu line did not parse %d fields\n", NCPU);
-        return -1;
+        return false;
     }
     status = read_disk(d);
     if (status < 0) {
         (void)dprintf(STDERR_FILENO, "kiosk-bootprof: %s did not parse %d fields\n", diskpath, NDISK);
-        return -1;
+        return false;
     }
     status = read_load(&a, &b);
     if (status < 0) {
         (void)dprintf(STDERR_FILENO, "kiosk-bootprof: /proc/loadavg field 4 did not parse\n");
-        return -1;
+        return false;
     }
-    return 0;
+    return true;
 }
 
 /* Sample on the interval_ms grid until stop_ns, a signal, a read that fails, or a full buffer. */
@@ -498,8 +516,9 @@ int32_t main(int32_t argc, char** argv) {
     if (interval_ms == 0)
         interval_ms = 1000;
 
-    status = open_sources();
-    if (status < 0)
+    const bool opened = open_sources();
+
+    if (!opened)
         return 1;
 
     (void)signal(SIGTERM, on_signal);
