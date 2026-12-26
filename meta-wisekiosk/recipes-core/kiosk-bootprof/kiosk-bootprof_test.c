@@ -11,6 +11,7 @@
 #include <ftw.h>
 #include <limits.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +21,7 @@
 
 typedef int I32;
 typedef unsigned int U32;
-typedef unsigned long long U64;
+typedef uint64_t U64;
 
 enum source { SRC_STAT, SRC_LOAD, SRC_MODULES, SRC_BOOTID, SRC_DISK, SRC_COUNT };
 

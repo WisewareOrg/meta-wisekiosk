@@ -18,8 +18,9 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
-#include <limits.h>
+#include <inttypes.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,9 +41,9 @@
 #define NDISK 11
 
 struct sample {
-    unsigned long long up_ns; /* CLOCK_MONOTONIC -- same clock as journalctl -o short-monotonic */
-    unsigned long long cpu[NCPU];
-    unsigned long long disk[NDISK];
+    uint64_t up_ns; /* CLOCK_MONOTONIC -- same clock as journalctl -o short-monotonic */
+    uint64_t cpu[NCPU];
+    uint64_t disk[NDISK];
     unsigned int nrun;
     unsigned int nproc;
 };
@@ -53,7 +54,7 @@ static unsigned int n_late; /* samples that missed their grid slot */
 
 struct modrec {
     char name[MODNAME];
-    unsigned long long first_ns;
+    uint64_t first_ns;
 };
 static struct modrec mods[MAX_MODS];
 static unsigned int n_mods;
@@ -63,10 +64,10 @@ static int fd_stat = -1, fd_disk = -1, fd_load = -1, fd_mods = -1;
 static const char* out_path = "/data/boot-cpu-io";
 static const char* dev_name = "mmcblk0";
 static unsigned int interval_ms = 1000;
-static unsigned long long stop_ns;
+static uint64_t stop_ns;
 static volatile sig_atomic_t stop_now;
 
-static void on_signal(int sig) {
+static void on_signal(int32_t sig) {
     (void)sig;
     stop_now = 1;
 }
@@ -85,20 +86,20 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
 }
 
 /* Read the decimal digits at *s and step *s past them. A value too large for the type saturates, as strtoull does. */
-static unsigned long long parse_decimal(const char** s) {
-    unsigned long long value = 0;
+static uint64_t parse_decimal(const char** s) {
+    uint64_t value = 0;
 
     for (; **s >= '0' && **s <= '9'; (*s)++) {
-        unsigned int digit = (unsigned int)(**s - '0');
+        uint32_t digit = (uint32_t)(**s - '0');
 
-        value = value > (ULLONG_MAX - digit) / 10 ? ULLONG_MAX : value * 10 + digit;
+        value = value > (UINT64_MAX - digit) / 10 ? UINT64_MAX : value * 10 + digit;
     }
     return value;
 }
 
 /* Parse up to want unsigned longs following prefix. Returns count parsed. */
-static unsigned int parse_ulls(const char* s, unsigned long long* out, unsigned int want) {
-    unsigned int i = 0;
+static uint32_t parse_ulls(const char* s, uint64_t* out, uint32_t want) {
+    uint32_t i = 0;
 
     while (i < want) {
         while (*s == ' ' || *s == '\t')
@@ -110,49 +111,55 @@ static unsigned int parse_ulls(const char* s, unsigned long long* out, unsigned 
     return i;
 }
 
-static int read_cpu(unsigned long long* out) {
+static int32_t read_cpu(uint64_t* out) {
     char buf[RAWBUF];
+    ssize_t length = reread(fd_stat, buf, sizeof buf);
+    uint32_t parsed;
 
-    if (reread(fd_stat, buf, sizeof buf) < 0)
+    if (length < 0)
         return -1;
     if (strncmp(buf, "cpu ", 4) != 0)
         return -1;
-    return parse_ulls(buf + 4, out, NCPU) == NCPU ? 0 : -1;
+    parsed = parse_ulls(buf + 4, out, NCPU);
+    return parsed == NCPU ? 0 : -1;
 }
 
-static int read_disk(unsigned long long* out) {
+static int32_t read_disk(uint64_t* out) {
     char buf[RAWBUF];
+    ssize_t length = reread(fd_disk, buf, sizeof buf);
+    uint32_t parsed;
 
-    if (reread(fd_disk, buf, sizeof buf) < 0)
+    if (length < 0)
         return -1;
-    return parse_ulls(buf, out, NDISK) == NDISK ? 0 : -1;
+    parsed = parse_ulls(buf, out, NDISK);
+    return parsed == NDISK ? 0 : -1;
 }
 
 /* /proc/loadavg field 4 is "<runnable>/<total>". */
-static int read_load(unsigned int* nrun, unsigned int* nproc) {
+static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     char buf[RAWBUF];
     const char* p;
-    int spaces = 0;
+    uint32_t spaces = 0;
+    ssize_t length = reread(fd_load, buf, sizeof buf);
 
-    if (reread(fd_load, buf, sizeof buf) < 0)
+    if (length < 0)
         return -1;
-    for (p = buf; *p; p++) {
-        if (*p == ' ' && ++spaces == 3) {
-            p++;
-            break;
-        }
+    /* Stops one past the third space, or at the end of the text. */
+    for (p = buf; *p && spaces < 3; p++) {
+        if (*p == ' ')
+            spaces++;
     }
     if (spaces != 3 || *p < '0' || *p > '9')
         return -1;
-    *nrun = (unsigned int)parse_decimal(&p);
+    *nrun = (uint32_t)parse_decimal(&p);
     if (*p != '/')
         return -1;
     p++;
-    *nproc = (unsigned int)parse_decimal(&p);
+    *nproc = (uint32_t)parse_decimal(&p);
     return 0;
 }
 
-static int same_chars(const char* a, const char* b, size_t len) {
+static int32_t same_chars(const char* a, const char* b, size_t len) {
     for (size_t k = 0; k < len; k++) {
         if (a[k] != b[k])
             return 0;
@@ -162,15 +169,18 @@ static int same_chars(const char* a, const char* b, size_t len) {
 
 /* Record the first time each module appears in /proc/modules. Entries are
  * appended on first sight, so discovery order is already time order. */
-static void scan_modules(unsigned long long now) {
+static void scan_modules(uint64_t now) {
     static char buf[16384];
-    char *p, *e;
+    char* p;
+    char* e;
     size_t len;
     unsigned int i;
+    ssize_t length;
 
     if (fd_mods < 0)
         return;
-    if (reread(fd_mods, buf, sizeof buf) <= 0)
+    length = reread(fd_mods, buf, sizeof buf);
+    if (length <= 0)
         return;
 
     for (p = buf; *p; p = e) {
@@ -200,18 +210,21 @@ static void scan_modules(unsigned long long now) {
     }
 }
 
-static unsigned long long now_ns(void) {
+static uint64_t now_ns(void) {
     struct timespec ts;
 
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (unsigned long long)ts.tv_sec * 1000000000ULL + (unsigned long long)ts.tv_nsec;
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
 static void flush_output(void) {
-    char path[512], line[512], bootid[64] = "unknown";
+    char path[512];
+    char line[512];
+    char bootid[64] = "unknown";
     struct rusage ru;
     unsigned long long self_us;
-    unsigned int i, j;
+    unsigned int i;
+    unsigned int j;
     int fd;
     ssize_t len;
 
@@ -224,10 +237,10 @@ static void flush_output(void) {
                 if (bootid[i] == '\n')
                     bootid[i] = '\0';
         }
-        close(fd);
+        (void)close(fd);
     }
 
-    getrusage(RUSAGE_SELF, &ru);
+    (void)getrusage(RUSAGE_SELF, &ru);
     self_us = (unsigned long long)ru.ru_utime.tv_sec * 1000000ULL + (unsigned long long)ru.ru_utime.tv_usec +
               (unsigned long long)ru.ru_stime.tv_sec * 1000000ULL + (unsigned long long)ru.ru_stime.tv_usec;
 
@@ -249,10 +262,13 @@ static void flush_output(void) {
         struct sample* s = &samples[i];
 
         j = (unsigned int)snprintf(line, sizeof line, "%.2f", (double)s->up_ns / 1e9);
-        j += (unsigned int)snprintf(line + j, sizeof line - j, " %llu %llu %llu %llu %llu %llu %llu", s->cpu[0],
-                                    s->cpu[1], s->cpu[2], s->cpu[3], s->cpu[4], s->cpu[5], s->cpu[6]);
-        j += (unsigned int)snprintf(line + j, sizeof line - j, " %llu %llu %llu %llu %llu %llu %u %u\n", s->disk[0],
-                                    s->disk[3], s->disk[4], s->disk[7], s->disk[8], s->disk[9], s->nrun, s->nproc);
+        j += (unsigned int)snprintf(line + j, sizeof line - j,
+                                    " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64,
+                                    s->cpu[0], s->cpu[1], s->cpu[2], s->cpu[3], s->cpu[4], s->cpu[5], s->cpu[6]);
+        j += (unsigned int)snprintf(line + j, sizeof line - j,
+                                    " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %u %u\n",
+                                    s->disk[0], s->disk[3], s->disk[4], s->disk[7], s->disk[8], s->disk[9], s->nrun,
+                                    s->nproc);
         if (write(fd, line, j) != (ssize_t)j)
             break;
     }
@@ -272,10 +288,12 @@ done:
     close(fd);
 }
 
-int main(int argc, char** argv) {
+int32_t main(int32_t argc, char** argv) {
     char diskpath[256];
     struct timespec target;
-    unsigned long long start, grid;
+    uint64_t start;
+    uint64_t grid;
+    int32_t status;
     double duration_s = 150.0;
 
     if (argc > 1 && sscanf(argv[1], "%lf", &duration_s) != 1)
@@ -296,51 +314,63 @@ int main(int argc, char** argv) {
     fd_load = open("/proc/loadavg", O_RDONLY);
     fd_mods = open("/proc/modules", O_RDONLY); /* optional; -1 is tolerated */
     if (fd_stat < 0 || fd_disk < 0 || fd_load < 0) {
-        dprintf(STDERR_FILENO, "kiosk-bootprof: open failed (%s): %s\n", diskpath, strerror(errno));
+        (void)dprintf(STDERR_FILENO, "kiosk-bootprof: open failed (%s): %s\n", diskpath, strerror(errno));
         return 1;
     }
 
     /* Every source must parse before sampling starts. */
     {
-        unsigned long long c[NCPU], d[NDISK];
-        unsigned int a, b;
+        uint64_t c[NCPU];
+        uint64_t d[NDISK];
+        uint32_t a;
+        uint32_t b;
 
-        if (read_cpu(c) < 0) {
-            dprintf(STDERR_FILENO,
-                    "kiosk-bootprof: /proc/stat cpu line "
-                    "did not parse %d fields\n",
-                    NCPU);
+        status = read_cpu(c);
+
+        if (status < 0) {
+            (void)dprintf(STDERR_FILENO,
+                          "kiosk-bootprof: /proc/stat cpu line "
+                          "did not parse %d fields\n",
+                          NCPU);
             return 1;
         }
-        if (read_disk(d) < 0) {
-            dprintf(STDERR_FILENO,
-                    "kiosk-bootprof: %s did not parse %d "
-                    "fields\n",
-                    diskpath, NDISK);
+        status = read_disk(d);
+        if (status < 0) {
+            (void)dprintf(STDERR_FILENO,
+                          "kiosk-bootprof: %s did not parse %d "
+                          "fields\n",
+                          diskpath, NDISK);
             return 1;
         }
-        if (read_load(&a, &b) < 0) {
-            dprintf(STDERR_FILENO,
-                    "kiosk-bootprof: /proc/loadavg field 4 "
-                    "did not parse\n");
+        status = read_load(&a, &b);
+        if (status < 0) {
+            (void)dprintf(STDERR_FILENO,
+                          "kiosk-bootprof: /proc/loadavg field 4 "
+                          "did not parse\n");
             return 1;
         }
     }
 
-    signal(SIGTERM, on_signal);
-    signal(SIGINT, on_signal);
+    (void)signal(SIGTERM, on_signal);
+    (void)signal(SIGINT, on_signal);
 
     start = now_ns();
-    stop_ns = (unsigned long long)(duration_s * 1e9);
+    stop_ns = (uint64_t)(duration_s * 1e9);
     grid = start;
 
-    unsigned long long next_modscan = 0;
+    uint64_t next_modscan = 0;
 
     while (!stop_now && n_samples < MAX_SAMPLES) {
         struct sample* s = &samples[n_samples];
 
         s->up_ns = now_ns();
-        if (read_cpu(s->cpu) < 0 || read_disk(s->disk) < 0 || read_load(&s->nrun, &s->nproc) < 0)
+        /* Each source is read only while the ones before it parsed. */
+        status = read_cpu(s->cpu);
+        if (status >= 0)
+            status = read_disk(s->disk);
+        if (status >= 0)
+            status = read_load(&s->nrun, &s->nproc);
+        if (status < 0)
             break;
         n_samples++;
 
@@ -353,15 +383,15 @@ int main(int argc, char** argv) {
         if (s->up_ns >= stop_ns)
             break;
 
-        grid += (unsigned long long)interval_ms * 1000000ULL;
+        grid += (uint64_t)interval_ms * 1000000ULL;
         if (grid <= now_ns()) {
             /* A missed grid slot is counted and the grid resyncs. */
             n_late++;
-            grid = now_ns() + (unsigned long long)interval_ms * 1000000ULL;
+            grid = now_ns() + (uint64_t)interval_ms * 1000000ULL;
         }
         target.tv_sec = (time_t)(grid / 1000000000ULL);
         target.tv_nsec = (long)(grid % 1000000000ULL);
-        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &target, NULL);
+        (void)clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &target, NULL);
     }
 
     flush_output();
