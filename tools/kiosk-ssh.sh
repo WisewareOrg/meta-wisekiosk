@@ -17,7 +17,7 @@
 # terminal, which would turn the remote output's newlines into CRLF.
 #
 # A backgrounded SSH command often exits 1 even when the work succeeded; query state afterwards.
-set -uo pipefail
+set -euo pipefail
 
 PLACE=${1:?usage: kiosk-ssh.sh <place> <command>}
 shift

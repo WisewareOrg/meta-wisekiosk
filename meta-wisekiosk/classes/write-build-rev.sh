@@ -4,7 +4,7 @@
 #
 #   meta-wisekiosk/classes/write-build-rev.sh
 
-set -uo pipefail
+set -euo pipefail
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || top=
 if [[ -z "$top" ]] || ! cd "$top"; then
@@ -14,7 +14,7 @@ fi
 
 DEST=meta-wisekiosk/conf/build-rev.inc
 
-rev=$(git rev-parse HEAD 2>/dev/null)
+rev=$(git rev-parse HEAD 2>/dev/null) || rev=
 if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
   printf 'write-build-rev: cannot resolve HEAD to a 40-character sha (got %s)\n' "${rev:-<nothing>}" >&2
   exit 1
