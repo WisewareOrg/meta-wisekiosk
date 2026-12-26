@@ -40,9 +40,14 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 (`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check.
 A unit test of a shipped C file is a C `<unit>_test.c` in its recipe's directory, which includes the recipe's own
 source file whole, so the code under test is the code the image builds. Libraries the file calls
-(libdrm, GLib, WPE WebKit, systemd) are mocks under the recipe's `mocks/`, and the system calls it makes are mocks
-the test names with macros before the include. `meta-wisekiosk/recipes-core/Makefile` builds and runs the three
-(`make -C meta-wisekiosk/recipes-core check`), and `wise-ci.toml`'s `[cpp] test` names that command, so the
+(libdrm, GLib, WPE WebKit, systemd) are mocks under the recipe's `mocks/`, and the system calls it makes are
+redirected by macros before the include to the mocks of `mocks/<unit>_mock.c`, a separate unit no redirection
+reaches. Each case runs in a child process: the case runner, `meta-wisekiosk/recipes-core/testing/case.c`, shared by
+the three tests, passes it only when it ended as the case states (returned, or exited with its status), no check
+failed, and its stdout and stderr equal the expected text exactly, so the code's own `exit` is observed rather than
+mocked, and a sanitizer's report fails the case even where its status is the code's own. Why the runner is built and
+not adopted is in the header of `meta-wisekiosk/recipes-core/Makefile`, which builds and runs the three
+(`make -C meta-wisekiosk/recipes-core check`); `wise-ci.toml`'s `[cpp] test` names that command, so the
 `wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds them to 100% of lines and
 branches.
 
