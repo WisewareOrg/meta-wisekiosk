@@ -29,12 +29,3 @@ wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0
 [tool.pytest.ini_options]
 # pytest's default norecursedirs holds ".*", which skips .claude and .githooks, where tracked tests live.
 norecursedirs = [".git", ".venv", ".mise", "*.egg", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}"]
-
-[tool.ruff]
-line-length = 120
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "D", "D417"]
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"
