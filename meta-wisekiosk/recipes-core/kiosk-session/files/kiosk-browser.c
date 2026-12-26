@@ -10,6 +10,7 @@
  * started. Its status is "loaded" and the page's title once the page has
  * loaded.
  */
+#include <assert.h>
 #include <fcntl.h>
 #include <glib-unix.h>
 #include <poll.h>
@@ -42,6 +43,7 @@ static gboolean load(gpointer view) {
 
 static gboolean on_load_failed(WebKitWebView* view, WebKitLoadEvent event, char* uri, GError* error) {
     (void)event;
+    assert(error != NULL);
     failed = TRUE;
     if (g_error_matches(error, WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED))
         return FALSE;
@@ -102,6 +104,7 @@ static gboolean on_switch(int active, GIOCondition condition, gpointer data) {
 }
 
 int32_t main(int32_t argc, char** argv) {
+    assert(argv != NULL);
     if (argc != 2)
         die("usage: kiosk-browser URL");
     url = argv[1];
