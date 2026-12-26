@@ -1,5 +1,5 @@
 [cpp]
-test = ["make", "-C", "meta-wisekiosk/recipes-core", "-j2", "check"]
+test = ["sh", "-c", "make -C meta-wisekiosk/recipes-core -j2 check && cc -c -o /dev/null seed/assert_c.c && c++ -c -o /dev/null seed/assert_cpp.cpp"]
 compile-commands = ["build/c-tests/compile_commands.json"]
 
 [tests]
