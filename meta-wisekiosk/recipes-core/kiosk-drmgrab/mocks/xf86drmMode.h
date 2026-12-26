@@ -1,4 +1,4 @@
-/** Mock of libdrm's mode-setting header: the types and calls kiosk-drmgrab uses. The test defines the calls. */
+/** Mock of libdrm's mode-setting header: the types and calls kiosk-drmgrab uses, which kiosk-drmgrab_mock.c defines. */
 #ifndef MOCK_XF86DRMMODE_H
 #define MOCK_XF86DRMMODE_H
 

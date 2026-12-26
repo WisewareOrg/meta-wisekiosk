@@ -1,4 +1,4 @@
-/** Mock of libdrm's device header: the calls kiosk-drmgrab makes. The test defines them. */
+/** Mock of libdrm's device header: the calls kiosk-drmgrab makes. kiosk-drmgrab_mock.c defines them. */
 #ifndef MOCK_XF86DRM_H
 #define MOCK_XF86DRM_H
 
