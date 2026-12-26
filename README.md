@@ -143,11 +143,12 @@ are this repository's own.
 ```sh
 just                # the recipe roster, each beside what it does
 just install-hooks  # once per clone: point core.hooksPath at .githooks
+just check          # every wise-ci check over the tree, as the wise-ci workflow job runs them
 ```
 
 The tools the checks run, gitleaks, shellcheck and actionlint among them, come from mise with the rest
-of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host"). Each CI workflow
-names its checks as steps, and any of them runs by hand with the command its step gives
+of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host"). `just check` is the one
+entry the `wise-ci` workflow runs; a step of another workflow runs by hand with the command it gives
 ([`docs/testing.md`](docs/testing.md) §"Running the static checks by hand"). The pre-commit hook runs
 the identity scan ([`.githooks/README.md`](.githooks/README.md)) and the global gitleaks hook. None of
 the static checks builds or boots anything; [`docs/testing.md`](docs/testing.md) covers the tiers that do.
@@ -168,7 +169,8 @@ A section is cited as a link to the file, then `§`, then the heading in double 
 [`docs/image.md`](docs/image.md) §"Building" is cited above. Lychee checks the link and its `#fragment`
 offline and not the `§"Heading"` after it, so a cited heading is checked by reading. Links are
 relative and resolve from the citing file's directory, a leading `/` fails, and a directory link is
-never anchored: anchor its `README.md`. A new document gets a row in the index above.
+never anchored: anchor its `README.md`. A new document gets a row in the
+[documentation index](docs/README.md).
 
 ### Issues
 
