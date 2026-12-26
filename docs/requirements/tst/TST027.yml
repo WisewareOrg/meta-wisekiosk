@@ -2,7 +2,7 @@ active: true
 derived: false
 header: |
   Shell from an attached keyboard
-level: 2.8.1
+level: 3.1.1
 links:
 - SRS015: 5zwfKQaDcducItVfcXNJPnX4wGSC4ZwvDwuGqNRWEYc=
 normative: true

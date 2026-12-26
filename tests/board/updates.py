@@ -15,6 +15,7 @@ import pytest
 
 from board.app.config import shows_a_loss
 from board.part import ExecutionError, Part, invalid_if
+from board.unit import Unit
 
 if TYPE_CHECKING:
     from target_suite.candidate_bundles import CandidateBundles
@@ -38,6 +39,9 @@ _OFFER_TIMEOUT_SECONDS = 120
 _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
+_SETTINGS_PATH = "/boot/uboot.env"
+# the only places whose settings a test may spoil: a board that did not recover from it would need a visit
+_MAY_SPOIL_SETTINGS = ("bench", "bench3a")
 
 
 class Update(NamedTuple):
@@ -264,6 +268,88 @@ class Updates(Part):
         restarted_at = self._board.restart_with("systemctl reboot")
         return Update(returncode, output, booted_before, self.rauc_status()["booted"], restarted_at)
 
+    def run_in(self, slot: str) -> None:
+        """Bring the board to `slot`, on an image that has started successfully, with one able to start in the other.
+
+        While that is not so, the candidate is installed and the board restarted, twice at most. The board
+        returns to the candidate when the test ends. The check is invalid if the state is not reached.
+
+        Args:
+            slot: the slot's bootname.
+        """
+        self.return_to_candidate_after_test(self.bundles)
+        with invalid_if(f"the board could not be brought to slot {slot} with an image able to start in the other"):
+            for _ in range(2):
+                if self._runs_with_a_way_back(slot):
+                    return
+                returncode, output, _seconds = self.install_bundle(
+                    self.bundles.candidate, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS
+                )
+                assert returncode == 0, f"installing the candidate returned {returncode}: {output}"
+                self._board.restart()
+            assert self._runs_with_a_way_back(slot), str(self.boot_order())
+
+    def _runs_with_a_way_back(self, slot: str) -> bool:
+        """Whether the board runs `slot`, once its image has started successfully, with tries left for the other.
+
+        Args:
+            slot: the slot's bootname.
+
+        Returns:
+            True if both hold.
+        """
+        self._wait_until_started()
+        (other,) = {"A", "B"} - {slot}
+        return self.rauc_status()["booted"] == slot and self.boot_order()[1][other] > 0
+
+    def confirm_marked_good_after(self, longest_short_start_s: float) -> float:
+        """Fail the check as invalid if a start cut short could have been marked good.
+
+        The mark gives a slot its tries back, so it would hide a start wrongly counted.
+
+        Waits until the image the board runs is marked good, and reads when in this start that was, from the kernel's
+        start: the time the firmware and the boot loader took before it is left out.
+
+        Args:
+            longest_short_start_s: the most seconds of power a start cut short got; 0 if none was.
+
+        Returns:
+            The seconds from the kernel's start to the mark.
+        """
+        self._wait_until_started()
+        marked = self._board.run(
+            "systemctl show -p InactiveExitTimestampMonotonic --value rauc-mark-good.service", check=True
+        )
+        marked_s = int(marked.text) / 1_000_000
+        with invalid_if("a start could have been marked good before its power was cut"):
+            assert marked_s > longest_short_start_s, f"the mark came {marked_s} s into the start"
+        return marked_s
+
+    def _wait_until_started(self) -> None:
+        """Wait until the image the board runs has started successfully: RAUC has marked it good in this boot."""
+        self._board.seconds_until(Unit(self._board, "rauc-mark-good.service").is_active)
+
+    def cut_power_with_settings_spoiled(self) -> float:
+        """Leave the slot settings as a power cut during their writing can, cut the board's power, then restore it.
+
+        One 512-byte sector of `/boot/uboot.env` is overwritten with random bytes. The check is
+        invalid, before anything is written, on any place but the bench's own, and if the settings still read the
+        same. Nothing here restores the file: the boot script of the next start writes it whole.
+
+        Returns:
+            The host `time.monotonic()` at which power began to return.
+        """
+        place = self._board.place
+        with invalid_if("the settings were not spoiled"):
+            assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
+        read_order = "fw_printenv BOOT_ORDER"
+        order = self._board.run(read_order, check=True).text
+        # the board's dd has no conv=notrunc, so the shell opens the file without truncating it
+        self._board.run(f"dd if=/dev/urandom bs=512 count=1 1<>{_SETTINGS_PATH} && sync", check=True, timeout=None)
+        with invalid_if("the settings were not spoiled"):
+            assert self._board.run(read_order).text != order, f"they still read {order}"
+        return self._board.cut_power()
+
     def cut_power_while_writing(self, bundle: pathlib.Path) -> float:
         """Cut the board's power while `bundle` is being written into the slot not booted, then restore it.
 
@@ -361,9 +447,9 @@ class Updates(Part):
     def install_and_fall_back(self, bundle: pathlib.Path, starts: bool) -> int:
         """Install `bundle` over the air, restart into it, and wait for the board to fall back from it.
 
-        The board returns to the candidate when the test ends. The check is invalid if no attempt to start
-        the update was used, or an update that starts did not leave one boot in the journal for each failed
-        attempt.
+        The board returns to the candidate when the test ends, brought back by the plug first where it stays dark
+        and the bench has one. The check is invalid if no attempt to start the update was used, or an update that
+        starts did not leave one boot in the journal for each failed attempt.
 
         Args:
             bundle: one of this run's test bundles, whose boots fail.
@@ -374,6 +460,8 @@ class Updates(Part):
         """
         self.return_to_candidate_after_test(self.bundles)
         self.allow_test_bundle(bundle)
+        if self._board.has_power_switch:
+            self._board.recover_by_plug_after_test()
         update_slot = ({"A", "B"} - {self.rauc_status()["booted"]}).pop()
         returncode, output, _seconds = self.install_bundle(bundle, self.CANDIDATE_INSTALL_TIMEOUT_SECONDS)
         with invalid_if(f"the update did not install, so there was nothing to fall back from: {output}"):

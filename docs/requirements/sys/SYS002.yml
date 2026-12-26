@@ -1,20 +1,22 @@
 active: true
 derived: false
 header: |
-  Configured and maintained over the air
+  Maintained over the air
 level: 2.0
 links: []
 normative: true
 rationale: |
   An appliance on a wall at a distant site is costly to visit, so its operator must keep it
-  configured, updated and in service from wherever they are, or with its card in hand at the site.
+  configured, updated and in service over the site's own network. Provisioning stands outside the
+  need because it is done by flashing the card.
 ref: ''
-reviewed: ZxeX5u0H5evtPPk005kGejU0VKtnh_QmilbjexEAV-w=
-status: proposed
+reviewed: n1YLCK2r9FWlXwQXACBf-qbynJoe5s3YsFD5vAix0eI=
+status: accepted
 text: |
-  Once provisioned, the appliance shall be configured and maintained by its operator, primarily over
-  the air.
+  Once provisioned, the appliance shall be maintained by its operator over the air.
 verification-justification: |
-  Test. Every requirement beneath it is verified by automated tests, so the need is settled by them
-  alone. Unproven: any way of losing the operator's access that its checks do not induce.
+  Test. The automated tests of the requirements beneath it settle the need, apart from any
+  requirement whose tests are still pending. Unproven: that the operator can change the
+  configuration over the air, and any way of losing the operator's access that its checks do not
+  induce.
 verification-method: test

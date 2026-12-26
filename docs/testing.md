@@ -6,7 +6,7 @@ What proves a change is good enough to ship, at each tier.
 |---|---|---|
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (requirements, ADRs, the documentation index, line endings, the Python standard and the Python floor); every unit test passes (the `unit-tests` workflow, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
-| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
+| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
 
@@ -82,7 +82,11 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   from, by directory and not by module ([`test_kernel_spdx.py`](../tests/host_suite/test_kernel_spdx.py)). Another runs the CVE scan of the build
   ([`test_cve_scan.py`](../tests/host_suite/test_cve_scan.py)). Another reads the first partition of the
   built card image with the pinned 7-Zip and asserts it is FAT with the four site files in `config/`
-  ([`test_card_image.py`](../tests/host_suite/test_card_image.py)).
+  ([`test_card_image.py`](../tests/host_suite/test_card_image.py)); a second test there asserts that partition
+  starts after the sector the boot script keeps its backup in. Another asserts the emergency shell and a start that
+  never finishes each carry the limit that restarts the board
+  ([`test_units.py`](../tests/host_suite/test_units.py)). Another asserts the built U-Boot contains the Raspberry
+  Pi's watchdog driver ([`test_boot_loader.py`](../tests/host_suite/test_boot_loader.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
   through `just kiosk-install` of the bench's image (below) when there is one, and what it found
@@ -186,7 +190,10 @@ why it is pinned.
 The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
 
 A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
-TST021<!-- Configuration held across a power cut --> and TST038<!-- Logs of a start after a power cut -->, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
+TST021<!-- Configuration held across a power cut -->, TST038<!-- Logs of a start after a power cut -->,
+TST043<!-- Power cut while starting -->,
+TST047<!-- Power cut that damages the record of which image to start --> and the case of TST023<!-- Image that cannot start --> whose
+update has no kernel, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
 run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
@@ -252,8 +259,8 @@ applies a stimulus confirms it took and raises through `invalid_if(<how it did n
 (`tests/board/part.py`), so the message reads `INVALID CHECK, not an appliance failure: …` and the
 test body holds no validity logic of its own. Where the stimulus was applied and only its strength
 or the board's starting state is in doubt, a `confirm_…` call ends the assert block instead, so an
-observed breach fails first: TST008<!-- Sustained network load -->'s load, and the configuration
-tests' loss check. A stimulus that did not take is judged invalid from inside it, before its outcome
+observed breach fails first: TST008<!-- Sustained network load -->'s load, the configuration
+tests' loss check, and whether a start TST043<!-- Power cut while starting --> cut short could have been marked good. A stimulus that did not take is judged invalid from inside it, before its outcome
 is read, and so is one whose invalid condition can itself cause the breach, as a page reload makes
 frame stalls. A breach the stimulus itself reveals fails the test from inside it, as an assertion that
 is not marked invalid: `Board.restart_with` fails a board that does not come back in a new boot,
@@ -295,4 +302,4 @@ goes.
 **Ordering and selection.** `@pytest.mark.sends_update` is the only ordering rule:
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
-`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
+`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. No queue entry runs a changed boot file, which reaches a board only by a card flash: before such a change merges, flash the bench board that has the switched plug and run on it, with `--periodic`, every case that starts the board through the boot files. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.

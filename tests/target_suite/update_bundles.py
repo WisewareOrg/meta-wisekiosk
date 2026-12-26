@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the three bundles the image-update tests offer, inside the kas container.
+"""Build the bundles the image-update tests offer, inside the kas container.
 
 The image is merged-usr: /sbin, /bin and /lib are symlinks, so paths here are the /usr ones.
 
@@ -7,7 +7,8 @@ Each is a copy of the candidate's bundle with its rootfs edited, an install-chec
 refuses without this run's nonce, and the operator's signature.
 
 Usage: update_bundles.py <run-dir> <nonce> <stamp> <inspector-env> <candidate>
-  run-dir   receives new-build.raucb, cannot-start.raucb, no-network.raucb and candidate.hash
+  run-dir   receives new-build.raucb, cannot-start.raucb, no-kernel.raucb, no-network.raucb and
+            candidate.hash
   nonce     the content /tmp/kiosk-update-nonce must hold on the board for the hook to accept
   stamp     the value the new-build bundle's page carries in its kiosk-test-stamp meta tag
   inspector-env the VARIABLE=value that turns the browser's remote inspector on
@@ -29,7 +30,8 @@ from pathlib import Path
 
 NAME = "update_bundles.py"
 USAGE = f"usage: {NAME} <run-dir> <nonce> <stamp> <inspector-env> <candidate>"
-KINDS = ("new-build", "cannot-start", "no-network")
+KINDS = ("new-build", "cannot-start", "no-kernel", "no-network")
+KERNEL_NAMES = ("Image", "uImage")
 DEBUGFS_QUIET_OUTPUT = re.compile(r"^(debugfs [0-9.]+ \(|debugfs: |Allocated inode: [0-9]+$|$)")
 PAGE = "/srv/kiosk/index.html"
 DROP_IN_DIR = "/etc/systemd/system/kiosk.service.d"
@@ -477,6 +479,21 @@ class Build:
         for path in paths:
             require_gone(image, path)
 
+    def remove_kernel(self, image: Path) -> None:
+        """Remove the name the boot script loads the kernel by.
+
+        Args:
+            image: the ext4 image.
+
+        Raises:
+            BundleError: the image's /boot holds neither name.
+        """
+        for name in KERNEL_NAMES:
+            if exists(image, f"/boot/{name}"):
+                self.remove_paths(image, [f"/boot/{name}"])
+                return
+        raise refuse("no Image or uImage in the image's /boot")
+
     def remove_firmware(self, image: Path) -> None:
         """Remove the brcmfmac firmware from an image.
 
@@ -508,7 +525,7 @@ class Build:
         """Build one bundle.
 
         Args:
-            kind: which one: `new-build`, `cannot-start` or `no-network`.
+            kind: which one: `new-build`, `cannot-start`, `no-kernel` or `no-network`.
             extracted: the extracted candidate.
 
         Raises:
@@ -533,6 +550,8 @@ class Build:
             self.turn_the_inspector_on(image)
         elif kind == "cannot-start":
             self.remove_paths(image, ["/usr/sbin/init", "/usr/bin/sh"])
+        elif kind == "no-kernel":
+            self.remove_kernel(image)
         else:
             self.remove_firmware(image)
         log = self.work / "e2fsck.log"
@@ -561,7 +580,7 @@ class Build:
         shutil.rmtree(directory)
 
     def run(self) -> None:
-        """Find the tools and the operator's key, extract the candidate and build the three bundles.
+        """Find the tools and the operator's key, extract the candidate and build the bundles.
 
         Raises:
             BundleError: a step failed.
@@ -627,7 +646,7 @@ class Build:
 
 
 def main(argv: list[str]) -> int:
-    """Build the three bundles.
+    """Build the bundles.
 
     Args:
         argv: the run directory, the nonce, the stamp, the inspector variable and the candidate.

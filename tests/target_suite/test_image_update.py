@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from board import Board
-from board_base import BoardTest, case
+from board_base import NEEDS_POWER_SWITCH, BoardTest, case
 
 
 @pytest.mark.periodic
@@ -22,14 +22,22 @@ class TestImageUpdate(BoardTest):
         ("requirement", "update", "starts"),
         [
             case("TST023", operator.attrgetter("updates.bundles.cannot_start"), False),
+            # a board that does not restart itself after this one stays dark until its power is cut
+            pytest.param(
+                "TST023",
+                operator.attrgetter("updates.bundles.no_kernel"),
+                False,
+                id="TST023-no-kernel",
+                marks=NEEDS_POWER_SWITCH,
+            ),
             case("TST024", operator.attrgetter("updates.bundles.no_network"), True),
         ],
     )
     def test_falls_back(self, requirement: str, update: Callable[[Board], Path], starts: bool) -> None:
         """Install an update that fails; the board falls back to its previous build, then takes a valid update.
 
-        That the cannot-start update could not start is shown when it is built: update_bundles.py's
-        `require_gone` checks that it lacks init and sh.
+        That the updates of TST023 could not start is shown when they are built: update_bundles.py's
+        `require_gone` checks that one lacks init and sh, and the other its kernel.
 
         Args:
             requirement: the item.

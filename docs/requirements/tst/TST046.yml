@@ -1,0 +1,31 @@
+active: true
+derived: false
+header: |
+  Working image that breaks
+level: 2.15.1
+links:
+- SRS023: q0TCL2VqoA0Lhkm-d4z3JOr0ejf3xldNMiBgfSn9T_g=
+normative: true
+rationale: |
+  A working image that breaks could leave the appliance out of its operator's reach, with nobody at
+  the panel to put it right.
+ref: ''
+references:
+- keyword: def test_leaves_an_image_that_breaks
+  path: tests/target_suite/test_broken_image.py
+  sha: eb7d9071d34d7b56bb90498476aeb6de2e85ff51029611aa6767ff794bc1871a
+  type: file
+reviewed: kquzgX3_O8Uic0hsG1RjWo0sKEJKf7Pkb0_BFKBLvbE=
+status: accepted
+text: |
+  With nobody at the panel and the appliance on an image that has started successfully, in the
+  first of the two places on its card, with a working image in the other, make the image it runs
+  fail at more than six starts in a row, in each of two ways: it crashes while starting; it cannot
+  start the WiFi hardware. Restart the appliance and leave its power on. Pass if, after no more
+  than six failed starts, the operator can open a remote shell on the appliance and it is running
+  the other image.
+verification-justification: |
+  Test. It injects the fault and observes the result from outside the appliance; the pass condition
+  needs no judgement. Unproven: an image that hangs while starting, one whose kernel cannot be
+  loaded, and one in the second place on the card.
+verification-method: test

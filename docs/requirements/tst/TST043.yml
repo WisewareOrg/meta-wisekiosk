@@ -1,0 +1,30 @@
+active: true
+derived: false
+header: |
+  Power cut while starting
+level: 2.14.2
+links:
+- SRS022: fSQ0RODDtV4vxYjhFYdg4fTscSUbkjqB73OY2qsTGUg=
+normative: true
+rationale: |
+  Power that flickers cuts one start after another, and to the appliance a start cut short can
+  look like an image that does not work. It must not give up a working image for that.
+ref: ''
+references:
+- keyword: def test_keeps_its_image
+  path: tests/target_suite/test_power_cut.py
+  sha: b60901fb2f1e0f265faa56d6fb5ed5b2917d57b221aeb664bc1d4e1530251801
+  type: file
+reviewed: VtMXdeaPmuU0kPnXPdr1OPgMDjOwmSq28lATgN8CcgU=
+status: accepted
+text: |
+  With nobody at the panel and the appliance on an image that has started successfully, in the
+  second of the two places on its card, with an image it can start in the first, cut its power
+  without warning, then cut short the next five starts, each at a different moment, and restore
+  power. Pass if, within 60 s of power returning for the last time, the operator can open a remote
+  shell on the appliance and it is running the image it ran before the cuts.
+verification-justification: |
+  Test. It injects the fault and observes the result from outside the appliance; the pass condition
+  needs no judgement. Unproven: a cut at a moment it does not sample, and an appliance running the
+  image in the first place on its card.
+verification-method: test

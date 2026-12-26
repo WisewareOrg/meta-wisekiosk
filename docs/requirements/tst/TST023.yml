@@ -4,7 +4,7 @@ header: |
   Image that cannot start
 level: 2.5.1
 links:
-- SRS012: g4fr8dj_fdpvkjPL1q-4VBxy9Gtng0JG2Uj35CMSJus=
+- SRS012: Tf9GGXtrb-qkmxMTNllCv8nliRFMobOF7fn_cjI3DX4=
 normative: true
 rationale: |
   An image update that cannot start leaves the appliance dark with nobody at the panel to power it
@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_falls_back
   path: tests/target_suite/test_image_update.py
-  sha: 3d87a526c914c4650870c7e73f51e043aa5de99ee92c3fe08766e0e28bdc62a2
+  sha: 0c1165c50a1273a6d28c0e1b8d117b3b9dc2ba7879fc25028d7650dc82e9f9d2
   type: file
-reviewed: XLQI3VTuZWJqpSZdvFJRQ-h-LSwn8yR3UU2GD5srVAM=
+reviewed: 74FvdXG8432Q8U9PzNlUlEDCBtA0uQ550JvBKc8RpPg=
 status: proposed
 text: |
   With nobody at the panel, install over the air an image update that cannot start. Pass if the

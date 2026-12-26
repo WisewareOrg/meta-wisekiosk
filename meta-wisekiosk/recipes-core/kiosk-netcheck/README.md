@@ -5,8 +5,9 @@ is a oneshot ordered `Before=boot-complete.target` and `RequiredBy` it; `rauc-ma
 requires that target. The script waits up to `DEADLINE` seconds for the default gateway of `IFACE`
 to answer a ping. If it does, it exits 0 and, when `/data` is mounted, records that the booted slot
 reached the network. If it does not, a non-zero exit leaves the target unreached, so the slot is
-not marked good, the U-Boot boot counter is not reset, and three such boots drop the slot from
-`BOOT_ORDER`.
+not marked good. An update on trial uses a try at each such start and leaves after three. A good image is
+counted only for restarts, so it stays
+([`docs/updates.md`](../../../docs/updates.md) §"Falling back").
 
 ## How it fits
 

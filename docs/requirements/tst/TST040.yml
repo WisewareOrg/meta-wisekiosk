@@ -2,7 +2,7 @@ active: true
 derived: false
 header: |
   Network settings saved by a Windows editor
-level: 2.13.2
+level: 3.2.2
 links:
 - SRS021: I4zq4jCTTlOC0d-QOtfW3kT4doS7xOIeIhPH3JyAcog=
 normative: true

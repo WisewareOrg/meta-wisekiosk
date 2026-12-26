@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_back_after_a_fault
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: 58f2a3597d04e3af6dd0bb9bcd07e318d932b8453c8675e360b7144390b77549
+  sha: dc3fa0fa95d8aac4de293aa6460905cf267076846ebd9069a3e0a81af166488c
   type: file
-reviewed: HH3KWfUw1IsEyzlhQBor-lg-ZbJ3aRg0itdI3JfVS_4=
+reviewed: gDd-y4I-VeTQhkLzGH6nstvc5XIZtvxw_Nhd8ousrco=
 status: proposed
 text: |
   With nobody at the panel, restart the appliance over the network so that, early in the boot that
