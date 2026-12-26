@@ -213,14 +213,17 @@ static struct {
 } result;
 
 static size_t slurp(const char* path, char* out, size_t cap) {
-    FILE* file = fopen(path, "r");
+    FILE* file;
     size_t length = 0;
+    int32_t closed;
 
     if (cap == 0)
         return 0;
+    file = fopen(path, "r");
     if (file) {
         length = fread(out, 1, cap - 1, file);
-        require(fclose(file) == 0, "fclose");
+        closed = fclose(file);
+        require(closed == 0, "fclose");
     }
     out[length] = '\0';
     return length;
