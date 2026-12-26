@@ -32,7 +32,7 @@ typedef struct _drmModeFB2 {
  * @param fd The card's descriptor.
  * @return The resources, or NULL.
  */
-drmModeRes* drmModeGetResources(int fd);
+drmModeRes* drmModeGetResources(int32_t fd);
 
 /**
  * Read one scanout engine.
@@ -40,7 +40,7 @@ drmModeRes* drmModeGetResources(int fd);
  * @param crtcId Its identifier.
  * @return The engine, or NULL.
  */
-drmModeCrtc* drmModeGetCrtc(int fd, uint32_t crtcId);
+drmModeCrtc* drmModeGetCrtc(int32_t fd, uint32_t crtcId);
 
 /**
  * Read a framebuffer's description.
@@ -48,6 +48,6 @@ drmModeCrtc* drmModeGetCrtc(int fd, uint32_t crtcId);
  * @param bufferId The framebuffer's identifier.
  * @return The description, or NULL.
  */
-drmModeFB2* drmModeGetFB2(int fd, uint32_t bufferId);
+drmModeFB2* drmModeGetFB2(int32_t fd, uint32_t bufferId);
 
 #endif

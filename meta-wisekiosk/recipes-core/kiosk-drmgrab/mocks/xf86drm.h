@@ -13,7 +13,7 @@
  * @param fd The card's descriptor.
  * @return 0, or a negative error.
  */
-int drmDropMaster(int fd);
+int32_t drmDropMaster(int32_t fd);
 
 /**
  * Export a buffer handle as a file descriptor.
@@ -23,6 +23,6 @@ int drmDropMaster(int fd);
  * @param prime_fd Receives the descriptor.
  * @return 0, or a negative error.
  */
-int drmPrimeHandleToFD(int fd, uint32_t handle, uint32_t flags, int* prime_fd);
+int32_t drmPrimeHandleToFD(int32_t fd, uint32_t handle, uint32_t flags, int32_t* prime_fd);
 
 #endif
