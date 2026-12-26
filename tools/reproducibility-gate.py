@@ -16,13 +16,7 @@ from collections.abc import Sequence
 import toolkit
 from toolkit import RefusalError, text
 
-USAGE = [
-    "Refuse to put an image on a board unless the software on it can be rebuilt",
-    "from what is published.",
-    "",
-    "  tools/reproducibility-gate.py --tree                 -- clean + pushed",
-    "  tools/reproducibility-gate.py --image <rootfs.ext4>  -- ... and the image names HEAD",
-]
+USAGE = (__doc__ or "").strip().splitlines()
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -46,7 +40,7 @@ def parse(argv: Sequence[str]) -> tuple[str, str]:
         argv: The arguments after the program's name.
 
     Returns:
-        The mode, `tree` or `image`, and the image path, empty without `--image`.
+        The mode, `tree`, `image` or `help`, and the image path, empty without `--image`.
 
     Raises:
         RefusalError: An argument is unknown, two modes are given, or none is.
@@ -57,7 +51,7 @@ def parse(argv: Sequence[str]) -> tuple[str, str]:
     while words:
         word = words.pop(0)
         if word == "-h" or word == "--help":
-            raise RefusalError(USAGE, 0, to_stdout=True)
+            return "help", ""
         if word not in ("--tree", "--image"):
             raise RefusalError([f"unknown argument: {word}", "", *USAGE], 2)
         if mode:
@@ -225,7 +219,11 @@ def main(argv: Sequence[str]) -> int:
         The exit status: 0 passed, 2 bad usage, 1 refused.
     """
     try:
-        return gate(*parse(argv))
+        mode, image = parse(argv)
+        if mode == "help":
+            print("\n".join(USAGE))
+            return 0
+        return gate(mode, image)
     except RefusalError as refusal:
         return refusal.emit()
 

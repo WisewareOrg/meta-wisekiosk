@@ -32,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 SYSFS_BLOCK = Path("/sys/block")
 CHUNK = 4 * 1024 * 1024
 STAMP = re.compile(r".*rootfs-([0-9]{8,})\..*")
-PRIVILEGED = "import sys; sys.path.insert(0, {tools!r}); import flash; sys.exit(flash.write_and_verify(*sys.argv[1:]))"
+WRITE_AND_VERIFY = "--write-and-verify"
 
 
 def check_device(device: str) -> None:
@@ -49,7 +49,7 @@ def check_device(device: str) -> None:
     except OSError:
         is_block = False
     if not is_block:
-        raise RefusalError([f"Error: Device not found or not a block device: {device}"], to_stdout=True)
+        raise RefusalError([f"Error: Device not found or not a block device: {device}"])
     try:
         removable = (SYSFS_BLOCK / os.path.basename(os.path.realpath(device)) / "removable").read_text()
     except OSError:
@@ -88,7 +88,7 @@ def check_inputs(image: str, rootfs: str, fleet_cert: str) -> None:
         RefusalError: An input is missing, debugfs is, or the image and the rootfs come from two builds.
     """
     if not os.path.isfile(image):
-        raise RefusalError([f"Error: Image not found: {image}", "Did you run 'just build' first?"], to_stdout=True)
+        raise RefusalError([f"Error: Image not found: {image}", "Did you run 'just build' first?"])
     if not os.path.isfile(fleet_cert):
         raise RefusalError([f"Error: fleet cert not found: {fleet_cert}"])
     if not os.path.isfile(rootfs):
@@ -297,10 +297,10 @@ def flash(device: str, image: str, rootfs: str, fleet_cert: str) -> int:
     print(f"Flashing {image} to {device}...")
     print(f"WARNING: This will overwrite all data on {device}!")
     if not confirm():
-        raise RefusalError(["Aborted."], to_stdout=True)
+        raise RefusalError(["Aborted."])
     sudo = ["sudo", "-A"] if os.environ.get("SUDO_ASKPASS") else ["sudo"]
     code = subprocess.run(
-        [*sudo, sys.executable, "-c", PRIVILEGED.format(tools=str(HERE)), image, device], check=False
+        [*sudo, sys.executable, "-B", HERE / "flash.py", WRITE_AND_VERIFY, image, device], check=False
     ).returncode
     if code:
         return code
@@ -318,6 +318,8 @@ def main(argv: Sequence[str]) -> int:
     Returns:
         The exit status: 0 flashed, 2 bad usage, 1 any refusal or failure.
     """
+    if len(argv) == 3 and argv[0] == WRITE_AND_VERIFY:
+        return write_and_verify(argv[1], argv[2])
     if len(argv) != 4:
         print("usage: flash.py <device> <wic.bz2> <rootfs.ext4> <fleet-cert>", file=sys.stderr)
         return 2

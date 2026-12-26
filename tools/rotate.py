@@ -34,7 +34,7 @@ import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, NoReturn
 
 import toolkit
 from toolkit import RefusalError
@@ -50,7 +50,7 @@ KEY = "signing.key.pem"
 CERT = "signing.cert.pem"
 REBOOT_WAIT_SECONDS = 300
 POLL_SECONDS = 5
-BOOTED_SLOT = re.compile(r"^RAUC_SYSTEM_BOOTED_BOOTNAME='(.*)'")
+BOOTED_SLOT = re.compile(r"RAUC_SYSTEM_BOOTED_BOOTNAME='(.*)'")
 OVERRIDE = """\
 header:
   version: 20
@@ -159,9 +159,9 @@ def check_build_inputs(new_keydir: str) -> Path:
     old_dir, machine = os.environ.get("OLD_KEYDIR", ""), os.environ.get("MACHINE", "")
     if not old_dir or not machine:
         raise RefusalError(["OLD_KEYDIR and MACHINE must be set -- run 'just rotate build <new-keydir>'"])
-    for directory, name in ((new_keydir, KEY), (new_keydir, CERT)):
-        if not Path(directory, name).is_file():
-            raise RefusalError([f"no {name} in {directory}"])
+    for name in (KEY, CERT):
+        if not Path(new_keydir, name).is_file():
+            raise RefusalError([f"no {name} in {new_keydir}"])
     for name, kind in ((KEY, "key"), (CERT, "cert")):
         if not Path(old_dir, name).is_file():
             raise RefusalError([f"current fleet {kind} not found ({old_dir}/{name}) -- set OLD_KEYDIR"])
@@ -178,14 +178,11 @@ def check_build_inputs(new_keydir: str) -> Path:
     return Path(real_old)
 
 
-def build(args: Sequence[str]) -> int:
-    """Validate the arguments, then run the build on the builder's place.
+def build(args: Sequence[str]) -> NoReturn:
+    """Validate the arguments, then become `bench exec` running the build on the builder's place.
 
     Args:
         args: The directory holding the new key pair.
-
-    Returns:
-        The exit status of the step run on the place.
 
     Raises:
         RefusalError: The arguments or the keys are wrong.
@@ -193,28 +190,19 @@ def build(args: Sequence[str]) -> int:
     if len(args) != 1:
         raise usage()
     os.environ["OLD_KEYDIR"] = str(check_build_inputs(args[0]))
-    return exec_held(
+    exec_held(
         ["build", "--", "tools/rotate.py", "build-held", os.path.realpath(args[0]), f"{os.getcwd()}/build/rotation"]
     )
 
 
-def exec_held(place_and_command: Sequence[str]) -> int:
-    """Run a command on `bench exec`, which holds a place for as long as it runs; a signal stops it too.
+def exec_held(place_and_command: Sequence[str]) -> NoReturn:
+    """Replace this process with `bench exec`, which holds a place for as long as the command runs.
 
     Args:
         place_and_command: The place, `--`, and the command to run holding it.
-
-    Returns:
-        The exit status of `bench exec`.
     """
-    with subprocess.Popen(["uv", "run", "--locked", "bench", "exec", *place_and_command]) as child:
-        for signum in (signal.SIGINT, signal.SIGTERM):
-            signal.signal(signum, terminate)
-        try:
-            return child.wait()
-        finally:
-            if child.poll() is None:
-                child.terminate()
+    # S606 flags every exec; the exec is the point: bench exec replaces this process, as rotate.sh's did.
+    os.execvp("uv", ["uv", "run", "--locked", "bench", "exec", *place_and_command])  # noqa: S606
 
 
 def build_bundle(kconfig: str, override: Path, link: Path, target: Path, label: str) -> None:
@@ -324,14 +312,11 @@ def verify_baked_keyring(new_fp: str, rootfs: Path) -> None:
     print(f"verified: rootfs keyring == new cert ({baked_fp})")
 
 
-def run(args: Sequence[str]) -> int:
-    """Validate the arguments, then run the install on the board's place.
+def run(args: Sequence[str]) -> NoReturn:
+    """Validate the arguments, then become `bench exec` running the install on the board's place.
 
     Args:
         args: The board's place and the directory holding the new key pair.
-
-    Returns:
-        The exit status of the step run on the place.
 
     Raises:
         RefusalError: The arguments are wrong or an input is missing.
@@ -345,7 +330,7 @@ def run(args: Sequence[str]) -> int:
     for name in ("transition.raucb", "new-signed.raucb"):
         if not Path(bundles, name).is_file():
             raise RefusalError([f"missing {bundles}/{name} -- run: just rotate build <new-keydir>"])
-    return exec_held([board, "--", "tools/rotate.py", "run-held", board, os.path.realpath(new_keydir), bundles])
+    exec_held([board, "--", "tools/rotate.py", "run-held", board, os.path.realpath(new_keydir), bundles])
 
 
 class Keyring(NamedTuple):
@@ -365,10 +350,14 @@ class HeldRun:
 
     Attributes:
         place: The board's place.
+        new_keydir: The directory holding the new key pair, absolute.
+        bundles: The directory holding the two bundles, absolute.
         child: The install in progress, if one is.
     """
 
     place: str
+    new_keydir: Path
+    bundles: Path
     child: subprocess.Popen[bytes] | None
 
     def __init__(self, place: str, new_keydir: Path, bundles: Path) -> None:
@@ -424,8 +413,10 @@ class HeldRun:
             The booted slot's name, empty when it could not be read.
         """
         shown = self.ssh("rauc status --output-format=shell").stdout
-        found = [m[1] + line[m.end() :] for line in shown.split("\n") if (m := BOOTED_SLOT.match(line))]
-        return "\n".join(found)
+        for line in shown.split("\n"):
+            if match := BOOTED_SLOT.fullmatch(line):
+                return match[1]
+        return ""
 
     def pin_clock(self) -> None:
         """Set the board's clock to this host's.
@@ -466,7 +457,7 @@ class HeldRun:
         print(f"back after {int(time.time()) - started}s")
 
     def install_bundle(self, bundle: Path) -> None:
-        """Install a bundle on the board's inactive slot, in the background so an interrupt can stop it.
+        """Install a bundle on the board's inactive slot and wait for it, keeping the child to stop on a signal.
 
         Args:
             bundle: The bundle.
@@ -474,6 +465,8 @@ class HeldRun:
         Raises:
             RefusalError: The install failed.
         """
+        # process_group=0: the terminal's SIGINT reaches only this process, which stops the install
+        # through terminate and stop_install, not the install and its ssh streams directly.
         self.child = subprocess.Popen(
             ["tools/kiosk-install.py", self.place, bundle], stdin=subprocess.DEVNULL, process_group=0
         )
@@ -585,19 +578,6 @@ class HeldRun:
         return 0
 
 
-def terminate(signum: int, _frame: object) -> None:
-    """Turn a termination signal into an exit, so the install in progress is stopped.
-
-    Args:
-        signum: The signal.
-        _frame: The interrupted frame, unused.
-
-    Raises:
-        SystemExit: Always, with the conventional status for the signal.
-    """
-    raise SystemExit(128 + signum)
-
-
 def run_held(args: Sequence[str]) -> int:
     """Install both bundles on the board, in the board's tree under its hold.
 
@@ -614,7 +594,7 @@ def run_held(args: Sequence[str]) -> int:
         raise usage()
     held = HeldRun(args[0], Path(args[1]), Path(args[2]))
     for signum in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(signum, terminate)
+        signal.signal(signum, toolkit.terminate)
     try:
         return held.run()
     finally:

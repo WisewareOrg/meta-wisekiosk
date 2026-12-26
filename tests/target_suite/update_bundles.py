@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 NAME = "update_bundles.py"
 USAGE = f"usage: {NAME} <run-dir> <nonce> <stamp> <inspector-env> <candidate>"
@@ -331,6 +332,42 @@ def require_present(image: Path, path: str) -> None:
         raise refuse(f"{path} is not in the image")
 
 
+class Manifest(NamedTuple):
+    """What the candidate's manifest says the bundles repeat.
+
+    Attributes:
+        compatible: the bundle's compatible string.
+        version: the bundle's version; empty if it has none.
+        build: the bundle's build; empty if it has none.
+        rootfs: the rootfs image's file name.
+        adaptive: the rootfs image's adaptive setting; empty if it has none.
+        format: the bundle format.
+        rootfs_hooks: the rootfs image's hooks; empty if it has none.
+        hook: the hook script's file name.
+    """
+
+    compatible: str
+    version: str
+    build: str
+    rootfs: str
+    adaptive: str
+    format: str
+    rootfs_hooks: str
+    hook: str
+
+
+class KeyPair(NamedTuple):
+    """The operator's signing pair, as the build's environment names it.
+
+    Attributes:
+        key: the key file.
+        cert: the certificate file.
+    """
+
+    key: str
+    cert: str
+
+
 class Build:
     """The bundles of one run, made from one candidate.
 
@@ -340,9 +377,6 @@ class Build:
         stamp: what the new-build bundle's page carries in its `kiosk-test-stamp` meta tag.
         inspector_env: the `VARIABLE=value` that turns the browser's remote inspector on.
         candidate: the candidate's bundle.
-        work: a scratch directory removed when the run ends.
-        operator_key: the operator's signing key, as the build's environment names it.
-        operator_cert: the operator's certificate, as the build's environment names it.
     """
 
     run_dir: Path
@@ -350,9 +384,6 @@ class Build:
     stamp: str
     inspector_env: str
     candidate: Path
-    work: Path
-    operator_key: str
-    operator_cert: str
 
     def __init__(self, run_dir: Path, nonce: str, stamp: str, inspector_env: str, candidate: Path) -> None:
         """Hold the run's inputs.
@@ -369,23 +400,22 @@ class Build:
         self.stamp = stamp
         self.inspector_env = inspector_env
         self.candidate = candidate
-        self.operator_key = ""
-        self.operator_cert = ""
 
-    def edit(self, image: Path, commands: str) -> None:
+    def edit(self, work: Path, image: Path, commands: str) -> None:
         """Run debugfs commands against an image.
 
         debugfs exits 0 when a command fails, so any output beyond its banner, the echoed commands, inode
         allocations and blank lines fails.
 
         Args:
+            work: the scratch directory.
             image: the ext4 image.
             commands: the commands, one per line.
 
         Raises:
             BundleError: debugfs failed, or wrote anything but those.
         """
-        log = self.work / "debugfs.log"
+        log = work / "debugfs.log"
         with log.open("wb") as sink:
             status = subprocess.run(
                 ["debugfs", "-w", "-f", "-", str(image)],
@@ -399,17 +429,18 @@ class Build:
             sys.stderr.write(text)
             raise BundleError(1)
 
-    def stamp_the_page(self, image: Path) -> None:
+    def stamp_the_page(self, work: Path, image: Path) -> None:
         """Put the run's stamp in the page's `<head>`, keeping the page's owner and permission bits.
 
         Args:
+            work: the scratch directory.
             image: the ext4 image.
 
         Raises:
             BundleError: the page has no `<head>`, or the stamp did not reach the image.
         """
         require_present(image, PAGE)
-        page = self.work / "index.html"
+        page = work / "index.html"
         dump(image, PAGE, page)
         meta = f'<head><meta name="kiosk-test-stamp" content="{self.stamp}">'
         lines = page.read_bytes().split(b"\n")
@@ -420,6 +451,7 @@ class Build:
         found = inode_fields(image, PAGE)
         uid, gid, mode = required("uid", found[0]), required("gid", found[1]), required("mode", found[2])
         self.edit(
+            work,
             image,
             f"rm {PAGE}\n"
             f"write {page} {PAGE}\n"
@@ -427,16 +459,17 @@ class Build:
             f"set_inode_field {PAGE} gid {gid}\n"
             f"set_inode_field {PAGE} mode 0{0o100000 | int(mode, 8):o}\n",
         )
-        checked = self.work / "index.check.html"
+        checked = work / "index.check.html"
         dump(image, PAGE, checked)
         if marker not in checked.read_bytes():
             raise refuse(f"the stamp did not reach {PAGE} in the image")
         require_inode(image, PAGE, uid, gid, mode)
 
-    def turn_the_inspector_on(self, image: Path) -> None:
+    def turn_the_inspector_on(self, work: Path, image: Path) -> None:
         """Add a systemd drop-in that sets the browser's remote inspector variable.
 
         Args:
+            work: the scratch directory.
             image: the ext4 image.
 
         Raises:
@@ -446,9 +479,10 @@ class Build:
         conf = f"{directory}/inspector.conf"
         require_present(image, "/etc/systemd/system")
         require_gone(image, directory)
-        source = self.work / "inspector.conf"
+        source = work / "inspector.conf"
         source.write_text(f"[Service]\nEnvironment={self.inspector_env}\n")
         self.edit(
+            work,
             image,
             f"mkdir {directory}\n"
             f"write {source} {conf}\n"
@@ -461,28 +495,30 @@ class Build:
         )
         require_inode(image, directory, "0", "0", "0755")
         require_inode(image, conf, "0", "0", "0644")
-        checked = self.work / "inspector.check.conf"
+        checked = work / "inspector.check.conf"
         dump(image, conf, checked)
         if source.read_bytes() != checked.read_bytes():
             raise refuse("the drop-in did not reach the image intact")
 
-    def remove_paths(self, image: Path, paths: list[str]) -> None:
+    def remove_paths(self, work: Path, image: Path, paths: list[str]) -> None:
         """Remove paths from an image, checking each was there and is gone.
 
         Args:
+            work: the scratch directory.
             image: the ext4 image.
             paths: the paths in the image.
         """
         for path in paths:
             require_present(image, path)
-        self.edit(image, "".join(f"rm {path}\n" for path in paths))
+        self.edit(work, image, "".join(f"rm {path}\n" for path in paths))
         for path in paths:
             require_gone(image, path)
 
-    def remove_kernel(self, image: Path) -> None:
+    def remove_kernel(self, work: Path, image: Path) -> None:
         """Remove the name the boot script loads the kernel by.
 
         Args:
+            work: the scratch directory.
             image: the ext4 image.
 
         Raises:
@@ -490,14 +526,15 @@ class Build:
         """
         for name in KERNEL_NAMES:
             if exists(image, f"/boot/{name}"):
-                self.remove_paths(image, [f"/boot/{name}"])
+                self.remove_paths(work, image, [f"/boot/{name}"])
                 return
         raise refuse("no Image or uImage in the image's /boot")
 
-    def remove_firmware(self, image: Path) -> None:
+    def remove_firmware(self, work: Path, image: Path) -> None:
         """Remove the brcmfmac firmware from an image.
 
         Args:
+            work: the scratch directory.
             image: the ext4 image.
 
         Raises:
@@ -506,7 +543,7 @@ class Build:
         names = [name for name in dir_names(image, FIRMWARE_DIR) if name.startswith("brcmfmac")]
         if not names:
             raise refuse("no brcmfmac firmware in the image")
-        self.remove_paths(image, [f"{FIRMWARE_DIR}/{name}" for name in names])
+        self.remove_paths(work, image, [f"{FIRMWARE_DIR}/{name}" for name in names])
 
     def write_hook(self, hook: Path, extracted: Path, original: str) -> None:
         """Write the bundle's hook script: the install check first, then the candidate's own hook.
@@ -521,96 +558,96 @@ class Build:
         hook.write_bytes(HOOK_TEMPLATE.format(nonce=self.nonce).encode() + (extracted / original).read_bytes())
         hook.chmod(0o755)
 
-    def build_bundle(self, kind: str, extracted: Path) -> None:
+    def build_bundle(self, kind: str, extracted: Path, manifest: Manifest, work: Path, keys: KeyPair) -> None:
         """Build one bundle.
 
         Args:
             kind: which one: `new-build`, `cannot-start`, `no-kernel` or `no-network`.
             extracted: the extracted candidate.
+            manifest: what the candidate's manifest says.
+            work: the scratch directory.
+            keys: the operator's signing pair.
 
         Raises:
             BundleError: a step failed.
         """
-        manifest = extracted / "manifest.raucm"
-        values = {
-            "compatible": manifest_value(manifest, "update", "compatible"),
-            "version": manifest_value(manifest, "update", "version"),
-            "build": manifest_value(manifest, "update", "build"),
-            "rootfs": manifest_value(manifest, "image.rootfs", "filename"),
-            "adaptive": manifest_value(manifest, "image.rootfs", "adaptive"),
-            "format": manifest_value(manifest, "bundle", "format"),
-            "rootfs_hooks": manifest_value(manifest, "image.rootfs", "hooks"),
-        }
-        directory = self.work / kind
+        directory = work / kind
         directory.mkdir()
-        image = directory / values["rootfs"]
-        run("cp", "--sparse=always", str(extracted / values["rootfs"]), str(image))
+        image = directory / manifest.rootfs
+        run("cp", "--sparse=always", str(extracted / manifest.rootfs), str(image))
         if kind == "new-build":
-            self.stamp_the_page(image)
-            self.turn_the_inspector_on(image)
+            self.stamp_the_page(work, image)
+            self.turn_the_inspector_on(work, image)
         elif kind == "cannot-start":
-            self.remove_paths(image, ["/usr/sbin/init", "/usr/bin/sh"])
+            self.remove_paths(work, image, ["/usr/sbin/init", "/usr/bin/sh"])
         elif kind == "no-kernel":
-            self.remove_kernel(image)
+            self.remove_kernel(work, image)
         else:
-            self.remove_firmware(image)
-        log = self.work / "e2fsck.log"
+            self.remove_firmware(work, image)
+        log = work / "e2fsck.log"
         with log.open("wb") as sink:
             checked = subprocess.run(["e2fsck", "-fn", str(image)], stdout=sink, stderr=subprocess.STDOUT, check=False)
         if checked.returncode != 0:
             sys.stderr.write(log.read_text(errors="replace"))
             raise refuse(f"the edited {kind} image does not check clean")
-        self.write_hook(directory / "test-hook.sh", extracted, manifest_value(manifest, "hooks", "filename"))
-        lines = ["[update]", f"compatible={values['compatible']}"]
-        lines += [f"{key}={values[key]}" for key in ("version", "build") if values[key]]
-        lines += [f"description=test bundle: {kind}", "[bundle]", f"format={values['format']}"]
+        self.write_hook(directory / "test-hook.sh", extracted, manifest.hook)
+        lines = ["[update]", f"compatible={manifest.compatible}"]
+        lines += [
+            f"{key}={value}" for key, value in (("version", manifest.version), ("build", manifest.build)) if value
+        ]
+        lines += [f"description=test bundle: {kind}", "[bundle]", f"format={manifest.format}"]
         lines += ["[hooks]", "filename=test-hook.sh", "hooks=install-check", "[image.rootfs]"]
-        lines += [f"filename={values['rootfs']}"]
-        lines += [f"hooks={values['rootfs_hooks']}"] if values["rootfs_hooks"] else []
-        lines += [f"adaptive={values['adaptive']}"] if values["adaptive"] else []
+        lines += [f"filename={manifest.rootfs}"]
+        lines += [f"hooks={manifest.rootfs_hooks}"] if manifest.rootfs_hooks else []
+        lines += [f"adaptive={manifest.adaptive}"] if manifest.adaptive else []
         (directory / "manifest.raucm").write_text("\n".join(lines) + "\n")
         run(
             "rauc",
             "bundle",
-            f"--cert={self.operator_cert}",
-            f"--key={self.operator_key}",
+            f"--cert={keys.cert}",
+            f"--key={keys.key}",
             str(directory),
             str(self.run_dir / f"{kind}.raucb"),
         )
         shutil.rmtree(directory)
 
-    def run(self) -> None:
+    def execute(self) -> None:
         """Find the tools and the operator's key, extract the candidate and build the bundles.
 
         Raises:
             BundleError: a step failed.
         """
         os.chdir(self.run_dir)
-        self.work = Path(tempfile.mkdtemp(prefix="work.", dir=self.run_dir))
+        work = Path(tempfile.mkdtemp(prefix="work.", dir=self.run_dir))
         try:
-            self._build_all()
+            self._build_all(work)
         finally:
-            shutil.rmtree(self.work, ignore_errors=True)
+            shutil.rmtree(work, ignore_errors=True)
 
-    def _build_all(self) -> None:
+    def _build_all(self, work: Path) -> None:
         """Build every kind, once the tools and the candidate are ready.
+
+        Args:
+            work: the scratch directory.
 
         Raises:
             BundleError: a step failed.
         """
-        env = self.work / "bundle-env.txt"
+        env = work / "bundle-env.txt"
         run_to_file(env, "bitbake", "-e", "update-bundle")
-        self.operator_key = required("operator_key", bb_var("RAUC_KEY_FILE", env))
-        self.operator_cert = required("operator_cert", bb_var("RAUC_CERT_FILE", env))
+        keys = KeyPair(
+            required("operator_key", bb_var("RAUC_KEY_FILE", env)),
+            required("operator_cert", bb_var("RAUC_CERT_FILE", env)),
+        )
         keyring = required("keyring", bb_var("RAUC_KEYRING_FILE", env))
 
         run("bitbake", "rauc-native", "-c", "addto_recipe_sysroot")
-        env = self.work / "rauc-env.txt"
+        env = work / "rauc-env.txt"
         run_to_file(env, "bitbake", "-e", "rauc-native")
         rauc_bin = required("rauc_bin", bb_var("STAGING_BINDIR_NATIVE", env))
 
         run("bitbake", "e2fsprogs-native", "-c", "addto_recipe_sysroot")
-        env = self.work / "e2fsprogs-env.txt"
+        env = work / "e2fsprogs-env.txt"
         run_to_file(env, "bitbake", "-e", "e2fsprogs-native")
         e2fs_sbin = required("e2fs_sbin", bb_var("STAGING_DIR_NATIVE", env) + bb_var("base_sbindir_native", env))
         os.environ["PATH"] = os.pathsep.join([rauc_bin, e2fs_sbin, os.environ.get("PATH", "")])
@@ -631,18 +668,22 @@ class Build:
         ]
         manifest_hash = required("RAUC_MF_HASH", hashes[-1] if hashes else "")
         Path("candidate.hash").write_text(manifest_hash + "\n")
-        extracted = self.work / "extracted"
+        extracted = work / "extracted"
         run("rauc", "extract", "--trust-environment", f"--keyring={keyring}", str(self.candidate), str(extracted))
 
-        manifest = extracted / "manifest.raucm"
-        for key, value in (
-            ("compatible", manifest_value(manifest, "update", "compatible")),
-            ("rootfs_name", manifest_value(manifest, "image.rootfs", "filename")),
-            ("format", manifest_value(manifest, "bundle", "format")),
-        ):
-            required(key, value)
+        path = extracted / "manifest.raucm"
+        manifest = Manifest(
+            required("compatible", manifest_value(path, "update", "compatible")),
+            manifest_value(path, "update", "version"),
+            manifest_value(path, "update", "build"),
+            required("rootfs_name", manifest_value(path, "image.rootfs", "filename")),
+            manifest_value(path, "image.rootfs", "adaptive"),
+            required("format", manifest_value(path, "bundle", "format")),
+            manifest_value(path, "image.rootfs", "hooks"),
+            manifest_value(path, "hooks", "filename"),
+        )
         for kind in KINDS:
-            self.build_bundle(kind, extracted)
+            self.build_bundle(kind, extracted, manifest, work, keys)
 
 
 def main(argv: list[str]) -> int:
@@ -662,7 +703,7 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(f"{NAME}: no candidate bundle at {candidate}\n")
         return 1
     try:
-        Build(Path(run_dir).resolve(), nonce, stamp, inspector_env, Path(candidate).resolve()).run()
+        Build(Path(run_dir).resolve(), nonce, stamp, inspector_env, Path(candidate).resolve()).execute()
     except BundleError as failure:
         if failure.message:
             sys.stderr.write(failure.message + "\n")

@@ -1,18 +1,18 @@
 """The rotation tool refuses what it should before it reaches a key, a build or a board.
 
-Each case runs the tool from a scratch checkout. The command that would run `bench exec` is a mock that records its
-words, so a call reaching it is seen and no bench or coordinator is reached; `kas-run.sh` is a mock that leaves a
-bundle where the tool looks for one, and openssl and debugfs are mocks.
+Each case runs the tool from a scratch checkout. `os.execvp`, which would replace the process with `uv run --locked
+bench exec`, is a mock that records its argv, so a call reaching it is seen and no bench or coordinator is reached;
+`kas-run.sh` is a mock that leaves a bundle where the tool looks for one, and debugfs is looked up through a mock of
+`shutil.which`. The keygen case runs the real openssl.
 """
 
+import os
 import subprocess
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 import rotate
-import toolkit
 
 CERT = "-----BEGIN CERTIFICATE-----\nCERT-new\n-----END CERTIFICATE-----\n"
 
@@ -41,9 +41,13 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
+class Replaced(Exception):  # noqa: N818
+    """Raised by the `os.execvp` mock, which like the real call never returns."""
+
+
 @pytest.fixture
-def execs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-    """Mock the `bench exec` call, recording its words.
+def execs(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
+    """Mock `os.execvp`, recording the program and the whole argv it is given.
 
     Args:
         monkeypatch: Replaces the call.
@@ -51,8 +55,22 @@ def execs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     Returns:
         The calls made, in order.
     """
-    calls: list[list[str]] = []
-    monkeypatch.setattr(rotate, "exec_held", lambda command: calls.append(list(command)) or 0)
+    calls: list[tuple[str, list[str]]] = []
+
+    def execvp(file: str, argv: list[str]) -> None:
+        """Record the call and stop the caller as a replaced process would be.
+
+        Args:
+            file: The program.
+            argv: Its argument vector.
+
+        Raises:
+            Replaced: Always.
+        """
+        calls.append((file, list(argv)))
+        raise Replaced
+
+    monkeypatch.setattr(os, "execvp", execvp)
     return calls
 
 
@@ -123,34 +141,13 @@ def test_keygen_refuses_to_overwrite_key_material_and_leaves_it_alone(
     assert not (taken / "signing.cert.pem").exists()
 
 
-def test_keygen_writes_a_pair_into_a_fresh_directory(
-    checkout: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Both files are written, and not empty.
+def test_keygen_writes_a_pair_into_a_fresh_directory(checkout: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Both files are written by the real openssl, and not empty.
 
     Args:
         checkout: The scratch checkout.
-        monkeypatch: Replaces openssl with a mock that writes the key and the certificate it is told to.
         capsys: Captures the output.
     """
-
-    def mock_openssl(args: Sequence[str | Path], stdin: bytes = b"") -> subprocess.CompletedProcess[bytes]:
-        """Write the key and the certificate, or print a fingerprint.
-
-        Args:
-            args: The openssl command line.
-            stdin: What openssl reads, unused.
-
-        Returns:
-            The finished command.
-        """
-        argv = [str(word) for word in args]
-        if argv[1] == "req":
-            Path(argv[argv.index("-keyout") + 1]).write_text("KEY\n")
-            Path(argv[argv.index("-out") + 1]).write_text(CERT)
-        return subprocess.CompletedProcess(argv, 0, b"sha256 Fingerprint=CERT-new\n", b"")
-
-    monkeypatch.setattr(toolkit, "run_tool", mock_openssl)
     fresh = checkout.parent / "fresh"
 
     code, _err = run(["keygen", str(fresh)], capsys)
@@ -176,7 +173,7 @@ def test_build_refuses_the_same_directory_for_the_old_and_the_new_key(
 
 
 def test_build_refuses_a_new_keydir_without_its_signing_key_before_the_exec(
-    checkout: Path, execs: list[list[str]], capsys: pytest.CaptureFixture[str]
+    checkout: Path, execs: list[tuple[str, list[str]]], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`bench exec` is never reached.
 
@@ -195,7 +192,7 @@ def test_build_refuses_a_new_keydir_without_its_signing_key_before_the_exec(
 
 
 def test_run_refuses_a_new_keydir_without_its_certificate_before_the_exec(
-    checkout: Path, execs: list[list[str]], capsys: pytest.CaptureFixture[str]
+    checkout: Path, execs: list[tuple[str, list[str]]], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`bench exec` is never reached.
 
@@ -214,7 +211,7 @@ def test_run_refuses_a_new_keydir_without_its_certificate_before_the_exec(
 
 
 def test_build_with_a_relative_new_keydir_execs_bench_exec_build_with_absolute_paths(
-    checkout: Path, execs: list[list[str]], capsys: pytest.CaptureFixture[str]
+    checkout: Path, execs: list[tuple[str, list[str]]], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The new keydir and the output directory are absolute, whatever the directory the new keydir was given from.
 
@@ -223,16 +220,22 @@ def test_build_with_a_relative_new_keydir_execs_bench_exec_build_with_absolute_p
         execs: The `bench exec` calls.
         capsys: Captures the output.
     """
-    code, _err = run(["build", "../new"], capsys)
+    with pytest.raises(Replaced):
+        run(["build", "../new"], capsys)
 
-    assert code == 0
     assert execs == [
-        ["build", "--", "tools/rotate.py", "build-held", str(checkout.parent / "new"), f"{checkout}/build/rotation"]
+        (
+            "uv",
+            [
+                *("uv", "run", "--locked", "bench", "exec", "build", "--"),
+                *("tools/rotate.py", "build-held", str(checkout.parent / "new"), f"{checkout}/build/rotation"),
+            ],
+        )
     ]
 
 
 def test_run_with_a_relative_new_keydir_execs_bench_exec_on_the_board_with_absolute_paths(
-    checkout: Path, execs: list[list[str]], capsys: pytest.CaptureFixture[str]
+    checkout: Path, execs: list[tuple[str, list[str]]], capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The new keydir and the bundles' directory are absolute.
 
@@ -245,14 +248,18 @@ def test_run_with_a_relative_new_keydir_execs_bench_exec_on_the_board_with_absol
     for name in ("transition.raucb", "new-signed.raucb"):
         (checkout / "build" / "rotation" / name).write_text("")
 
-    code, _err = run(["run", "some-board", "../new"], capsys)
+    with pytest.raises(Replaced):
+        run(["run", "some-board", "../new"], capsys)
 
-    assert code == 0
     assert execs == [
-        [
-            *("some-board", "--", "tools/rotate.py", "run-held", "some-board"),
-            *(str(checkout.parent / "new"), f"{checkout}/build/rotation"),
-        ]
+        (
+            "uv",
+            [
+                *("uv", "run", "--locked", "bench", "exec", "some-board", "--"),
+                *("tools/rotate.py", "run-held", "some-board"),
+                *(str(checkout.parent / "new"), f"{checkout}/build/rotation"),
+            ],
+        )
     ]
 
 

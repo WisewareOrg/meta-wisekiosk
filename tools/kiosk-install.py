@@ -42,6 +42,9 @@ from datetime import datetime
 from pathlib import Path
 from time import monotonic, sleep, time
 
+import toolkit
+from toolkit import RefusalError
+
 NGINX_IMAGE = "nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
 TOOLS = Path(__file__).resolve().parent
 
@@ -71,33 +74,11 @@ CLOCK_SKEW_LIMIT_SECONDS = 3600
 SERVER_ANSWER_SECONDS = 30
 BOARD_ANSWER_SECONDS = 300
 READER_JOIN_SECONDS = 5
+POLL_SECONDS = 5
 SSH_FAILED = 255
 SIGNAL_STATUS_BASE = 128
 
 _WRITE_LOCK = threading.Lock()
-
-
-class InstallError(Exception):
-    """The install ends here with an exit status, after printing a message if it has one.
-
-    Attributes:
-        status: the exit status.
-        message: what is printed to standard output first; empty prints nothing.
-    """
-
-    status: int
-    message: str
-
-    def __init__(self, status: int, message: str = "") -> None:
-        """Hold the exit status and the message.
-
-        Args:
-            status: the exit status.
-            message: what is printed to standard output first.
-        """
-        super().__init__(message)
-        self.status = status
-        self.message = message
 
 
 def out(text: str) -> None:
@@ -241,11 +222,11 @@ class Install:
             Its standard output.
 
         Raises:
-            InstallError: the command failed; its own status ends the install.
+            RefusalError: the command failed; its own status ends the install.
         """
         done = subprocess.run([*self._ssh, command], stdout=subprocess.PIPE, text=True, check=False)
         if done.returncode != 0:
-            raise InstallError(exit_status(done.returncode))
+            raise RefusalError([], exit_status(done.returncode))
         return done.stdout.rstrip("\n")
 
     def run(self, command: str) -> int:
@@ -305,12 +286,12 @@ class Install:
             bundle: the bundle on this host.
 
         Raises:
-            InstallError: a step failed.
+            RefusalError: a step failed.
         """
         address = self._board_address()
         self._remove_dead_servers()
         if not self._muted("docker", "image", "inspect", NGINX_IMAGE) and not self._docker_pulled():
-            raise InstallError(1, f"could not pull {NGINX_IMAGE}")
+            raise RefusalError([f"could not pull {NGINX_IMAGE}"])
         started = subprocess.run(
             ["docker", "run", "-d", "--rm", "--label", f"kiosk-install.pid={os.getpid()}", "-p", "80"]
             + ["--tmpfs", "/usr/share/nginx/html", NGINX_IMAGE],
@@ -319,7 +300,7 @@ class Install:
             check=False,
         )
         if started.returncode != 0:
-            raise InstallError(1, "could not start the bundle server")
+            raise RefusalError(["could not start the bundle server"])
         self.server = started.stdout.rstrip("\n")
         self._served = True
         port = self._server_port()
@@ -331,7 +312,7 @@ class Install:
                 check=False,
             )
         if copied.returncode != 0:
-            raise InstallError(1, "could not copy the bundle into the server")
+            raise RefusalError(["could not copy the bundle into the server"])
         self._wait_for_server(f"http://127.0.0.1:{port}/{name}")
         self.url = f"http://{address}:{port}/{name}"
         out(f"== serving {bundle} at {self.url}")
@@ -363,9 +344,9 @@ class Install:
             if now:
                 break
             if monotonic() - started > BOARD_ANSWER_SECONDS:
-                err("== board did not answer within 300s -- pstore not read")
+                err(f"== board did not answer within {BOARD_ANSWER_SECONDS}s -- pstore not read")
                 return
-            sleep(5)
+            sleep(POLL_SECONDS)
         if now == boot_id:
             err("== session lost with no reset (boot_id unchanged) -- the install may still be running on the board")
             return
@@ -383,7 +364,7 @@ class Install:
             The exit status.
 
         Raises:
-            InstallError: a step failed.
+            RefusalError: a step failed.
         """
         if subprocess.run([str(tools / "reproducibility-gate.py"), "--tree"], check=False).returncode != 0:
             return 1
@@ -413,7 +394,7 @@ class Install:
         after = self.read(SLOT_STATE_COMMAND)
         out(after)
         if not target_activated(before, after):
-            raise InstallError(1, "REFUSING: install did not activate the target slot")
+            raise RefusalError(["REFUSING: install did not activate the target slot"])
         reboot = f"uv run --locked bench exec {self.place} -- tools/kiosk-ssh.sh {self.place} 'systemctl reboot'"
         out(f"Now: {reboot}   (fallback slot stays bootable if it fails)")
         return 0
@@ -436,12 +417,12 @@ class Install:
             The address.
 
         Raises:
-            InstallError: the board reported none.
+            RefusalError: the board reported none.
         """
         done = subprocess.run([*self._ssh, 'echo "${SSH_CLIENT%% *}"'], stdout=subprocess.PIPE, text=True, check=False)
         address = done.stdout.rstrip("\n")
         if not address:
-            raise InstallError(1, "the board did not report its ssh client address")
+            raise RefusalError(["the board did not report its ssh client address"])
         return address
 
     @staticmethod
@@ -494,12 +475,12 @@ class Install:
             The port.
 
         Raises:
-            InstallError: docker reported none.
+            RefusalError: docker reported none.
         """
         done = subprocess.run(["docker", "port", self.server, "80/tcp"], stdout=subprocess.PIPE, text=True, check=False)
         port = done.stdout.partition("\n")[0].rpartition(":")[2]
         if not port:
-            raise InstallError(1, "docker did not report the bundle server's port")
+            raise RefusalError(["docker did not report the bundle server's port"])
         return port
 
     @staticmethod
@@ -510,12 +491,12 @@ class Install:
             url: the bundle's URL on this host.
 
         Raises:
-            InstallError: the server did not answer in time.
+            RefusalError: the server did not answer in time.
         """
         started = monotonic()
         while subprocess.run(["curl", "-sf", "-o", "/dev/null", "-r", "0-0", url], check=False).returncode != 0:
             if monotonic() - started >= SERVER_ANSWER_SECONDS:
-                raise InstallError(1, "the bundle server did not answer within 30s")
+                raise RefusalError([f"the bundle server did not answer within {SERVER_ANSWER_SECONDS}s"])
             sleep(1)
 
 
@@ -526,19 +507,6 @@ def usage() -> str:
         This module's docstring.
     """
     return __doc__ or ""
-
-
-def terminate(signum: int, frame: object) -> None:
-    """End the process on SIGTERM through the normal exit, so the cleanup runs.
-
-    Args:
-        signum: the signal number.
-        frame: the interrupted frame.
-
-    Raises:
-        SystemExit: always.
-    """
-    raise SystemExit(SIGNAL_STATUS_BASE + signum)
 
 
 def main(argv: list[str]) -> int:
@@ -560,17 +528,16 @@ def main(argv: list[str]) -> int:
     if not Path(bundle).is_file():
         out(f"no bundle at {bundle}")
         return 1
-    signal.signal(signal.SIGTERM, terminate)
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, toolkit.terminate)
     resolved = Path(bundle).resolve()
     tools = TOOLS
     os.chdir(tools.parent)
     install = Install(tools / "kiosk-ssh.sh", place)
     try:
         return install.install(resolved, tools)
-    except InstallError as stop:
-        if stop.message:
-            out(stop.message)
-        return stop.status
+    except RefusalError as refusal:
+        return refusal.emit()
     except OSError as error:
         err(f"kiosk-install: {error}")
         return 1

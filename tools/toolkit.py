@@ -1,4 +1,4 @@
-"""What the tools that touch signing keys, cards and boards share: refusals, running a command, fingerprints."""
+"""What the tools touching signing keys, cards and boards share: refusals, signal exits, commands, fingerprints."""
 
 import subprocess
 import sys
@@ -14,36 +14,44 @@ class RefusalError(Exception):
     Attributes:
         lines: What the tool prints before it stops.
         code: The exit status.
-        to_stdout: Whether the lines go to standard output and not to standard error.
     """
 
     lines: list[str]
     code: int
-    to_stdout: bool
 
-    def __init__(self, lines: Sequence[str] = (), code: int = 1, *, to_stdout: bool = False) -> None:
+    def __init__(self, lines: Sequence[str] = (), code: int = 1) -> None:
         """Hold what the refusal prints and its exit status.
 
         Args:
             lines: What the tool prints before it stops.
             code: The exit status.
-            to_stdout: Whether the lines go to standard output and not to standard error.
         """
         super().__init__("\n".join(lines))
         self.lines = list(lines)
         self.code = code
-        self.to_stdout = to_stdout
 
     def emit(self) -> int:
-        """Print the lines.
+        """Print the lines to standard error.
 
         Returns:
             The exit status.
         """
-        stream = sys.stdout if self.to_stdout else sys.stderr
         for line in self.lines:
-            print(line, file=stream)
+            print(line, file=sys.stderr)
         return self.code
+
+
+def terminate(signum: int, _frame: object) -> None:
+    """Turn a termination signal into an exit, so the work in progress is stopped and cleaned up.
+
+    Args:
+        signum: The signal.
+        _frame: The interrupted frame, unused.
+
+    Raises:
+        SystemExit: Always, with the conventional status for the signal.
+    """
+    raise SystemExit(128 + signum)
 
 
 def run_tool(args: Sequence[str | Path], stdin: bytes = b"") -> subprocess.CompletedProcess[bytes]:
