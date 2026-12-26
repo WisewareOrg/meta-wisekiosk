@@ -14,8 +14,8 @@ from repo_tree import ROOT, Repo
 SUITE_DIR = ROOT / "tests" / "target_suite"
 BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
-GATE_TREE = r'^[^#]*reproducibility-gate\.py"\), "--tree"'
-GATE_IMAGE = r'^[^#]*reproducibility-gate\.py", "--image"'
+GATE_TREE = r"^[^#]*reproducibility-gate\.py[^#]*--tree"
+GATE_IMAGE = r"^[^#]*reproducibility-gate\.py[^#]*--image"
 SCAN_CI = r"^[^#]*\.githooks/identity-scan\.sh"
 DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
 DIAGNOSE_DESELECTS_TARGET = r"^[^#]*bench test .* -- tests/diagnostics .*--deselect tests/target_suite([[:space:]]|$)"
@@ -64,7 +64,7 @@ class TestGateWiring:
 
 
 class _BuildStartedError(Exception):
-    """Raised by the recording stand-in for `subprocess.run`, so no build runs."""
+    """Raised by the recording mock of `subprocess.run`, so no build runs."""
 
 
 class TestInSuiteBuildsRunThroughTheBench:
@@ -72,7 +72,7 @@ class TestInSuiteBuildsRunThroughTheBench:
 
     @pytest.fixture(autouse=True)
     def record_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Replace `subprocess.run` with a stand-in that records its argv and stops the call.
+        """Replace `subprocess.run` with a mock that records its argv and stops the call.
 
         Args:
             monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, and puts the suite directories on
@@ -104,7 +104,7 @@ class TestInSuiteBuildsRunThroughTheBench:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name.
+                The mock kas file name.
             """
             answers = {"config": "kiosk-wiring.yaml"}
             assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
@@ -160,7 +160,7 @@ class TestInSuiteBuildsRunThroughTheBench:
         """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
 
         Args:
-            tmp_path: holds the stand-in bench image.
+            tmp_path: holds the mock bench image.
         """
         image = tmp_path / "any.raucb"
         image.write_bytes(b"")
@@ -186,8 +186,8 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
     from board.updates import Updates
     from just_values import recipe_parameters
 
-    board_stand_in = SimpleNamespace(place="a-place")
-    command = Updates(cast("Board", board_stand_in)).bench_image_install_command(Path("/bench/image.raucb"))
+    mock_board = SimpleNamespace(place="a-place")
+    command = Updates(cast("Board", mock_board)).bench_image_install_command(Path("/bench/image.raucb"))
 
     assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
     given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))

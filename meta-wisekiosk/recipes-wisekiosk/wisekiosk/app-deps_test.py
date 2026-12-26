@@ -358,19 +358,19 @@ class TestAppDeps:
         """
         self.root = tmp_path / "sb"
         self.bin = self.root / "bin"
-        self.stub = self.root / "stub"
+        self.sitecustomize_dir = self.root / "sitecustomize"
         self.pkg = self.root / "wisekiosk"
         self.elsewhere = self.root / "elsewhere"
         self.log = self.root / "log.jsonl"
         self.tmpdir = self.root / "tmp"
         self.tmpdir.mkdir(parents=True)
         goroot_bin = self.root / "goroot" / "bin"
-        for directory in (self.bin, goroot_bin, self.stub, self.pkg, self.elsewhere):
+        for directory in (self.bin, goroot_bin, self.sitecustomize_dir, self.pkg, self.elsewhere):
             directory.mkdir(parents=True)
         for target in (self.bin / "go", goroot_bin / "go"):
             target.write_text(MOCK_GO.format(py=sys.executable))
             target.chmod(target.stat().st_mode | stat.S_IXUSR)
-        (self.stub / "sitecustomize.py").write_text(SITECUSTOMIZE)
+        (self.sitecustomize_dir / "sitecustomize.py").write_text(SITECUSTOMIZE)
         (self.root / "lock.json").write_bytes(LOCKFILE)
         self.srcrev = self.make_origin()
         self.write_src_inc(
@@ -464,7 +464,7 @@ class TestAppDeps:
         env = {
             **os.environ,
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-            "PYTHONPATH": str(self.stub),
+            "PYTHONPATH": str(self.sitecustomize_dir),
             "PYTHONDONTWRITEBYTECODE": "1",
             "GIT_CONFIG_GLOBAL": str(gitconfig),
             "GIT_CONFIG_NOSYSTEM": "1",

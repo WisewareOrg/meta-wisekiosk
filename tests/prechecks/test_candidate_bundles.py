@@ -43,7 +43,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
     real_run = subprocess.run
     handed: list[_Handed] = []
 
-    def stand_in(command: list[str], **kwargs: object) -> object:
+    def mock_run(command: list[str], **kwargs: object) -> object:
         """Run `just` for real; take any other command as the build container's script and record what it sees.
 
         Args:
@@ -60,7 +60,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
         (Path(run_dir) / "candidate.hash").write_text("hash\n")
         return None
 
-    monkeypatch.setattr(subprocess, "run", stand_in)
+    monkeypatch.setattr(subprocess, "run", mock_run)
 
     with contextlib.ExitStack() as cleanup:
         bundles = candidate_bundles.CandidateBundles.build(cleanup, "a-commit", bundle)
