@@ -17,6 +17,9 @@ ifeq ($(origin CC),default)
 CC := g++ -x c
 endif
 
+# The board's dialect: poky's GCC 13 compiles the recipes at its default, which they do not state.
+std := -std=gnu17
+
 build := $(abspath ../../build/c-tests)
 units := kiosk-bootprof/kiosk-bootprof kiosk-drmgrab/kiosk-drmgrab kiosk-session/kiosk-browser
 
@@ -29,11 +32,11 @@ mock_headers = $(wildcard $(dir $(1))mocks/*.h $(dir $(1))mocks/*/*.h)
 define unit
 $$(build)/$(notdir $(1))_test.o: $(1)_test.c $(dir $(1))files/$(notdir $(1)).c $$(call mock_headers,$(1)) testing/case.h
 	mkdir -p $$(build)
-	$$(CC) $$(CFLAGS) $$(includes_$(1)) -c -o $$@ $$<
+	$$(CC) $$(CFLAGS) $$(std) $$(includes_$(1)) -c -o $$@ $$<
 
 $$(build)/$(notdir $(1))_mock.o: $(dir $(1))mocks/$(notdir $(1))_mock.c $$(call mock_headers,$(1)) testing/case.h
 	mkdir -p $$(build)
-	$$(CC) $$(CFLAGS) $$(includes_$(1)) -c -o $$@ $$<
+	$$(CC) $$(CFLAGS) $$(std) $$(includes_$(1)) -c -o $$@ $$<
 
 $$(build)/$(notdir $(1))_test: $$(build)/$(notdir $(1))_test.o $$(build)/$(notdir $(1))_mock.o $$(build)/case.o
 	$$(CC) $$(CFLAGS) -x none -o $$@ $$^ $$(LDFLAGS)
@@ -41,7 +44,7 @@ endef
 
 # One compilation database entry: the source, its include flags and its object.
 define entry
-{"directory": "$(CURDIR)", "file": "$(CURDIR)/$(1)", "command": "$(CC) $(CFLAGS) $(2) -c -o $(build)/$(3) $(1)"}
+{"directory": "$(CURDIR)", "file": "$(CURDIR)/$(1)", "command": "$(CC) $(CFLAGS) $(std) $(2) -c -o $(build)/$(3) $(1)"}
 endef
 
 comma := ,
@@ -57,7 +60,7 @@ check: $(build)/compile_commands.json $(binaries)
 
 $(build)/case.o: testing/case.c testing/case.h
 	mkdir -p $(build)
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) $(std) -c -o $@ $<
 
 $(foreach u,$(units),$(eval $(call unit,$(u))))
 
