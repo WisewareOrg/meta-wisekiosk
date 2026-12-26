@@ -4,26 +4,17 @@
 #        NAME is device, browser_opened, console, shell or marker.
 # Polls until the condition that ends phase NAME holds, then writes `phase NAME <uptime>` to the
 # record and exits 0; if BOUND_S seconds pass first, writes `timeout NAME <uptime>` and exits 1.
+set -eu
 dir=$(dirname "$0")
 record=$dir/record
 node=
-
-uptime_s() {
-  cut -d' ' -f1 /proc/uptime
-}
-
-log() {
-  echo "$*" | tee -a "$record"
-}
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=keyboard-lib.sh
+. "$dir/keyboard-lib.sh"
 
 reached() {
   now=$(uptime_s)
   awk -v now="$now" -v target="$1" 'BEGIN { exit !(now >= target) }'
-}
-
-# the input device node the virtual keyboard was given
-read_node() {
-  node=$(sed -n 's|.*: \(/dev/input/event[0-9]*\)$|\1|p' "$dir/device.out")
 }
 
 # the pids that hold the file $1 open, one per line
@@ -69,7 +60,9 @@ bound=${2:?usage: keyboard-wait.sh NAME BOUND_S}
 [ "$name" = device ] || read_node
 start=$(uptime_s)
 limit=$(awk -v t="$start" -v s="$bound" 'BEGIN { print t + s }')
+# shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
 until holds "$name"; do
+  # shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
   if reached "$limit"; then
     now=$(uptime_s)
     log "timeout $name $now"

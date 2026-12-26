@@ -8,14 +8,14 @@
 # After the marker phase it keeps the display driver's state in `panel`.
 # `--chord` plays one events file into a new virtual keyboard and removes it.
 # Each phase's wait is keyboard-wait.sh, run from the same directory.
+set -eu
 dir=$(dirname "$0")
 record=$dir/record
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=keyboard-lib.sh
+. "$dir/keyboard-lib.sh"
 holder=
 node=
-
-log() {
-  echo "$*" | tee -a "$record"
-}
 
 # wait_for NAME BOUND_S: run phase NAME's wait, which records the phase or its timeout
 wait_for() {
@@ -24,21 +24,22 @@ wait_for() {
 
 finish() {
   if [ -n "$holder" ]; then
-    kill "$holder" 2>/dev/null
-    wait "$holder" 2>/dev/null
+    kill "$holder" 2>/dev/null || true
+    wait "$holder" 2>/dev/null || true
   fi
   exit "${1:-0}"
 }
 
 play() {
-  evemu-play "$node" <"$dir/$1"
+  evemu-play "$node" <"$dir/$1" || finish 1
 }
 
 start_device() {
   evemu-device "$dir/keyboard.desc" >"$dir/device.out" &
   holder=$!
+  # shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
   wait_for device "$1" || finish 1
-  node=$(sed -n 's|.*: \(/dev/input/event[0-9]*\)$|\1|p' "$dir/device.out")
+  read_node
 }
 
 if [ "$1" = --chord ]; then
@@ -55,10 +56,13 @@ marker_s=${5:?}
 
 rm -f "$record"
 start_device "$device_s"
+# shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
 wait_for browser_opened "$browser_opened_s" || finish 1
 play chord.events
+# shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
 wait_for console "$console_s" || finish 1
 play login.events
+# shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
 if wait_for shell "$shell_s"; then
   prompt=shell
 elif grep -q 'Password:' /dev/vcs2; then
@@ -66,11 +70,12 @@ elif grep -q 'Password:' /dev/vcs2; then
 else
   prompt=none
 fi
-now=$(cut -d' ' -f1 /proc/uptime)
+now=$(uptime_s)
 log "prompt $prompt $now"
 [ "$prompt" = shell ] || finish 1
 sleep 1
 play command.events
+# shellcheck disable=SC2310 # its own failures are its return value here; -e is meant not to apply inside it
 wait_for marker "$marker_s" || finish 1
 cp /sys/kernel/debug/dri/0/state "$dir/panel"
 finish 0

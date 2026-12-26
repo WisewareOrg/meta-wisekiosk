@@ -5,7 +5,7 @@
 #
 # Env: KIOSK_SOAK_LOG (default /data/kiosk-soak.log). `kiosk-soak.sh --summary [N]` runs this.
 # The fields are those kiosk-soak.sh writes.
-set -u
+set -eu
 LOG=${KIOSK_SOAK_LOG:-/data/kiosk-soak.log}
 N=${1:-0}
 [ "$N" -gt 0 ] 2>/dev/null && SRC=$(tail -n "$N" "$LOG") || SRC=$(cat "$LOG")

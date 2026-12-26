@@ -6,13 +6,13 @@
 # then disables and removes the unit, the counter and this script; a failed move leaves them all, so
 # the next run tries again.
 
-set -u
+set -eu
 config=$1
 aside=$2
 counter=$3
 unit_file=$4
 
-count=$(cat "$counter" 2>/dev/null)
+count=$(cat "$counter" 2>/dev/null) || count=
 if [ "$count" = 1 ]; then
   echo 0 >"$counter"
   exit 0

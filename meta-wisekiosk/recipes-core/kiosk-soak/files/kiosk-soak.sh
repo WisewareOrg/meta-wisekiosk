@@ -19,7 +19,7 @@
 #   thr        vcgencmd get_throttled. Anything but 0x0 means it throttled at
 #              some point SINCE BOOT, not that it is throttling now
 #   ent        entropy pool. Low is expected; the image has no rngd
-set -u
+set -eu
 LOG=${KIOSK_SOAK_LOG:-/data/kiosk-soak.log}
 MAXLINES=${KIOSK_SOAK_MAXLINES:-20000}
 
@@ -32,7 +32,7 @@ fi
 COMM=kiosk-browser
 
 # pidof, not pgrep -x: busybox's pgrep -x matches the full path the launcher runs as.
-PID=$(pidof "$COMM")
+PID=$(pidof "$COMM") || PID=
 
 # The browser family is kiosk-browser plus its WPE* children, found by walking /proc.
 NPROC=0
@@ -41,7 +41,7 @@ for d in /proc/[0-9]*; do
   c=$(cat "$d/comm" 2>/dev/null) || continue
   case "$c" in
     WPE* | "$COMM")
-      r=$(awk '/^VmRSS/{print $2}' "$d/status" 2>/dev/null)
+      r=$(awk '/^VmRSS/{print $2}' "$d/status" 2>/dev/null) || r=
       [ -n "$r" ] && {
         NPROC=$((NPROC + 1))
         RSS_TOTAL=$((RSS_TOTAL + r))
@@ -51,7 +51,7 @@ for d in /proc/[0-9]*; do
 done
 
 RSS_MAIN=0
-[ -n "$PID" ] && RSS_MAIN=$(awk '/^VmRSS/{print $2}' "/proc/$PID/status" 2>/dev/null)
+[ -n "$PID" ] && { RSS_MAIN=$(awk '/^VmRSS/{print $2}' "/proc/$PID/status" 2>/dev/null) || RSS_MAIN=; }
 
 read -r L1 L5 L15 _ </proc/loadavg
 UP=$(cut -d. -f1 /proc/uptime)
@@ -60,9 +60,17 @@ TEMP=$(awk '{printf "%.1f", $1 / 1000}' /sys/class/thermal/thermal_zone0/temp)
 THR=$(vcgencmd get_throttled 2>/dev/null) || THR=
 THR=${THR#*=}
 ENT=$(cat /proc/sys/kernel/random/entropy_avail)
-DISK=$(awk 'BEGIN { "df /" | getline; "df /" | getline; gsub(/[ %]/, "", $5); print $5 }')
-MU=$(awk 'BEGIN { while (("free" | getline) > 0) if ($0 ~ /^Mem/) printf "%d", $3 / 1024 }')
-MA=$(awk 'BEGIN { while (("free" | getline) > 0) if ($0 ~ /^Mem/) printf "%d", $7 / 1024 }')
+df_out=$(df /) || {
+  echo "kiosk-soak: df / failed" >&2
+  df_out=
+}
+DISK=$(printf '%s\n' "$df_out" | awk 'NR==2{gsub(/[ %]/, "", $5); print $5}')
+free_out=$(free) || {
+  echo "kiosk-soak: free failed" >&2
+  free_out=
+}
+MU=$(printf '%s\n' "$free_out" | awk '/^Mem/{printf "%d", $3 / 1024}')
+MA=$(printf '%s\n' "$free_out" | awk '/^Mem/{printf "%d", $7 / 1024}')
 
 TS=$(date +%s)
 ISO=$(date +%Y-%m-%dT%H:%M:%S%z)
