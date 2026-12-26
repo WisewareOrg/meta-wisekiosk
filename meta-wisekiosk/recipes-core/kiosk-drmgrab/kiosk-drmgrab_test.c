@@ -341,6 +341,11 @@ static void test_buffer_errors(void) {
     expect_failure("kiosk-drmgrab: size the buffer: Illegal seek");
 
     reset();
+    scenario.end = PLANE_OFFSET - 1;
+    run();
+    expect_failure("kiosk-drmgrab: the buffer ends before its first plane");
+
+    reset();
     scenario.map_fails = 1;
     run();
     expect_failure("kiosk-drmgrab: map the buffer: Cannot allocate memory");
