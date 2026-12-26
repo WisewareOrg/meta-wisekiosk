@@ -31,6 +31,7 @@ static U32 read_calls, read_fail_at;
 static U32 write_calls, write_fail_at;
 static U64 clock_now_ns, clock_step_ns;
 static U32 sleep_calls, sleep_stop_at;
+static I32 fsync_fails, close_fails;
 
 static U32 bump(U32 count) {
     return count < UINT_MAX ? count + 1 : count;
@@ -109,6 +110,24 @@ static I32 mock_clock_gettime(clockid_t clock, struct timespec* ts) {
     return 0;
 }
 
+static I32 mock_fsync(int fd) {
+    if (fsync_fails) {
+        errno = EIO;
+        return -1;
+    }
+    return fsync(fd);
+}
+
+static I32 mock_close(int fd) {
+    const I32 closed = close(fd);
+
+    if (close_fails) {
+        errno = EIO;
+        return -1;
+    }
+    return closed;
+}
+
 static I32 stop_now_target(void);
 
 static I32 mock_clock_nanosleep(clockid_t clock, I32 flags, const struct timespec* request, struct timespec* remain) {
@@ -143,6 +162,7 @@ static I32 remove_entry(const char* path, const struct stat* info, I32 type, str
 
 static void test_signal(void);
 static void test_parse(void);
+static void test_parse_bounds(void);
 static void test_readers(void);
 static void test_clock(void);
 static void test_modules(void);
@@ -190,6 +210,8 @@ I32 main(void) {
 #define write mock_write
 #define clock_gettime mock_clock_gettime
 #define clock_nanosleep mock_clock_nanosleep
+#define fsync mock_fsync
+#define close mock_close
 #define main kiosk_bootprof_main
 #include "files/kiosk-bootprof.c"
 
@@ -219,6 +241,18 @@ static void put(const char* name, const char* content) {
     const I32 closed = fclose(file);
 
     if (written < 0 || closed != 0)
+        abort();
+}
+
+static void put_bytes(const char* name, const char* content, size_t size) {
+    FILE* file = fopen(path_of(name), "w");
+
+    if (!file)
+        abort();
+    const size_t written = fwrite(content, 1, size, file);
+    const I32 closed = fclose(file);
+
+    if (written != size || closed != 0)
         abort();
 }
 
@@ -261,6 +295,7 @@ static void reset(void) {
     write_calls = write_fail_at = 0;
     clock_now_ns = clock_step_ns = 0;
     sleep_calls = sleep_stop_at = 0;
+    fsync_fails = close_fails = 0;
     put("stat", good_stat);
     put("disk", good_disk);
     put("load", good_load);
@@ -281,6 +316,24 @@ static void test_signal(void) {
     reset();
     on_signal(SIGTERM);
     CHECK(stop_now == 1);
+}
+
+/* A run of digits or blanks is read at most RAWBUF long, the size of the buffers the readers fill. */
+static void test_parse_bounds(void) {
+    static char run[RAWBUF + 3];
+    const char* at = run;
+    U64 out[1] = {0};
+
+    (void)memset(run, '9', RAWBUF + 1);
+    run[RAWBUF + 1] = '\0';
+    const U64 value = parse_decimal(&at);
+
+    CHECK(value == ULLONG_MAX && at == run + RAWBUF);
+    (void)memset(run, ' ', RAWBUF + 1);
+    run[RAWBUF + 1] = '5';
+    const U32 count = parse_ulls(run, out, 1);
+
+    CHECK(count == 0);
 }
 
 static void test_parse(void) {
@@ -310,6 +363,7 @@ static void test_parse(void) {
     CHECK(count == 1 && out[0] == ULLONG_MAX);
     count = parse_ulls("99999999999999999999999 4", out, 2);
     CHECK(count == 2 && out[0] == ULLONG_MAX && out[1] == 4);
+    test_parse_bounds();
 }
 
 static void test_readers(void) {
@@ -383,6 +437,9 @@ static void test_readers(void) {
     put("load", "0.1 0.2 0.3 1/9");
     status = read_load(&nrun, &nproc);
     CHECK(status == 0 && nrun == 1 && nproc == 9);
+    put_bytes("load", "0.1 0.2\0 0.3 1/9\n", 16);
+    status = read_load(&nrun, &nproc);
+    CHECK(status < 0);
     (void)close(fd_load);
     fd_load = -1;
     status = read_load(&nrun, &nproc);
@@ -421,6 +478,13 @@ static void test_modules(void) {
     put("modules", "alpha\ndelta\n");
     scan_modules(4);
     CHECK(n_mods == 4 && mods[0].first_ns == 3 && mods[3].first_ns == 4);
+    /* the text ends at a NUL inside a name; then a text of empty lines only */
+    put_bytes("modules", "alpha\nab\0cd\n", 12);
+    scan_modules(5);
+    CHECK(n_mods == 5 && strcmp(mods[4].name, "ab") == 0 && mods[4].name[3] == '\0');
+    put("modules", "\n\n\n");
+    scan_modules(6);
+    CHECK(n_mods == 5);
     (void)close(fd_mods);
 
     reset();
@@ -446,7 +510,8 @@ static void test_flush_empty(void) {
     reset();
     out_path = path_of("flush");
     dev_name = "sda";
-    flush_output();
+    I32 status = flush_output();
+    CHECK(status == 0);
     slurp("flush.boot-1.txt", text, sizeof text);
     CHECK(strstr(text, "# dev=sda interval=1000 samples=0 late=0 self_cpu_us=") != NULL);
     CHECK(strstr(text, "first_sample_s=0.000\n# up user nice") != NULL);
@@ -455,11 +520,13 @@ static void test_flush_empty(void) {
     reset();
     out_path = path_of("flush");
     put("bootid", "");
-    flush_output();
+    status = flush_output();
+    CHECK(status == 0);
     slurp("flush.unknown.txt", text, sizeof text);
     CHECK(text[0] == '#');
     source_path[SRC_BOOTID] = NULL;
-    flush_output();
+    status = flush_output();
+    CHECK(status == 0);
     CHECK(strstr(text, "samples=0") != NULL);
 }
 
@@ -482,7 +549,8 @@ static void test_flush_samples(void) {
     mods[0].first_ns = 2500000000ULL;
     n_mods = 1;
     mods_overflow = 1;
-    flush_output();
+    const I32 status = flush_output();
+    CHECK(status == 0);
     slurp("flush.ab.txt", text, sizeof text);
     CHECK(strstr(text, "samples=1 late=0") != NULL);
     CHECK(strstr(text, "first_sample_s=1.500\n") != NULL);
@@ -498,8 +566,34 @@ static void test_flush_failures(void) {
     /* the output cannot be created */
     reset();
     out_path = "/nonexistent-directory/out";
-    flush_output();
-    CHECK(write_calls == 0);
+    I32 status = flush_output();
+    CHECK(status < 0 && write_calls == 0);
+
+    /* the output's name does not fit its buffer, though the name cut to fit would open */
+    reset();
+    static char long_path[506];
+    const I32 named = snprintf(long_path, sizeof long_path, "%s/", dir);
+
+    assert(named > 0 && (size_t)named < 300);
+    for (size_t at = (size_t)named; at + 2 < 300; at += 2)
+        (void)memcpy(long_path + at, "./", 2);
+    for (size_t at = strlen(long_path); at < sizeof long_path - 1; at++)
+        long_path[at] = 'f';
+    out_path = long_path;
+    status = flush_output();
+    CHECK(status < 0 && write_calls == 0);
+
+    /* the written profile does not reach the disk, or its close fails */
+    reset();
+    out_path = path_of("flush");
+    fsync_fails = 1;
+    status = flush_output();
+    CHECK(status < 0 && write_calls == 2);
+    reset();
+    out_path = path_of("flush");
+    close_fails = 1;
+    status = flush_output();
+    CHECK(status < 0 && write_calls == 2);
 
     /* each write in turn fails: header, sample, module count, module line */
     for (U32 at = 1; at <= 4; at++) {
@@ -509,8 +603,8 @@ static void test_flush_failures(void) {
         n_mods = 1;
         strcpy(mods[0].name, "mod_a");
         write_fail_at = at;
-        flush_output();
-        CHECK(write_calls == calls_made[at - 1]);
+        status = flush_output();
+        CHECK(status < 0 && write_calls == calls_made[at - 1]);
     }
 }
 
@@ -546,6 +640,18 @@ static void test_main_start_errors(void) {
     put("load", "0\n");
     status = run_main(3, "1", "0", NULL, NULL);
     CHECK(status == 1);
+
+    /* a device name too long for its path */
+    static char long_dev[300];
+    (void)memset(long_dev, 'd', sizeof long_dev - 1);
+    reset();
+    status = run_main(5, "0", "1000", path_of("m"), long_dev);
+    CHECK(status == 1 && read_calls == 0);
+
+    /* the profile cannot be written */
+    reset();
+    status = run_main(4, "0", "1000", "/data/boot-cpu-io", NULL);
+    CHECK(status == 1 && n_samples == 1);
 }
 
 static void test_main_runs(void) {
