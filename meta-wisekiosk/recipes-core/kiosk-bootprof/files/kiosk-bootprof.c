@@ -75,8 +75,9 @@ static void on_signal(int32_t sig) {
 /* Re-read a proc/sysfs file from offset 0 into buf. Returns length, or -1. */
 static ssize_t reread(int fd, char* buf, size_t cap) {
     ssize_t n;
+    off_t offset = lseek(fd, 0, SEEK_SET);
 
-    if (lseek(fd, 0, SEEK_SET) == (off_t)-1)
+    if (offset == (off_t)-1)
         return -1;
     n = read(fd, buf, cap - 1);
     if (n < 0)
@@ -227,6 +228,7 @@ static void flush_output(void) {
     unsigned int j;
     int fd;
     ssize_t len;
+    ssize_t written;
 
     fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY);
     if (fd >= 0) {
@@ -255,7 +257,8 @@ static void flush_output(void) {
                    "# up user nice sys idle iowait irq softirq rd_ios rd_ms wr_ios "
                    "wr_ms inflight io_ticks nrun nproc\n",
                    dev_name, interval_ms, n_samples, n_late, self_us, n_samples ? (double)samples[0].up_ns / 1e9 : 0.0);
-    if (write(fd, line, (size_t)len) != len)
+    written = write(fd, line, (size_t)len);
+    if (written != len)
         goto done;
 
     for (i = 0; i < n_samples; i++) {
@@ -269,18 +272,21 @@ static void flush_output(void) {
                                     " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %u %u\n",
                                     s->disk[0], s->disk[3], s->disk[4], s->disk[7], s->disk[8], s->disk[9], s->nrun,
                                     s->nproc);
-        if (write(fd, line, j) != (ssize_t)j)
+        written = write(fd, line, j);
+        if (written != (ssize_t)j)
             break;
     }
 
     /* Module first-seen timeline, in discovery order. '#' prefixed so the
      * sample analyzer skips it. */
     len = snprintf(line, sizeof line, "#M count=%u overflow=%d\n", n_mods, mods_overflow);
-    if (write(fd, line, (size_t)len) != len)
+    written = write(fd, line, (size_t)len);
+    if (written != len)
         goto done;
     for (i = 0; i < n_mods; i++) {
         len = snprintf(line, sizeof line, "#M %.2f %s\n", (double)mods[i].first_ns / 1e9, mods[i].name);
-        if (write(fd, line, (size_t)len) != len)
+        written = write(fd, line, (size_t)len);
+        if (written != len)
             break;
     }
 done:
@@ -294,6 +300,7 @@ int32_t main(int32_t argc, char** argv) {
     uint64_t start;
     uint64_t grid;
     int32_t status;
+    uint64_t now;
     double duration_s = 150.0;
 
     if (argc > 1 && sscanf(argv[1], "%lf", &duration_s) != 1)
@@ -384,7 +391,8 @@ int32_t main(int32_t argc, char** argv) {
             break;
 
         grid += (uint64_t)interval_ms * 1000000ULL;
-        if (grid <= now_ns()) {
+        now = now_ns();
+        if (grid <= now) {
             /* A missed grid slot is counted and the grid resyncs. */
             n_late++;
             grid = now_ns() + (uint64_t)interval_ms * 1000000ULL;

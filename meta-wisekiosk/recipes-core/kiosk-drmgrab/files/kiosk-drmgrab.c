@@ -80,7 +80,7 @@ int32_t main(void) {
     /* Copied first, so a slow reader does not hold the buffer. */
     if (ioctl(buffer, DMA_BUF_IOCTL_SYNC, &sync))
         die("wait for the buffer");
-    memcpy(copy, (char*)map + fb->offsets[0], size);
+    (void)memcpy(copy, (char*)map + fb->offsets[0], size);
 
     (void)printf("%u %u %u %.4s %" PRIu64 "\n", fb->width, fb->height, fb->pitches[0], (char*)&fb->pixel_format,
                  fb->modifier);
