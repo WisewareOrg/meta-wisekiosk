@@ -21,32 +21,37 @@
 #include <xf86drmMode.h>
 
 static void die(const char* what) {
-    dprintf(STDERR_FILENO, "kiosk-drmgrab: %s: %s\n", what, strerror(errno));
+    (void)dprintf(STDERR_FILENO, "kiosk-drmgrab: %s: %s\n", what, strerror(errno));
     exit(1);
 }
 
-static uint32_t scanned_out(int card) {
+static uint32_t scanned_out(int32_t card) {
     drmModeRes* resources = drmModeGetResources(card);
 
     if (!resources)
         die("no display resources");
-    for (int i = 0; i < resources->count_crtcs; i++) {
+    for (int32_t i = 0; i < resources->count_crtcs; i++) {
         drmModeCrtc* crtc = drmModeGetCrtc(card, resources->crtcs[i]);
 
         if (crtc && crtc->mode_valid && crtc->buffer_id)
             return crtc->buffer_id;
     }
-    dprintf(STDERR_FILENO, "kiosk-drmgrab: the panel is driven at no mode, or shows no buffer\n");
+    (void)dprintf(STDERR_FILENO, "kiosk-drmgrab: the panel is driven at no mode, or shows no buffer\n");
     exit(1);
 }
 
-int main(void) {
+int32_t main(void) {
     struct dma_buf_sync sync = {.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ};
-    int card = open("/dev/dri/card0", O_RDWR | O_CLOEXEC), buffer;
+    int32_t card = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+    int32_t buffer;
+    int32_t exported;
+    int32_t flushed;
     drmModeFB2* fb;
     off_t end;
     size_t size;
-    void *map, *copy;
+    size_t written;
+    void* map;
+    void* copy;
 
     if (card < 0)
         die("/dev/dri/card0");
@@ -57,10 +62,11 @@ int main(void) {
     if (!fb)
         die("describe the buffer");
     if (!fb->handles[0]) {
-        dprintf(STDERR_FILENO, "kiosk-drmgrab: the driver gives this user no handle to the buffer\n");
+        (void)dprintf(STDERR_FILENO, "kiosk-drmgrab: the driver gives this user no handle to the buffer\n");
         exit(1);
     }
-    if (drmPrimeHandleToFD(card, fb->handles[0], DRM_CLOEXEC, &buffer))
+    exported = drmPrimeHandleToFD(card, fb->handles[0], DRM_CLOEXEC, &buffer);
+    if (exported != 0)
         die("export the buffer");
     end = lseek(buffer, 0, SEEK_END);
     if (end < 0)
@@ -76,9 +82,13 @@ int main(void) {
         die("wait for the buffer");
     memcpy(copy, (char*)map + fb->offsets[0], size);
 
-    printf("%u %u %u %.4s %" PRIu64 "\n", fb->width, fb->height, fb->pitches[0], (char*)&fb->pixel_format,
-           fb->modifier);
-    if (fwrite(copy, 1, size, stdout) != size || fflush(stdout))
+    (void)printf("%u %u %u %.4s %" PRIu64 "\n", fb->width, fb->height, fb->pitches[0], (char*)&fb->pixel_format,
+                 fb->modifier);
+    written = fwrite(copy, 1, size, stdout);
+    if (written != size)
+        die("write the buffer");
+    flushed = fflush(stdout);
+    if (flushed != 0)
         die("write the buffer");
     return 0;
 }
