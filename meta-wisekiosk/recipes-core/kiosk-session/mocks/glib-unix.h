@@ -3,17 +3,25 @@
 #define MOCK_GLIB_UNIX_H
 
 #include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
 
+/** GLib's integer. */
+typedef int32_t gint;
 /** GLib's boolean. */
-typedef int gboolean;
+typedef gint gboolean;
 /** GLib's untyped pointer. */
 typedef void* gpointer;
-/** GLib's integer. */
-typedef int gint;
 /** GLib's unsigned integer. */
-typedef unsigned int guint;
+typedef uint32_t guint;
+/** GLib's unsigned long, as wide as a pointer on Linux. */
+typedef uintptr_t gulong;
+/** GLib's signed size. */
+typedef ssize_t gssize;
 /** GLib's type identifier. */
-typedef unsigned long GType;
+typedef size_t GType;
+/** GLib's error domain. */
+typedef uint32_t GQuark;
 /** The false value. */
 #define FALSE 0
 /** The true value. */
@@ -30,24 +38,24 @@ typedef enum {
 
 /** An error GLib reports. */
 typedef struct {
-    int domain;     ///< The error's domain.
-    int code;       ///< The error's code in its domain.
+    GQuark domain;  ///< The error's domain.
+    gint code;      ///< The error's code in its domain.
     char* message;  ///< What went wrong.
 } GError;
 
 /** The object every GLib type derives from. */
 typedef struct _GObject {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } GObject;
 
 /** The outcome of an asynchronous call. */
 typedef struct _GAsyncResult {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } GAsyncResult;
 
 /** A main loop. */
 typedef struct _GMainLoop {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } GMainLoop;
 
 /** A function a timeout runs. */
@@ -77,7 +85,7 @@ void g_printerr(const char* format, ...);
  * @param code The code.
  * @return Whether it is.
  */
-gboolean g_error_matches(const GError* error, int domain, int code);
+gboolean g_error_matches(const GError* error, GQuark domain, gint code);
 
 /**
  * Run a function after a number of seconds, and again every time it returns true.
@@ -106,7 +114,7 @@ guint g_unix_fd_add(gint fd, GIOCondition condition, GUnixFDSourceFunc function,
  * @param data Its argument.
  * @return The connection's identifier.
  */
-unsigned long g_signal_connect(gpointer instance, const char* signal, GCallback handler, gpointer data);
+gulong g_signal_connect(gpointer instance, const char* signal, GCallback handler, gpointer data);
 
 /**
  * Make an object with properties.

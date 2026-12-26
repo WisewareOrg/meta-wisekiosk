@@ -6,32 +6,32 @@
 
 /** A web view. */
 typedef struct _WebKitWebView {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } WebKitWebView;
 
 /** A web view's settings. */
 typedef struct _WebKitSettings {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } WebKitSettings;
 
 /** A network session. */
 typedef struct _WebKitNetworkSession {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } WebKitNetworkSession;
 
 /** One experimental feature. */
 typedef struct _WebKitFeature {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } WebKitFeature;
 
 /** The features of a WebKit. */
 typedef struct _WebKitFeatureList {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } WebKitFeatureList;
 
 /** A JavaScript value. */
 typedef struct _JSCValue {
-    int unused;  ///< Nothing.
+    uint8_t unused;  ///< Nothing.
 } JSCValue;
 
 /** The stages of a load. */
@@ -48,7 +48,7 @@ typedef enum {
 /** The type of a web view. */
 #define WEBKIT_TYPE_WEB_VIEW 1UL
 /** The domain of a network error. */
-#define WEBKIT_NETWORK_ERROR 2
+#define WEBKIT_NETWORK_ERROR 2U
 /** The code of a load that was cancelled. */
 #define WEBKIT_NETWORK_ERROR_CANCELLED 3
 /** Cast an object to a web view. */
@@ -81,7 +81,7 @@ const char* webkit_web_view_get_title(WebKitWebView* view);
  */
 void webkit_web_view_evaluate_javascript(WebKitWebView* view,
                                          const char* script,
-                                         long length,
+                                         gssize length,
                                          const char* world,
                                          const char* source,
                                          gpointer cancellable,
