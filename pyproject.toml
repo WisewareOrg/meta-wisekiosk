@@ -23,7 +23,7 @@ dev = [
 
 [tool.uv.sources]
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
-wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "8cab4fe9ce68ed162eed4daf009f42ab63b1695b" }
+wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "e109e4be4ada03aa465c8468f5800b66becd4117" }
 wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0.10.0" }
 
 [tool.pytest.ini_options]
