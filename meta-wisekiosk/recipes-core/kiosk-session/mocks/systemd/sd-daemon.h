@@ -1,4 +1,4 @@
-/** Mock of systemd's notification calls kiosk-browser makes. The test defines them. */
+/** Mock of systemd's notification calls kiosk-browser makes. kiosk-browser_mock.c defines them. */
 #ifndef MOCK_SD_DAEMON_H
 #define MOCK_SD_DAEMON_H
 

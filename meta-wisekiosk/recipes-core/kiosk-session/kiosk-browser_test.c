@@ -1,553 +1,291 @@
 /* Unit tests for files/kiosk-browser.c, the file the recipe compiles, included whole.
  *
- * GLib, WPE WebKit and systemd's notification calls are mocks (mocks/) that record what the program asks of them and
- * answer as the test says; the console switch file is a file this test writes. open, poll and exit are replaced through
- * macros defined before the include, and exit returns to the test, so every path of the program runs.
+ * GLib, WPE WebKit and systemd's notification calls are mocks (mocks/) that record what the program asks of them in
+ * browser_mock and answer as the case says; the console switch file is a scratch file the case writes. open and poll
+ * are redirected by the macros before the include to the mocks of mocks/kiosk-browser_mock.c. exit is the C
+ * library's: each case runs in a child (testing/case.h), which judges how the program ended and what it wrote.
+ * A name redirected by an object-like macro reaches its mock from test code too; where the real call is wanted, the
+ * redirection is function-like and the call is written (name)(...), as the real open is here.
  */
 #define _GNU_SOURCE
 #include <assert.h>
-#include <errno.h>
 #include <fcntl.h>
-#include <ftw.h>
 #include <poll.h>
-#include <setjmp.h>
-#include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <glib-unix.h>
 #include <systemd/sd-daemon.h>
 #include <wpe/webkit.h>
 
-enum { LOG_SIZE = 1024, COUNT_LIMIT = 1000000 };
+#include "case.h"
+#include "kiosk-browser_mock.h"
 
-static char active_path[256];
-static gboolean active_exists;
-static size_t poll_calls;
-static size_t poll_switches_at;
-static char notices[LOG_SIZE];
-static char errors[LOG_SIZE];
-static WebKitWebView view_object;
-static const char* title;
-static gboolean has_damage_feature;
-static gboolean answers;
-static GCallback connected[4];
-static const char* connected_names[4];
-static size_t connected_count;
-static GSourceFunc timeout_function;
-static gpointer timeout_data;
-static guint timeout_interval;
-static size_t timeout_count;
-static GUnixFDSourceFunc fd_function;
-static gint fd_added;
-static size_t loops_run;
-static gboolean feature_disabled;
-static const char* script_run;
-static GAsyncReadyCallback script_callback;
-static const char* loaded_uri;
-static jmp_buf exit_point;
-static int32_t exit_status;
-
-static size_t count_up(size_t count) {
-    if (count >= COUNT_LIMIT)
-        abort();
-    return count + 1;
-}
-
-static void put(const char* content) {
-    FILE* file = fopen(active_path, "w");
-    int32_t written;
-    int32_t closed;
-
-    if (!file)
-        abort();
-    written = fputs(content, file);
-    if (written < 0)
-        abort();
-    closed = fclose(file);
-    if (closed != 0)
-        abort();
-}
-
-static int mock_open(const char* path, int flags, ...) {
-    if (strcmp(path, "/sys/class/tty/tty0/active") != 0)
-        return -1;
-    if (!active_exists) {
-        errno = ENOENT;
-        return -1;
-    }
-    return open(active_path, flags);
-}
-
-static int32_t mock_poll(struct pollfd* fds, nfds_t count, int32_t timeout) {
-    (void)fds;
-    (void)count;
-    (void)timeout;
-    poll_calls = count_up(poll_calls);
-    if (poll_calls == poll_switches_at)
-        put("tty1\n");
-    return 0;
-}
-
-static void mock_exit(int32_t status) __attribute__((noreturn));
-
-static void mock_exit(int32_t status) {
-    exit_status = status;
-    longjmp(exit_point, 1);
-}
-
-static void vappend(char* log, const char* format, va_list args) {
-    size_t used = strlen(log);
-    int32_t written;
-
-    if (used >= LOG_SIZE)
-        abort();
-    written = vsnprintf(log + used, LOG_SIZE - used, format, args);
-    if (written < 0)
-        abort();
-}
-
-static void appendf(char* log, const char* format, ...) {
-    va_list args;
-
-    va_start(args, format);
-    vappend(log, format, args);
-    va_end(args);
-}
-
-void g_printerr(const char* format, ...) {
-    va_list args;
-
-    va_start(args, format);
-    vappend(errors, format, args);
-    va_end(args);
-}
-
-gboolean g_error_matches(const GError* error, GQuark domain, gint code) {
-    return error->domain == domain && error->code == code;
-}
-
-guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data) {
-    timeout_interval = interval;
-    timeout_function = function;
-    timeout_data = data;
-    timeout_count = count_up(timeout_count);
-    return (guint)timeout_count;
-}
-
-guint g_unix_fd_add(gint fd, GIOCondition condition, GUnixFDSourceFunc function, gpointer data) {
-    (void)condition;
-    (void)data;
-    fd_added = fd;
-    fd_function = function;
-    return 1;
-}
-
-gulong g_signal_connect(gpointer instance, const char* signal, GCallback handler, gpointer data) {
-    (void)instance;
-    (void)data;
-    connected_names[connected_count] = signal;
-    connected[connected_count] = handler;
-    connected_count = count_up(connected_count);
-    return connected_count;
-}
-
-gpointer g_object_new(GType type, const char* first, ...) {
-    (void)type;
-    (void)first;
-    return &view_object;
-}
-
-GMainLoop* g_main_loop_new(gpointer context, gboolean running) {
-    static GMainLoop loop_object;
-
-    (void)context;
-    (void)running;
-    return &loop_object;
-}
-
-void g_main_loop_run(GMainLoop* loop) {
-    (void)loop;
-    loops_run = count_up(loops_run);
-}
-
-int32_t sd_notify(int32_t unset_environment, const char* state) {
-    (void)unset_environment;
-    appendf(notices, "%s\n", state);
-    return 1;
-}
-
-int32_t sd_notifyf(int32_t unset_environment, const char* format, ...) {
-    va_list args;
-
-    (void)unset_environment;
-    va_start(args, format);
-    vappend(notices, format, args);
-    va_end(args);
-    appendf(notices, "\n");
-    return 1;
-}
-
-void webkit_web_view_load_uri(WebKitWebView* view, const char* uri) {
-    (void)view;
-    loaded_uri = uri;
-}
-
-const char* webkit_web_view_get_title(WebKitWebView* view) {
-    (void)view;
-    return title;
-}
-
-void webkit_web_view_evaluate_javascript(WebKitWebView* view,
-                                         const char* script,
-                                         gssize length,
-                                         const char* world,
-                                         const char* source,
-                                         gpointer cancellable,
-                                         GAsyncReadyCallback callback,
-                                         gpointer data) {
-    (void)view;
-    (void)length;
-    (void)world;
-    (void)source;
-    (void)cancellable;
-    (void)data;
-    assert(script != NULL && callback != NULL);
-    script_run = script;
-    script_callback = callback;
-}
-
-JSCValue* webkit_web_view_evaluate_javascript_finish(WebKitWebView* view, GAsyncResult* result, GError** error) {
-    static JSCValue answer_object;
-
-    (void)view;
-    (void)result;
-    (void)error;
-    return answers ? &answer_object : NULL;
-}
-
-WebKitSettings* webkit_settings_new_with_settings(const char* first, ...) {
-    static WebKitSettings settings_object;
-
-    (void)first;
-    return &settings_object;
-}
-
-WebKitFeatureList* webkit_settings_get_all_features(void) {
-    static WebKitFeatureList features_object;
-
-    return &features_object;
-}
-
-WebKitFeature* webkit_feature_list_find(WebKitFeatureList* features, const char* name) {
-    static WebKitFeature feature_object;
-
-    (void)features;
-    return has_damage_feature && strcmp(name, "PropagateDamagingInformation") == 0 ? &feature_object : NULL;
-}
-
-void webkit_settings_set_feature_enabled(WebKitSettings* settings, WebKitFeature* feature, gboolean enabled) {
-    (void)settings;
-    (void)feature;
-    feature_disabled = !enabled;
-}
-
-WebKitNetworkSession* webkit_network_session_new_ephemeral(void) {
-    static WebKitNetworkSession session_object;
-
-    return &session_object;
-}
-
-#define open(path, flags) mock_open(path, flags)
 #define poll mock_poll
-#define exit(status) mock_exit(status)
+#define open(path, flags) mock_open(path, flags)
 #define main(argc, argv) kiosk_browser_main(argc, argv)
 #include "files/kiosk-browser.c"
 
-static size_t failures;
-
-static void check(gboolean held, const char* file, int32_t line, const char* text) {
-    if (held)
-        return;
-    (void)fprintf(stderr, "%s:%d: check failed: %s\n", file, line, text);
-    failures = count_up(failures);
-}
-
-#define CHECK(condition) check((condition), __FILE__, __LINE__, #condition)
-
+/* The program's start, the console in front (tty2), and WebKit with the damage feature. */
 static void reset(void) {
-    assert(active_path[0] != '\0');
+    mock_reset();
     url = NULL;
     failed = FALSE;
     logged = FALSE;
-    active_exists = TRUE;
-    put("tty2\n");
-    poll_calls = poll_switches_at = 0;
-    notices[0] = errors[0] = '\0';
-    title = NULL;
-    has_damage_feature = TRUE;
-    answers = FALSE;
-    connected_count = 0;
-    timeout_function = NULL;
-    timeout_data = NULL;
-    timeout_interval = 0;
-    timeout_count = 0;
-    fd_function = NULL;
-    fd_added = -1;
-    loops_run = 0;
-    feature_disabled = FALSE;
-    script_run = NULL;
-    script_callback = NULL;
-    loaded_uri = NULL;
-    exit_status = -1;
+    browser_mock.active_exists = true;
+    case_put(MOCK_ACTIVE, "tty2\n");
+    browser_mock.has_damage_feature = true;
+    browser_mock.fd_added = -1;
 }
 
 static int32_t run_main(int32_t argc, const char* second) {
     char* argv[3] = {(char*)"kiosk-browser", (char*)second, (char*)"extra"};
-    int32_t status = -1;
 
-    exit_status = -1;
-    if (setjmp(exit_point) == 0)
-        status = kiosk_browser_main(argc, argv);
-    return status;
+    return kiosk_browser_main(argc, argv);
 }
 
-/* Runs fn and says whether it called exit. */
-static gboolean exits(void (*const fn)(void)) {
-    exit_status = -1;
-    if (setjmp(exit_point) == 0) {
-        fn();
-        return FALSE;
-    }
-    return TRUE;
+static void test_load(size_t row) {
+    gboolean removed;
+
+    (void)row;
+    reset();
+    url = "http://localhost:8080";
+
+    removed = load(&browser_mock.view_object);
+
+    CHECK(removed == G_SOURCE_REMOVE && strcmp(browser_mock.loaded_uri, "http://localhost:8080") == 0);
 }
 
-static void die_why(void) {
+static void test_die(size_t row) {
+    (void)row;
+    reset();
+
     die("why");
 }
 
-static gboolean test_die_and_load(void) {
-    size_t before = failures;
-    gboolean removed;
-    gboolean exited;
-
-    reset();
-    url = "http://localhost:8080";
-    removed = load(&view_object);
-    CHECK(removed == G_SOURCE_REMOVE && strcmp(loaded_uri, "http://localhost:8080") == 0);
-    exited = exits(die_why);
-    CHECK(exited == TRUE);
-    CHECK(exit_status == 1 && strcmp(errors, "kiosk-browser: why\n") == 0);
-    return failures == before;
-}
-
-static gboolean test_load_failed(void) {
-    size_t before = failures;
+static void test_load_failed(size_t row) {
     GError cancelled = {.domain = WEBKIT_NETWORK_ERROR, .code = WEBKIT_NETWORK_ERROR_CANCELLED, .message = "cancelled"};
     GError refused = {.domain = WEBKIT_NETWORK_ERROR, .code = 99, .message = "refused"};
     GError other_domain = {.domain = 77, .code = WEBKIT_NETWORK_ERROR_CANCELLED, .message = "other"};
     gboolean handled;
 
+    (void)row;
     reset();
-    handled = on_load_failed(&view_object, WEBKIT_LOAD_FINISHED, (char*)"http://x", &cancelled);
-    CHECK(handled == FALSE);
-    CHECK(failed == TRUE && logged == FALSE && timeout_count == 0 && notices[0] == '\0' && errors[0] == '\0');
+    assert(failed == FALSE && logged == FALSE && browser_mock.notices[0] == '\0');
 
-    handled = on_load_failed(&view_object, WEBKIT_LOAD_FINISHED, (char*)"http://x", &refused);
+    handled = on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED, (char*)"http://x", &cancelled);
     CHECK(handled == FALSE);
-    CHECK(logged == TRUE && timeout_count == 1 && timeout_interval == 5 && timeout_function == load &&
-          timeout_data == &view_object);
-    CHECK(strcmp(errors, "kiosk-browser: load of http://x failed: refused, retrying every 5 s\n") == 0);
-    CHECK(strcmp(notices, "STATUS=load failed: refused\n") == 0);
+    CHECK(failed == TRUE && logged == FALSE && browser_mock.timeout_count == 0 && browser_mock.notices[0] == '\0');
 
-    handled = on_load_failed(&view_object, WEBKIT_LOAD_FINISHED, (char*)"http://x", &other_domain);
+    handled = on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED, (char*)"http://x", &refused);
     CHECK(handled == FALSE);
-    CHECK(strstr(errors + 1, "kiosk-browser: load of") == NULL);
-    CHECK(timeout_count == 2 && strstr(notices, "STATUS=load failed: other\n") != NULL);
-    return failures == before;
+    CHECK(logged == TRUE && browser_mock.timeout_count == 1 && browser_mock.timeout_interval == 5 &&
+          browser_mock.timeout_function == load && browser_mock.timeout_data == &browser_mock.view_object);
+    CHECK(strcmp(browser_mock.notices, "STATUS=load failed: refused\n") == 0);
+
+    handled = on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED, (char*)"http://x", &other_domain);
+    CHECK(handled == FALSE);
+    CHECK(browser_mock.timeout_count == 2 && strstr(browser_mock.notices, "STATUS=load failed: other\n") != NULL);
 }
 
-static gboolean test_load_changed(void) {
-    size_t before = failures;
-
+static void test_load_changed(size_t row) {
+    (void)row;
     reset();
-    title = "Page";
+    browser_mock.title = "Page";
     failed = TRUE;
     logged = TRUE;
-    on_load_changed(&view_object, WEBKIT_LOAD_STARTED);
-    CHECK(failed == FALSE && logged == TRUE && notices[0] == '\0');
+    assert(browser_mock.notices[0] == '\0');
 
-    on_load_changed(&view_object, WEBKIT_LOAD_FINISHED);
-    CHECK(logged == FALSE && strcmp(notices, "STATUS=loaded Page\n") == 0);
+    on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_STARTED);
+    CHECK(failed == FALSE && logged == TRUE && browser_mock.notices[0] == '\0');
 
-    notices[0] = '\0';
+    on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED);
+    CHECK(logged == FALSE && strcmp(browser_mock.notices, "STATUS=loaded Page\n") == 0);
+
+    browser_mock.notices[0] = '\0';
     logged = TRUE;
     failed = TRUE;
-    on_load_changed(&view_object, WEBKIT_LOAD_FINISHED);
-    CHECK(logged == TRUE && notices[0] == '\0');
+    on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED);
+    CHECK(logged == TRUE && browser_mock.notices[0] == '\0');
 
     failed = FALSE;
-    title = NULL;
-    on_load_changed(&view_object, WEBKIT_LOAD_FINISHED);
-    title = "";
-    on_load_changed(&view_object, WEBKIT_LOAD_FINISHED);
-    CHECK(logged == TRUE && notices[0] == '\0');
-    return failures == before;
+    browser_mock.title = NULL;
+    on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED);
+    browser_mock.title = "";
+    on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED);
+    CHECK(logged == TRUE && browser_mock.notices[0] == '\0');
 }
 
-static void terminated(void) {
-    on_terminated(&view_object, WEBKIT_WEB_PROCESS_CRASHED);
+static void test_terminated(size_t row) {
+    (void)row;
+    reset();
+
+    on_terminated(&browser_mock.view_object, WEBKIT_WEB_PROCESS_CRASHED);
 }
 
-static gboolean test_answers(void) {
-    size_t before = failures;
-    gboolean exited;
+/* ask registers on_answer as the script's callback; the case then calls on_answer as WebKit would. */
+static void test_answers(size_t row) {
     gboolean continued;
 
+    (void)row;
     reset();
-    exited = exits(terminated);
-    CHECK(exited == TRUE && exit_status == 1);
-    CHECK(strcmp(errors, "kiosk-browser: the web process ended\n") == 0);
+    assert(browser_mock.notices[0] == '\0' && !browser_mock.answers);
 
-    continued = ask(&view_object);
+    continued = ask(&browser_mock.view_object);
     CHECK(continued == G_SOURCE_CONTINUE);
-    CHECK(strcmp(script_run, "0") == 0 && script_callback == on_answer);
-    {
-        GAsyncReadyCallback const callback = script_callback;
+    CHECK(strcmp(browser_mock.script_run, "0") == 0 && browser_mock.script_callback == on_answer);
 
-        callback((GObject*)&view_object, NULL, NULL);
-        CHECK(notices[0] == '\0');
-        answers = TRUE;
-        callback((GObject*)&view_object, NULL, NULL);
-        CHECK(strcmp(notices, "WATCHDOG=1\n") == 0);
-    }
-    return failures == before;
+    on_answer((GObject*)&browser_mock.view_object, NULL, NULL);
+    CHECK(browser_mock.notices[0] == '\0');
+    browser_mock.answers = true;
+    on_answer((GObject*)&browser_mock.view_object, NULL, NULL);
+    CHECK(strcmp(browser_mock.notices, "WATCHDOG=1\n") == 0);
 }
 
-static int32_t switch_fd;
-
-static void switch_away(void) {
-    (void)on_switch(switch_fd, G_IO_PRI, NULL);
-}
-
-static gboolean test_console(void) {
-    size_t before = failures;
+static void test_console(size_t row) {
     int32_t fd;
     int32_t closed;
     gboolean continued;
-    gboolean exited;
 
+    (void)row;
     reset();
-    fd = (open)(active_path, O_RDONLY);
+    fd = (open)(case_path(MOCK_ACTIVE), O_RDONLY);
+    assert(fd >= 0);
+
     CHECK(on_vt1(fd) == 0);
-    put("tty1\n");
+    case_put(MOCK_ACTIVE, "tty1\n");
     CHECK(on_vt1(fd) == 1);
-    put("tty12\n");
+    case_put(MOCK_ACTIVE, "tty12\n");
     CHECK(on_vt1(fd) == 0);
-    put("tty");
+    case_put(MOCK_ACTIVE, "tty");
     CHECK(on_vt1(fd) == 0);
-    put("tty1\n");
+    case_put(MOCK_ACTIVE, "tty1\n");
     continued = on_switch(fd, G_IO_PRI, NULL);
     CHECK(continued == G_SOURCE_CONTINUE);
     closed = close(fd);
     CHECK(closed == 0);
     CHECK(on_vt1(-1) == 1);
-
-    fd = (open)(active_path, O_RDONLY);
-    put("tty2\n");
-    switch_fd = fd;
-    exited = exits(switch_away);
-    CHECK(exited == TRUE);
-    CHECK(exit_status == 0);
-    closed = close(fd);
-    CHECK(closed == 0);
-    return failures == before;
 }
 
-static gboolean test_main(void) {
-    size_t before = failures;
+static void test_switch_away(size_t row) {
+    int32_t fd;
+
+    (void)row;
+    reset();
+    fd = (open)(case_path(MOCK_ACTIVE), O_RDONLY);
+    assert(fd >= 0);
+
+    (void)on_switch(fd, G_IO_PRI, NULL);
+}
+
+static void test_usage(size_t row) {
+    static const int32_t argcs[2] = {1, 3};
+
+    assert(row < 2);
+    reset();
+
+    (void)run_main(argcs[row], "http://x");
+}
+
+static void test_waits_then_runs(size_t row) {
     int32_t status;
 
+    (void)row;
     reset();
-    status = run_main(1, NULL);
-    CHECK(status == -1 && exit_status == 1);
-    CHECK(strcmp(errors, "kiosk-browser: usage: kiosk-browser URL\n") == 0);
-    status = run_main(3, "http://x");
-    CHECK(status == -1 && exit_status == 1);
+    browser_mock.poll_switches_at = 3;
+    assert(browser_mock.fd_added == -1 && browser_mock.connected_count == 0);
 
-    /* on another console at the start: waits, petting the watchdog, until vt1 is in front */
-    reset();
-    poll_switches_at = 3;
     status = run_main(2, "http://localhost:8080");
+
     CHECK(status == 0);
-    CHECK(poll_calls == 3 && strcmp(notices, "WATCHDOG=1\nWATCHDOG=1\nWATCHDOG=1\n") == 0);
-    CHECK(strcmp(url, "http://localhost:8080") == 0 && strcmp(loaded_uri, url) == 0);
-    CHECK(feature_disabled == 1 && connected_count == 3 && loops_run == 1);
-    CHECK(strcmp(connected_names[0], "load-failed") == 0 && connected[0] == G_CALLBACK(on_load_failed));
-    CHECK(strcmp(connected_names[1], "load-changed") == 0 && connected[1] == G_CALLBACK(on_load_changed));
-    CHECK(strcmp(connected_names[2], "web-process-terminated") == 0 && connected[2] == G_CALLBACK(on_terminated));
-    CHECK(timeout_function == ask && timeout_interval == 5 && timeout_data == &view_object);
-    CHECK(fd_function == on_switch && fd_added >= 0);
-
-    /* on vt1 at the start, and no switch file at all counts as vt1 */
-    reset();
-    put("tty1\n");
-    status = run_main(2, "http://x");
-    CHECK(status == 0 && poll_calls == 0 && loops_run == 1);
-    reset();
-    active_exists = FALSE;
-    status = run_main(2, "http://x");
-    CHECK(status == 0 && poll_calls == 0 && loops_run == 1 && fd_added == -1);
-
-    /* a WebKit without the feature */
-    reset();
-    put("tty1\n");
-    has_damage_feature = FALSE;
-    status = run_main(2, "http://x");
-    CHECK(status == -1 && exit_status == 1 && loops_run == 0);
-    CHECK(strstr(errors, "kiosk-browser: this WebKit has no PropagateDamagingInformation\n") != NULL);
-    return failures == before;
+    CHECK(browser_mock.poll_calls == 3 && strcmp(browser_mock.notices, "WATCHDOG=1\nWATCHDOG=1\nWATCHDOG=1\n") == 0);
+    CHECK(strcmp(url, "http://localhost:8080") == 0 && strcmp(browser_mock.loaded_uri, url) == 0);
+    CHECK(browser_mock.feature_disabled && browser_mock.connected_count == 3 && browser_mock.loops_run == 1);
+    CHECK(strcmp(browser_mock.connected_names[0], "load-failed") == 0 &&
+          browser_mock.connected[0] == G_CALLBACK(on_load_failed));
+    CHECK(strcmp(browser_mock.connected_names[1], "load-changed") == 0 &&
+          browser_mock.connected[1] == G_CALLBACK(on_load_changed));
+    CHECK(strcmp(browser_mock.connected_names[2], "web-process-terminated") == 0 &&
+          browser_mock.connected[2] == G_CALLBACK(on_terminated));
+    CHECK(browser_mock.timeout_function == ask && browser_mock.timeout_interval == 5 &&
+          browser_mock.timeout_data == &browser_mock.view_object);
+    CHECK(browser_mock.fd_function == on_switch && browser_mock.fd_added >= 0);
 }
 
-static int remove_entry(const char* path, const struct stat* info, int32_t type, struct FTW* position) {
-    (void)info;
-    (void)type;
-    (void)position;
-    return remove(path);
+static void test_vt1_at_start(size_t row) {
+    int32_t status;
+
+    (void)row;
+    reset();
+    case_put(MOCK_ACTIVE, "tty1\n");
+
+    status = run_main(2, "http://x");
+
+    CHECK(status == 0 && browser_mock.poll_calls == 0 && browser_mock.loops_run == 1);
 }
+
+static void test_no_switch_file(size_t row) {
+    int32_t status;
+
+    (void)row;
+    reset();
+    browser_mock.active_exists = false;
+
+    status = run_main(2, "http://x");
+
+    CHECK(status == 0 && browser_mock.poll_calls == 0 && browser_mock.loops_run == 1 && browser_mock.fd_added == -1);
+}
+
+static void test_no_damage_feature(size_t row) {
+    (void)row;
+    reset();
+    case_put(MOCK_ACTIVE, "tty1\n");
+    browser_mock.has_damage_feature = false;
+
+    (void)run_main(2, "http://x");
+}
+
+/* A case: its body, its row, and how it must end. */
+struct browser_case {
+    const char* name;
+    void (*body)(size_t row);
+    size_t row;
+    struct case_expected expected;
+};
+
+#define RETURNS {.exits = false}
+#define EXITS(code, text) {.exits = true, .status = (code), .err = (text)}
+#define USAGE "kiosk-browser: usage: kiosk-browser URL\n"
 
 int32_t(main)(void) {
-    static char dir[128];
-    const char* tmp = getenv("TMPDIR");
-    char* made;
-    int32_t length;
-    int32_t removed;
-    gboolean passed;
+    static const struct browser_case cases[] = {
+        {"load", test_load, 0, RETURNS},
+        {"die", test_die, 0, EXITS(1, "kiosk-browser: why\n")},
+        {"load failed",
+         test_load_failed,
+         0,
+         {.exits = false, .err = "kiosk-browser: load of http://x failed: refused, retrying every 5 s\n"}},
+        {"load changed", test_load_changed, 0, RETURNS},
+        {"terminated", test_terminated, 0, EXITS(1, "kiosk-browser: the web process ended\n")},
+        {"answers", test_answers, 0, RETURNS},
+        {"console", test_console, 0, RETURNS},
+        {"switch away", test_switch_away, 0, EXITS(0, NULL)},
+        {"usage, argc 1", test_usage, 0, EXITS(1, USAGE)},
+        {"usage, argc 3", test_usage, 1, EXITS(1, USAGE)},
+        {"waits then runs", test_waits_then_runs, 0, RETURNS},
+        {"vt1 at start", test_vt1_at_start, 0, RETURNS},
+        {"no switch file", test_no_switch_file, 0, RETURNS},
+        {"no damage feature", test_no_damage_feature, 0,
+         EXITS(1, "kiosk-browser: this WebKit has no PropagateDamagingInformation\n")},
+    };
 
-    length = snprintf(dir, sizeof dir, "%s/kiosk-browser-test-XXXXXX", tmp ? tmp : "/tmp");
-    assert(length > 0 && (size_t)length < sizeof dir);
-    made = mkdtemp(dir);
-    if (!made) {
-        perror("mkdtemp");
-        return 2;
+    case_setup("kiosk-browser");
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        assert(cases[i].name != NULL && cases[i].body != NULL);
+        case_assert(cases[i].name, cases[i].body, cases[i].row, cases[i].expected);
     }
-    length = snprintf(active_path, sizeof active_path, "%s/active", dir);
-    assert(length > 0 && (size_t)length < sizeof active_path);
-    passed = test_die_and_load();
-    passed = test_load_failed() && passed;
-    passed = test_load_changed() && passed;
-    passed = test_answers() && passed;
-    passed = test_console() && passed;
-    passed = test_main() && passed;
-    removed = nftw(dir, remove_entry, 8, FTW_DEPTH | FTW_PHYS);
-    CHECK(removed == 0);
-    if (!passed || failures != 0) {
-        (void)fprintf(stderr, "%zu checks failed\n", failures);
-        return 1;
-    }
-    return 0;
+    return case_finish();
 }

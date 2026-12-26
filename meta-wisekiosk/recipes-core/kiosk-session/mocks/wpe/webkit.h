@@ -1,4 +1,4 @@
-/** Mock of the WPE WebKit types and calls kiosk-browser uses. The test defines the calls. */
+/** Mock of the WPE WebKit types and calls kiosk-browser uses. kiosk-browser_mock.c defines the calls. */
 #ifndef MOCK_WPE_WEBKIT_H
 #define MOCK_WPE_WEBKIT_H
 

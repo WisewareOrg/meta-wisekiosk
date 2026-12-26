@@ -1,4 +1,4 @@
-/** Mock of the GLib types and calls kiosk-browser uses. The test defines the calls. */
+/** Mock of the GLib types and calls kiosk-browser uses. kiosk-browser_mock.c defines the calls. */
 #ifndef MOCK_GLIB_UNIX_H
 #define MOCK_GLIB_UNIX_H
 
