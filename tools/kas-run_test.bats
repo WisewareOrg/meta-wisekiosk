@@ -9,15 +9,6 @@
 # and records the call. Mocked besides are the build-input writers. HOME is a scratch directory;
 # nothing touches the host's hashserv directory, Docker or a real build.
 #
-# Cases: a keyed call makes local/keys as the caller before the container starts, with the mount still
-# read-only, and a call naming KAS_RUN_TMP_DIR mounts it read-write at the same path; an unkeyed call makes
-# nothing; a failed mkdir of local/keys stops before the container and names the path; --runtime-args is
-# refused with status 2 and the container never starts; each of SSTATE_DIR and DL_DIR, unset or naming a
-# missing directory or a regular file, stops the run before the writers and the container and names the
-# variable; the script takes no place, so none of uv, bench or labgrid-client is called by any case, beyond
-# `uv run --locked kas-container`, and no case runs a kas-container on PATH. The last is checked after every
-# case. Every other case runs with both cache variables naming existing scratch directories.
-#
 # A case fails when run as root, where the unwritable directory the failed-mkdir case makes does not deny a write.
 
 setup() {
@@ -58,6 +49,8 @@ MOCK
   export PATH=$scratch/bin:$PATH
 }
 
+# the script takes no place: it calls only `uv run --locked kas-container`, never bench or labgrid-client, so it
+# cannot deadlock under `bench exec build`; every case, success paths included, fails if a place was taken
 teardown() {
   chmod -R u+rwx "$scratch" 2>/dev/null || true
   [ ! -e "$PLACE_CALLS" ] || {
@@ -187,13 +180,4 @@ keyed_call() {
 
 @test "DL_DIR file stops the run before the writers and the container, naming DL_DIR" {
   refuses_cache DL_DIR file
-}
-
-# 6. the script takes no place: it calls only `uv run --locked kas-container`, never bench or labgrid-client, so it
-# cannot deadlock under `bench exec build`; the teardown of every case checks the same
-@test "kas-run.sh calls only uv run --locked kas-container, never bench or labgrid-client" {
-  keyed_call
-  mkcheckout refused
-  run in_checkout refused tools/kas-run.sh build x.yaml --runtime-args y
-  [ ! -e "$PLACE_CALLS" ]
 }

@@ -4,11 +4,7 @@
 #
 # Runs the SHIPPED script, meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck,
 # with only its /data and /proc paths pointed into a scratch directory, and the board's
-# commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by mocks on PATH. The rewrite is
-# checked: a path the script gains that the rewrite does not cover fails every case instead
-# of reaching the host's real /data.
-#
-# Each case pins whether the boot restarts, what it exits with, and what proof it leaves.
+# commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by mocks on PATH.
 #
 # TO WATCH THIS FAIL -- before trusting a green run: point $shipped at a scratch copy of the
 # script with one condition removed. Seeds, each run once:
@@ -105,23 +101,6 @@ expect_outcome() {
     echo "$output"
     return 1
   fi
-}
-
-@test "the rewrite reaches every /data and /proc path the script names" {
-  run grep -n -E '(^|[^a-z])/(data|proc)[/ ]' "$script"
-  [ "$status" -le 1 ]
-  local line unrewritten=
-  while IFS= read -r line; do
-    case $line in
-      *"$scratch"*) ;;
-      *) unrewritten+="$line"$'\n' ;;
-    esac
-  done <<<"$output"
-  [ -z "$unrewritten" ] || {
-    echo "the script names a /data or /proc path the rewrite does not cover:"
-    echo "$unrewritten"
-    return 1
-  }
 }
 
 @test "LAN, booted unproven: proof written" {

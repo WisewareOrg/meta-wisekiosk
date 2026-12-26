@@ -6,11 +6,6 @@
 # records its argv, whether its stdin is a terminal and what it read, and exits with $STATUS. A mock `uv`
 # on PATH records the words before `labgrid-client`, the launcher's own flags, and hands the rest to the
 # mock. A mock `ssh` on PATH records any call and fails: the script must not reach for ssh itself.
-#
-# Cases: the launcher runs the tree's pinned `labgrid-client` (`run --locked --quiet --project <tree>`); the
-# argv is `-p <place> ssh <command words>`, one word per argument and no `--` of its own, as labgrid's driver
-# adds one; a terminal on stdin is replaced by /dev/null before labgrid-client runs; a piped stdin reaches it;
-# its exit status is the script's.
 
 setup() {
   local root
