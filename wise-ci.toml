@@ -1,5 +1,5 @@
 [cpp]
-test = ["sh", "-c", "make -C meta-wisekiosk/recipes-core -j2 check && cc -c -o /dev/null seed/assert_c.c && cc -c -o /dev/null seed/assert_h.c && c++ -c -o /dev/null seed/assert_cpp.cpp"]
+test = ["sh", "-c", "make -C meta-wisekiosk/recipes-core -j2 check && cc -c -o /dev/null seed/assert_c.c && cc -c -o /dev/null seed/assert_h.c && c++ -c -o /dev/null seed/assert_cpp.cpp && g++ -x c -c -o /dev/null seed/assert_gxx.c && g++ -x c -c -o /dev/null seed/assert_h_gxx.c && cc -std=c11 -c -o /dev/null seed/assert_std.c"]
 compile-commands = ["build/c-tests/compile_commands.json"]
 
 [tests]
