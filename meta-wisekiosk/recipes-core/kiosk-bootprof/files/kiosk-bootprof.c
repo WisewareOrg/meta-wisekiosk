@@ -184,7 +184,7 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
 
     /* Stops one past the third space, or at the end of the text. */
     for (k = 0; k < end; k++) {
-        if (buf[k] == '\0' || spaces == 3)
+        if (buf[k] == '\0' || spaces >= 3)
             break;
         if (buf[k] == ' ')
             spaces++;
