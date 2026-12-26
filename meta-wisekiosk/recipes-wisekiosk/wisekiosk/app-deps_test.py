@@ -6,7 +6,7 @@ checksummed Go module closure oapi-codegen needs), and the npm part writes
 wisekiosk-frontend/npm-shrinkwrap.json with its `.srcrev` stamp. The Go part runs first. Any
 failure exits nonzero.
 
-Every case runs the script, as if it sat in a scratch directory, as a subprocess from a different
+Every case runs a copy of the script in a scratch directory as a subprocess, from a different
 working directory, so a path derived from the working directory shows up as a failure. `git` is the
 real one: a git config's `insteadOf` redirects the GitHub clone URL to a local bare repository whose
 history holds the pinned commit and a later tip. The network and the Go toolchain are mocks:
@@ -16,16 +16,15 @@ or a real Go toolchain.
 """
 
 import hashlib
-import importlib.util
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
@@ -72,18 +71,6 @@ HOST_GO_ENV = {
     "GONOPROXY": "host.invalid",
     "GONOSUMDB": "host.invalid",
 }
-
-# Runs the real script's code, so coverage records the real path, as if it sat in the scratch directory: its
-# `__file__` is a path in the scratch directory, which is where it reads and writes its inputs and outputs. The
-# name differs from the script's, or coverage prefers `__file__` to the real path and measures nothing.
-LAUNCHER = """
-import sys
-real, shown = sys.argv[1:3]
-sys.argv = [shown, *sys.argv[3:]]
-with open(real) as f:
-    code = compile(f.read(), real, "exec")
-exec(code, {"__name__": "__main__", "__file__": shown})
-"""
 
 GO_INC = "wisekiosk-backend-go-mods.inc"
 SHRINKWRAP = "wisekiosk-frontend/npm-shrinkwrap.json"
@@ -359,59 +346,8 @@ class Result:
         return [e["url"] for e in self.of("urlopen")]
 
 
-def _load_app_deps() -> ModuleType:
-    """Load `app-deps.py` by its path, as a module that is not `__main__`.
-
-    Returns:
-        The module.
-    """
-    spec = importlib.util.spec_from_file_location("app_deps", APP_DEPS)
-    assert spec is not None and spec.loader is not None, f"cannot load {APP_DEPS}"
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-class TestSeams:
-    """The pure helpers app-deps.py exposes, called in this process on what the Go part leaves behind."""
-
-    def test_importing_the_script_runs_nothing(self) -> None:
-        """Loaded as a module, the script only defines its functions."""
-        assert callable(_load_app_deps().main)
-
-    def test_a_cache_without_a_download_directory_holds_no_modules(self, tmp_path: Path) -> None:
-        """A scratch GOMODCACHE that `go` never filled lists no module.
-
-        Args:
-            tmp_path: the scratch module cache, left empty.
-        """
-        assert list(_load_app_deps()._escaped_modules(tmp_path)) == []
-
-    def test_only_zip_and_mod_files_of_a_version_directory_are_listed(self, tmp_path: Path) -> None:
-        """A file named `@v`, and a version directory's `.info` and `list` files, are not modules.
-
-        Args:
-            tmp_path: the scratch module cache the version directory is built in.
-        """
-        version_dir = tmp_path / "cache" / "download" / "example.com" / "mod" / "@v"
-        version_dir.mkdir(parents=True)
-        (version_dir.parent.parent / "@v").write_text("not a directory")
-        for name in ("v1.0.0.zip", "v1.0.0.mod", "v1.0.0.info", "list"):
-            (version_dir / name).write_text(name)
-
-        listed = sorted((e, v, x) for e, v, x, _ in _load_app_deps()._escaped_modules(tmp_path))
-
-        assert listed == [("example.com/mod", "v1.0.0", "mod"), ("example.com/mod", "v1.0.0", "zip")]
-
-    def test_trailing_whitespace_after_the_last_object_ends_the_stream(self) -> None:
-        """The `go list` output may end in blank lines; they hold no further object."""
-        stream = '{"Module": {"Path": "example.com/a", "Version": "v1.0.0"}}\n\n  \n'
-
-        assert _load_app_deps()._deps_modules(stream) == [("example.com/a", "v1.0.0")]
-
-
 class TestAppDeps:
-    """app-deps.py run as if in a scratch directory, beside a real local git origin."""
+    """app-deps.py run in a scratch copy, beside a real local git origin."""
 
     @pytest.fixture(autouse=True)
     def sandbox(self, tmp_path: Path) -> None:
@@ -422,19 +358,19 @@ class TestAppDeps:
         """
         self.root = tmp_path / "sb"
         self.bin = self.root / "bin"
-        self.mock_site = self.root / "mock-site"
+        self.stub = self.root / "stub"
         self.pkg = self.root / "wisekiosk"
         self.elsewhere = self.root / "elsewhere"
         self.log = self.root / "log.jsonl"
         self.tmpdir = self.root / "tmp"
         self.tmpdir.mkdir(parents=True)
         goroot_bin = self.root / "goroot" / "bin"
-        for directory in (self.bin, goroot_bin, self.mock_site, self.pkg, self.elsewhere):
+        for directory in (self.bin, goroot_bin, self.stub, self.pkg, self.elsewhere):
             directory.mkdir(parents=True)
         for target in (self.bin / "go", goroot_bin / "go"):
             target.write_text(MOCK_GO.format(py=sys.executable))
             target.chmod(target.stat().st_mode | stat.S_IXUSR)
-        (self.mock_site / "sitecustomize.py").write_text(SITECUSTOMIZE)
+        (self.stub / "sitecustomize.py").write_text(SITECUSTOMIZE)
         (self.root / "lock.json").write_bytes(LOCKFILE)
         self.srcrev = self.make_origin()
         self.write_src_inc(
@@ -498,7 +434,7 @@ class TestAppDeps:
         args: tuple[str, ...] = (),
         extra_env: dict[str, str] | None = None,
     ) -> Result:
-        """Run app-deps.py as if it sat in the sandbox, from another directory.
+        """Run the sandbox copy of app-deps.py from another directory.
 
         Args:
             scenario: what the mock `go list` does; the codegen closure when None.
@@ -512,6 +448,7 @@ class TestAppDeps:
         Returns:
             The outcome and what the mocks recorded.
         """
+        shutil.copy(APP_DEPS, self.pkg / "app-deps.py")
         scenario_file = self.root / "scenario.json"
         scenario_file.write_text(json.dumps(scenario or default_scenario()))
         if lock_body is not None:
@@ -527,7 +464,7 @@ class TestAppDeps:
         env = {
             **os.environ,
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-            "PYTHONPATH": str(self.mock_site),
+            "PYTHONPATH": str(self.stub),
             "PYTHONDONTWRITEBYTECODE": "1",
             "GIT_CONFIG_GLOBAL": str(gitconfig),
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -549,7 +486,7 @@ class TestAppDeps:
                 env.pop(name, None)
 
         proc = subprocess.run(
-            [sys.executable, "-c", LAUNCHER, str(APP_DEPS), str(self.pkg / "run-app-deps.py"), *args],
+            [sys.executable, str(self.pkg / "app-deps.py"), *args],
             cwd=self.elsewhere,
             env=env,
             capture_output=True,

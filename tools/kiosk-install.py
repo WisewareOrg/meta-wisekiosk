@@ -377,7 +377,7 @@ class Install:
 
         Args:
             bundle: the bundle on this host.
-            tools: the directory holding `reproducibility_gate.py`.
+            tools: the directory holding `reproducibility-gate.py`.
 
         Returns:
             The exit status.
@@ -385,7 +385,7 @@ class Install:
         Raises:
             InstallError: a step failed.
         """
-        if subprocess.run([str(tools / "reproducibility_gate.py"), "--tree"], check=False).returncode != 0:
+        if subprocess.run([str(tools / "reproducibility-gate.py"), "--tree"], check=False).returncode != 0:
             return 1
         out("== before")
         before = self.read(SLOT_STATE_COMMAND)

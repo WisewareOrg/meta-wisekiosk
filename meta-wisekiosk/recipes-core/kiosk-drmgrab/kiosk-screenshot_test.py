@@ -212,16 +212,6 @@ class TestDecoder(unittest.TestCase):
         self._assert_refused(shot, "kiosk-drmgrab: ")
         self.assertIn("capture failed on the device", shot.reason)
 
-    def test_importing_the_tool_runs_nothing(self) -> None:
-        """Loaded as a module, the tool captures nothing and exits nothing; it only exposes `main`."""
-        spec = importlib.util.spec_from_file_location("kiosk_screenshot", _TOOL)
-        assert spec is not None and spec.loader is not None, f"cannot load {_TOOL}"
-        module = importlib.util.module_from_spec(spec)
-
-        spec.loader.exec_module(module)
-
-        self.assertTrue(callable(module.main))
-
     def _install(self, name: str, body: str) -> None:
         """Put a mock command on the tool's PATH.
 

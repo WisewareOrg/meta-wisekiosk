@@ -4,7 +4,7 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (requirements, ADRs, the documentation index, line endings, the Python standard and the Python floor); every unit test passes (the `unit-tests` workflow, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (requirements, ADRs, the documentation index, line endings, the Python standard and the Python floor); every unit test passes (the `python`, `shell` and `cpp` checks of the `wise-ci` job, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
@@ -34,6 +34,9 @@ test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it i
 `test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
 (`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
 `test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `python` check cannot.
+The image holds no Python (no recipe installs a `.py` file or pulls in `python3`), so no Python file is
+product code: `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
+names no test word, and a Python test is written for the behaviour it checks, never for a coverage figure.
 A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
 `python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
@@ -74,7 +77,7 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
 `[tests]` names the two suites:
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
-  test runs `tools/reproducibility_gate.py --image` on the rootfs, so a candidate the gate refuses
+  test runs `tools/reproducibility-gate.py --image` on the rootfs, so a candidate the gate refuses
   never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
   ship that the build's package manifest lists, so a unit that would strand the board never reaches it either; a third runs the rootfs's

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Refuse to put an image on a board unless the software on it can be rebuilt from what is published.
 
-  tools/reproducibility_gate.py --tree                 -- clean + pushed
-  tools/reproducibility_gate.py --image <rootfs.ext4>  -- ... and the image names HEAD
+  tools/reproducibility-gate.py --tree                 -- clean + pushed
+  tools/reproducibility-gate.py --image <rootfs.ext4>  -- ... and the image names HEAD
 
 There is no override flag; see docs/image.md.
 """
@@ -20,8 +20,8 @@ USAGE = [
     "Refuse to put an image on a board unless the software on it can be rebuilt",
     "from what is published.",
     "",
-    "  tools/reproducibility_gate.py --tree                 -- clean + pushed",
-    "  tools/reproducibility_gate.py --image <rootfs.ext4>  -- ... and the image names HEAD",
+    "  tools/reproducibility-gate.py --tree                 -- clean + pushed",
+    "  tools/reproducibility-gate.py --image <rootfs.ext4>  -- ... and the image names HEAD",
 ]
 SHA = re.compile(r"[0-9a-f]{40}")
 

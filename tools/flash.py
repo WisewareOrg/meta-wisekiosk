@@ -292,7 +292,7 @@ def flash(device: str, image: str, rootfs: str, fleet_cert: str) -> int:
     check_device(device)
     check_inputs(image, rootfs, fleet_cert)
     print(f"verified: image bakes the fleet keyring ({check_keyring(rootfs, fleet_cert)})")
-    if subprocess.run([HERE / "reproducibility_gate.py", "--image", rootfs], check=False).returncode:
+    if subprocess.run([HERE / "reproducibility-gate.py", "--image", rootfs], check=False).returncode:
         return 1
     print(f"Flashing {image} to {device}...")
     print(f"WARNING: This will overwrite all data on {device}!")

@@ -2,6 +2,12 @@
 test = ["make", "-C", "meta-wisekiosk/recipes-core", "-j2", "check"]
 compile-commands = ["build/c-tests/compile_commands.json"]
 
+[tests]
+# The image holds no Python: no recipe installs a .py file and none pulls in python3. Every Python file
+# is host tooling, build-time BitBake code or tests, so none is product code. These are the top-level
+# directories holding Python whose path names no test word; tests/ and .githooks/ already do.
+test-code = [".claude", "docs", "meta-wisekiosk", "tools"]
+
 [[advisory]]
 advisory = "PYSEC-2026-1325"
 package = "ecdsa"

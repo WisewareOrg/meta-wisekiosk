@@ -330,7 +330,7 @@ its append lands after `image.bbclass`'s on the same flag; `bitbake-dumpsig` on 
 ## The reproducibility gate
 
 The stamp is a record: the class never fails a build, and writes `<unknown>` when git errors. The
-guarantee is [`tools/reproducibility_gate.py`](../tools/reproducibility_gate.py), which every recipe
+guarantee is [`tools/reproducibility-gate.py`](../tools/reproducibility-gate.py), which every recipe
 that puts an image on a board calls, and which refuses, with no override, unless:
 
 - the working tree is clean by `git status --porcelain`, untracked files included — an untracked `.bb`
