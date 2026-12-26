@@ -6,14 +6,14 @@
 
 /** The display resources of a card. */
 typedef struct _drmModeRes {
-    int count_crtcs;  ///< How many scanout engines there are.
-    uint32_t* crtcs;  ///< Their identifiers.
+    int32_t count_crtcs;  ///< How many scanout engines there are.
+    uint32_t* crtcs;      ///< Their identifiers.
 } drmModeRes;
 
 /** One scanout engine. */
 typedef struct _drmModeCrtc {
     uint32_t buffer_id;  ///< The framebuffer it scans out, or 0.
-    int mode_valid;      ///< Whether it is driven at a mode.
+    int32_t mode_valid;  ///< Whether it is driven at a mode.
 } drmModeCrtc;
 
 /** A framebuffer's description. */
