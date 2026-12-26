@@ -300,7 +300,7 @@ def flash(device: str, image: str, rootfs: str, fleet_cert: str) -> int:
         raise RefusalError(["Aborted."])
     sudo = ["sudo", "-A"] if os.environ.get("SUDO_ASKPASS") else ["sudo"]
     code = subprocess.run(
-        [*sudo, sys.executable, "-B", HERE / "flash.py", WRITE_AND_VERIFY, image, device], check=False
+        [*sudo, sys.executable, "-E", "-s", "-B", HERE / "flash.py", WRITE_AND_VERIFY, image, device], check=False
     ).returncode
     if code:
         return code
