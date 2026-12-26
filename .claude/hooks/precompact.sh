@@ -8,7 +8,7 @@ set -uo pipefail
 
 payload=$(cat 2>/dev/null)
 trigger=$(printf '%s' "$payload" | jq -r '.trigger // "unknown"' 2>/dev/null) || trigger=unknown
-[ -n "$trigger" ] || trigger=unknown
+[[ -n "$trigger" ]] || trigger=unknown
 
 REPO=${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}
 
@@ -20,27 +20,38 @@ add "COMPACTION (${trigger}). The repository is the durable state; this context 
 add ""
 
 dirty_total=0
-if git -C "$REPO" rev-parse --git-dir > /dev/null 2>&1; then
-    br=$(timeout 5 git -C "$REPO" symbolic-ref --short HEAD 2>/dev/null || echo '(detached)')
-    sha=$(timeout 5 git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '?')
-    dirty=$(timeout 10 git -C "$REPO" status --short 2>/dev/null)
-    if [ -n "$dirty" ]; then
-        dirty_total=$(printf '%s\n' "$dirty" | wc -l)
-        add "UNCOMMITTED -- compaction will NOT preserve this: $REPO ($br @ $sha)"
-        add "$(printf '%s\n' "$dirty" | sed 's/^/    /')"
-    else
-        add "clean: $REPO ($br @ $sha)"
-    fi
+if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
+  br=$(timeout 5 git -C "$REPO" symbolic-ref --short HEAD 2>/dev/null || echo '(detached)')
+  sha=$(timeout 5 git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo '?')
+  dirty=$(timeout 10 git -C "$REPO" status --short 2>/dev/null)
+  if [[ -n "$dirty" ]]; then
+    dirty_total=$(printf '%s\n' "$dirty" | wc -l)
+    add "UNCOMMITTED -- compaction will NOT preserve this: $REPO ($br @ $sha)"
+    indented="    ${dirty//$'\n'/$'\n    '}"
+    add "$indented"
+  else
+    add "clean: $REPO ($br @ $sha)"
+  fi
 
-    wt=$(timeout 5 git -C "$REPO" worktree list 2>/dev/null | tail -n +2)
-    [ -n "$wt" ] && { add ""; add "worktrees in play:"; add "$(printf '%s\n' "$wt" | sed 's/^/    /')"; }
+  worktrees=$(timeout 5 git -C "$REPO" worktree list 2>/dev/null)
+  wt=$(tail -n +2 <<<"$worktrees")
+  [[ -n "$wt" ]] && {
+    indented="    ${wt//$'\n'/$'\n    '}"
+    add ""
+    add "worktrees in play:"
+    add "$indented"
+  }
 else
-    add "NOT A GIT CHECKOUT: $REPO -- nothing here can report what is uncommitted."
+  add "NOT A GIT CHECKOUT: $REPO -- nothing here can report what is uncommitted."
 fi
 
 # A running kas container: the build tree must not be edited.
 builds=$(timeout 5 docker ps --format '{{.Names}} {{.Status}} {{.Image}}' 2>/dev/null | grep -i kas)
-[ -n "$builds" ] && { add ""; add "BUILD RUNNING (do not edit the build tree):"; add "    $builds"; }
+[[ -n "$builds" ]] && {
+  add ""
+  add "BUILD RUNNING (do not edit the build tree):"
+  add "    $builds"
+}
 
 add ""
 add "Where the state lives, in reading order:"
@@ -55,12 +66,13 @@ add "that exists only in the context being discarded. Write it down first."
 # hookSpecificOutput.additionalContext fails schema validation for this event.
 snapshot="${HOME}/.claude/precompact-snapshot-meta-wisekiosk.md"
 mkdir -p "$(dirname "$snapshot")" 2>/dev/null
-printf '%s\n' "$out" > "$snapshot" 2>/dev/null
+printf '%s\n' "$out" >"$snapshot" 2>/dev/null
 
-if [ "$dirty_total" -gt 0 ]; then
-    msg="Compacting with ${dirty_total} uncommitted change(s) in meta-wisekiosk -- findings not yet on disk will be lost. Full pre-compaction snapshot written to ${snapshot} -- read it if the summary looks thin."
+if [[ "$dirty_total" -gt 0 ]]; then
+  msg="Compacting with ${dirty_total} uncommitted change(s) in meta-wisekiosk -- findings not yet on disk will be lost."
+  msg+=" Full pre-compaction snapshot written to ${snapshot} -- read it if the summary looks thin."
 else
-    msg="Compacting; meta-wisekiosk is clean, state is on disk. Pre-compaction snapshot: ${snapshot}."
+  msg="Compacting; meta-wisekiosk is clean, state is on disk. Pre-compaction snapshot: ${snapshot}."
 fi
 
 jq -nc --arg m "$msg" '{systemMessage:$m}' 2>/dev/null || printf '%s\n' "$msg"

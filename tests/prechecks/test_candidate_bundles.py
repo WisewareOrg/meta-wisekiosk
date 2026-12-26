@@ -4,7 +4,7 @@ import contextlib
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import pytest
 from repo_tree import ROOT
@@ -43,7 +43,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
     real_run = subprocess.run
     handed: list[_Handed] = []
 
-    def stand_in(command: list[str], **kwargs: Any) -> object:
+    def stand_in(command: list[str], **kwargs: object) -> object:
         """Run `just` for real; take any other command as the build container's script and record what it sees.
 
         Args:
@@ -54,7 +54,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
             What `just` returns; None for the script.
         """
         if command[0] == "just":
-            return real_run(command, **kwargs)
+            return real_run(command, **cast("dict[str, Any]", kwargs))
         _, _, run_dir, *_, image = command[-1].split()
         handed.append(_Handed(Path(run_dir), Path(image), Path(image).read_bytes()))
         (Path(run_dir) / "candidate.hash").write_text("hash\n")

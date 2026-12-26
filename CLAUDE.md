@@ -1,7 +1,7 @@
 # Agent working rules — meta-wisekiosk
 
 The rules an AI agent works under in this repository, and only those no other document states. What
-the repository is, and the index of its documents, is the [README](README.md). How to
+the repository is, is the [README](README.md); the index of its documents is [`docs/README.md`](docs/README.md). How to
 run the checks and the conventions are in the README; how a change is proposed and merged is the
 [organization guide](https://github.com/WisewareOrg/.github/blob/main/CONTRIBUTING.md). The global agent rules still apply.
 

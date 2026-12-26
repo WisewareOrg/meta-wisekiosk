@@ -10,7 +10,7 @@ depends on no remote origin. Updates are RAUC A/B over U-Boot, delivered over th
 configuration is never in the image: it is plain text files in `/boot/config` on the card, which both
 slots share.
 
-Every document in the repository is listed in [Documentation](#documentation) below.
+Every document in the repository is listed in the [documentation index](docs/README.md).
 
 > ## Attribution
 >
@@ -50,7 +50,7 @@ flowchart LR
   subgraph host["Build host"]
     kas["kas + BitBake<br/>kiosk-&lt;machine&gt;.yaml"] --> wic["card image .wic"]
     kas --> raucb["update bundle .raucb"]
-    raucb --> install["tools/kiosk-install.sh<br/>nginx container"]
+    raucb --> install["tools/kiosk-install.py<br/>nginx container"]
   end
   subgraph card["SD card on the board"]
     boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt"]
@@ -81,57 +81,7 @@ reached its network.
 
 ## Documentation
 
-This is the only index of the repository's documents.
-
-| Document | What it answers |
-|---|---|
-| [`.githooks/README.md`](.githooks/README.md) | The identity scan: what the public repository refuses, and the known values kept in `local/` |
-| [`CLAUDE.md`](CLAUDE.md) | The rules an AI agent works under here |
-| [`docs/image.md`](docs/image.md) | How the image is built: kas, layers and pins, the build host, the build stamp and the reproducibility gate |
-| [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
-| [`docs/updates.md`](docs/updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation |
-| [`docs/device.md`](docs/device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in |
-| [`docs/security.md`](docs/security.md) | What the image is made of, which packages carry published vulnerabilities, and how findings are handled |
-| [`docs/testing.md`](docs/testing.md) | What each testing tier proves, how the bench runner runs it, and how a test is written |
-| [`docs/requirements/README.md`](docs/requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each |
-| [`docs/decisions/README.md`](docs/decisions/README.md) | Which choices took a trade study, what was rejected, and why |
-| [`tests/replay/README.md`](tests/replay/README.md) | What a replay set holds, and how one is re-recorded |
-| [`.claude/skills/measure-first/SKILL.md`](.claude/skills/measure-first/SKILL.md) | How a question about the board is measured and tested |
-| [`.claude/skills/find-board/SKILL.md`](.claude/skills/find-board/SKILL.md) | How a board's address is found when it is not known |
-| [`.claude/skills/commission-board/SKILL.md`](.claude/skills/commission-board/SKILL.md) | How a new board's card is flashed and configured, and the board joined to the bench |
-
-Each module of the layer has a README: what it puts on the image, how it fits, and its knobs.
-
-| Module | What it is |
-|---|---|
-| [`classes`](meta-wisekiosk/classes/README.md) | The build stamp's cache-safety class and the static `/etc/resolv.conf` |
-| [`lib/wisekiosk`](meta-wisekiosk/lib/wisekiosk/README.md) | How many compile jobs WebKit runs, from the build host's cores and memory |
-| [`recipes-browser/wpewebkit`](meta-wisekiosk/recipes-browser/wpewebkit/README.md) | The engine's CVE names, for the vulnerability scan |
-| [`recipes-bsp/bootfiles`](meta-wisekiosk/recipes-bsp/bootfiles/README.md) | Firmware HDMI settings in `config.txt` |
-| [`recipes-bsp/u-boot`](meta-wisekiosk/recipes-bsp/u-boot/README.md) | U-Boot: no boot delay, the hardware watchdog, the start counting and the backup of the slot settings |
-| [`recipes-connectivity/openssh`](meta-wisekiosk/recipes-connectivity/openssh/README.md) | One ssh host key instead of three |
-| [`recipes-connectivity/wpa-supplicant`](meta-wisekiosk/recipes-connectivity/wpa-supplicant/README.md) | The WiFi unit, reading its credentials from `/data` |
-| [`recipes-core/bundles`](meta-wisekiosk/recipes-core/bundles/README.md) | The adaptive update bundle and its post-install hook |
-| [`recipes-core/images`](meta-wisekiosk/recipes-core/images/README.md) | The rootfs image, sized to its content |
-| [`recipes-core/kiosk-bootprof`](meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) | The boot profiler, and how a profile is taken and read |
-| [`recipes-core/kiosk-cpufreq`](meta-wisekiosk/recipes-core/kiosk-cpufreq/README.md) | The CPU frequency cap |
-| [`recipes-core/kiosk-drmgrab`](meta-wisekiosk/recipes-core/kiosk-drmgrab/README.md) | The screen reader behind screenshots |
-| [`recipes-core/kiosk-hardware`](meta-wisekiosk/recipes-core/kiosk-hardware/README.md) | Boot trims, the watchdog, panic and out-of-memory settings |
-| [`recipes-core/kiosk-journal`](meta-wisekiosk/recipes-core/kiosk-journal/README.md) | The persistent journal on `/data` |
-| [`recipes-core/kiosk-netcheck`](meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) | The network check that gates marking a slot good |
-| [`recipes-core/kiosk-provision`](meta-wisekiosk/recipes-core/kiosk-provision/README.md) | Checking and applying the card's configuration at boot |
-| [`recipes-core/kiosk-recover`](meta-wisekiosk/recipes-core/kiosk-recover/README.md) | The script that reverses the boot trims for debugging |
-| [`recipes-core/kiosk-session`](meta-wisekiosk/recipes-core/kiosk-session/README.md) | The browser launcher and its unit |
-| [`recipes-core/kiosk-soak`](meta-wisekiosk/recipes-core/kiosk-soak/README.md) | The memory and load sampler, and how to read it |
-| [`recipes-core/kiosk-timesync-persist`](meta-wisekiosk/recipes-core/kiosk-timesync-persist/README.md) | The clock a boot starts at, saved across restarts and updates |
-| [`recipes-core/kiosk-wifi-reload`](meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md) | The WiFi driver reload when the chip fails to start at boot |
-| [`recipes-core/rauc`](meta-wisekiosk/recipes-core/rauc/README.md) | RAUC's slot table, compatible and keyring path |
-| [`recipes-core/udev`](meta-wisekiosk/recipes-core/udev/README.md) | The add-on-hardware udev rules removed |
-| [`recipes-devtools/nodejs`](meta-wisekiosk/recipes-devtools/nodejs/README.md) | The Node.js the app's frontend builds with |
-| [`recipes-extended/zram`](meta-wisekiosk/recipes-extended/zram/README.md) | Compressed swap in RAM |
-| [`recipes-kernel/linux`](meta-wisekiosk/recipes-kernel/linux/README.md) | The kernel's patches and configuration |
-| [`recipes-support/icu`](meta-wisekiosk/recipes-support/icu/README.md) | The trimmed ICU locale data |
-| [`recipes-wisekiosk/wisekiosk`](meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md) | The WiseKiosk application, built from source |
+The [documentation index](docs/README.md) is the only index of the repository's documents: one row each, with what it guarantees and what it leaves to another.
 
 ## Layout: scaffolding vs. layer
 
@@ -205,7 +155,7 @@ the static checks builds or boots anything; [`docs/testing.md`](docs/testing.md)
 ### Documentation
 
 Documentation lives beside the code it explains, and each fact is stated in the one document that owns
-it and cited from everywhere else; the [index above](#documentation) says which document answers which
+it and cited from everywhere else; the [documentation index](docs/README.md) says which document answers which
 question. Each module of the layer has a README: what it puts on the image, how it plugs into the rest,
 and the knobs that matter, in plain language. A subsystem document under `docs/` says how the modules fit
 together and why, and links down to the module READMEs. A decision record in

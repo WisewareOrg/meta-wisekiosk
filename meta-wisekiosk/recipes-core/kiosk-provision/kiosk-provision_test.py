@@ -21,7 +21,7 @@ class TestKioskProvisionCleaning:
         """Run the shipped script with its board paths under `tmp_path` and the host's name left alone.
 
         Args:
-            tmp_path: the stand-in board root.
+            tmp_path: the mock board root.
         """
         self.root = tmp_path
         (tmp_path / "boot/config").mkdir(parents=True)

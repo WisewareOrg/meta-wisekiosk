@@ -100,7 +100,7 @@ It leaves the bundle at `build/tmp-<machine>/deploy/images/<machine>/update-bund
 the file `just kiosk-install` is given. The install refuses a
 tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
-by a test, goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh), whose header says
+by a test, goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py), whose docstring says
 what it does and what it records while the slot is written.
 
 The board streams the bundle over HTTP from a short-lived server on the installing host, and the
@@ -116,7 +116,7 @@ What follows from that design (and from `resize=true`, as
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md) says):
 
 - A slot's first adaptive install hashes the slot to build its index, so it is the slowest.
-- The installing host needs Docker, a port the board can reach at the address the host's ssh
+- The installing host needs Python 3 (the standard library alone), Docker, a port the board can reach at the address the host's ssh
   session comes from, and memory for one copy of the bundle; NAT or an ssh jump between the two
   breaks the install.
 - One install per board at a time: a second install's set-up would clear the first's crash records,
@@ -207,8 +207,8 @@ differs, or one whose image and rootfs come from different builds: a card writte
 keyring is repaired only by another flash.
 
 The development key upstream ships, `development.key.pem`, is public, and no board here trusts it.
-`.gitleaks.toml` allowlists the path of the copy in this repository's git history, which is where
-`gitleaks detect` looks; the entry goes only if that history is rewritten.
+`.gitleaksignore` records the finding of the copy in this repository's git history, which the secret
+scan of `wise-ci` walks; the entry goes only if that history is rewritten.
 
 ## Rotating the signing key
 
@@ -222,7 +222,7 @@ therefore moves the keyring in two bundles, in a fixed order:
   the slot that trusts the new key, it brings the other slot onto it.
 
 Each phase installs to the slot not booted and reboots into it, like any update, and the other slot
-keeps trusting a key it can verify, so a failed phase falls back. `tools/rotate.sh run` checks after
+keeps trusting a key it can verify, so a failed phase falls back. `tools/rotate.py run` checks after
 each reboot that the board switched slots and that the booted keyring is exactly the new certificate
 (its fingerprint, and one certificate), and stops with recovery guidance if either fails. Because
 the keyring is one self-signed certificate, a match already means old-signed bundles are refused.
@@ -255,4 +255,4 @@ earlier, and the build signs with a key the boards do not trust:
 
 `build/rotation/keydir` is scratch: `rotate build` copies both keys there, mode `700` and `600`, so
 the rotation build can sign with the old key while baking the new keyring. The tool is
-[`tools/rotate.sh`](../tools/rotate.sh), wrapped by the `rotate` recipe in [`Justfile`](../Justfile).
+[`tools/rotate.py`](../tools/rotate.py), wrapped by the `rotate` recipe in [`Justfile`](../Justfile).

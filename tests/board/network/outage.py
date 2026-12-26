@@ -7,8 +7,8 @@ from board.part import Part
 from board.unit import Unit
 
 _SRC = Path(__file__).resolve().parents[2] / "target_suite" / "outage.sh"
-_SCRIPT_PATH = "/tmp/test-outage.sh"
-_RECORD_PATH = "/tmp/test-outage.record"
+_SCRIPT_PATH = "/tmp/test-outage.sh"  # noqa: S108 -- a path on the board, whose /tmp the test owns
+_RECORD_PATH = "/tmp/test-outage.record"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 _UNIT = "test-outage"
 # how far apart the script's traces can fall: its one-second sleep plus the wpa_cli and ip reads
 _TRACE_SPAN_SECONDS = 2

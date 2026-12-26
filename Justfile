@@ -82,12 +82,12 @@ kiosk-bundle:
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
 flash device:
     uv run --locked bench exec build -- just _fetch-image {{fetched-dir}}
-    tools/flash.sh "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
+    tools/flash.py "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
 kiosk-install board bundle:
-    uv run --locked bench exec {{board}} -- tools/kiosk-install.sh {{board}} {{absolute_path(bundle)}}
+    uv run --locked bench exec {{board}} -- tools/kiosk-install.py {{board}} {{absolute_path(bundle)}}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
@@ -99,7 +99,7 @@ kiosk-rollback board:
 [doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <board> <new-keydir>; run needs both arguments and holds the board's labgrid place")]
 [positional-arguments]
 rotate *args:
-    OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.sh "$@"
+    OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.py "$@"
 
 [group('board')]
 [doc("Run the diagnostics bank against the board as it is, never building: just kiosk-diagnose <board> [-k <name>] [-rP]")]
@@ -118,10 +118,9 @@ screenshot board out=(justfile_directory() / "local/kiosk-" + datetime("%Y%m%d-%
     uv run --locked bench exec {{board}} -- python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{board}} {{absolute_path(out)}}
 
 [group('check')]
-[doc("Run wise-ci's check-reqs over docs/requirements, citation stage included")]
-check-reqs:
-    mkdir -p build && touch build/.doorstop.skip-all
-    uv run --locked check-reqs --root docs/requirements
+[doc("Run every wise-ci check over this tree")]
+check:
+    uv run --locked wise-ci
 
 [group('audit')]
 [doc("Scan the last bench build's SBOM for CVEs: summary to stdout, full CSV beside the SBOM (needs network and git)")]

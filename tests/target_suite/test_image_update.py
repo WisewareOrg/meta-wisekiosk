@@ -36,7 +36,7 @@ class TestImageUpdate(BoardTest):
     def test_falls_back(self, requirement: str, update: Callable[[Board], Path], starts: bool) -> None:
         """Install an update that fails; the board falls back to its previous build, then takes a valid update.
 
-        That the updates of TST023 could not start is shown when they are built: update_bundles.sh's
+        That the updates of TST023 could not start is shown when they are built: update_bundles.py's
         `require_gone` checks that one lacks init and sh, and the other its kernel.
 
         Args:

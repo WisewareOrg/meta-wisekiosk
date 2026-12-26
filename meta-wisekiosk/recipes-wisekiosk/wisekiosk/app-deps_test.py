@@ -9,7 +9,7 @@ failure exits nonzero.
 Every case runs a copy of the script in a scratch directory as a subprocess, from a different
 working directory, so a path derived from the working directory shows up as a failure. `git` is the
 real one: a git config's `insteadOf` redirects the GitHub clone URL to a local bare repository whose
-history holds the pinned commit and a later tip. The network and the Go toolchain are stand-ins:
+history holds the pinned commit and a later tip. The network and the Go toolchain are mocks:
 `go` is a script first on PATH, and a sitecustomize on PYTHONPATH replaces
 `urllib.request.urlopen` and, on request, makes `os.replace` fail. Nothing reaches the real network
 or a real Go toolchain.
@@ -81,7 +81,7 @@ import json, os, urllib.error, urllib.request
 
 
 def _record(event):
-    log = os.environ.get("FAKE_LOG")
+    log = os.environ.get("MOCK_LOG")
     if log:
         with open(log, "a") as f:
             f.write(json.dumps(event) + "\\n")
@@ -104,10 +104,10 @@ class _Response:
 def _urlopen(url, *a, **k):
     requested = getattr(url, "full_url", url)
     _record({"tool": "urlopen", "url": requested})
-    status = os.environ.get("FAKE_HTTP_STATUS")
+    status = os.environ.get("MOCK_HTTP_STATUS")
     if status:
         raise urllib.error.HTTPError(requested, int(status), "Not Found", None, None)
-    with open(os.environ["FAKE_LOCK_BODY"], "rb") as f:
+    with open(os.environ["MOCK_LOCK_BODY"], "rb") as f:
         return _Response(f.read())
 
 
@@ -117,7 +117,7 @@ _real_replace = os.replace
 
 
 def _replace(src, dst, *a, **k):
-    if os.path.basename(os.fspath(dst)) == os.environ.get("FAKE_FAIL_REPLACE"):
+    if os.path.basename(os.fspath(dst)) == os.environ.get("MOCK_FAIL_REPLACE"):
         raise OSError("simulated crash mid-replace")
     return _real_replace(src, dst, *a, **k)
 
@@ -125,13 +125,13 @@ def _replace(src, dst, *a, **k):
 os.replace = _replace
 """
 
-FAKE_GO = """#!{py}
+MOCK_GO = """#!{py}
 import json, os, sys
 argv = sys.argv[1:]
 
 
 def record(event):
-    with open(os.environ["FAKE_LOG"], "a") as f:
+    with open(os.environ["MOCK_LOG"], "a") as f:
         f.write(json.dumps(event) + "\\n")
 
 
@@ -149,12 +149,12 @@ seen_env = {{k: os.environ.get(k) for k in GO_VARIABLES}}
 if argv == ["env", "GOROOT"]:
     record({{"tool": "go", "op": "env", "exe": sys.argv[0], "cwd": os.getcwd(),
             "go_mod": go_mod(), "env": seen_env}})
-    print(os.environ["FAKE_GOROOT"])
+    print(os.environ["MOCK_GOROOT"])
     sys.exit(0)
 if argv[:1] == ["list"]:
     record({{"tool": "go", "op": "list", "exe": sys.argv[0], "argv": argv,
             "cwd": os.getcwd(), "go_mod": go_mod(), "env": seen_env}})
-    with open(os.environ["FAKE_GO_SCENARIO"]) as f:
+    with open(os.environ["MOCK_GO_SCENARIO"]) as f:
         scenario = json.load(f)
     for rel, text in scenario["files"].items():
         path = os.path.join(os.environ["GOMODCACHE"], rel)
@@ -212,7 +212,7 @@ def deps_stream(*objects: dict) -> str:
 
 
 def scenario_of(stream: str, files: dict) -> dict:
-    """Describe what the stand-in `go list` prints and the module-cache files it leaves behind.
+    """Describe what the mock `go list` prints and the module-cache files it leaves behind.
 
     Args:
         stream: the stdout `go list` prints.
@@ -299,12 +299,12 @@ def git(repo: Path, *args: str) -> None:
 
 @dataclass
 class Result:
-    """One run of app-deps.py: the process outcome and what the stand-ins recorded.
+    """One run of app-deps.py: the process outcome and what the mocks recorded.
 
     Attributes:
         rc: the exit status.
         err: the standard error text.
-        events: what the stand-ins recorded, in order.
+        events: what the mocks recorded, in order.
     """
 
     rc: int
@@ -324,25 +324,25 @@ class Result:
         return [e for e in self.events if e["tool"] == tool and (op is None or e["op"] == op)]
 
     @property
-    def go_resolve(self):
+    def go_resolve(self) -> dict | None:
         """The `go env GOROOT` call, or None when it never ran."""
         found = self.of("go", "env")
         return found[0] if found else None
 
     @property
-    def go_list(self):
+    def go_list(self) -> dict | None:
         """The `go list -deps` call, or None when it never ran."""
         found = self.of("go", "list")
         return found[0] if found else None
 
     @property
-    def go_calls(self):
-        """Every call the stand-in `go` received."""
+    def go_calls(self) -> list[dict]:
+        """Every call the mock `go` received."""
         return self.of("go")
 
     @property
-    def requested_urls(self):
-        """The URLs the stand-in urlopen was asked for."""
+    def requested_urls(self) -> list[str]:
+        """The URLs the mock urlopen was asked for."""
         return [e["url"] for e in self.of("urlopen")]
 
 
@@ -351,7 +351,7 @@ class TestAppDeps:
 
     @pytest.fixture(autouse=True)
     def sandbox(self, tmp_path: Path) -> None:
-        """Build the scratch tree, the origin repository and the stand-in `go`.
+        """Build the scratch tree, the origin repository and the mock `go`.
 
         Args:
             tmp_path: the test's own scratch directory.
@@ -368,7 +368,7 @@ class TestAppDeps:
         for directory in (self.bin, goroot_bin, self.stub, self.pkg, self.elsewhere):
             directory.mkdir(parents=True)
         for target in (self.bin / "go", goroot_bin / "go"):
-            target.write_text(FAKE_GO.format(py=sys.executable))
+            target.write_text(MOCK_GO.format(py=sys.executable))
             target.chmod(target.stat().st_mode | stat.S_IXUSR)
         (self.stub / "sitecustomize.py").write_text(SITECUSTOMIZE)
         (self.root / "lock.json").write_bytes(LOCKFILE)
@@ -404,7 +404,7 @@ class TestAppDeps:
         return pinned
 
     @property
-    def raw_url(self):
+    def raw_url(self) -> str:
         """The raw.githubusercontent.com URL of the lockfile at the pinned commit."""
         return f"https://raw.githubusercontent.com/example-org/{REPO_NAME}/{self.srcrev}/frontend/package-lock.json"
 
@@ -437,16 +437,16 @@ class TestAppDeps:
         """Run the sandbox copy of app-deps.py from another directory.
 
         Args:
-            scenario: what the stand-in `go list` does; the codegen closure when None.
-            http_status: an HTTP status the stand-in urlopen fails with.
+            scenario: what the mock `go list` does; the codegen closure when None.
+            http_status: an HTTP status the mock urlopen fails with.
             fail_replace: a file name `os.replace` fails on.
             origin_reachable: whether the redirected clone URL resolves.
-            lock_body: the lockfile body the stand-in urlopen serves.
+            lock_body: the lockfile body the mock urlopen serves.
             args: command-line arguments for app-deps.py.
             extra_env: variables the host sets on top of the sandbox's.
 
         Returns:
-            The outcome and what the stand-ins recorded.
+            The outcome and what the mocks recorded.
         """
         shutil.copy(APP_DEPS, self.pkg / "app-deps.py")
         scenario_file = self.root / "scenario.json"
@@ -469,17 +469,17 @@ class TestAppDeps:
             "GIT_CONFIG_GLOBAL": str(gitconfig),
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_TERMINAL_PROMPT": "0",
-            "FAKE_LOG": str(self.log),
-            "FAKE_GO_SCENARIO": str(scenario_file),
-            "FAKE_GOROOT": str(self.root / "goroot"),
-            "FAKE_LOCK_BODY": str(self.root / "lock.json"),
+            "MOCK_LOG": str(self.log),
+            "MOCK_GO_SCENARIO": str(scenario_file),
+            "MOCK_GOROOT": str(self.root / "goroot"),
+            "MOCK_LOCK_BODY": str(self.root / "lock.json"),
             "GOMODCACHE": HOST_GOMODCACHE,
             "GOCACHE": HOST_GOCACHE,
             "TMPDIR": str(self.tmpdir),
             **HOST_GO_ENV,
             **(extra_env or {}),
         }
-        for name, value in (("FAKE_HTTP_STATUS", http_status), ("FAKE_FAIL_REPLACE", fail_replace)):
+        for name, value in (("MOCK_HTTP_STATUS", http_status), ("MOCK_FAIL_REPLACE", fail_replace)):
             if value:
                 env[name] = value
             else:
@@ -549,7 +549,7 @@ class TestAppDeps:
         assert not (self.pkg / GO_INC).exists(), "a refused Go part must write no .inc"
         assert list(self.pkg.glob("*.tmp")) == [], "a refused Go part must leave no .tmp file"
 
-    def assert_no_shrinkwrap(self):
+    def assert_no_shrinkwrap(self) -> None:
         """Fail if a shrinkwrap or its stamp exists beside the script."""
         assert not (self.pkg / SHRINKWRAP).exists(), "a refused npm part must write no shrinkwrap"
         assert not (self.pkg / STAMP).exists(), "a refused npm part must write no stamp"
@@ -573,7 +573,7 @@ class TestAppDeps:
 
     # ---- paths: inputs and outputs are the script's siblings -----------------------------------
 
-    def test_outputs_land_beside_the_script_not_in_the_working_directory(self):
+    def test_outputs_land_beside_the_script_not_in_the_working_directory(self) -> None:
         """Both outputs are written beside the script; the working directory stays empty."""
         result = self.run()
 
@@ -582,7 +582,7 @@ class TestAppDeps:
         assert (self.pkg / SHRINKWRAP).is_file(), "the shrinkwrap was not written beside the script"
         assert list(self.elsewhere.iterdir()) == [], "a path was derived from the working directory"
 
-    def test_the_go_part_runs_before_the_npm_part(self):
+    def test_the_go_part_runs_before_the_npm_part(self) -> None:
         """The Go closure is built before the lockfile is fetched."""
         result = self.run()
         tools = [e["tool"] for e in result.events]
@@ -593,7 +593,7 @@ class TestAppDeps:
 
     # ---- the Go part: the pin, the clone, the toolchain ----------------------------------------
 
-    def test_go_list_runs_in_a_clone_checked_out_at_the_pinned_commit_not_the_tip(self):
+    def test_go_list_runs_in_a_clone_checked_out_at_the_pinned_commit_not_the_tip(self) -> None:
         """The clone is checked out at SRCREV even though the origin has a later commit."""
         result = self.run()
 
@@ -603,7 +603,7 @@ class TestAppDeps:
             f"go list saw {result.go_list['go_mod']!r}, not the pinned commit's go.mod"
         )
 
-    def test_a_src_uri_without_a_protocol_parameter_clones_over_https(self):
+    def test_a_src_uri_without_a_protocol_parameter_clones_over_https(self) -> None:
         """A SRC_URI with no protocol= parameter clones the https URL."""
         self.write_src_inc_for(f"git://github.com/example-org/{REPO_NAME}.git")
 
@@ -612,7 +612,7 @@ class TestAppDeps:
         self.assert_succeeded(result)
         assert result.go_list is not None, "the https clone did not happen, so go list never ran"
 
-    def test_the_toolchain_is_resolved_inside_the_apps_own_module(self):
+    def test_the_toolchain_is_resolved_inside_the_apps_own_module(self) -> None:
         """`go env GOROOT` runs in the clone's backend directory, where go.mod names the toolchain."""
         result = self.run()
 
@@ -623,7 +623,7 @@ class TestAppDeps:
         )
         assert result.go_resolve["go_mod"] == PINNED_GO_MOD, "resolve ran in a directory without the app's go.mod"
 
-    def test_the_resolve_may_switch_toolchains(self):
+    def test_the_resolve_may_switch_toolchains(self) -> None:
         """The resolve runs with GOTOOLCHAIN=auto so the Go named by go.mod can be fetched."""
         result = self.run()
         assert result.go_resolve is not None, "go env GOROOT never ran"
@@ -632,7 +632,7 @@ class TestAppDeps:
             f"resolve ran with GOTOOLCHAIN={result.go_resolve['env']['GOTOOLCHAIN']}"
         )
 
-    def test_the_toolchain_download_lands_in_the_host_module_cache_not_the_scratch_one(self):
+    def test_the_toolchain_download_lands_in_the_host_module_cache_not_the_scratch_one(self) -> None:
         """The resolve keeps the host GOMODCACHE, whose toolchain zips the .inc must not capture."""
         result = self.run()
         assert result.go_resolve is not None, "go env GOROOT never ran"
@@ -641,7 +641,7 @@ class TestAppDeps:
             f"resolve used GOMODCACHE={result.go_resolve['env']['GOMODCACHE']}"
         )
 
-    def test_go_list_runs_the_binary_the_resolve_selected(self):
+    def test_go_list_runs_the_binary_the_resolve_selected(self) -> None:
         """`go list` is the `go` under the GOROOT the resolve printed, not the one on PATH."""
         result = self.run()
         assert result.go_list is not None, "go list never ran"
@@ -649,7 +649,7 @@ class TestAppDeps:
 
         assert result.go_list["exe"] == goroot_go, f"go list ran {result.go_list['exe']}, not {goroot_go}"
 
-    def test_go_list_never_switches_toolchains_again(self):
+    def test_go_list_never_switches_toolchains_again(self) -> None:
         """`go list` runs with GOTOOLCHAIN=local so it cannot download a second toolchain."""
         result = self.run()
         assert result.go_list is not None, "go list never ran"
@@ -658,14 +658,14 @@ class TestAppDeps:
             f"go list ran with GOTOOLCHAIN={result.go_list['env']['GOTOOLCHAIN']}"
         )
 
-    def test_go_list_walks_the_codegen_tools_dependencies(self):
+    def test_go_list_walks_the_codegen_tools_dependencies(self) -> None:
         """`go list -deps` is asked about the codegen tool's own import path."""
         result = self.run()
         assert result.go_list is not None, "go list never ran"
 
         assert CODEGEN_TOOL in result.go_list["argv"], f"go list was run as {result.go_list['argv']}"
 
-    def test_go_list_walks_the_package_the_backend_recipe_installs(self):
+    def test_go_list_walks_the_package_the_backend_recipe_installs(self) -> None:
         """`go list -deps` is also asked about the recipe's GO_INSTALL package, so the backend's own modules land."""
         recipe = (APP_DEPS.parent / "wisekiosk-backend_git.bb").read_text()
         go_install = re.search(r'^GO_INSTALL = "\$\{GO_IMPORT\}/backend/(.+)"$', recipe, re.M)
@@ -675,7 +675,7 @@ class TestAppDeps:
 
         assert f"./{go_install.group(1)}" in result.go_list["argv"], f"go list was run as {result.go_list['argv']}"
 
-    def test_go_list_gets_scratch_caches_under_one_temp_root(self):
+    def test_go_list_gets_scratch_caches_under_one_temp_root(self) -> None:
         """GOMODCACHE and GOCACHE are scratch directories, siblings, never the host's."""
         result = self.run()
         assert result.go_list is not None, "go list never ran"
@@ -687,7 +687,7 @@ class TestAppDeps:
             f"the caches are not under one root: {env['GOCACHE']}, {env['GOMODCACHE']}"
         )
 
-    def test_the_resolve_runs_with_the_pinned_go_environment_whatever_the_host_sets(self):
+    def test_the_resolve_runs_with_the_pinned_go_environment_whatever_the_host_sets(self) -> None:
         """Every pin except the toolchain reaches the resolve, so a host's Go settings cannot move the closure."""
         result = self.run()
         assert result.go_resolve is not None, "go env GOROOT never ran"
@@ -695,7 +695,7 @@ class TestAppDeps:
 
         assert seen == GO_PINS, f"the resolve saw {seen}, expected {GO_PINS}"
 
-    def test_go_list_runs_with_the_pinned_go_environment_whatever_the_host_sets(self):
+    def test_go_list_runs_with_the_pinned_go_environment_whatever_the_host_sets(self) -> None:
         """Every pin reaches `go list`, so a host's Go settings cannot move the module closure."""
         result = self.run()
         assert result.go_list is not None, "go list never ran"
@@ -703,7 +703,7 @@ class TestAppDeps:
 
         assert seen == GO_PINS, f"go list saw {seen}, expected {GO_PINS}"
 
-    def test_a_host_git_dir_does_not_redirect_the_clone(self):
+    def test_a_host_git_dir_does_not_redirect_the_clone(self) -> None:
         """A hook run exports GIT_DIR and GIT_INDEX_FILE; the clone ignores them and the decoy stays empty."""
         decoy = self.root / "decoy"
         decoy.mkdir()
@@ -718,21 +718,21 @@ class TestAppDeps:
 
     # ---- the Go part: the scratch workdir ------------------------------------------------------
 
-    def test_the_scratch_workdir_is_removed_after_a_successful_run(self):
+    def test_the_scratch_workdir_is_removed_after_a_successful_run(self) -> None:
         """The clone and the scratch module caches do not outlive the run."""
         result = self.run()
 
         self.assert_succeeded(result)
         assert list(self.tmpdir.iterdir()) == [], f"left in TMPDIR: {list(self.tmpdir.iterdir())}"
 
-    def test_the_scratch_workdir_is_removed_after_a_refusal(self):
+    def test_the_scratch_workdir_is_removed_after_a_refusal(self) -> None:
         """A refused closure leaves no clone and no module cache behind."""
         result = self.run(scenario_of("", {}))
 
         self.assert_go_refused_without_output(result)
         assert list(self.tmpdir.iterdir()) == [], f"left in TMPDIR: {list(self.tmpdir.iterdir())}"
 
-    def test_the_scratch_workdir_is_removed_after_a_failed_clone(self):
+    def test_the_scratch_workdir_is_removed_after_a_failed_clone(self) -> None:
         """A clone that fails after the workdir exists still removes it."""
         result = self.run(origin_reachable=False)
 
@@ -741,7 +741,7 @@ class TestAppDeps:
 
     # ---- the Go part: the rendered .inc --------------------------------------------------------
 
-    def test_the_inc_records_the_pin_the_go_part_was_rendered_from(self):
+    def test_the_inc_records_the_pin_the_go_part_was_rendered_from(self) -> None:
         """The .inc carries the SRCREV it was rendered for."""
         result = self.run()
         lines = (self.pkg / GO_INC).read_text().splitlines()
@@ -751,7 +751,7 @@ class TestAppDeps:
             f"no SRCREV stamp for {self.srcrev} in {lines[:4]}"
         )
 
-    def test_a_module_with_both_files_gets_the_exact_entry_pair_zip_then_mod(self):
+    def test_a_module_with_both_files_gets_the_exact_entry_pair_zip_then_mod(self) -> None:
         """A module with a .zip and a .mod yields two exact SRC_URI pairs, zip first."""
         codegen_path, codegen_version = CODEGEN_MODULE
         zip_text, mod_text = "a fixture zip payload", "module example.com/a\n\ngo 1.24\n"
@@ -776,7 +776,7 @@ class TestAppDeps:
             "the rendered SRC_URI lines differ from the exact pairs expected"
         )
 
-    def test_a_version_with_only_a_mod_emits_the_mod_entry_alone(self):
+    def test_a_version_with_only_a_mod_emits_the_mod_entry_alone(self) -> None:
         """A version that has a .mod and no .zip gets a .mod entry and no .zip entry."""
         mod_text = "module example.com/modonly\n\ngo 1.24\n"
         scenario = default_scenario()
@@ -794,7 +794,7 @@ class TestAppDeps:
             "a .zip entry was emitted for a version that has none"
         )
 
-    def test_entries_sort_by_escaped_path_then_version_with_zip_before_mod(self):
+    def test_entries_sort_by_escaped_path_then_version_with_zip_before_mod(self) -> None:
         """Entries order by escaped path, then version, then zip before mod."""
         codegen_path, codegen_version = CODEGEN_MODULE
         files = {
@@ -837,7 +837,7 @@ class TestAppDeps:
             "the entries are not ordered by escaped path, version, then zip before mod"
         )
 
-    def test_the_main_module_a_std_package_and_repeats_are_not_demanded_from_the_cache(self):
+    def test_the_main_module_a_std_package_and_repeats_are_not_demanded_from_the_cache(self) -> None:
         """The main module, std packages and repeats need no cache file and add no entry."""
         codegen_path, codegen_version = CODEGEN_MODULE
         scenario = scenario_of(
@@ -855,7 +855,7 @@ class TestAppDeps:
         self.assert_succeeded(result)
         assert "mainmod" not in (self.pkg / GO_INC).read_text(), "the main module was rendered"
 
-    def test_the_inc_is_written_whole_with_no_tmp_sibling(self):
+    def test_the_inc_is_written_whole_with_no_tmp_sibling(self) -> None:
         """The .inc is renamed into place; no .tmp file is left beside it."""
         result = self.run()
 
@@ -864,14 +864,14 @@ class TestAppDeps:
 
     # ---- the Go part: refusals -----------------------------------------------------------------
 
-    def test_empty_go_list_output_is_refused_naming_the_codegen_tool(self):
+    def test_empty_go_list_output_is_refused_naming_the_codegen_tool(self) -> None:
         """An empty `go list` output cannot be trusted and is refused, naming the tool."""
         result = self.run(scenario_of("", {}))
 
         self.assert_go_refused_without_output(result)
         assert CODEGEN_TOOL in result.err, f"the refusal does not name the tool: {result.err}"
 
-    def test_a_deps_list_without_the_codegen_module_is_refused_even_when_complete(self):
+    def test_a_deps_list_without_the_codegen_module_is_refused_even_when_complete(self) -> None:
         """A complete closure that lacks the codegen module is refused."""
         scenario = scenario_of(
             deps_stream(module_object("gopkg.in/yaml.v3", "v3.0.1")),
@@ -883,7 +883,7 @@ class TestAppDeps:
         self.assert_go_refused_without_output(result)
         assert CODEGEN_TOOL in result.err, f"the refusal does not name the tool: {result.err}"
 
-    def test_a_module_that_is_only_a_string_prefix_of_the_codegen_path_is_not_the_codegen_module(self):
+    def test_a_module_that_is_only_a_string_prefix_of_the_codegen_path_is_not_the_codegen_module(self) -> None:
         """A module whose path is a prefix of the tool's path, short of a `/`, does not count."""
         scenario = scenario_of(
             deps_stream(module_object("github.com/oapi-codegen/oapi", "v1.0.0")),
@@ -895,7 +895,7 @@ class TestAppDeps:
         self.assert_go_refused_without_output(result)
         assert CODEGEN_TOOL in result.err, f"the refusal does not name the tool: {result.err}"
 
-    def test_a_module_whose_zip_never_reached_the_cache_is_refused_by_name(self):
+    def test_a_module_whose_zip_never_reached_the_cache_is_refused_by_name(self) -> None:
         """A reported module with no .zip in the cache is refused, and only it is named."""
         codegen_path, codegen_version = CODEGEN_MODULE
         scenario = scenario_of(
@@ -914,7 +914,7 @@ class TestAppDeps:
             f"a module whose zip is present was named as missing: {result.err}"
         )
 
-    def test_an_uppercase_module_path_is_looked_up_under_its_escaped_directory(self):
+    def test_an_uppercase_module_path_is_looked_up_under_its_escaped_directory(self) -> None:
         """A module path with an uppercase letter is found under Go's `!`-escaped directory."""
         codegen_path, codegen_version = CODEGEN_MODULE
         scenario = scenario_of(
@@ -929,7 +929,7 @@ class TestAppDeps:
 
         self.assert_succeeded(result)
 
-    def test_a_failed_clone_exits_nonzero_and_writes_no_inc(self):
+    def test_a_failed_clone_exits_nonzero_and_writes_no_inc(self) -> None:
         """An unreachable origin fails the run and leaves no .inc."""
         result = self.run(origin_reachable=False)
 
@@ -937,7 +937,7 @@ class TestAppDeps:
 
     # ---- the Go part: skip when current --------------------------------------------------------
 
-    def test_a_current_inc_is_left_alone_and_go_is_never_run(self):
+    def test_a_current_inc_is_left_alone_and_go_is_never_run(self) -> None:
         """An .inc already stamped for the pin is not rewritten and `go` is not called."""
         inc = self.seed_current_go_inc()
         before = inc.read_bytes()
@@ -974,14 +974,14 @@ class TestAppDeps:
 
     # ---- the npm part: the fetch ---------------------------------------------------------------
 
-    def test_the_lockfile_is_fetched_from_the_raw_url_for_the_pinned_commit(self):
+    def test_the_lockfile_is_fetched_from_the_raw_url_for_the_pinned_commit(self) -> None:
         """Exactly one URL is fetched: the lockfile at the pinned commit on raw.githubusercontent."""
         result = self.run()
 
         self.assert_succeeded(result)
         assert result.requested_urls == [self.raw_url], f"fetched {result.requested_urls}, expected {[self.raw_url]}"
 
-    def test_the_shrinkwrap_is_the_fetched_bytes_verbatim_with_the_exact_srcrev_stamp(self):
+    def test_the_shrinkwrap_is_the_fetched_bytes_verbatim_with_the_exact_srcrev_stamp(self) -> None:
         """The shrinkwrap is the fetched body byte for byte, and its stamp is the bare SRCREV."""
         result = self.run()
 
@@ -989,7 +989,7 @@ class TestAppDeps:
         assert (self.pkg / SHRINKWRAP).read_bytes() == LOCKFILE, "the shrinkwrap differs from the fetch"
         assert (self.pkg / STAMP).read_text() == self.srcrev, "the stamp is not exactly the SRCREV"
 
-    def test_a_missing_wisekiosk_frontend_directory_is_created(self):
+    def test_a_missing_wisekiosk_frontend_directory_is_created(self) -> None:
         """The shrinkwrap's directory is created when absent."""
         assert not (self.pkg / "wisekiosk-frontend").exists(), "the sandbox already has the directory"
 
@@ -998,7 +998,7 @@ class TestAppDeps:
         self.assert_succeeded(result)
         assert (self.pkg / SHRINKWRAP).read_bytes() == LOCKFILE, "the shrinkwrap was not written"
 
-    def test_a_clone_url_without_a_dot_git_suffix_gives_the_same_raw_url(self):
+    def test_a_clone_url_without_a_dot_git_suffix_gives_the_same_raw_url(self) -> None:
         """A clone URL written without `.git` yields the same raw URL as one with it."""
         self.write_src_inc_for(f"git://github.com/example-org/{REPO_NAME};protocol=https")
 
@@ -1007,7 +1007,7 @@ class TestAppDeps:
         self.assert_succeeded(result)
         assert result.requested_urls == [self.raw_url], f"fetched {result.requested_urls}, expected {[self.raw_url]}"
 
-    def test_a_clone_url_that_is_not_github_com_exits_nonzero_and_writes_no_shrinkwrap(self):
+    def test_a_clone_url_that_is_not_github_com_exits_nonzero_and_writes_no_shrinkwrap(self) -> None:
         """A non-github.com clone URL has no raw URL; the run fails and writes nothing."""
         self.write_src_inc_for(f"git://example.invalid/{REPO_NAME}.git;protocol=https")
         self.seed_current_go_inc()
@@ -1017,7 +1017,7 @@ class TestAppDeps:
         assert result.rc != 0, "a clone URL that is not github.com should fail the run"
         self.assert_no_shrinkwrap()
 
-    def test_an_http_error_exits_nonzero_naming_the_status_and_writes_nothing(self):
+    def test_an_http_error_exits_nonzero_naming_the_status_and_writes_nothing(self) -> None:
         """A 404 on the lockfile fails the run, names the status and writes nothing."""
         result = self.run(http_status="404")
 
@@ -1027,7 +1027,7 @@ class TestAppDeps:
 
     # ---- the npm part: skip when current -------------------------------------------------------
 
-    def test_a_shrinkwrap_with_a_matching_stamp_is_current_and_not_fetched(self):
+    def test_a_shrinkwrap_with_a_matching_stamp_is_current_and_not_fetched(self) -> None:
         """A shrinkwrap whose stamp matches the pin is kept and nothing is fetched."""
         path = self.seed_shrinkwrap(stamp=self.srcrev)
 
@@ -1038,7 +1038,7 @@ class TestAppDeps:
         assert path.read_bytes() == OLD_LOCKFILE, "a current shrinkwrap was rewritten"
         assert (self.pkg / STAMP).read_text() == self.srcrev, "the stamp changed"
 
-    def test_a_stamp_with_no_shrinkwrap_is_not_current(self):
+    def test_a_stamp_with_no_shrinkwrap_is_not_current(self) -> None:
         """A stamp file with no shrinkwrap beside it is stale: the lockfile is fetched."""
         (self.pkg / "wisekiosk-frontend").mkdir()
         (self.pkg / STAMP).write_text(self.srcrev)
@@ -1049,7 +1049,7 @@ class TestAppDeps:
         assert len(result.requested_urls) == 1, f"expected one fetch, got {result.requested_urls}"
         assert (self.pkg / SHRINKWRAP).read_bytes() == LOCKFILE, "the shrinkwrap was not written"
 
-    def test_a_shrinkwrap_with_no_stamp_is_not_current(self):
+    def test_a_shrinkwrap_with_no_stamp_is_not_current(self) -> None:
         """A shrinkwrap with no stamp is stale: it is refetched and stamped."""
         self.seed_shrinkwrap(stamp=None)
 
@@ -1060,7 +1060,7 @@ class TestAppDeps:
         assert (self.pkg / SHRINKWRAP).read_bytes() == LOCKFILE, "the shrinkwrap was not replaced"
         assert (self.pkg / STAMP).read_text() == self.srcrev, "the shrinkwrap was not stamped"
 
-    def test_a_stamp_naming_a_different_commit_is_not_current(self):
+    def test_a_stamp_naming_a_different_commit_is_not_current(self) -> None:
         """A shrinkwrap stamped for another commit is refetched and restamped."""
         self.seed_shrinkwrap(stamp=OTHER_SRCREV)
 
@@ -1073,14 +1073,14 @@ class TestAppDeps:
 
     # ---- the npm part: refusals and interrupted writes -----------------------------------------
 
-    def test_invalid_json_exits_nonzero_and_leaves_no_shrinkwrap_and_no_stamp(self):
+    def test_invalid_json_exits_nonzero_and_leaves_no_shrinkwrap_and_no_stamp(self) -> None:
         """A fetched body that is not JSON fails the run and writes nothing."""
         result = self.run(lock_body=NOT_JSON)
 
         assert result.rc != 0, "invalid JSON should fail the run"
         self.assert_no_shrinkwrap()
 
-    def test_invalid_json_leaves_an_existing_shrinkwrap_and_its_stamp_untouched(self):
+    def test_invalid_json_leaves_an_existing_shrinkwrap_and_its_stamp_untouched(self) -> None:
         """A bad fetch does not clobber the previous shrinkwrap or its stamp."""
         path = self.seed_shrinkwrap(content=LOCKFILE, stamp=OTHER_SRCREV)
 
@@ -1090,7 +1090,7 @@ class TestAppDeps:
         assert path.read_bytes() == LOCKFILE, "the previous shrinkwrap was overwritten"
         assert (self.pkg / STAMP).read_text() == OTHER_SRCREV, "the previous stamp was changed"
 
-    def test_an_interrupted_replace_exits_nonzero_and_reads_as_stale_on_the_next_run(self):
+    def test_an_interrupted_replace_exits_nonzero_and_reads_as_stale_on_the_next_run(self) -> None:
         """A crash during the replace fails the run, leaves no stamp, and the next run recovers."""
         path = self.seed_shrinkwrap(content=OLD_LOCKFILE, stamp=OTHER_SRCREV)
 
@@ -1110,13 +1110,13 @@ class TestAppDeps:
 
     # ---- both parts ----------------------------------------------------------------------------
 
-    def test_a_failing_go_part_makes_the_whole_run_exit_nonzero(self):
+    def test_a_failing_go_part_makes_the_whole_run_exit_nonzero(self) -> None:
         """A Go refusal is the run's exit status."""
         result = self.run(scenario_of("", {}))
 
         assert result.rc != 0, "a failing Go part should fail the run"
 
-    def test_a_failing_npm_part_makes_the_whole_run_exit_nonzero_after_the_go_part_wrote_its_inc(self):
+    def test_a_failing_npm_part_makes_the_whole_run_exit_nonzero_after_the_go_part_wrote_its_inc(self) -> None:
         """An npm failure fails the run, but the Go part's .inc is already written."""
         result = self.run(http_status="404")
 
@@ -1125,7 +1125,7 @@ class TestAppDeps:
             "the Go part's .inc was not written"
         )
 
-    def test_a_second_run_on_a_current_tree_succeeds_and_touches_neither_network(self):
+    def test_a_second_run_on_a_current_tree_succeeds_and_touches_neither_network(self) -> None:
         """Once both outputs are current, a rerun calls no tool and changes nothing."""
         first = self.run()
         inc = (self.pkg / GO_INC).read_bytes()

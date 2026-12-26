@@ -4,7 +4,7 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `check-python` job passes wise-ci's `check-python` over every tracked Python file. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (requirements, ADRs, the documentation index, line endings, the Python standard and the Python floor); every unit test passes (the `python`, `shell` and `cpp` checks of the `wise-ci` job, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
@@ -15,28 +15,44 @@ the commit it ran: a recipe that parses is not a recipe that works.
 
 ## Running the static checks by hand
 
-`just install-hooks` points `core.hooksPath` at `.githooks`, once per clone. `just check-reqs` runs
-wise-ci's `check-reqs` over the requirements tree. The `lint` workflow's `check-python` runs as
-`uv sync --locked` then `uv run --locked check-python`; its tool versions are wise-ci's at the commit
-the workflow's `uses:` line names, the `check-python` dev dependency's `rev` in `pyproject.toml`
-names the same commit, and Renovate bumps the two together through the `wise-renovate` preset's wise-ci
-group. Any other check runs by hand with the command its workflow step gives.
+`just install-hooks` points `core.hooksPath` at `.githooks`, once per clone. `just check` runs the one
+entry, `uv run --locked wise-ci`: every wise-ci check over the tree, as the `wise-ci` workflow job does. Its
+tool versions are wise-ci's at the commit the `wise-ci` dev dependency's `rev` in `pyproject.toml` names,
+and Renovate bumps that `rev` and the lock together through the `wise-renovate` preset's wise-ci group.
+Any other check runs by hand with the command its workflow step gives.
 
 ## Unit tests
 
 A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;
-integration tests live in `tests/`. A test that covers several units (`tools/host-refusals_test.sh`)
-sits beside them, in the directory they share. The `unit-tests` workflow
-finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
-tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
-misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` is not run: both rest on
-review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
+integration tests live in `tests/`. A test that covers several units
+sits beside them, in the directory they share. The `python` check of `wise-ci`
+finds the Python ones by name, with no list to maintain: pytest runs every tracked `*_test.py`, wherever
+they are. A shell test is a bats-core `.bats` file (`tools/kas-run_test.bats`, `tools/kiosk-ssh_test.bats`,
+`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
+runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
+test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
+`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
 (`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
-`test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `unit-tests` job cannot.
+`test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `python` check cannot.
+The image holds no Python (no recipe installs a `.py` file or pulls in `python3`), so no Python file is
+product code: `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
+names no test word, and a Python test is written for the behaviour it checks, never for a coverage figure.
 A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
-`unit-tests` workflow. `kiosk-netcheck_test.sh` is the
-exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test".
+`python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
+(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check.
+A unit test of a shipped C file is a C `<unit>_test.c` in its recipe's directory, which includes the recipe's own
+source file whole, so the code under test is the code the image builds. Libraries the file calls
+(libdrm, GLib, WPE WebKit, systemd) are mocks under the recipe's `mocks/`, and the system calls it makes are
+redirected by macros before the include to the mocks of `mocks/<unit>_mock.c`, a separate unit no redirection
+reaches. Each case runs in a child process: the case runner, `meta-wisekiosk/recipes-core/testing/case.c`, shared by
+the three tests, passes it only when it ended as the case states (returned, or exited with its status), no check
+failed, and its stdout and stderr equal the expected text exactly, so the code's own `exit` is observed rather than
+mocked, and a sanitizer's report fails the case even where its status is the code's own. Why the runner is built and
+not adopted is in the header of `meta-wisekiosk/recipes-core/Makefile`, which builds and runs the three
+(`make -C meta-wisekiosk/recipes-core check`); `wise-ci.toml`'s `[cpp] test` names that command, so the
+`wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds them to 100% of lines and
+branches.
 
 ## Running it
 
@@ -61,7 +77,7 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
 `[tests]` names the two suites:
 
 - `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
-  test runs `tools/reproducibility-gate.sh --image` on the rootfs, so a candidate the gate refuses
+  test runs `tools/reproducibility-gate.py --image` on the rootfs, so a candidate the gate refuses
   never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
   ship that the build's package manifest lists, so a unit that would strand the board never reaches it either; a third runs the rootfs's
@@ -113,7 +129,7 @@ tests' bundles are built in the host's `/tmp`, which `tools/kas-run.sh` mounts t
 are kept only in memory (the host's `/tmp`, and the bundle server's memory for the length of an
 install), never in the build tree's deploy output (issue #252 image update behaviour). They are
 copies of the bench's image the start-of-run install used, staged in the run directory and handed to
-`update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
+`update_bundles.py`, never one read from a deploy directory. `update_bundles.py` takes `rauc`, `debugfs` and `e2fsck`, and
 `refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
@@ -121,7 +137,7 @@ without the run's nonce.
 The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
 `just kiosk-install <board> <bench_image>`, which takes the file as given.
 
-Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
+Every install the target suite makes goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py),
 so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the host's server fails to fetch the bundle.
 

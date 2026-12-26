@@ -15,7 +15,7 @@ from board.app.inspector import Inspector
 from container_dir import BENCH_BUILD
 
 _REPO = Path(__file__).resolve().parents[2]
-_BUNDLES_SCRIPT = "/work/tests/target_suite/update_bundles.sh"
+_BUNDLES_SCRIPT = "/work/tests/target_suite/update_bundles.py"
 
 
 class CandidateBundles(NamedTuple):
@@ -72,7 +72,7 @@ class CandidateBundles(NamedTuple):
                 "shell",
                 just_values.evaluate("config"),
                 "-c",
-                f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} {staged}",
+                f"python3 {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} {staged}",
             ],
             cwd=_REPO,
             env={**os.environ, "KAS_RUN_TMP_DIR": str(run_dir)},

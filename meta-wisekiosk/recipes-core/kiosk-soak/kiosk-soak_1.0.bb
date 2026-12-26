@@ -2,7 +2,7 @@ SUMMARY = "Kiosk soak sampler: one key=value line into /data every 5 minutes"
 LICENSE = "MIT"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
 
-SRC_URI = "file://kiosk-soak.sh file://kiosk-soak.service file://kiosk-soak.timer"
+SRC_URI = "file://kiosk-soak.sh file://kiosk-soak-summary.sh file://kiosk-soak.service file://kiosk-soak.timer"
 # scarthgap unpacks file:// SRC_URI straight into WORKDIR.
 S = "${WORKDIR}"
 
@@ -19,6 +19,7 @@ SYSTEMD_AUTO_ENABLE = "enable"
 do_install() {
     install -d ${D}${bindir}
     install -m 0755 ${WORKDIR}/kiosk-soak.sh ${D}${bindir}/kiosk-soak.sh
+    install -m 0755 ${WORKDIR}/kiosk-soak-summary.sh ${D}${bindir}/kiosk-soak-summary.sh
 
     install -d ${D}${systemd_system_unitdir}
     install -m 0644 ${WORKDIR}/kiosk-soak.service ${D}${systemd_system_unitdir}/kiosk-soak.service

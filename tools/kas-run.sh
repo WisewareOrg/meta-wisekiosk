@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-    cat <<'EOF'
+  cat <<'EOF'
 Usage: tools/kas-run.sh [--help] <kas-container args...>
 
 Runs kas-container as `uv run --locked kas-container`, from this checkout's locked dev environment.
@@ -33,65 +33,68 @@ be made, or 2 on bad usage.
 EOF
 }
 
-if [ "${1:-}" = "--help" ]; then
-    usage
-    exit 0
+if [[ "${1:-}" = "--help" ]]; then
+  usage
+  exit 0
 fi
 
-if [ $# -eq 0 ]; then
-    usage >&2
-    exit 2
+if [[ $# -eq 0 ]]; then
+  usage >&2
+  exit 2
 fi
 
 for arg in "$@"; do
-    if [ "$arg" = "--runtime-args" ] || [ "$arg" = "--docker-args" ]; then
-        echo "tools/kas-run.sh: $arg not allowed; set PIPELINE_KEYS_DIR, KAS_RUN_TMP_DIR or KAS_RUN_ENV instead" >&2
-        exit 2
-    fi
+  if [[ "$arg" = "--runtime-args" ]] || [[ "$arg" = "--docker-args" ]]; then
+    echo "tools/kas-run.sh: $arg not allowed; set PIPELINE_KEYS_DIR, KAS_RUN_TMP_DIR or KAS_RUN_ENV instead" >&2
+    exit 2
+  fi
 done
 
 if [[ "${PIPELINE_KEYS_DIR:-}" == *[[:space:]]* ]]; then
-    echo "tools/kas-run.sh: PIPELINE_KEYS_DIR must not contain whitespace" >&2
-    exit 2
+  echo "tools/kas-run.sh: PIPELINE_KEYS_DIR must not contain whitespace" >&2
+  exit 2
 fi
 
 if [[ "${KAS_RUN_TMP_DIR:-}" == *[[:space:]]* ]]; then
-    echo "tools/kas-run.sh: KAS_RUN_TMP_DIR must not contain whitespace" >&2
-    exit 2
+  echo "tools/kas-run.sh: KAS_RUN_TMP_DIR must not contain whitespace" >&2
+  exit 2
 fi
 
 for var in SSTATE_DIR DL_DIR; do
-    if [ ! -d "${!var:-}" ]; then
-        echo "tools/kas-run.sh: $var is '${!var:-}', not an existing directory: run under \`bench exec build --\`, which sets it from bench.env" >&2
-        exit 1
-    fi
+  if [[ ! -d "${!var:-}" ]]; then
+    echo "tools/kas-run.sh: $var is '${!var:-}', not an existing directory:" \
+      "run under \`bench exec build --\`, which sets it from bench.env" >&2
+    exit 1
+  fi
 done
 
 cd "$(dirname "$0")/.."
 
 HASHSERV_DIR="$HOME/.local/share/bitbake-hashserv"
-if [ ! -d "$HASHSERV_DIR" ]; then
-    echo 'tools/kas-run.sh: bitbake-hashserv data directory missing: see docs/image.md §"Setting up a build host"' >&2
-    exit 1
+if [[ ! -d "$HASHSERV_DIR" ]]; then
+  echo 'tools/kas-run.sh: bitbake-hashserv data directory missing: see docs/image.md §"Setting up a build host"' >&2
+  exit 1
 fi
 
 meta-wisekiosk/classes/write-build-rev.sh
 python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py
 
 runtime="-v $HASHSERV_DIR:/hashserv:ro"
-if [ -n "${PIPELINE_KEYS_DIR:-}" ]; then
-    mkdir -p local/keys || { echo "tools/kas-run.sh: cannot make $PWD/local/keys" >&2; exit 1; }
-    runtime="$runtime -v $PIPELINE_KEYS_DIR:/work/local/keys:ro"
+if [[ -n "${PIPELINE_KEYS_DIR:-}" ]]; then
+  mkdir -p local/keys || {
+    echo "tools/kas-run.sh: cannot make $PWD/local/keys" >&2; exit 1
+  }
+  runtime="$runtime -v $PIPELINE_KEYS_DIR:/work/local/keys:ro"
 fi
-if [ -n "${KAS_RUN_TMP_DIR:-}" ]; then
-    runtime="$runtime -v $KAS_RUN_TMP_DIR:$KAS_RUN_TMP_DIR"
+if [[ -n "${KAS_RUN_TMP_DIR:-}" ]]; then
+  runtime="$runtime -v $KAS_RUN_TMP_DIR:$KAS_RUN_TMP_DIR"
 fi
-if [ -n "${KAS_RUN_ENV:-}" ]; then
-    for name in $KAS_RUN_ENV; do
-        if [ -n "${!name:-}" ]; then
-            runtime="$runtime -e $name"
-        fi
-    done
+if [[ -n "${KAS_RUN_ENV:-}" ]]; then
+  for name in $KAS_RUN_ENV; do
+    if [[ -n "${!name:-}" ]]; then
+      runtime="$runtime -e $name"
+    fi
+  done
 fi
 
 exec uv run --locked kas-container ${runtime:+--runtime-args "$runtime"} "$@"
