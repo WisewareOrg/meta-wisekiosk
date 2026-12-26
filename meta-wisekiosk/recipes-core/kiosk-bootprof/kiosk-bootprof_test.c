@@ -286,7 +286,7 @@ static void test_modules(size_t row) {
     (void)close(fd_mods);
 
     reset();
-    for (uint32_t i = 0; i < MAX_MODS + 2; i++) {
+    for (uint32_t i = 0; i < (uint32_t)MAX_MODS + 2U; i++) {
         const int32_t length = snprintf(at, 9, "m%06" PRIu32 "\n", i);
 
         CHECK(length == 8);
