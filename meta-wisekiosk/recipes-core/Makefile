@@ -6,6 +6,9 @@
 # binary, and fails if one fails or exits before its tests finish.
 #   make -C meta-wisekiosk/recipes-core check
 
+export GTEST_SHUFFLE := 1
+export GTEST_REPEAT := 3
+
 # g++ as a C compiler: the shared C check puts only g++ of its pinned toolchain on the PATH, and reads the coverage
 # counts with that toolchain's gcov, which cannot read the counts of another compiler's version, such as the cc of
 # the host. Each source compiles alone with -c, since g++ given two sources compiles the second as C++.
