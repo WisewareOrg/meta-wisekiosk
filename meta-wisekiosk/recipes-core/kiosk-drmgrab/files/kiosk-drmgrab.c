@@ -32,7 +32,7 @@ static uint32_t scanned_out(int32_t card) {
     resources = drmModeGetResources(card);
     if (!resources)
         die("no display resources");
-    assert(resources->count_crtcs <= 0 || resources->crtcs != NULL);
+    assert(resources->count_crtcs == 0 || resources->crtcs != NULL);
     for (int32_t i = 0; i < resources->count_crtcs; i++) {
         drmModeCrtc* crtc = drmModeGetCrtc(card, resources->crtcs[i]);
 
