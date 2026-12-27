@@ -112,7 +112,6 @@ int main(int argc, char** argv) {
     int active = open("/sys/class/tty/tty0/active", O_RDONLY | O_CLOEXEC);
     while (!on_vt1(active)) {
         (void)poll(&(struct pollfd){.fd = active, .events = POLLPRI}, 1, PERIOD * 1000);
-        (void)sd_notify(0, "WATCHDOG=1");
     }
 
     WebKitSettings* settings = webkit_settings_new_with_settings("enable-developer-extras", TRUE, NULL);
