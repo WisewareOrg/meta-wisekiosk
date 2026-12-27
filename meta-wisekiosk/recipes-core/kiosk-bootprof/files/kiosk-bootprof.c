@@ -97,12 +97,13 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
     n = read(fd, buf, cap - 1);
     if (n < 0)
         return -1;
+    assert((size_t)n < cap);
     buf[n] = '\0';
     return n;
 }
 
-/* Parse up to want unsigned decimals, each after blanks. Returns the count parsed. */
-static uint32_t parse_ulls(const char* s, uint64_t* out, uint32_t want) {
+/* Parse up to want unsigned decimals, each after blanks. Returns whether all want were parsed. */
+static bool parse_ulls(const char* s, uint64_t* out, uint32_t want) {
     uint32_t i;
     char* end;
 
@@ -113,13 +114,13 @@ static uint32_t parse_ulls(const char* s, uint64_t* out, uint32_t want) {
         out[i] = strtoull(s, &end, 10);
         s = end;
     }
-    return i;
+    return i == want;
 }
 
 static int32_t read_cpu(uint64_t* out) {
     char buf[RAWBUF];
     ssize_t length = reread(fd_stat, buf, sizeof buf);
-    uint32_t parsed;
+    bool parsed;
 
     assert(out != NULL);
     if (length < 0)
@@ -127,18 +128,18 @@ static int32_t read_cpu(uint64_t* out) {
     if (strncmp(buf, "cpu ", 4) != 0)
         return -1;
     parsed = parse_ulls(buf + 4, out, NCPU);
-    return parsed == NCPU ? 0 : -1;
+    return parsed ? 0 : -1;
 }
 
 static int32_t read_disk(uint64_t* out) {
     char buf[RAWBUF];
     ssize_t length = reread(fd_disk, buf, sizeof buf);
-    uint32_t parsed;
+    bool parsed;
 
     if (length < 0)
         return -1;
     parsed = parse_ulls(buf, out, NDISK);
-    return parsed == NDISK ? 0 : -1;
+    return parsed ? 0 : -1;
 }
 
 /* /proc/loadavg field 4 is "<runnable>/<total>". */
@@ -203,6 +204,7 @@ static void scan_modules(uint64_t now) {
     size_t len;
     ssize_t length;
 
+    assert(n_mods <= MAX_MODS);
     if (fd_mods < 0)
         return;
     length = reread(fd_mods, buf, sizeof buf);
@@ -211,7 +213,6 @@ static void scan_modules(uint64_t now) {
     const size_t size = (size_t)length;
     const char* const end = buf + size;
 
-    assert(size < sizeof buf);
     /* Each line is at least one character, so there are at most size lines. */
     for (size_t line = 0; line < size; line++) {
         if (*p == '\0')
@@ -424,6 +425,7 @@ static void sample_all(void) {
     uint32_t late = 0;
     int32_t status;
 
+    assert(interval_ms > 0U);
     while (!stop_now && count < MAX_SAMPLES) {
         struct sample* s = &samples[count];
         const uint64_t up = now_ns();
@@ -453,7 +455,6 @@ static void sample_all(void) {
         now = now_ns();
         if (grid <= now) {
             /* A missed grid slot is counted, at most once a sample, and the grid resyncs. */
-            assert(late < count);
             late++;
             n_late = late;
             grid = add_ns(now_ns(), (uint64_t)interval_ms * 1000000U);
