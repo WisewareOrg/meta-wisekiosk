@@ -19,7 +19,7 @@ printf '%s\n' "$SRC" | awk '
     prevts = v["ts"]
     if (v["boot"] != fboot && !seen[v["boot"]]++) reboots++
     if (v["pid"] == "none") down++
-    else { if (prevpid != "" && v["pid"] == prevpid) restarts++; prevpid = v["pid"] }
+    { if (prevpid != "" && v["pid"] != prevpid) restarts++; prevpid = v["pid"] }
     if (v["rss_total"] + 0 > maxrss || maxrss == 0) maxrss = v["rss_total"] + 0
     if (minrss == 0 || v["rss_total"] + 0 < minrss) minrss = v["rss_total"] + 0
     if (v["load1"] + 0 > maxload) maxload = v["load1"] + 0
