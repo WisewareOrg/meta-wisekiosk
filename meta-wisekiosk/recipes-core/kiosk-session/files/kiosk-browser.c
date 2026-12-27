@@ -112,6 +112,7 @@ int main(int argc, char** argv) {
     int active = open("/sys/class/tty/tty0/active", O_RDONLY | O_CLOEXEC);
     while (!on_vt1(active)) {
         (void)poll(&(struct pollfd){.fd = active, .events = POLLPRI}, 1, PERIOD * 1000);
+        (void)sd_notify(0, "WATCHDOG=1");
     }
 
     WebKitSettings* settings = webkit_settings_new_with_settings("enable-developer-extras", TRUE, NULL);
@@ -121,7 +122,6 @@ int main(int argc, char** argv) {
 
     if (!damage)
         die("this WebKit has no PropagateDamagingInformation");
-    webkit_settings_set_feature_enabled(settings, damage, FALSE);
     WebKitWebView* view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", webkit_network_session_new_ephemeral(),
                                        "settings", settings, NULL);
 
