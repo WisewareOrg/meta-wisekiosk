@@ -673,14 +673,14 @@ class Build:
 
         path = extracted / "manifest.raucm"
         manifest = Manifest(
-            required("compatible", manifest_value(path, "update", "compatible")),
-            manifest_value(path, "update", "version"),
-            manifest_value(path, "update", "build"),
-            required("rootfs_name", manifest_value(path, "image.rootfs", "filename")),
-            manifest_value(path, "image.rootfs", "adaptive"),
-            required("format", manifest_value(path, "bundle", "format")),
-            manifest_value(path, "image.rootfs", "hooks"),
-            manifest_value(path, "hooks", "filename"),
+            compatible=required("compatible", manifest_value(path, "update", "compatible")),
+            version=manifest_value(path, "update", "version"),
+            build=manifest_value(path, "update", "build"),
+            rootfs=required("rootfs_name", manifest_value(path, "image.rootfs", "filename")),
+            adaptive=manifest_value(path, "image.rootfs", "adaptive"),
+            format=required("format", manifest_value(path, "bundle", "format")),
+            rootfs_hooks=manifest_value(path, "image.rootfs", "hooks"),
+            hook=manifest_value(path, "hooks", "filename"),
         )
         for kind in KINDS:
             self.build_bundle(kind, extracted, manifest, work, keys)

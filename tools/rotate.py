@@ -201,8 +201,8 @@ def exec_held(place_and_command: Sequence[str]) -> NoReturn:
     Args:
         place_and_command: The place, `--`, and the command to run holding it.
     """
-    # S606 flags every exec; the exec is the point: bench exec replaces this process, as rotate.sh's did.
-    os.execvp("uv", ["uv", "run", "--locked", "bench", "exec", *place_and_command])  # noqa: S606
+    argv = ["uv", "run", "--locked", "bench", "exec", *place_and_command]
+    os.execvp("uv", argv)  # noqa: S606 -- the exec is the point: bench exec replaces this process
 
 
 def build_bundle(kconfig: str, override: Path, link: Path, target: Path, label: str) -> None:
@@ -518,7 +518,8 @@ class HeldRun:
         if not slot or slot == booted:
             raise RefusalError(
                 [
-                    f"!! transition slot did not boot: device is back on slot {booted or '?'} (still trusts the old key).",
+                    f"!! transition slot did not boot: device is back on slot {booted or '?'}"
+                    " (still trusts the old key).",
                     "!! U-Boot rolled back on its own; the device is safe and bootable. Investigate the",
                     "!! transition bundle -- do NOT force the failed slot.",
                 ]

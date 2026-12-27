@@ -17,12 +17,12 @@ import rotate
 CERT = "-----BEGIN CERTIFICATE-----\nCERT-new\n-----END CERTIFICATE-----\n"
 
 
-class Replaced(Exception):  # noqa: N818
+class ReplacedError(Exception):
     """Raised by the `os.execvp` mock, which like the real call never returns."""
 
 
 class TestRotate:
-    """The refusals and the calls of every step, from a scratch checkout, with `kas-run.sh` a mock that leaves the bundle."""
+    """Every step's refusals and calls, from a scratch checkout, with a `kas-run.sh` mock that leaves the bundle."""
 
     @pytest.fixture(autouse=True)
     def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -63,10 +63,10 @@ class TestRotate:
             argv: Its argument vector.
 
         Raises:
-            Replaced: Always.
+            ReplacedError: Always.
         """
         self.execs.append((file, list(argv)))
-        raise Replaced
+        raise ReplacedError
 
     def kas(self, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[Any]:
         """Leave a bundle where the tool looks for one; any other command runs as it is.
@@ -168,8 +168,8 @@ class TestRotate:
         assert self.execs == []
 
     def test_build_with_a_relative_new_keydir_execs_bench_exec_build_with_absolute_paths(self) -> None:
-        """The new keydir and the output directory are absolute, whatever the directory the new keydir was given from."""
-        with pytest.raises(Replaced):
+        """The new keydir and the output directory are absolute, whichever directory the new keydir was given from."""
+        with pytest.raises(ReplacedError):
             self.run(["build", "../new"])
 
         assert self.execs == [
@@ -188,7 +188,7 @@ class TestRotate:
         for name in ("transition.raucb", "new-signed.raucb"):
             (self.root / "build" / "rotation" / name).write_text("")
 
-        with pytest.raises(Replaced):
+        with pytest.raises(ReplacedError):
             self.run(["run", "some-board", "../new"])
 
         assert self.execs == [
