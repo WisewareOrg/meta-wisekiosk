@@ -13,7 +13,7 @@
 use_pinned_bash() {
   local pin_file=$1 pin banner child
   pin=$(sed -n 's/^"conda:bash" = "\(.*\)"$/\1/p' "$pin_file" 2>/dev/null) || pin=
-  if [ -z "$pin" ]; then
+  if [[ -z $pin ]]; then
     echo "cannot read the bash pin from $pin_file" >&2
     return 1
   fi
@@ -25,7 +25,7 @@ use_pinned_bash() {
   child=$(bash -c 'printf "%s %s" "$BASH_VERSION" "${BASH_VERSINFO[5]}"' 2>/dev/null) || child=
   # shellcheck disable=SC2086 # the banner is two words by construction; anything else is refused below
   set -- $child
-  if [ "$#" -ne 2 ] || ! _is_pinned_bash "$pin" "$1" "$2"; then
+  if [[ $# -ne 2 ]] || ! _is_pinned_bash "$pin" "$1" "$2"; then
     echo "the bash the cases start is not the pinned bash $pin: ${child:-no banner}; run mise install" >&2
     return 1
   fi
