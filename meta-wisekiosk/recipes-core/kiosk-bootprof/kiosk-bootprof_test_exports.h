@@ -31,6 +31,8 @@ extern const uint32_t kiosk_bootprof_max_samples;
 extern const uint32_t kiosk_bootprof_modname;
 /** LINE: the bytes of the buffer one output line is formatted in. */
 extern const uint32_t kiosk_bootprof_line;
+/** BOOTID: the bytes of the buffer the boot id is read into. */
+extern const uint32_t kiosk_bootprof_bootid;
 
 /** The sampler's n_samples: the samples taken. */
 extern uint32_t* const kiosk_bootprof_n_samples;

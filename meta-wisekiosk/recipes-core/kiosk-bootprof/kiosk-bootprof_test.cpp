@@ -872,9 +872,9 @@ TEST_F(KioskBootprofDeathTest, RereadOfANoByteBufferAborts) {
 }
 
 TEST_F(KioskBootprofDeathTest, ARereadOfMoreThanItAskedAborts) {
-    bootprof_mock.read_overstates = true;
-    const int32_t fd = open_at_end("stat");
     std::vector<char> buf(16, '\0');
+    bootprof_mock.read_claims = static_cast<ssize_t>(buf.size());
+    const int32_t fd = open_at_end("stat");
 
     EXPECT_EXIT((void)kiosk_bootprof_reread(fd, buf.data(), buf.size()), testing::KilledBySignal(SIGABRT),
                 streams::failed_assertion_in("reread"));
@@ -888,7 +888,7 @@ TEST_F(KioskBootprofDeathTest, ReadCpuIntoNoBufferAborts) {
 }
 
 TEST_F(KioskBootprofDeathTest, ABootIdReadPastItsBufferAborts) {
-    bootprof_mock.read_overstates = true;
+    bootprof_mock.read_claims = kiosk_bootprof_bootid;
 
     EXPECT_EXIT((void)kiosk_bootprof_flush_output(), testing::KilledBySignal(SIGABRT),
                 streams::failed_assertion_in("read_bootid"));
@@ -928,6 +928,17 @@ TEST_F(KioskBootprofDeathTest, SamplingOnAZeroIntervalAborts) {
 
     EXPECT_EXIT(kiosk_bootprof_sample_all(), testing::KilledBySignal(SIGABRT),
                 streams::failed_assertion_in("sample_all"));
+}
+
+TEST_F(KioskBootprofDeathTest, ALateCountAboveTheSamplesTakenAborts) {
+    const std::string out = path("run");
+    std::vector<const char*> argv = {"kiosk-bootprof", "100", "1", out.c_str(), "sda"};
+    bootprof_mock.clock_step_ns = 400000000ULL;
+    bootprof_mock.sleep_stop_at = 6;
+    *kiosk_bootprof_n_late = 1;
+
+    EXPECT_EXIT((void)kiosk_bootprof_main(static_cast<int>(argv.size()), const_cast<char**>(argv.data())),
+                testing::KilledBySignal(SIGABRT), streams::failed_assertion_in("sample_all"));
 }
 
 TEST_F(KioskBootprofDeathTest, ScanningAPastFullTableAborts) {

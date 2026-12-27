@@ -83,9 +83,7 @@ ssize_t mock_read(int32_t fd, void* buf, size_t count) {
     }
     const ssize_t got = read(fd, buf, count);
 
-    if (bootprof_mock.read_overstates && got >= 0)
-        return (ssize_t)count + 1;
-    return got;
+    return bootprof_mock.read_claims != 0 && got >= 0 ? bootprof_mock.read_claims : got;
 }
 
 int32_t mock_snprintf(char* buf, size_t size, const char* format, ...) {

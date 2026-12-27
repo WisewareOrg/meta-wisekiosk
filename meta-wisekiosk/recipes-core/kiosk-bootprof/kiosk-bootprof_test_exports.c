@@ -43,6 +43,7 @@ const uint32_t kiosk_bootprof_max_mods = MAX_MODS;
 const uint32_t kiosk_bootprof_max_samples = MAX_SAMPLES;
 const uint32_t kiosk_bootprof_modname = MODNAME;
 const uint32_t kiosk_bootprof_line = LINE;
+const uint32_t kiosk_bootprof_bootid = BOOTID;
 
 uint32_t* const kiosk_bootprof_n_samples = &n_samples;
 uint32_t* const kiosk_bootprof_n_late = &n_late;
@@ -64,19 +65,23 @@ static struct start {
     const char* dev_name;
     uint32_t interval_ms;
 } start;
-static bool start_saved;
+
+static struct start current_start(void) {
+    return (struct start){.fd_stat = fd_stat,
+                          .fd_disk = fd_disk,
+                          .fd_load = fd_load,
+                          .fd_mods = fd_mods,
+                          .out_path = out_path,
+                          .dev_name = dev_name,
+                          .interval_ms = interval_ms};
+}
 
 static void save_start_once(void) {
-    if (start_saved)
-        return;
-    start = (struct start){.fd_stat = fd_stat,
-                           .fd_disk = fd_disk,
-                           .fd_load = fd_load,
-                           .fd_mods = fd_mods,
-                           .out_path = out_path,
-                           .dev_name = dev_name,
-                           .interval_ms = interval_ms};
-    start_saved = true;
+    static bool saved;
+
+    if (!saved)
+        start = current_start();
+    saved = true;
 }
 
 void kiosk_bootprof_reset(void) {
