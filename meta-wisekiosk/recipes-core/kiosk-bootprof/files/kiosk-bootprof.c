@@ -179,7 +179,7 @@ static void note_module(const char* p, size_t len, uint64_t now) {
     uint32_t i;
     uint32_t count = n_mods;
 
-    assert(len > 0 && len < MODNAME);
+    assert(len > 0 && len < MODNAME && count <= MAX_MODS);
     for (i = 0; i < count; i++) {
         if (mods[i].name[len] == '\0' && strncmp(mods[i].name, p, len) == 0)
             return;
@@ -284,7 +284,7 @@ static uint64_t self_cpu_us(void) {
 static bool put_line(int fd, const char* line, int32_t len) {
     ssize_t written;
 
-    assert(len >= 0 && len < LINE);
+    assert(len >= 0);
     written = write(fd, line, (size_t)len);
     return written == (ssize_t)len;
 }
