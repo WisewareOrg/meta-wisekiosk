@@ -1,6 +1,6 @@
 /* Unit tests for files/kiosk-drmgrab.c, linked through kiosk-drmgrab_test_exports.c. The mocks answer from
- * drmgrab_mock, which each test sets to a scenario before it runs the tool. Each failure exits, so each is a death
- * test: its child sends stdout to a scratch file, and the test reads that file once the child has exited.
+ * drmgrab_mock, which each test sets to a scenario before it runs the tool. Each failure exits or aborts, so it runs
+ * in a child process (streams::capture_in_child), and the test reads how the child ended and what it wrote.
  */
 #include <stdlib.h>
 
@@ -168,13 +168,13 @@ class KioskDrmgrabDeathTest : public KioskDrmgrab, public testing::WithParamInte
 
 TEST_P(KioskDrmgrabDeathTest, ExitsOneWithTheReason) {
     const Failure& failure = GetParam();
-    const std::string out_path = dir_ + "/stdout";
     apply(failure.fault);
 
-    EXPECT_EXIT((streams::send_stdout_to(out_path), (void)kiosk_drmgrab_main()), testing::ExitedWithCode(1),
-                testing::Eq(failure.err));
+    const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_drmgrab_main(); });
 
-    EXPECT_EQ(streams::read_file(out_path), failure.out) << "stdout, up to the failure";
+    EXPECT_EQ(ended.exit_code, 1) << "the status the tool exited with";
+    EXPECT_EQ(ended.written.err, failure.err) << "stderr: the reason";
+    EXPECT_EQ(ended.written.out, failure.out) << "stdout, up to the failure";
 }
 
 const std::string NO_FRAME = "kiosk-drmgrab: the panel is driven at no mode, or shows no buffer\n";
@@ -211,8 +211,10 @@ class KioskDrmgrabAssertDeathTest : public KioskDrmgrab {};
 TEST_F(KioskDrmgrabAssertDeathTest, ACountWithNoCrtcTableAborts) {
     resources_.crtcs = nullptr;
 
-    EXPECT_EXIT((void)kiosk_drmgrab_main(), testing::KilledBySignal(SIGABRT),
-                streams::failed_assertion_in("scanned_out"));
+    const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_drmgrab_main(); });
+
+    EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("scanned_out")) << "stderr: scanned_out's assertion";
 }
 
 }  // namespace

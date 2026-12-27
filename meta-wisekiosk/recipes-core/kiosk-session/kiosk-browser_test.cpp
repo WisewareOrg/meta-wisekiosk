@@ -1,8 +1,8 @@
 /* Unit tests for files/kiosk-browser.c, linked through kiosk-browser_test_exports.c. GLib, WPE WebKit and systemd's
  * notification calls are mocks that record in browser_mock what the program asks of them and answer as the test
  * says; the console switch file is a scratch file the test writes. A path that returns runs in process with both
- * streams captured; a path that exits is a death test, whose child sends stdout to a scratch file the test reads
- * once the child has exited.
+ * streams captured; a path that exits or aborts runs in a child process (streams::capture_in_child), and the test
+ * reads how the child ended and what it wrote.
  */
 #include <fcntl.h>
 #include <stdlib.h>
@@ -445,8 +445,10 @@ TEST_F(KioskBrowser, NoSwitchFileRunsThePageAndWatchesNothing) {
 class KioskBrowserMainDeathTest : public KioskBrowser {};
 
 TEST_F(KioskBrowserMainDeathTest, MainWithNoArgumentsVectorAborts) {
-    EXPECT_EXIT((void)kiosk_browser_main(2, nullptr), testing::KilledBySignal(SIGABRT),
-                streams::failed_assertion_in("main"));
+    const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_browser_main(2, nullptr); });
+
+    EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("main")) << "stderr: main's assertion";
 }
 
 /* Each way the program exits. */
@@ -498,15 +500,15 @@ class KioskBrowserDeathTest : public KioskBrowser, public testing::WithParamInte
 
 TEST_P(KioskBrowserDeathTest, EndsWithItsStatusAndReason) {
     const Exit& ending = GetParam();
-    const std::string out_path = dir_ + "/stdout";
     if (ending.active != nullptr)
         put_active(ending.active);
     browser_mock.has_damage_feature = ending.damage_feature;
 
-    EXPECT_EXIT((streams::send_stdout_to(out_path), act(ending.act)), testing::ExitedWithCode(ending.status),
-                testing::Eq(ending.err));
+    const streams::Ended ended = streams::capture_in_child(dir_, [this, &ending] { act(ending.act); });
 
-    EXPECT_EQ(streams::read_file(out_path), "") << "stdout";
+    EXPECT_EQ(ended.exit_code, ending.status) << "the status the program exited with";
+    EXPECT_EQ(ended.written.err, ending.err) << "stderr: the reason";
+    EXPECT_EQ(ended.written.out, "") << "stdout";
 }
 
 INSTANTIATE_TEST_SUITE_P(

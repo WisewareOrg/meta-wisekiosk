@@ -1,16 +1,26 @@
-/** The standard streams of the C unit tests: what the code under test writes to stdout and stderr, read back. */
+/**
+ * The standard streams of the C unit tests: what the code under test writes to stdout and stderr, read back, from a
+ * call that returns or from one run in a child process that it may end.
+ */
 #ifndef TESTING_STREAMS_HPP
 #define TESTING_STREAMS_HPP
 
 #include <fcntl.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cerrno>
+#include <csignal>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 
 #include <gmock/gmock.h>
 
@@ -48,21 +58,16 @@ inline std::string read_file(const std::string& path) {
  * @param fd The descriptor.
  * @param path The file.
  */
-inline void send_to(int fd, const std::string& path) {
-    const int file = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+inline void send_to(int32_t fd, const std::string& path) {
+    const int32_t file = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
 
-    if (file < 0 || dup2(file, fd) != fd || close(file) != 0)
+    if (file < 0)
         throw std::system_error(errno, std::generic_category(), path);
-}
+    const int32_t duplicated = dup2(file, fd);
+    const int32_t closed = close(file);
 
-/**
- * Send stdout to a file: the first act of a death test's statement, so the test reads after the child has exited
- * what it wrote. What stdout's buffer held is flushed to the stream before.
- * @param path The file.
- */
-inline void send_stdout_to(const std::string& path) {
-    (void)std::fflush(stdout);
-    send_to(STDOUT_FILENO, path);
+    if (duplicated != fd || closed != 0)
+        throw std::system_error(errno, std::generic_category(), path);
 }
 
 /** Sends stdout and stderr to files for its lifetime, and gives each descriptor back when it ends. */
@@ -116,6 +121,205 @@ Written capture(const std::string& dir, Call call) {
         call();
     }
     return Written{read_file(out_path), read_file(err_path)};
+}
+
+/** How a call run in a child process ended, and what it wrote to each stream. */
+struct Ended {
+    std::optional<int32_t> exit_code;  ///< The status it exited with; none where a signal ended it or it returned.
+    std::optional<int32_t> signal;     ///< The signal that ended it; none where it exited or returned.
+    Written written;                   ///< What it wrote to stdout and stderr.
+};
+
+/** The byte the child writes on its report pipe when its call returned. */
+constexpr uint8_t RETURNED = 'R';
+/** The byte the child writes on its report pipe when its call threw. */
+constexpr uint8_t THREW = 'T';
+
+/** The child's report pipe. */
+struct Pipe {
+    int32_t read_end;   ///< The parent's end.
+    int32_t write_end;  ///< The child's end.
+};
+
+/**
+ * Flush every stdio stream, so the child starts with no byte of the parent's buffered, and open the report pipe.
+ * @return The pipe.
+ */
+inline Pipe flushed_and_piped() {
+    const int32_t flushed = std::fflush(nullptr);
+
+    if (flushed != 0)
+        throw std::system_error(errno, std::generic_category(), "fflush");
+    int32_t ends[2] = {-1, -1};
+    const int32_t piped = pipe2(ends, O_CLOEXEC);
+
+    if (piped != 0)
+        throw std::system_error(errno, std::generic_category(), "pipe2");
+    return Pipe{ends[0], ends[1]};
+}
+
+/** In the child: end it by SIGKILL, which the parent reads as the helper's own failure. */
+[[noreturn]] inline void kill_child() noexcept {
+    (void)raise(SIGKILL);
+    _exit(EXIT_FAILURE);
+}
+
+/**
+ * In the child: send stdout and stderr to the files `stdout` and `stderr` in a directory.
+ * @param dir The directory.
+ * @return Whether both were sent.
+ */
+inline bool sent_to_files_in(const std::string& dir) noexcept {
+    try {
+        send_to(STDOUT_FILENO, dir + "/stdout");
+        send_to(STDERR_FILENO, dir + "/stderr");
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * In the child: run the call, which may end the process.
+ * @param call The call.
+ * @return The report of a call that returned: RETURNED, or THREW where it threw.
+ */
+template <typename Call>
+uint8_t outcome_of(Call& call) noexcept {
+    try {
+        call();
+    } catch (...) {
+        return THREW;
+    }
+    return RETURNED;
+}
+
+/**
+ * In the child: write the report on the pipe and exit 0, or end by SIGKILL where the report cannot be written.
+ * @param report The pipe's write end.
+ * @param outcome The report.
+ */
+[[noreturn]] inline void report_and_exit(int32_t report, uint8_t outcome) noexcept {
+    const ssize_t reported = write(report, &outcome, 1);
+
+    if (reported != 1)
+        kill_child();
+    _exit(0);
+}
+
+/**
+ * In the child: send its streams to the files in a directory, run the call, and report a return or a throw.
+ * @param dir The directory.
+ * @param call The call.
+ * @param report The pipe's write end.
+ */
+template <typename Call>
+[[noreturn]] void run_in_child(const std::string& dir, Call& call, int32_t report) noexcept {
+    const bool sent = sent_to_files_in(dir);
+
+    if (!sent)
+        kill_child();
+    report_and_exit(report, outcome_of(call));
+}
+
+/**
+ * In the parent: close the pipe's write end, then read the child's report, at most one byte, and close the read end.
+ * @param pipe The pipe.
+ * @return The report, or none where the child wrote none.
+ */
+inline std::optional<uint8_t> report_read(const Pipe& pipe) {
+    const int32_t write_closed = close(pipe.write_end);
+    uint8_t byte = 0;
+    const ssize_t got = read(pipe.read_end, &byte, 1);
+    const int32_t read_closed = close(pipe.read_end);
+
+    if (write_closed != 0 || got < 0 || read_closed != 0)
+        throw std::system_error(errno, std::generic_category(), "the report pipe");
+    return got == 1 ? std::optional<uint8_t>(byte) : std::nullopt;
+}
+
+/**
+ * In the parent: wait for the child to end.
+ * @param child The child.
+ * @return Its wait status.
+ */
+inline int32_t status_of(pid_t child) {
+    int32_t status = 0;
+    const pid_t waited = waitpid(child, &status, 0);
+
+    if (waited != child)
+        throw std::system_error(errno, std::generic_category(), "waitpid");
+    return status;
+}
+
+/**
+ * How a child that wrote no report ended: by an exit, or by a signal other than SIGKILL, which is the helper's own.
+ * @param status Its wait status.
+ * @param written What it wrote to each stream.
+ * @return How it ended.
+ */
+inline Ended ended_unreported(int32_t status, Written written) {
+    const bool exited = WIFEXITED(status);
+    const bool signalled = WIFSIGNALED(status);
+    const int32_t by = WTERMSIG(status);
+
+    if (exited)
+        return Ended{WEXITSTATUS(status), std::nullopt, std::move(written)};
+    if (!signalled || by == SIGKILL)
+        throw std::system_error(std::make_error_code(std::errc::io_error), "the child sent no stream or no report");
+    return Ended{std::nullopt, by, std::move(written)};
+}
+
+/**
+ * How the child ended: a call that returned has neither status nor signal, and one that threw, the only other report,
+ * is the test's defect.
+ * @param report Its report, or none.
+ * @param status Its wait status.
+ * @param written What it wrote to each stream.
+ * @return How it ended.
+ */
+inline Ended ended_as(const std::optional<uint8_t>& report, int32_t status, Written written) {
+    const bool returned = report == std::optional<uint8_t>(RETURNED);
+    const bool reported = report.has_value();
+
+    if (returned)
+        return Ended{std::nullopt, std::nullopt, std::move(written)};
+    if (reported)
+        throw std::system_error(std::make_error_code(std::errc::invalid_argument), "the call threw");
+    return ended_unreported(status, std::move(written));
+}
+
+/**
+ * In the parent: read the child's report, wait for it to end, and read the files it wrote.
+ * @param child The child.
+ * @param pipe The report pipe.
+ * @param dir The directory that received the files `stdout` and `stderr`.
+ * @return How it ended, and what it wrote to each stream.
+ */
+inline Ended ended(pid_t child, const Pipe& pipe, const std::string& dir) {
+    const std::optional<uint8_t> report = report_read(pipe);
+    const int32_t status = status_of(child);
+
+    return ended_as(report, status, Written{read_file(dir + "/stdout"), read_file(dir + "/stderr")});
+}
+
+/**
+ * Run a call that may end the process in a child process, GoogleTest's fast death-test style, with stdout and stderr
+ * sent to files in a directory, and read how it ended once the child has.
+ * @param dir The directory, which receives the files `stdout` and `stderr`.
+ * @param call The call.
+ * @return How it ended, and what it wrote to each stream.
+ */
+template <typename Call>
+Ended capture_in_child(const std::string& dir, Call call) {
+    const Pipe pipe = flushed_and_piped();
+    const pid_t child = fork();
+
+    if (child < 0)
+        throw std::system_error(errno, std::generic_category(), "fork");
+    if (child == 0)
+        run_in_child(dir, call, pipe.write_end);
+    return ended(child, pipe, dir);
 }
 
 }  // namespace streams

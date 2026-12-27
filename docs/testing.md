@@ -51,12 +51,14 @@ framework cpp.md's LANG-9 row reads). The shipped file is C, which a C++ unit ca
 builds, and gives the test external names for the static functions and state it calls; `<unit>_test_exports.h`
 declares them for both sides. Libraries the file calls (libdrm, GLib, WPE WebKit, systemd) are mocks under the
 recipe's `mocks/`, and the system calls it makes are redirected by macros before the include to the mocks of
-`mocks/<unit>_mock.c`, a separate unit no redirection reaches. A path that ends in `exit` is a death test:
-`EXPECT_EXIT` with `ExitedWithCode(<status>)` and an exact `testing::Eq` match on its stderr, so the code's own
-`exit` is observed rather than mocked and a sanitizer's report fails the case even where its status is the code's
-own; its stdout goes to a scratch file that the case compares afterwards. A failed assertion is a death test too:
-`KilledBySignal(SIGABRT)`, with stderr matched on the function's name (`streams::failed_assertion_in`), since glibc's
-message carries the file's path and line. A path that returns runs in process with
+`mocks/<unit>_mock.c`, a separate unit no redirection reaches. A path that ends in `exit` runs in a child process
+(`streams::capture_in_child`), which gives the status the child exited with, or the signal that ended it, or neither
+where the call returned, and what it wrote to each stream: the case compares the status, its stderr exactly and its
+stdout, so the code's own `exit` is observed rather than mocked and a sanitizer's report fails the case even where its
+status is the code's own. A failed assertion runs the same way, the case expecting the signal `SIGABRT`, with stderr
+matched on the function's name (`streams::failed_assertion_in`), since glibc's message carries the file's path and
+line. GoogleTest's death-test macros are not used, since their expansion holds `goto` (JPL Rule 11). A path that
+returns runs in process with
 both streams captured (`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end
 the binary as a pass, so `check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the
 file is left behind. `meta-wisekiosk/recipes-core/Makefile` builds and runs the three
