@@ -84,7 +84,7 @@ class Keyboard(VirtualInput):
         )
 
     def install(self, nonce: str) -> None:
-        """Put the keyboard on the board until the test ends: `keyboard.sh`, its wait script and library, and the events it plays.
+        """Put the keyboard on the board until the test ends: `keyboard.sh`, its wait script and library, its events.
 
         The events type the login, then a command that writes `nonce`, the terminal and the uptime to
         the marker.
