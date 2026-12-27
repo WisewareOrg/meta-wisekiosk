@@ -36,8 +36,9 @@ struct Written {
 };
 
 /**
- * What a failed assertion writes to stderr: glibc's `<function>: Assertion `<expression>' failed.`, matched without
- * the file and line before it, which an edit above the assertion would change.
+ * What a failed assertion writes to stderr, matched on glibc's message from the function's name to the word failed,
+ * which quotes the asserted expression, and not on the file and line before it, which an edit above the assertion
+ * would change.
  * @param function The function the assertion is in.
  * @param expression The asserted expression, as the assertion's source spells it.
  * @return A matcher of stderr.
