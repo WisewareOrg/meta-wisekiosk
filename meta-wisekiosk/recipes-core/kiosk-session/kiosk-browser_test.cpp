@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -25,6 +26,12 @@
 namespace {
 
 const std::string USAGE = "kiosk-browser: usage: kiosk-browser URL\n";
+
+/* What a run of main ended with, and wrote to each stream. */
+struct Ran {
+    int32_t status;
+    streams::Written written;
+};
 
 /* The program's start: the console in front is tty2, and WebKit has the damage feature. Each test has its own
  * scratch directory, and a descriptor open on its console switch file. */
@@ -68,6 +75,14 @@ class KioskBrowser : public testing::Test {
     /* Run main with these arguments, argv[0] first. */
     static int32_t run_main(std::vector<const char*> args) {
         return kiosk_browser_main(static_cast<int>(args.size()), const_cast<char**>(args.data()));
+    }
+
+    /* Run main with these arguments, argv[0] first, with both streams captured. */
+    Ran run_captured(std::vector<const char*> args) {
+        int32_t status = -1;
+
+        const streams::Written written = streams::capture(dir_, [&status, &args] { status = run_main(args); });
+        return Ran{status, written};
     }
 
     std::string dir_;
@@ -350,19 +365,38 @@ TEST_F(KioskBrowser, ASwitchToVt1KeepsThePage) {
     EXPECT_EQ(written.err, "") << "stderr";
 }
 
-TEST_F(KioskBrowser, WaitsForVt1ThenRunsThePage) {
-    browser_mock.poll_switches_at = 3;
-    int32_t status = -1;
+/* The program's start where another console is in front, and vt1 comes to the front at the third poll. */
+class KioskBrowserWaitsForVt1 : public KioskBrowser {
+  protected:
+    void SetUp() override {
+        KioskBrowser::SetUp();
+        if (HasFatalFailure())
+            return;
+        browser_mock.poll_switches_at = 3;
+    }
+};
 
-    const streams::Written written =
-        streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://localhost:8080"}); });
+TEST_F(KioskBrowserWaitsForVt1, WaitingForVt1PetsTheWatchdogAtEachPoll) {
+    const Ran ran = run_captured({"kiosk-browser", "http://localhost:8080"});
 
-    EXPECT_EQ(status, 0) << "main's status, once its main loop ends";
+    EXPECT_EQ(ran.status, 0) << "main's status, once its main loop ends";
     EXPECT_EQ(browser_mock.poll_calls, 3U) << "the polls before vt1 came to the front, at the third";
     EXPECT_STREQ(browser_mock.notices, "WATCHDOG=1\nWATCHDOG=1\nWATCHDOG=1\n") << "the watchdog, pet at each poll";
+    EXPECT_EQ(ran.written.out, "") << "stdout";
+    EXPECT_EQ(ran.written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowserWaitsForVt1, AfterTheWaitLoadsTheUrlWithDamagePropagationOff) {
+    (void)run_captured({"kiosk-browser", "http://localhost:8080"});
+
     EXPECT_STREQ(*kiosk_browser_url, "http://localhost:8080") << "url: the argument";
     EXPECT_STREQ(browser_mock.loaded_uri, "http://localhost:8080") << "the page the view was asked to load";
     EXPECT_TRUE(browser_mock.feature_disabled) << "whether PropagateDamagingInformation was switched off";
+}
+
+TEST_F(KioskBrowserWaitsForVt1, AfterTheWaitConnectsTheThreeHandlersInOrder) {
+    (void)run_captured({"kiosk-browser", "http://localhost:8080"});
+
     EXPECT_EQ(browser_mock.connected_count, 3U) << "the handlers connected";
     EXPECT_STREQ(browser_mock.connected_names[0], "load-failed") << "the first signal connected";
     EXPECT_EQ(browser_mock.connected[0], kiosk_browser_on_load_failed_address) << "its handler: on_load_failed";
@@ -370,43 +404,49 @@ TEST_F(KioskBrowser, WaitsForVt1ThenRunsThePage) {
     EXPECT_EQ(browser_mock.connected[1], kiosk_browser_on_load_changed_address) << "its handler: on_load_changed";
     EXPECT_STREQ(browser_mock.connected_names[2], "web-process-terminated") << "the third signal connected";
     EXPECT_EQ(browser_mock.connected[2], kiosk_browser_on_terminated_address) << "its handler: on_terminated";
+}
+
+TEST_F(KioskBrowserWaitsForVt1, AfterTheWaitAsksEveryFiveSecondsAndWatchesTheSwitch) {
+    (void)run_captured({"kiosk-browser", "http://localhost:8080"});
+
     EXPECT_EQ(browser_mock.timeout_function, kiosk_browser_ask_address) << "what the timeout runs: ask";
     EXPECT_EQ(browser_mock.timeout_interval, 5U) << "the seconds between asks";
     EXPECT_EQ(browser_mock.timeout_data, &browser_mock.view_object) << "the view asked";
     EXPECT_EQ(browser_mock.fd_function, kiosk_browser_on_switch_address) << "what a console switch runs: on_switch";
     EXPECT_GE(browser_mock.fd_added, 0) << "the descriptor watched for a switch";
     EXPECT_EQ(browser_mock.loops_run, 1U) << "the main loops run";
-    EXPECT_EQ(written.out, "") << "stdout";
-    EXPECT_EQ(written.err, "") << "stderr";
 }
 
 TEST_F(KioskBrowser, Vt1AtTheStartRunsThePageAtOnce) {
     put_active("tty1\n");
-    int32_t status = -1;
 
-    const streams::Written written =
-        streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://x"}); });
+    const Ran ran = run_captured({"kiosk-browser", "http://x"});
 
-    EXPECT_EQ(status, 0) << "main's status, once its main loop ends";
+    EXPECT_EQ(ran.status, 0) << "main's status, once its main loop ends";
     EXPECT_EQ(browser_mock.poll_calls, 0U) << "the polls, where vt1 was in front at the start";
     EXPECT_EQ(browser_mock.loops_run, 1U) << "the main loops run";
-    EXPECT_EQ(written.out, "") << "stdout";
-    EXPECT_EQ(written.err, "") << "stderr";
+    EXPECT_EQ(ran.written.out, "") << "stdout";
+    EXPECT_EQ(ran.written.err, "") << "stderr";
 }
 
 TEST_F(KioskBrowser, NoSwitchFileRunsThePageAndWatchesNothing) {
     browser_mock.active_exists = false;
-    int32_t status = -1;
 
-    const streams::Written written =
-        streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://x"}); });
+    const Ran ran = run_captured({"kiosk-browser", "http://x"});
 
-    EXPECT_EQ(status, 0) << "main's status, once its main loop ends";
+    EXPECT_EQ(ran.status, 0) << "main's status, once its main loop ends";
     EXPECT_EQ(browser_mock.poll_calls, 0U) << "the polls, where the switch file does not exist";
     EXPECT_EQ(browser_mock.loops_run, 1U) << "the main loops run";
     EXPECT_EQ(browser_mock.fd_added, -1) << "the descriptor watched for a switch: none";
-    EXPECT_EQ(written.out, "") << "stdout";
-    EXPECT_EQ(written.err, "") << "stderr";
+    EXPECT_EQ(ran.written.out, "") << "stdout";
+    EXPECT_EQ(ran.written.err, "") << "stderr";
+}
+
+class KioskBrowserMainDeathTest : public KioskBrowser {};
+
+TEST_F(KioskBrowserMainDeathTest, MainWithNoArgumentsVectorAborts) {
+    EXPECT_EXIT((void)kiosk_browser_main(2, nullptr), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("main"));
 }
 
 /* Each way the program exits. */

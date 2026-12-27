@@ -37,26 +37,27 @@ int32_t mock_open(const char* path, int32_t flags) {
     return open(browser_mock.active_path, flags);
 }
 
+/* Write vt1's name to the console switch file. A scratch file that cannot be written is the mock's failure, never the
+ * program's. */
+static void switch_console_to_vt1(const char* path) {
+    FILE* const active = fopen(path, "w");
+
+    if (active == NULL)
+        abort();
+    const int32_t put = fputs("tty1\n", active);
+    const int32_t closed = fclose(active);
+
+    if (put < 0 || closed != 0)
+        abort();
+}
+
 int32_t mock_poll(struct pollfd* fds, nfds_t count, int32_t timeout) {
     (void)fds;
     (void)count;
     (void)timeout;
     browser_mock.poll_calls = count_up(browser_mock.poll_calls);
-    if (browser_mock.poll_calls == browser_mock.poll_switches_at) {
-        FILE* const active = fopen(browser_mock.active_path, "w");
-
-        /* A scratch file that cannot be written is the mock's failure, never the program's. */
-        if (active == NULL)
-            abort();
-        const int32_t put = fputs("tty1\n", active);
-
-        if (put < 0)
-            abort();
-        const int32_t closed = fclose(active);
-
-        if (closed != 0)
-            abort();
-    }
+    if (browser_mock.poll_calls == browser_mock.poll_switches_at)
+        switch_console_to_vt1(browser_mock.active_path);
     return 0;
 }
 

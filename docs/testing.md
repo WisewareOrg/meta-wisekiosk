@@ -54,7 +54,9 @@ recipe's `mocks/`, and the system calls it makes are redirected by macros before
 `mocks/<unit>_mock.c`, a separate unit no redirection reaches. A path that ends in `exit` is a death test:
 `EXPECT_EXIT` with `ExitedWithCode(<status>)` and an exact `testing::Eq` match on its stderr, so the code's own
 `exit` is observed rather than mocked and a sanitizer's report fails the case even where its status is the code's
-own; its stdout goes to a scratch file that the case compares afterwards. A path that returns runs in process with
+own; its stdout goes to a scratch file that the case compares afterwards. A failed assertion is a death test too:
+`KilledBySignal(SIGABRT)`, with stderr matched on the function's name (`streams::failed_assertion_in`), since glibc's
+message carries the file's path and line. A path that returns runs in process with
 both streams captured (`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end
 the binary as a pass, so `check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the
 file is left behind. `meta-wisekiosk/recipes-core/Makefile` builds and runs the three

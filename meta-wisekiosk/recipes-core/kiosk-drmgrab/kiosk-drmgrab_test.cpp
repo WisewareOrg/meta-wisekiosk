@@ -4,6 +4,7 @@
  */
 #include <stdlib.h>
 
+#include <csignal>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -81,6 +82,7 @@ enum class Fault {
     OPEN,
     RESOURCES,
     NO_CRTCS,
+    NEGATIVE_CRTC_COUNT,
     CRTC_MISSING,
     CRTC_IDLE,
     CRTC_DARK,
@@ -116,6 +118,10 @@ class KioskDrmgrabDeathTest : public KioskDrmgrab, public testing::WithParamInte
                 break;
             case Fault::NO_CRTCS:
                 resources_.count_crtcs = 0;
+                break;
+            case Fault::NEGATIVE_CRTC_COUNT:
+                resources_.count_crtcs = -1;
+                resources_.crtcs = nullptr;
                 break;
             case Fault::CRTC_MISSING:
                 drmgrab_mock.crtcs[2] = nullptr;
@@ -180,6 +186,7 @@ INSTANTIATE_TEST_SUITE_P(
         Failure{"open", Fault::OPEN, "", "kiosk-drmgrab: /dev/dri/card0: No such file or directory\n"},
         Failure{"no_resources", Fault::RESOURCES, "", "kiosk-drmgrab: no display resources: Permission denied\n"},
         Failure{"no_CRTCs", Fault::NO_CRTCS, "", NO_FRAME},
+        Failure{"negative_CRTC_count", Fault::NEGATIVE_CRTC_COUNT, "", NO_FRAME},
         Failure{"CRTC_missing", Fault::CRTC_MISSING, "", NO_FRAME},
         Failure{"CRTC_idle", Fault::CRTC_IDLE, "", NO_FRAME},
         Failure{"CRTC_dark", Fault::CRTC_DARK, "", NO_FRAME},
@@ -197,5 +204,15 @@ INSTANTIATE_TEST_SUITE_P(
         Failure{"flush", Fault::FLUSH, HEADER + IMAGE_LESS_LAST + "l",
                 "kiosk-drmgrab: write the buffer: Input/output error\n"}),
     [](const testing::TestParamInfo<Failure>& info) { return std::string(info.param.name); });
+
+/* A libdrm output the tool asserts on, broken: the tool aborts, and stderr names the function that asserted. */
+class KioskDrmgrabAssertDeathTest : public KioskDrmgrab {};
+
+TEST_F(KioskDrmgrabAssertDeathTest, ACountWithNoCrtcTableAborts) {
+    resources_.crtcs = nullptr;
+
+    EXPECT_EXIT((void)kiosk_drmgrab_main(), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("scanned_out"));
+}
 
 }  // namespace

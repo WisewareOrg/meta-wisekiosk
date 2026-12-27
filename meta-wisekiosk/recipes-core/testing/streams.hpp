@@ -12,6 +12,8 @@
 #include <string>
 #include <system_error>
 
+#include <gmock/gmock.h>
+
 namespace streams {
 
 /** What a call wrote to each stream. */
@@ -19,6 +21,16 @@ struct Written {
     std::string out;  ///< The bytes written to stdout.
     std::string err;  ///< The bytes written to stderr.
 };
+
+/**
+ * What a failed assertion writes to stderr, matched on the function that asserted: glibc's message names the file
+ * and its line too, which an edit above the assertion would change.
+ * @param function The function the assertion is in.
+ * @return A matcher of stderr.
+ */
+inline testing::Matcher<const std::string&> failed_assertion_in(const std::string& function) {
+    return testing::HasSubstr(function + ": Assertion");
+}
 
 /**
  * Read a file whole.
