@@ -1,7 +1,8 @@
 /* Unit tests for files/kiosk-bootprof.c, linked through kiosk-bootprof_test_exports.c. The sampler's OS calls are
  * mocks that open, in place of the fixed /proc and /sys paths, scratch files the test writes, and fail the call the
  * test names. A path that returns runs in process with both streams captured; a failed assertion runs in a child
- * process (streams::capture_in_child), which it ends by SIGABRT, with stderr naming the function that asserted.
+ * process (streams::capture_in_child), which it ends by SIGABRT, with stderr naming the function that asserted and the
+ * expression asserted.
  */
 #include <fcntl.h>
 #include <stdlib.h>
@@ -782,7 +783,8 @@ const auto SOURCE_FAILURES =
 
 INSTANTIATE_TEST_SUITE_P(SourceFailures, KioskBootprofMain, SOURCE_FAILURES, row_name<Invocation>);
 
-/* A function's assertion, run on the input that breaks it: the call aborts, and stderr names the function. */
+/* A function's assertion, run on the input that breaks it: the call aborts, and stderr names the function and the
+ * expression asserted. */
 class KioskBootprofDeathTest : public KioskBootprof {};
 
 TEST_F(KioskBootprofDeathTest, RereadOfANoByteBufferAborts) {
@@ -792,7 +794,8 @@ TEST_F(KioskBootprofDeathTest, RereadOfANoByteBufferAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [&] { (void)kiosk_bootprof_reread(fd, buf, 0); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("reread")) << "stderr: reread's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("reread", "cap >= 1"))
+        << "stderr: reread's assertion that the buffer holds a byte";
 }
 
 TEST_F(KioskBootprofDeathTest, ARereadOfMoreThanItAskedAborts) {
@@ -804,7 +807,8 @@ TEST_F(KioskBootprofDeathTest, ARereadOfMoreThanItAskedAborts) {
         streams::capture_in_child(dir_, [&] { (void)kiosk_bootprof_reread(fd, buf.data(), buf.size()); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("reread")) << "stderr: reread's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("reread", "(size_t)n < cap"))
+        << "stderr: reread's assertion that the bytes read leave room for the terminator";
 }
 
 TEST_F(KioskBootprofDeathTest, ReadCpuIntoNoBufferAborts) {
@@ -813,7 +817,8 @@ TEST_F(KioskBootprofDeathTest, ReadCpuIntoNoBufferAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_bootprof_read_cpu(nullptr); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_cpu")) << "stderr: read_cpu's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_cpu", "out != NULL"))
+        << "stderr: read_cpu's assertion that it has a buffer to fill";
 }
 
 TEST_F(KioskBootprofDeathTest, ABootIdReadPastItsBufferAborts) {
@@ -822,7 +827,8 @@ TEST_F(KioskBootprofDeathTest, ABootIdReadPastItsBufferAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_bootprof_flush_output(); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_bootid")) << "stderr: read_bootid's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_bootid", "n < BOOTID"))
+        << "stderr: read_bootid's assertion that the bytes read fit its buffer";
 }
 
 TEST_F(KioskBootprofDeathTest, AHeaderLongerThanALineAborts) {
@@ -834,7 +840,8 @@ TEST_F(KioskBootprofDeathTest, AHeaderLongerThanALineAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_bootprof_flush_output(); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("put_line")) << "stderr: put_line's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("put_line", "len >= 0 && len < LINE"))
+        << "stderr: put_line's assertion that the line was formatted and fits";
 }
 
 TEST_F(KioskBootprofDeathTest, AFailedFormatAborts) {
@@ -845,7 +852,8 @@ TEST_F(KioskBootprofDeathTest, AFailedFormatAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_bootprof_flush_output(); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("put_line")) << "stderr: put_line's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("put_line", "len >= 0 && len < LINE"))
+        << "stderr: put_line's assertion that the line was formatted and fits";
 }
 
 TEST_F(KioskBootprofDeathTest, NoOutputPathAborts) {
@@ -854,7 +862,8 @@ TEST_F(KioskBootprofDeathTest, NoOutputPathAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_bootprof_flush_output(); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("flush_output")) << "stderr: flush_output's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("flush_output", "out_path != NULL"))
+        << "stderr: flush_output's assertion that it has an output path";
 }
 
 TEST_F(KioskBootprofDeathTest, SamplingOnAZeroIntervalAborts) {
@@ -866,7 +875,8 @@ TEST_F(KioskBootprofDeathTest, SamplingOnAZeroIntervalAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { kiosk_bootprof_sample_all(); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("sample_all")) << "stderr: sample_all's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("sample_all", "interval_ms > 0U"))
+        << "stderr: sample_all's assertion that the interval is not zero";
 }
 
 TEST_F(KioskBootprofDeathTest, ALateCountAboveTheSamplesTakenAborts) {
@@ -880,7 +890,8 @@ TEST_F(KioskBootprofDeathTest, ALateCountAboveTheSamplesTakenAborts) {
         dir_, [&] { (void)kiosk_bootprof_main(static_cast<int>(argv.size()), const_cast<char**>(argv.data())); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("sample_all")) << "stderr: sample_all's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("sample_all", "late < count"))
+        << "stderr: sample_all's assertion that fewer samples are late than were taken";
 }
 
 TEST_F(KioskBootprofDeathTest, ScanningAPastFullTableAborts) {
@@ -890,14 +901,16 @@ TEST_F(KioskBootprofDeathTest, ScanningAPastFullTableAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { kiosk_bootprof_scan_modules(0); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("scan_modules")) << "stderr: scan_modules's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("scan_modules", "n_mods <= MAX_MODS"))
+        << "stderr: scan_modules's assertion that the table is not past full";
 }
 
 TEST_F(KioskBootprofDeathTest, MainWithNoArgumentsVectorAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_bootprof_main(2, nullptr); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("main")) << "stderr: main's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("main", "argv != NULL"))
+        << "stderr: main's assertion that it has an arguments vector";
 }
 
 /* Which of read_load's two counts is no place to store to. */
@@ -921,7 +934,8 @@ TEST_P(KioskBootprofReadLoadDeathTest, AReadIntoNoCountAborts) {
         streams::capture_in_child(dir_, [&] { (void)kiosk_bootprof_read_load(into_nrun, into_nproc); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_load")) << "stderr: read_load's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_load", "nrun != NULL && nproc != NULL"))
+        << "stderr: read_load's assertion that both counts have a place to go";
 }
 
 const auto EACH_COUNT = testing::Values(NoCount{"no_nrun", true, false}, NoCount{"no_nproc", false, true});
@@ -946,7 +960,9 @@ TEST_P(KioskBootprofNoteModuleDeathTest, ANoteOfAnUnfitModuleAborts) {
         streams::capture_in_child(dir_, [&] { kiosk_bootprof_note_module(name.c_str(), row.len, 0); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("note_module")) << "stderr: note_module's assertion";
+    EXPECT_THAT(ended.written.err,
+                streams::failed_assertion_in("note_module", "len > 0 && len < MODNAME && count <= MAX_MODS"))
+        << "stderr: note_module's assertion that the name fits and the table has room";
 }
 
 const auto EACH_OPERAND = testing::Values(UnfitModule{"empty_name", 0, 0},

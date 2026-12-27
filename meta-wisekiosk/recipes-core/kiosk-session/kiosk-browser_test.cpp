@@ -449,7 +449,8 @@ TEST_F(KioskBrowserMainDeathTest, MainWithNoArgumentsVectorAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_browser_main(2, nullptr); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("main")) << "stderr: main's assertion";
+    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("main", "argv != NULL"))
+        << "stderr: main's assertion that it has an arguments vector";
 }
 
 class KioskBrowserDeathTest;

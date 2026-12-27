@@ -56,12 +56,12 @@ recipe's `mocks/`, and the system calls it makes are redirected by macros before
 where the call returned, and what it wrote to each stream: the case compares the status, its stderr exactly and its
 stdout, so the code's own `exit` is observed rather than mocked and a sanitizer's report fails the case even where its
 status is the code's own. A failed assertion runs the same way, the case expecting the signal `SIGABRT`, with stderr
-matched on the function's name (`streams::failed_assertion_in`), since glibc's message carries the file's path and
-line. GoogleTest's death-test macros are not used, since their expansion holds `goto` (JPL Rule 11). A path that
-returns runs in process with
-both streams captured (`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end
-the binary as a pass, so `check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the
-file is left behind. `meta-wisekiosk/recipes-core/Makefile` builds and runs the three
+matched on the function's name and the assertion's text (`streams::failed_assertion_in`), since glibc's message
+carries the file's path and line too. GoogleTest's death-test macros are not used, since their expansion holds `goto`
+(JPL Rule 11). A path that returns runs in process with both streams captured
+(`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end the binary as a pass, so
+`check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the file is left behind.
+`meta-wisekiosk/recipes-core/Makefile` builds and runs the three
 (`make -C meta-wisekiosk/recipes-core check`), against GoogleTest from `mise.toml`; `wise-ci.toml`'s `[cpp] test`
 names that command, so the `wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds the
 shipped files to 100% of lines and branches.

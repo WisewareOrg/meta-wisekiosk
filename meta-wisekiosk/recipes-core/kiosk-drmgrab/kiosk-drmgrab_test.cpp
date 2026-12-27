@@ -173,7 +173,8 @@ const auto EACH_FAULT = testing::Values(
 
 INSTANTIATE_TEST_SUITE_P(EachFault, KioskDrmgrabDeathTest, EACH_FAULT, row_name<Failure>);
 
-/* A libdrm output the tool asserts on, broken: the tool aborts, and stderr names the function that asserted. */
+/* A libdrm output the tool asserts on, broken: the tool aborts, and stderr names the function that asserted and the
+ * expression asserted. */
 class KioskDrmgrabAssertDeathTest : public KioskDrmgrab {};
 
 TEST_F(KioskDrmgrabAssertDeathTest, ACountWithNoCrtcTableAborts) {
@@ -182,7 +183,9 @@ TEST_F(KioskDrmgrabAssertDeathTest, ACountWithNoCrtcTableAborts) {
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_drmgrab_main(); });
 
     EXPECT_EQ(ended.signal, SIGABRT) << "the signal that ended the call: an abort";
-    EXPECT_THAT(ended.written.err, streams::failed_assertion_in("scanned_out")) << "stderr: scanned_out's assertion";
+    EXPECT_THAT(ended.written.err,
+                streams::failed_assertion_in("scanned_out", "resources->count_crtcs <= 0 || resources->crtcs != NULL"))
+        << "stderr: scanned_out's assertion that a positive CRTC count comes with a table";
 }
 
 }  // namespace
