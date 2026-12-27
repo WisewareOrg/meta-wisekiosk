@@ -104,7 +104,7 @@ static gboolean on_switch(int active, GIOCondition condition, gpointer data) {
 }
 
 int main(int argc, char** argv) {
-    assert(argv != NULL);
+    assert(NULL != argv);
     if (argc != 2)
         die("usage: kiosk-browser URL");
     url = argv[1];
@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
     int active = open("/sys/class/tty/tty0/active", O_RDONLY | O_CLOEXEC);
     while (!on_vt1(active)) {
         (void)poll(&(struct pollfd){.fd = active, .events = POLLPRI}, 1, PERIOD * 1000);
-        (void)sd_notify(0, "WATCHDOG=1");
+        (void)sd_notifyf(0, "WATCHDOG=%d", 1);
     }
 
     WebKitSettings* settings = webkit_settings_new_with_settings("enable-developer-extras", TRUE, NULL);
@@ -126,11 +126,11 @@ int main(int argc, char** argv) {
     WebKitWebView* view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", webkit_network_session_new_ephemeral(),
                                        "settings", settings, NULL);
 
-    (void)g_signal_connect(view, "load-failed", G_CALLBACK(on_load_failed), NULL);
+    (void)g_signal_connect(view, "load-failed", G_CALLBACK(&on_load_failed), NULL);
     (void)g_signal_connect(view, "load-changed", G_CALLBACK(on_load_changed), NULL);
     (void)g_signal_connect(view, "web-process-terminated", G_CALLBACK(on_terminated), NULL);
-    (void)load(view);
-    (void)g_timeout_add_seconds(PERIOD, ask, view);
+    webkit_web_view_load_uri(view, url);
+    (void)g_timeout_add_seconds(5, ask, view);
     (void)g_unix_fd_add(active, G_IO_PRI, on_switch, NULL);
     g_main_loop_run(g_main_loop_new(NULL, FALSE));
     return 0;

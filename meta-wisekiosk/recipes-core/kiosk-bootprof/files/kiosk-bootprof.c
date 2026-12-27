@@ -90,14 +90,14 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
     ssize_t n;
     off_t offset;
 
-    assert(cap >= 1);
+    assert(0 < cap);
     offset = lseek(fd, 0, SEEK_SET);
     if (offset == (off_t)-1)
         return -1;
     n = read(fd, buf, cap - 1);
     if (n < 0)
         return -1;
-    assert((size_t)n < cap);
+    assert((size_t)n <= cap - 1U);
     buf[n] = '\0';
     return n;
 }
@@ -107,14 +107,16 @@ static bool parse_ulls(const char* s, uint64_t* out, uint32_t want) {
     uint32_t i;
     char* end;
 
-    for (i = 0; i < want; i++) {
+    i = 0;
+    while (i < want) {
         s += strspn(s, " \t");
         if (*s < '0' || *s > '9')
             break;
         out[i] = strtoull(s, &end, 10);
         s = end;
+        i++;
     }
-    return i == want;
+    return want == i;
 }
 
 static int32_t read_cpu(uint64_t* out) {
@@ -122,7 +124,7 @@ static int32_t read_cpu(uint64_t* out) {
     ssize_t length = reread(fd_stat, buf, sizeof buf);
     bool parsed;
 
-    assert(out != NULL);
+    assert(NULL != out);
     if (length < 0)
         return -1;
     if (strncmp(buf, "cpu ", 4) != 0)
@@ -151,7 +153,8 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     size_t k;
     ssize_t length = reread(fd_load, buf, sizeof buf);
 
-    assert(nrun != NULL && nproc != NULL);
+    assert(nrun != NULL);
+    assert(nproc != NULL);
     if (length < 0)
         return -1;
     const size_t end = (size_t)length;
@@ -179,7 +182,9 @@ static void note_module(const char* p, size_t len, uint64_t now) {
     uint32_t i;
     uint32_t count = n_mods;
 
-    assert(len > 0 && len < MODNAME && count <= MAX_MODS);
+    assert(len > 0);
+    assert(len < MODNAME);
+    assert(count <= MAX_MODS);
     for (i = 0; i < count; i++) {
         if (mods[i].name[len] == '\0' && strncmp(mods[i].name, p, len) == 0)
             return;
@@ -204,7 +209,7 @@ static void scan_modules(uint64_t now) {
     size_t len;
     ssize_t length;
 
-    assert(n_mods <= MAX_MODS);
+    assert(!(n_mods > MAX_MODS));
     if (fd_mods < 0)
         return;
     length = reread(fd_mods, buf, sizeof buf);
@@ -257,7 +262,7 @@ static void read_bootid(char bootid[BOOTID]) {
     if (len > 0) {
         const size_t n = (size_t)len;
 
-        assert(n < BOOTID);
+        assert(n <= BOOTID - 1);
         bootid[n] = '\0';
         for (size_t i = 0; i < n; i++)
             if (bootid[i] == '\n')
@@ -284,7 +289,8 @@ static uint64_t self_cpu_us(void) {
 static bool put_line(int fd, const char* line, int32_t len) {
     ssize_t written;
 
-    assert(len >= 0 && len < LINE);
+    assert(len >= 0);
+    assert(len < LINE);
     written = write(fd, line, (size_t)len);
     return written == (ssize_t)len;
 }
@@ -349,7 +355,7 @@ static bool flush_output(void) {
     char path[512];
     bool written;
 
-    assert(out_path != NULL);
+    assert(NULL != out_path);
     read_bootid(bootid);
     const uint64_t self_us = self_cpu_us();
     const int32_t named = snprintf(path, sizeof path, "%s.%s.txt", out_path, bootid);
@@ -425,7 +431,7 @@ static void sample_all(void) {
     uint32_t late = 0;
     int32_t status;
 
-    assert(interval_ms > 0U);
+    assert(interval_ms != 0U);
     while (!stop_now && count < MAX_SAMPLES) {
         struct sample* s = &samples[count];
         const uint64_t up = now_ns();
@@ -468,7 +474,7 @@ static void sample_all(void) {
 int main(int argc, char** argv) {
     double duration_s = 150.0;
 
-    assert(argv != NULL);
+    assert(NULL != argv);
     if (argc > 1 && sscanf(argv[1], "%lf", &duration_s) != 1)
         duration_s = 0.0;
     if (argc > 2 && sscanf(argv[2], "%" SCNu32, &interval_ms) != 1)
