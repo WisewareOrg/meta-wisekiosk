@@ -338,19 +338,19 @@ inline int32_t wait_for_status(pid_t child) {
 
 /**
  * How a child that wrote no report ended: by an exit, or by a signal other than SIGKILL, which is the helper's own.
- * @param status Its wait status.
+ * @param status Its wait status, from `wait_for_status`, which waits without WUNTRACED or WCONTINUED, so it is an exit
+ * or a signal death.
  * @param written What it wrote to each stream.
  * @return How it ended.
- * @throws std::runtime_error It ended by neither an exit nor a signal, or by SIGKILL, the helper's own.
+ * @throws std::runtime_error It was killed by SIGKILL, the helper's own.
  */
 inline Ended ended_unreported(int32_t status, Written written) {
-    const bool exited = WIFEXITED(status);
-    const bool signalled = WIFSIGNALED(status);
+    if (WIFEXITED(status))
+        return Ended{WEXITSTATUS(status), std::nullopt, std::move(written)};
+
     const int32_t by = WTERMSIG(status);
 
-    if (exited)
-        return Ended{WEXITSTATUS(status), std::nullopt, std::move(written)};
-    if (!signalled || by == SIGKILL)
+    if (by == SIGKILL)
         throw std::runtime_error("the child sent no stream or no report");
     return Ended{std::nullopt, by, std::move(written)};
 }
