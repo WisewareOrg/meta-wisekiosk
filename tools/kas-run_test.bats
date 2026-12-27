@@ -47,6 +47,8 @@ exit 99
 MOCK
   chmod +x "$scratch/bin/"* "$KAS_RECORDER"
   export PATH=$scratch/bin:$PATH
+  load ../meta-wisekiosk/recipes-core/testing/bash.sh
+  use_pinned_bash "$root/mise.toml"
 }
 
 # the script takes no place: it calls only `uv run --locked kas-container`, never bench or labgrid-client, so it

@@ -36,6 +36,8 @@ exit 255
 MOCK
   chmod +x "$scratch/bin/"*
   export PATH=$scratch/bin:$PATH
+  load ../meta-wisekiosk/recipes-core/testing/bash.sh
+  use_pinned_bash "$root/mise.toml"
 }
 
 # 1. the argv, one word per argument
