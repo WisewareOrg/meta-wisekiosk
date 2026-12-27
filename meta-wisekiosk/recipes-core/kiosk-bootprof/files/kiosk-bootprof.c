@@ -90,6 +90,7 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
     ssize_t n;
     off_t offset;
 
+    assert(cap >= 1);
     offset = lseek(fd, 0, SEEK_SET);
     if (offset == (off_t)-1)
         return -1;
@@ -121,6 +122,7 @@ static int32_t read_cpu(uint64_t* out) {
     ssize_t length = reread(fd_stat, buf, sizeof buf);
     bool parsed;
 
+    assert(out != NULL);
     if (length < 0)
         return -1;
     if (strncmp(buf, "cpu ", 4) != 0)
@@ -149,7 +151,7 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     size_t k;
     ssize_t length = reread(fd_load, buf, sizeof buf);
 
-    assert(nrun != NULL && nproc != NULL);
+    assert(nproc != NULL);
     if (length < 0)
         return -1;
     const size_t end = (size_t)length;
@@ -255,6 +257,7 @@ static void read_bootid(char bootid[BOOTID]) {
     if (len > 0) {
         const size_t n = (size_t)len;
 
+        assert(n < BOOTID);
         bootid[n] = '\0';
         for (size_t i = 0; i < n; i++)
             if (bootid[i] == '\n')
@@ -346,6 +349,7 @@ static bool flush_output(void) {
     char path[512];
     bool written;
 
+    assert(out_path != NULL);
     read_bootid(bootid);
     const uint64_t self_us = self_cpu_us();
     const int32_t named = snprintf(path, sizeof path, "%s.%s.txt", out_path, bootid);
@@ -464,6 +468,7 @@ static void sample_all(void) {
 int main(int argc, char** argv) {
     double duration_s = 150.0;
 
+    assert(argv != NULL);
     if (argc > 1 && sscanf(argv[1], "%lf", &duration_s) != 1)
         duration_s = 0.0;
     if (argc > 2 && sscanf(argv[2], "%" SCNu32, &interval_ms) != 1)
