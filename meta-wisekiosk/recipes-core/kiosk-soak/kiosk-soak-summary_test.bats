@@ -2,15 +2,18 @@
 #
 #   bats meta-wisekiosk/recipes-core/kiosk-soak/kiosk-soak-summary_test.bats
 #
-# Runs the SHIPPED script, files/kiosk-soak-summary.sh, as `sh <script> [N]` over a log built in a scratch
-# directory, in the field order kiosk-soak.sh writes. Each case states only the fields it varies; the expected
-# lines are derived by hand from the script's header and the recipe README's "Reading a long run".
+# Runs the SHIPPED script, files/kiosk-soak-summary.sh, over a log built in a scratch directory, in the field
+# order kiosk-soak.sh writes. Each case states only the fields it varies; the expected lines are derived by hand
+# from the script's header and the recipe README's "Reading a long run".
 #
-# The board runs busybox sh and awk; this test runs the host's. No tier shows that they agree on this awk program.
+# The board runs busybox sh and awk, so each case runs the script as `env -i PATH=<applets> <applets>/sh <script>`
+# under the pinned busybox's `sh` and applets (recipes-core/testing/busybox.sh), with no host command on PATH.
 
 bats_require_minimum_version 1.5.0
 
 setup() {
+  load ../testing/busybox.sh
+  use_busybox
   summary=$BATS_TEST_DIRNAME/files/kiosk-soak-summary.sh
   export KIOSK_SOAK_LOG=$BATS_TEST_TMPDIR/kiosk-soak.log
 }
@@ -51,7 +54,7 @@ report_line() {
     fi
   done
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ -z "$stderr" ]
@@ -72,7 +75,7 @@ report_line() {
 @test "the last N samples are read" {
   series 5
 
-  run --separate-stderr sh "$summary" 2
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary" 2
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'samples  *[0-9]')" = "  samples          2 over 0.1 h" ]
@@ -82,7 +85,7 @@ report_line() {
 @test "an N of 0 reads every sample" {
   series 5
 
-  run --separate-stderr sh "$summary" 0
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary" 0
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'samples  *[0-9]')" = "  samples          5 over 0.3 h" ]
@@ -91,7 +94,7 @@ report_line() {
 @test "an N that is not a number reads every sample" {
   series 5
 
-  run --separate-stderr sh "$summary" x
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary" x
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'samples  *[0-9]')" = "  samples          5 over 0.3 h" ]
@@ -102,7 +105,7 @@ report_line() {
   series 3
   sample ts=2050
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ -z "$(report_line 'ts gaps')" ]
@@ -112,7 +115,7 @@ report_line() {
   series 3
   sample ts=2051
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'ts gaps')" = "  ts gaps          1 (largest 451s) <-- series not contiguous" ]
@@ -124,7 +127,7 @@ report_line() {
   sample ts=1900 boot=b2
   sample ts=2200 boot=b2
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'reboots')" = "  reboots          1" ]
@@ -136,7 +139,7 @@ report_line() {
   sample ts=2051 boot=b2
   sample ts=2351 boot=b2
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'slope')" = "  slope            n/a  (reboot + ts gap -- memory series is not one contiguous run)" ]
@@ -147,7 +150,7 @@ report_line() {
   sample ts=1300 pid=100
   sample ts=1600 pid=200
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'browser restarts')" = "  browser restarts 1" ]
@@ -158,7 +161,7 @@ report_line() {
   sample ts=1300 pid=none
   sample ts=1600 pid=100
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'browser restarts')" = "  browser restarts 0" ]
@@ -170,7 +173,7 @@ report_line() {
   sample ts=1300 pid=none
   sample ts=1600 pid=200
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'browser restarts')" = "  browser restarts 1" ]
@@ -179,7 +182,7 @@ report_line() {
 @test "two samples give no slope but the endpoint delta" {
   series 2
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'slope')" = \
@@ -189,7 +192,7 @@ report_line() {
 @test "exactly half an hour gives no slope" {
   series 7
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ -z "$(report_line 'slope')" ]
@@ -198,7 +201,7 @@ report_line() {
 @test "past half an hour gives a slope" {
   series 8
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'slope')" = "  slope            +12.0 kB/h  (n=8)" ]
@@ -209,14 +212,14 @@ report_line() {
   sample ts=1300 thr=0x50005
   sample ts=1600
 
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -eq 0 ]
   [ "$(report_line 'throttled')" = "  throttled        1 sample(s) with thr != 0x0" ]
 }
 
 @test "a missing log fails and names the log" {
-  run --separate-stderr sh "$summary"
+  run --separate-stderr env -i PATH="$applets" KIOSK_SOAK_LOG="$KIOSK_SOAK_LOG" "$applets/sh" "$summary"
 
   [ "$status" -ne 0 ]
   [ -z "$output" ]

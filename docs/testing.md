@@ -34,17 +34,15 @@ test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it i
 `test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
 (`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
 `test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `python` check cannot.
-No Python file here is product code, a departure from the wording of LANG-17 in the organization's standards
-README, under which a file whose path names no test word (`tools/rotate.py`, `tools/flash.py`, for example) is
-product code and held to LANG-5's coverage. The reason: the image holds no Python, since no recipe installs a
-`.py` file or pulls in `python3`; every Python file is host tooling, build-time BitBake code or a test.
-`wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path names no test
-word. A Python file a recipe installs is product code and comes out of `test-code` in the same change. A Python
-test is written for the behaviour it checks, never for a coverage figure.
+No Python file here is product code, a departure from LANG-17 that `departures.md` states, with its reason and
+what reopens it. `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
+names no test word. A Python test is written for the behaviour it checks, never for a coverage figure.
 A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
 `python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
-(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check.
+(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, under
+busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/testing/busybox.sh`; the busybox is
+pinned in `mise.toml`).
 A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
 framework cpp.md's LANG-9 row reads). The shipped file is C, which a C++ unit cannot include, so a C unit beside it,
 `<unit>_test_exports.c`, includes the recipe's own source file whole, so the code under test is the code the image

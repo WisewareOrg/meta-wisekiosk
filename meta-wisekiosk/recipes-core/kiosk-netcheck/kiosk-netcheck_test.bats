@@ -4,7 +4,10 @@
 #
 # Runs the SHIPPED script, meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck,
 # with only its /data and /proc paths pointed into a scratch directory, and the board's
-# commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by mocks on PATH.
+# commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by mocks ahead of the applets on PATH.
+#
+# The board runs busybox sh, so each case runs the script as `env -i PATH=<mocks>:<applets> <applets>/sh <script>`
+# under the pinned busybox's `sh` and applets (recipes-core/testing/busybox.sh), with no host directory on PATH.
 #
 # TO WATCH THIS FAIL -- before trusting a green run: point $shipped at a scratch copy of the
 # script with one condition removed. Seeds, each run once:
@@ -17,6 +20,8 @@
 #   * set `IFACE=eth0`: every "LAN" row, since the ip mock answers only for wlan0
 
 setup() {
+  load ../testing/busybox.sh
+  use_busybox
   local root
   root=$(cd "$BATS_TEST_DIRNAME/../../.." && pwd)
   shipped=${KIOSK_NETCHECK_UNDER_TEST:-$root/meta-wisekiosk/recipes-core/kiosk-netcheck/files/kiosk-netcheck}
@@ -93,7 +98,7 @@ OUT
 #   asked systemctl to reboot (yes/no), and slot A's proof afterwards ("-" for none).
 expect_outcome() {
   local want_rc=$1 want_restart=$2 want_proof=$3 restarted=no proof=-
-  run env PATH="$scratch/bin:$PATH" sh "$script"
+  run env -i PATH="$scratch/bin:$applets" "$applets/sh" "$script"
   if grep -q reboot "$scratch/systemctl.log" 2>/dev/null; then restarted=yes; fi
   if [ -e "$scratch/data/kiosk-netcheck/reached.A" ]; then proof=$(cat "$scratch/data/kiosk-netcheck/reached.A"); fi
   if [ "$status" != "$want_rc" ] || [ "$restarted" != "$want_restart" ] || [ "$proof" != "$want_proof" ]; then
