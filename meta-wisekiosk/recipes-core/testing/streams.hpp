@@ -64,14 +64,13 @@ inline std::string read_file(const std::string& path) {
  * Read the file a stream was sent to, whole.
  * @param path The file.
  * @return Its bytes.
- * @throws std::system_error The file does not exist: the stream was never sent.
+ * @throws std::runtime_error The file does not exist: the stream was never sent.
  */
 inline std::string read_sent(const std::string& path) {
     const bool sent = std::filesystem::exists(path);
 
     if (!sent)
-        throw std::system_error(std::make_error_code(std::errc::no_such_file_or_directory),
-                                path + ": the stream was never sent");
+        throw std::runtime_error(path + ": the stream was never sent");
     return read_file(path);
 }
 
