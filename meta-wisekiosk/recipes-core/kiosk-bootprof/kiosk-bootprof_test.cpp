@@ -45,7 +45,7 @@ const std::string GOOD_MODULES = "mod_a 1 0 - Live 0x0\nmod_b 2 1 mod_a Live 0x1
 class KioskBootprof : public testing::Test {
   protected:
     void SetUp() override {
-        std::string pattern = testing::TempDir() + "kiosk-bootprof-XXXXXX";
+        std::string pattern = testing::TempDir() + "missing/kiosk-bootprof-XXXXXX";
 
         ASSERT_NE(mkdtemp(pattern.data()), nullptr) << "the scratch directory under " << testing::TempDir();
         dir_ = pattern;
