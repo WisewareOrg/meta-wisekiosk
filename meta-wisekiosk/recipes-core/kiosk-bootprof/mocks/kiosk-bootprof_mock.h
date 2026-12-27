@@ -28,7 +28,7 @@ struct kiosk_bootprof_mock {
     uint64_t clock_step_ns;              ///< How far the clock moves at each read.
     uint32_t sleep_calls;                ///< clock_nanosleep calls made.
     uint32_t sleep_stop_at;              ///< The clock_nanosleep call that raises SIGTERM, or 0.
-    bool read_overstates;                ///< read reads as asked, then returns one more than it was asked for.
+    ssize_t read_claims;                 ///< read returns this count in place of what it read, or 0.
     uint32_t snprintf_calls;             ///< snprintf calls made.
     uint32_t snprintf_fail_at;           ///< The snprintf call that returns -1, or 0.
     bool fsync_fails;                    ///< fsync fails with EIO.
@@ -60,8 +60,8 @@ int32_t mock_open(const char* path, int32_t flags, ...);
 off_t mock_lseek(int32_t fd, off_t offset, int32_t whence);
 
 /**
- * read: reads, unless this is the call the scenario fails; where the scenario says so, it returns one more than
- * count, with nothing written past count.
+ * read: reads, unless this is the call the scenario fails; where the scenario names a count, it returns that count
+ * in place of what it read, with nothing written past count.
  * @param fd The descriptor.
  * @param buf Receives the bytes.
  * @param count How many to read at most.
