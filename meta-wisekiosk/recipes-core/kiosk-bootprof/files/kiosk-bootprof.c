@@ -179,7 +179,7 @@ static void note_module(const char* p, size_t len, uint64_t now) {
     uint32_t i;
     uint32_t count = n_mods;
 
-    assert(len < MODNAME && count <= MAX_MODS);
+    assert(len > 0 && count <= MAX_MODS);
     for (i = 0; i < count; i++) {
         if (mods[i].name[len] == '\0' && strncmp(mods[i].name, p, len) == 0)
             return;
