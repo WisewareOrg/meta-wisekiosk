@@ -90,7 +90,8 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   the C library chose `int` for `int32_t`, which C11 leaves to it. Each `main` is renamed only in the test build, by
   the exports unit's macro. F´'s exemption for an external API does not reach them: the `main`s return literals, not
   an external call's result, `errno`, a system struct's field or a local holding one; `sig` is used only in
-  `(void)sig;`, and `on_signal` is never called, only passed to `signal` as a pointer, so no argument, call or
+  `(void)sig;`, the shipped file passes `on_signal` to `signal` only as a pointer, and its one call, in the test
+  build's exports unit, passes the wrapper's own parameter, which carries no external value, so no argument, call or
   comparison exempts it.
 - **Holder:** CodeQL's `cpp/fprime/jpl-c/basic-int-types`; each alert is dismissed "won't fix" with its comment.
 - **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
@@ -128,21 +129,26 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   carry none. A busybox built from poky's recipe inputs matches the board, and needs a published release to pin.
 - **Holder:** review alone: a script that calls an applet or builtin the board lacks, or a test that mocks a
   builtin as a command, passes here. `kiosk-netcheck_test.bats` is such a test: its `sleep` mock, which advances the
-  simulated uptime, is never called under the board's shell, where its eight no-LAN cases hang.
+  simulated uptime, is never called under the board's shell, where its eight no-LAN cases hang (measured once under
+  a busybox built from poky's recipe inputs), so those cases are shown under the pinned busybox only.
 - **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
 - **Reopen if:** a busybox built from poky's recipe inputs is published with a checksum `mise.lock` can hold.
 
 ## LANG-12 for the pinned bash
 
 - **Rule:** LANG-12, toolchain updates (`standards/README.md`, read at bfdccde): each toolchain pin is kept at the
-  toolchain's latest stable release; shell.md's LANG-3 row makes `bash` that toolchain.
+  toolchain's latest stable release; shell.md's LANG-3 row makes `bash` that toolchain, at one exact `X.Y.Z`, and
+  the pin reads `5.3` because that is conda-forge's whole version string for its one 5.3 build, which `mise.lock`
+  fixes exactly (`bash-5.3-hc8f965d_0`, by its sha256).
 - **Applies to:** `"conda:bash"` in `mise.toml`, and no other pin.
 - **Instead:** bash 5.3 as conda-forge builds it, GNU's 5.3 with none of its official patches (it reports 5.3.0);
   GNU's latest is 5.3 at patch 20.
 - **Why:** no route gives a patched bash with a checksum `mise.lock` holds and a release Renovate reads.
   conda-forge's only 5.3 build applies no patch; aqua's registry has no bash; the GitHub release builds stop at
   5.2. A bash built here would meet the version and leave nothing that sees GNU's next patch.
-- **Holder:** Renovate's conda lookup, through `renovate.json`'s conda-forge registry rule: it opens the pull
-  request when conda-forge publishes a later bash.
+- **Holder:** Renovate's conda lookup, through `renovate.json`'s conda-forge registry rule, unproven: no Renovate
+  run has read the rule, since Renovate reads a repository's `renovate.json` from its default branch, and every
+  conda lookup before it failed. It is shown once a run lists the conda pins with a resolved version; until then
+  nothing sees a later bash.
 - **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
 - **Reopen if:** conda-forge publishes bash at 5.3's latest patch; the entry is deleted with that bump.
