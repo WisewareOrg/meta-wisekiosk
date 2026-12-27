@@ -246,7 +246,11 @@ def write_and_verify(image: str, device: str) -> int:
 
     Returns:
         The exit status: 0 the card matches, 1 anything else.
+
+    Raises:
+        RefusalError: The device is not a removable block device.
     """
+    check_device(device)
     try:
         length = decompressed_length(image)
         write_image(image, device)
@@ -318,13 +322,12 @@ def main(argv: Sequence[str]) -> int:
     Returns:
         The exit status: 0 flashed, 2 bad usage, 1 any refusal or failure.
     """
-    if len(argv) == 3 and argv[0] == WRITE_AND_VERIFY:
-        return write_and_verify(argv[1], argv[2])
-    if len(argv) != 4:
+    hidden = len(argv) == 3 and argv[0] == WRITE_AND_VERIFY
+    if len(argv) != 4 and not hidden:
         print("usage: flash.py <device> <wic.bz2> <rootfs.ext4> <fleet-cert>", file=sys.stderr)
         return 2
     try:
-        return flash(*argv)
+        return write_and_verify(argv[1], argv[2]) if hidden else flash(*argv)
     except RefusalError as refusal:
         return refusal.emit()
 
