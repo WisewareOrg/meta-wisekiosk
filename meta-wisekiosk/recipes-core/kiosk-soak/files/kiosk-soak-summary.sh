@@ -39,7 +39,8 @@ printf '%s\n' "$SRC" | awk '
       reason = (reboots > 0 && gaps > 0) ? "reboot + ts gap" : (reboots > 0 ? "reboot" : "ts gap")
       printf "  slope            n/a  (%s -- memory series is not one contiguous run)\n", reason
     }
-    else if (hours > 0.5) printf "  slope            %+.1f kB/h  (n=%d)\n", (lrss - frss) / hours, n
+    else if (n == 2) printf "  slope            n/a  (two-point series -- endpoint delta above is the only estimate)\n"
+    else if (hours >= 0.5) printf "  slope            %+.1f kB/h  (n=%d)\n", (lrss - frss) / hours, n
     printf "  peak temp        %.1f C\n", maxtemp
     printf "  peak load1       %.2f  (includes the sampler wake-up itself)\n", maxload
     printf "  throttled        %d sample(s) with thr != 0x0\n", thr + 0
