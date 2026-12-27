@@ -1,6 +1,7 @@
 /* Unit tests for files/kiosk-bootprof.c, linked through kiosk-bootprof_test_exports.c. The sampler's OS calls are
  * mocks that open, in place of the fixed /proc and /sys paths, scratch files the test writes, and fail the call the
- * test names. Every path returns, so each test runs in process with both streams captured.
+ * test names. A path that returns runs in process with both streams captured; a failed assertion is a death test,
+ * whose child aborts and whose stderr names the function that asserted.
  */
 #include <fcntl.h>
 #include <stdlib.h>
@@ -140,16 +141,25 @@ struct Parse {
 
 class KioskBootprofParse : public testing::TestWithParam<Parse> {};
 
+/* What no row parses, so a slot that still holds it was not written. */
+constexpr uint64_t SENTINEL = 0xA5A5A5A5A5A5A5A5ULL;
+
+/* What parse_ulls leaves in out: the values it parsed, then the sentinels it did not overwrite. */
+std::vector<uint64_t> written(const Parse& row) {
+    std::vector<uint64_t> out = row.values;
+
+    out.resize(row.want, SENTINEL);
+    return out;
+}
+
 TEST_P(KioskBootprofParse, ParsesTheLeadingDecimals) {
     const Parse& row = GetParam();
-    std::vector<uint64_t> out(row.want, 0);
+    std::vector<uint64_t> out(row.want, SENTINEL);
 
-    const uint32_t count = kiosk_bootprof_parse_ulls(row.text, out.data(), row.want);
+    const bool parsed = kiosk_bootprof_parse_ulls(row.text, out.data(), row.want);
 
-    EXPECT_EQ(count, row.values.size()) << "how many values were parsed";
-    EXPECT_EQ(std::vector<uint64_t>(out.begin(), out.begin() + static_cast<std::ptrdiff_t>(row.values.size())),
-              row.values)
-        << "the values parsed, in order";
+    EXPECT_EQ(parsed, row.values.size() == row.want) << "whether every value wanted was parsed";
+    EXPECT_EQ(out, written(row)) << "the values parsed, in order, and nothing written past them";
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -498,7 +508,9 @@ struct FlushFailure {
 class KioskBootprofFlushFailure : public KioskBootprof, public testing::WithParamInterface<FlushFailure> {
   protected:
     void SetUp() override {
-        ASSERT_NO_FATAL_FAILURE(KioskBootprof::SetUp());
+        KioskBootprof::SetUp();
+        if (HasFatalFailure())
+            return;
         out_ = path("flush");
     }
 
@@ -619,7 +631,9 @@ class KioskBootprofMain : public KioskBootprof, public testing::WithParamInterfa
   protected:
     void SetUp() override {
         start_ = std::filesystem::current_path();
-        ASSERT_NO_FATAL_FAILURE(KioskBootprof::SetUp());
+        KioskBootprof::SetUp();
+        if (HasFatalFailure())
+            return;
         std::filesystem::current_path(dir_);
     }
 
@@ -845,5 +859,139 @@ INSTANTIATE_TEST_SUITE_P(SourceFailures,
                                                     "kiosk-bootprof: /proc/stat cpu line did not parse 7 fields\n",
                                                     _}),
                          run_name);
+
+/* A function's assertion, run on the input that breaks it: the call aborts, and stderr names the function. */
+class KioskBootprofDeathTest : public KioskBootprof {};
+
+TEST_F(KioskBootprofDeathTest, RereadOfANoByteBufferAborts) {
+    char buf[1] = {'\0'};
+    const int32_t fd = open_at_end("stat");
+
+    EXPECT_EXIT((void)kiosk_bootprof_reread(fd, buf, 0), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("reread"));
+}
+
+TEST_F(KioskBootprofDeathTest, ARereadOfMoreThanItAskedAborts) {
+    bootprof_mock.read_overstates = true;
+    const int32_t fd = open_at_end("stat");
+    std::vector<char> buf(16, '\0');
+
+    EXPECT_EXIT((void)kiosk_bootprof_reread(fd, buf.data(), buf.size()), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("reread"));
+}
+
+TEST_F(KioskBootprofDeathTest, ReadCpuIntoNoBufferAborts) {
+    *kiosk_bootprof_fd_stat = open_at_end("stat");
+
+    EXPECT_EXIT((void)kiosk_bootprof_read_cpu(nullptr), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("read_cpu"));
+}
+
+TEST_F(KioskBootprofDeathTest, ABootIdReadPastItsBufferAborts) {
+    bootprof_mock.read_overstates = true;
+
+    EXPECT_EXIT((void)kiosk_bootprof_flush_output(), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("read_bootid"));
+}
+
+TEST_F(KioskBootprofDeathTest, AHeaderLongerThanALineAborts) {
+    const std::string out = path("flush");
+    const std::string long_name(kiosk_bootprof_line, 'd');
+    *kiosk_bootprof_dev_name = long_name.c_str();
+    *kiosk_bootprof_out_path = out.c_str();
+
+    EXPECT_EXIT((void)kiosk_bootprof_flush_output(), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("put_line"));
+}
+
+TEST_F(KioskBootprofDeathTest, AFailedFormatAborts) {
+    const std::string out = path("flush");
+    *kiosk_bootprof_out_path = out.c_str();
+    bootprof_mock.snprintf_fail_at = 2;
+
+    EXPECT_EXIT((void)kiosk_bootprof_flush_output(), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("put_line"));
+}
+
+TEST_F(KioskBootprofDeathTest, NoOutputPathAborts) {
+    *kiosk_bootprof_out_path = nullptr;
+
+    EXPECT_EXIT((void)kiosk_bootprof_flush_output(), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("flush_output"));
+}
+
+TEST_F(KioskBootprofDeathTest, SamplingOnAZeroIntervalAborts) {
+    *kiosk_bootprof_fd_stat = open_at_end("stat");
+    *kiosk_bootprof_fd_disk = open_at_end("disk");
+    *kiosk_bootprof_fd_load = open_at_end("load");
+    *kiosk_bootprof_interval_ms = 0;
+
+    EXPECT_EXIT(kiosk_bootprof_sample_all(), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("sample_all"));
+}
+
+TEST_F(KioskBootprofDeathTest, ScanningAPastFullTableAborts) {
+    *kiosk_bootprof_fd_mods = open_at_end("modules");
+    *kiosk_bootprof_n_mods = kiosk_bootprof_max_mods + 1;
+
+    EXPECT_EXIT(kiosk_bootprof_scan_modules(0), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("scan_modules"));
+}
+
+TEST_F(KioskBootprofDeathTest, MainWithNoArgumentsVectorAborts) {
+    EXPECT_EXIT((void)kiosk_bootprof_main(2, nullptr), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("main"));
+}
+
+/* Which of read_load's two counts is no place to store to. */
+struct NoCount {
+    const char* name;
+    bool nrun_null;
+    bool nproc_null;
+};
+
+class KioskBootprofReadLoadDeathTest : public KioskBootprof, public testing::WithParamInterface<NoCount> {};
+
+TEST_P(KioskBootprofReadLoadDeathTest, AReadIntoNoCountAborts) {
+    const NoCount& row = GetParam();
+    *kiosk_bootprof_fd_load = open_at_end("load");
+    uint32_t nrun = 0;
+    uint32_t nproc = 0;
+    uint32_t* const into_nrun = row.nrun_null ? nullptr : &nrun;
+    uint32_t* const into_nproc = row.nproc_null ? nullptr : &nproc;
+
+    EXPECT_EXIT((void)kiosk_bootprof_read_load(into_nrun, into_nproc), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("read_load"));
+}
+
+INSTANTIATE_TEST_SUITE_P(EachCount,
+                         KioskBootprofReadLoadDeathTest,
+                         testing::Values(NoCount{"no_nrun", true, false}, NoCount{"no_nproc", false, true}),
+                         [](const testing::TestParamInfo<NoCount>& info) { return std::string(info.param.name); });
+
+/* A module name cut to this many characters, and how many modules the table holds already. */
+struct UnfitModule {
+    const char* name;
+    size_t len;
+    uint32_t n_mods;
+};
+
+class KioskBootprofNoteModuleDeathTest : public KioskBootprof, public testing::WithParamInterface<UnfitModule> {};
+
+TEST_P(KioskBootprofNoteModuleDeathTest, ANoteOfAnUnfitModuleAborts) {
+    const UnfitModule& row = GetParam();
+    const std::string name(31, 'n');
+    *kiosk_bootprof_n_mods = row.n_mods;
+
+    EXPECT_EXIT(kiosk_bootprof_note_module(name.c_str(), row.len, 0), testing::KilledBySignal(SIGABRT),
+                streams::failed_assertion_in("note_module"));
+}
+
+INSTANTIATE_TEST_SUITE_P(EachOperand,
+                         KioskBootprofNoteModuleDeathTest,
+                         testing::Values(UnfitModule{"empty_name", 0, 0},
+                                         UnfitModule{"name_at_MODNAME", 32, 0},
+                                         UnfitModule{"table_past_full", 5, 513}),
+                         [](const testing::TestParamInfo<UnfitModule>& info) { return std::string(info.param.name); });
 
 }  // namespace

@@ -1,8 +1,8 @@
 /* The unit kiosk-bootprof_test.cpp tests: files/kiosk-bootprof.c, the file the recipe compiles, included whole, with
- * the OS calls it makes (open, lseek, read, write, the clocks, fsync, close) redirected by the macros before the
- * include to the mocks of mocks/kiosk-bootprof_mock.c, and main renamed kiosk_bootprof_main. Below the include, each
- * static the test reaches is exported as kiosk-bootprof_test_exports.h declares. The headers the file includes come
- * first, so the macros rename only the file's own calls.
+ * the OS calls it makes (open, lseek, read, write, the clocks, fsync, close, snprintf) redirected by the macros
+ * before the include to the mocks of mocks/kiosk-bootprof_mock.c, and main renamed kiosk_bootprof_main. Below the
+ * include, each static the test reaches is exported as kiosk-bootprof_test_exports.h declares. The headers the file
+ * includes come first, so the macros rename only the file's own calls.
  */
 #define _GNU_SOURCE
 #include <assert.h>
@@ -31,6 +31,7 @@
 #define fsync mock_fsync
 #define close mock_close
 #define main(argc, argv) kiosk_bootprof_main(argc, argv)
+#define snprintf mock_snprintf
 #include "files/kiosk-bootprof.c"
 
 _Static_assert(NCPU >= 7, "the profile line the tests expect holds seven CPU fields");
@@ -41,6 +42,7 @@ const uint32_t kiosk_bootprof_ndisk = NDISK;
 const uint32_t kiosk_bootprof_max_mods = MAX_MODS;
 const uint32_t kiosk_bootprof_max_samples = MAX_SAMPLES;
 const uint32_t kiosk_bootprof_modname = MODNAME;
+const uint32_t kiosk_bootprof_line = LINE;
 
 uint32_t* const kiosk_bootprof_n_samples = &n_samples;
 uint32_t* const kiosk_bootprof_n_late = &n_late;
@@ -55,17 +57,43 @@ const char** const kiosk_bootprof_dev_name = &dev_name;
 uint32_t* const kiosk_bootprof_interval_ms = &interval_ms;
 volatile sig_atomic_t* const kiosk_bootprof_stop_now = &stop_now;
 
+/* The statics the shipped file gives a written initializer, as they stand before the first test. */
+static struct start {
+    int fd_stat, fd_disk, fd_load, fd_mods;
+    const char* out_path;
+    const char* dev_name;
+    uint32_t interval_ms;
+} start;
+static bool start_saved;
+
+static void save_start_once(void) {
+    if (start_saved)
+        return;
+    start = (struct start){.fd_stat = fd_stat,
+                           .fd_disk = fd_disk,
+                           .fd_load = fd_load,
+                           .fd_mods = fd_mods,
+                           .out_path = out_path,
+                           .dev_name = dev_name,
+                           .interval_ms = interval_ms};
+    start_saved = true;
+}
+
 void kiosk_bootprof_reset(void) {
+    save_start_once();
     (void)memset(samples, 0, sizeof samples);
     (void)memset(mods, 0, sizeof mods);
     n_samples = 0;
     n_late = 0;
     n_mods = 0;
     mods_overflow = 0;
-    fd_stat = fd_disk = fd_load = fd_mods = -1;
-    out_path = "/data/boot-cpu-io";
-    dev_name = "mmcblk0";
-    interval_ms = 1000;
+    fd_stat = start.fd_stat;
+    fd_disk = start.fd_disk;
+    fd_load = start.fd_load;
+    fd_mods = start.fd_mods;
+    out_path = start.out_path;
+    dev_name = start.dev_name;
+    interval_ms = start.interval_ms;
     stop_ns = 0;
     stop_now = 0;
 }
@@ -108,7 +136,7 @@ ssize_t kiosk_bootprof_reread(int fd, char* buf, size_t cap) {
     return reread(fd, buf, cap);
 }
 
-uint32_t kiosk_bootprof_parse_ulls(const char* s, uint64_t* out, uint32_t want) {
+bool kiosk_bootprof_parse_ulls(const char* s, uint64_t* out, uint32_t want) {
     return parse_ulls(s, out, want);
 }
 
@@ -126,6 +154,14 @@ int32_t kiosk_bootprof_read_load(uint32_t* nrun, uint32_t* nproc) {
 
 void kiosk_bootprof_scan_modules(uint64_t now) {
     scan_modules(now);
+}
+
+void kiosk_bootprof_note_module(const char* p, size_t len, uint64_t now) {
+    note_module(p, len, now);
+}
+
+void kiosk_bootprof_sample_all(void) {
+    sample_all();
 }
 
 uint64_t kiosk_bootprof_now_ns(void) {

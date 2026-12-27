@@ -29,6 +29,8 @@ extern const uint32_t kiosk_bootprof_max_mods;
 extern const uint32_t kiosk_bootprof_max_samples;
 /** MODNAME: the bytes of a module's name field. */
 extern const uint32_t kiosk_bootprof_modname;
+/** LINE: the bytes of the buffer one output line is formatted in. */
+extern const uint32_t kiosk_bootprof_line;
 
 /** The sampler's n_samples: the samples taken. */
 extern uint32_t* const kiosk_bootprof_n_samples;
@@ -55,7 +57,7 @@ extern uint32_t* const kiosk_bootprof_interval_ms;
 /** The sampler's stop_now: a signal asked it to stop. */
 extern volatile sig_atomic_t* const kiosk_bootprof_stop_now;
 
-/** Give every static the sampler holds its initial value. */
+/** Give every static the sampler holds the value it had when the first test began. */
 void kiosk_bootprof_reset(void);
 
 /**
@@ -110,9 +112,9 @@ ssize_t kiosk_bootprof_reread(int fd, char* buf, size_t cap);
  * @param s The text.
  * @param out Receives the values.
  * @param want How many to parse at most.
- * @return How many were parsed.
+ * @return Whether every value wanted was parsed.
  */
-uint32_t kiosk_bootprof_parse_ulls(const char* s, uint64_t* out, uint32_t want);
+bool kiosk_bootprof_parse_ulls(const char* s, uint64_t* out, uint32_t want);
 
 /**
  * The sampler's read_cpu.
@@ -141,6 +143,17 @@ int32_t kiosk_bootprof_read_load(uint32_t* nrun, uint32_t* nproc);
  * @param now The time of the scan.
  */
 void kiosk_bootprof_scan_modules(uint64_t now);
+
+/**
+ * The sampler's note_module.
+ * @param p The text holding the module's name.
+ * @param len The name's length.
+ * @param now The time of the scan.
+ */
+void kiosk_bootprof_note_module(const char* p, size_t len, uint64_t now);
+
+/** The sampler's sample_all. */
+void kiosk_bootprof_sample_all(void);
 
 /**
  * The sampler's now_ns.

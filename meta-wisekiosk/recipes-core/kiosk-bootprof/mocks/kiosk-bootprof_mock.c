@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -80,7 +81,23 @@ ssize_t mock_read(int32_t fd, void* buf, size_t count) {
         errno = EIO;
         return -1;
     }
-    return read(fd, buf, count);
+    const ssize_t got = read(fd, buf, count);
+
+    if (bootprof_mock.read_overstates && got >= 0)
+        return (ssize_t)count + 1;
+    return got;
+}
+
+int32_t mock_snprintf(char* buf, size_t size, const char* format, ...) {
+    va_list args;
+
+    bootprof_mock.snprintf_calls = bump(bootprof_mock.snprintf_calls);
+    if (bootprof_mock.snprintf_calls == bootprof_mock.snprintf_fail_at)
+        return -1;
+    va_start(args, format);
+    const int32_t length = vsnprintf(buf, size, format, args);
+    va_end(args);
+    return length;
 }
 
 ssize_t mock_write(int32_t fd, const void* buf, size_t count) {
