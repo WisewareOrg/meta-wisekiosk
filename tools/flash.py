@@ -322,12 +322,13 @@ def main(argv: Sequence[str]) -> int:
     Returns:
         The exit status: 0 flashed, 2 bad usage, 1 any refusal or failure.
     """
-    hidden = len(argv) == 3 and argv[0] == WRITE_AND_VERIFY
-    if len(argv) != 4 and not hidden:
+    if len(argv) == 3 and argv[0] == WRITE_AND_VERIFY:
+        return write_and_verify(argv[1], argv[2])
+    if len(argv) != 4:
         print("usage: flash.py <device> <wic.bz2> <rootfs.ext4> <fleet-cert>", file=sys.stderr)
         return 2
     try:
-        return write_and_verify(argv[1], argv[2]) if hidden else flash(*argv)
+        return flash(*argv)
     except RefusalError as refusal:
         return refusal.emit()
 
