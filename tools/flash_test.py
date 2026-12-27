@@ -69,3 +69,26 @@ class TestFlashRefusals:
 
         assert code == 1
         assert "is not a removable device" in self.capsys.readouterr().err
+
+    @pytest.mark.parametrize(
+        ("message", "device_exists"),
+        [
+            pytest.param("is not a removable device", True, id="not_removable"),
+            pytest.param("Device not found or not a block device", False, id="missing"),
+        ],
+    )
+    def test_the_root_step_refuses_a_device_before_writing(self, message: str, device_exists: bool) -> None:
+        """The step that runs as root checks the device itself, and writes nothing to a device it refuses.
+
+        Args:
+            message: The refusal the step prints.
+            device_exists: Whether the device is still there when root reaches it, or was pulled during the prompt.
+        """
+        if not device_exists:
+            self.device.unlink()
+
+        code = flash.main([flash.WRITE_AND_VERIFY, str(self.tmp_path / "no.wic.bz2"), str(self.device)])
+
+        assert code == 1
+        assert message in self.capsys.readouterr().err
+        assert (self.device.read_bytes() if self.device.exists() else None) == (b"" if device_exists else None)
