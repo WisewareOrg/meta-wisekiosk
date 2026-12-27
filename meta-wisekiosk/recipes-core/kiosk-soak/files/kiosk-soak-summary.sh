@@ -17,7 +17,7 @@ printf '%s\n' "$SRC" | awk '
     # A gap is a delta above 450 s, 1.5x the 300 s timer cadence.
     if (prevts != "" && v["ts"] - prevts > 450) { gaps++; if (v["ts"] - prevts > maxgap) maxgap = v["ts"] - prevts }
     prevts = v["ts"]
-    if (v["boot"] != fboot) reboots++
+    if (v["boot"] != fboot && !seen[v["boot"]]++) reboots++
     if (v["pid"] == "none") down++
     else { if (prevpid != "" && v["pid"] != prevpid) restarts++; prevpid = v["pid"] }
     if (v["rss_total"] + 0 > maxrss || maxrss == 0) maxrss = v["rss_total"] + 0
@@ -36,7 +36,7 @@ printf '%s\n' "$SRC" | awk '
     printf "  rss_total range  %d .. %d kB\n", minrss, maxrss
     printf "  rss_total ends   %d -> %d kB (endpoint delta %+d -- NOT a rate)\n", frss, lrss, lrss - frss
     if (reboots > 0 || gaps > 0) {
-      reason = (reboots > 0 && gaps > 0) ? "reboot + ts gap" : (reboots > 0 ? "reboot" : "ts gap")
+      reason = (reboots > 0 && gaps > 0) ? "reboot" : (reboots > 0 ? "reboot" : "ts gap")
       printf "  slope            n/a  (%s -- memory series is not one contiguous run)\n", reason
     }
     else if (n == 2) printf "  slope            n/a  (two-point series -- endpoint delta above is the only estimate)\n"
