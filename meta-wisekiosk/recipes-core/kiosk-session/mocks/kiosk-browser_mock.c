@@ -92,7 +92,7 @@ gboolean g_error_matches(const GError* error, GQuark domain, gint code) {
     return error->domain == domain && error->code == code;
 }
 
-guint g_timeout_add_seconds(guint interval, gboolean (*function)(gpointer data), gpointer data) {
+guint g_timeout_add_seconds(guint interval, gboolean (*function)(void* data), void* data) {
     browser_mock.timeout_interval = interval;
     browser_mock.timeout_function = function;
     browser_mock.timeout_data = data;
@@ -102,8 +102,8 @@ guint g_timeout_add_seconds(guint interval, gboolean (*function)(gpointer data),
 
 guint g_unix_fd_add(gint fd,
                     GIOCondition condition,
-                    gboolean (*function)(gint fd, GIOCondition condition, gpointer data),
-                    gpointer data) {
+                    gboolean (*function)(gint fd, GIOCondition condition, void* data),
+                    void* data) {
     (void)condition;
     (void)data;
     browser_mock.fd_added = fd;
@@ -111,7 +111,7 @@ guint g_unix_fd_add(gint fd,
     return 1;
 }
 
-gulong g_signal_connect(gpointer instance, const char* signal, void (*handler)(void), gpointer data) {
+gulong g_signal_connect(void* instance, const char* signal, void (*handler)(void), void* data) {
     const size_t at = browser_mock.connected_count;
 
     (void)instance;
@@ -123,7 +123,7 @@ gulong g_signal_connect(gpointer instance, const char* signal, void (*handler)(v
     return browser_mock.connected_count;
 }
 
-gpointer g_object_new(GType type, const char* first, ...) {
+void* g_object_new(GType type, const char* first, ...) {
     (void)type;
     (void)first;
     return &browser_mock.view_object;

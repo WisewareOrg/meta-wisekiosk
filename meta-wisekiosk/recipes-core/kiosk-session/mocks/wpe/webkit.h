@@ -84,8 +84,8 @@ struct mock_evaluate_javascript_call {
     const char* world;          ///< The world to run it in, or null.
     const char* source;         ///< The source name, or null.
     GCancellable* cancellable;  ///< A cancellation, or null.
-    void (*callback)(GObject* source, GAsyncResult* result, gpointer data);  ///< Called with the outcome.
-    gpointer data;                                                           ///< The callback's argument.
+    void (*callback)(GObject* source, GAsyncResult* result, void* data);  ///< Called with the outcome.
+    void* data;                                                           ///< The callback's argument.
 };
 
 /**

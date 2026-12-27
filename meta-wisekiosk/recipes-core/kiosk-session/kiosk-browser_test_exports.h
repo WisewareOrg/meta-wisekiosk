@@ -35,7 +35,7 @@ void kiosk_browser_die(const char* why) __attribute__((noreturn));
  * @param view The view.
  * @return What the timeout source is told.
  */
-gboolean kiosk_browser_load(gpointer view);
+gboolean kiosk_browser_load(void* view);
 
 /**
  * The program's on_load_failed.
@@ -67,14 +67,14 @@ void kiosk_browser_on_terminated(WebKitWebView* view, WebKitWebProcessTerminatio
  * @param result The script's outcome.
  * @param data Nothing.
  */
-void kiosk_browser_on_answer(GObject* view, GAsyncResult* result, gpointer data);
+void kiosk_browser_on_answer(GObject* view, GAsyncResult* result, void* data);
 
 /**
  * The program's ask.
  * @param view The view.
  * @return What the timeout source is told.
  */
-gboolean kiosk_browser_ask(gpointer view);
+gboolean kiosk_browser_ask(void* view);
 
 /**
  * The program's on_vt1.
@@ -90,7 +90,7 @@ gboolean kiosk_browser_on_vt1(int active);
  * @param data Nothing.
  * @return What the file descriptor source is told.
  */
-gboolean kiosk_browser_on_switch(int active, GIOCondition condition, gpointer data);
+gboolean kiosk_browser_on_switch(int active, GIOCondition condition, void* data);
 
 /** The address of on_load_failed, as G_CALLBACK gives it to g_signal_connect. */
 extern void (*const kiosk_browser_on_load_failed_address)(void);
@@ -99,13 +99,13 @@ extern void (*const kiosk_browser_on_load_changed_address)(void);
 /** The address of on_terminated, as G_CALLBACK gives it to g_signal_connect. */
 extern void (*const kiosk_browser_on_terminated_address)(void);
 /** The address of load, as a timeout source runs it. */
-extern gboolean (*const kiosk_browser_load_address)(gpointer data);
+extern gboolean (*const kiosk_browser_load_address)(void* data);
 /** The address of ask, as a timeout source runs it. */
-extern gboolean (*const kiosk_browser_ask_address)(gpointer data);
+extern gboolean (*const kiosk_browser_ask_address)(void* data);
 /** The address of on_switch, as a file descriptor source runs it. */
-extern gboolean (*const kiosk_browser_on_switch_address)(gint fd, GIOCondition condition, gpointer data);
+extern gboolean (*const kiosk_browser_on_switch_address)(gint fd, GIOCondition condition, void* data);
 /** The address of on_answer, as a script's outcome goes to it. */
-extern void (*const kiosk_browser_on_answer_address)(GObject* source, GAsyncResult* result, gpointer data);
+extern void (*const kiosk_browser_on_answer_address)(GObject* source, GAsyncResult* result, void* data);
 
 #ifdef __cplusplus
 }

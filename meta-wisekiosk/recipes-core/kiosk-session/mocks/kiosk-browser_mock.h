@@ -34,18 +34,18 @@ struct kiosk_browser_mock {
     const char* connected_names[4];  ///< The signals they were connected to.
     size_t connected_count;          ///< How many were connected.
     /** The function the last timeout runs. */
-    gboolean (*timeout_function)(gpointer data);
-    gpointer timeout_data;   ///< Its argument.
+    gboolean (*timeout_function)(void* data);
+    void* timeout_data;      ///< Its argument.
     guint timeout_interval;  ///< Its seconds.
     size_t timeout_count;    ///< How many timeouts were added.
     /** The function the file descriptor source runs. */
-    gboolean (*fd_function)(gint fd, GIOCondition condition, gpointer data);
+    gboolean (*fd_function)(gint fd, GIOCondition condition, void* data);
     gint fd_added;           ///< Its descriptor, or -1.
     size_t loops_run;        ///< How many main loops ran.
     bool feature_disabled;   ///< The feature was switched off.
     const char* script_run;  ///< The script run.
     /** The function its outcome goes to. */
-    void (*script_callback)(GObject* source, GAsyncResult* result, gpointer data);
+    void (*script_callback)(GObject* source, GAsyncResult* result, void* data);
     const char* loaded_uri;  ///< The page loaded.
 };
 

@@ -33,7 +33,7 @@ void kiosk_browser_die(const char* why) {
     die(why);
 }
 
-gboolean kiosk_browser_load(gpointer view) {
+gboolean kiosk_browser_load(void* view) {
     return load(view);
 }
 
@@ -49,11 +49,11 @@ void kiosk_browser_on_terminated(WebKitWebView* view, WebKitWebProcessTerminatio
     on_terminated(view, reason);
 }
 
-void kiosk_browser_on_answer(GObject* view, GAsyncResult* result, gpointer data) {
+void kiosk_browser_on_answer(GObject* view, GAsyncResult* result, void* data) {
     on_answer(view, result, data);
 }
 
-gboolean kiosk_browser_ask(gpointer view) {
+gboolean kiosk_browser_ask(void* view) {
     return ask(view);
 }
 
@@ -61,14 +61,14 @@ gboolean kiosk_browser_on_vt1(int active) {
     return on_vt1(active);
 }
 
-gboolean kiosk_browser_on_switch(int active, GIOCondition condition, gpointer data) {
+gboolean kiosk_browser_on_switch(int active, GIOCondition condition, void* data) {
     return on_switch(active, condition, data);
 }
 
 void (*const kiosk_browser_on_load_failed_address)(void) = G_CALLBACK(on_load_failed);
 void (*const kiosk_browser_on_load_changed_address)(void) = G_CALLBACK(on_load_changed);
 void (*const kiosk_browser_on_terminated_address)(void) = G_CALLBACK(on_terminated);
-gboolean (*const kiosk_browser_load_address)(gpointer data) = load;
-gboolean (*const kiosk_browser_ask_address)(gpointer data) = ask;
-gboolean (*const kiosk_browser_on_switch_address)(gint fd, GIOCondition condition, gpointer data) = on_switch;
-void (*const kiosk_browser_on_answer_address)(GObject* source, GAsyncResult* result, gpointer data) = on_answer;
+gboolean (*const kiosk_browser_load_address)(void* data) = load;
+gboolean (*const kiosk_browser_ask_address)(void* data) = ask;
+gboolean (*const kiosk_browser_on_switch_address)(gint fd, GIOCondition condition, void* data) = on_switch;
+void (*const kiosk_browser_on_answer_address)(GObject* source, GAsyncResult* result, void* data) = on_answer;

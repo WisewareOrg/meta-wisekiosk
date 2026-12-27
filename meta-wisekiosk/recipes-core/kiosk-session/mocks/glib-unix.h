@@ -14,8 +14,6 @@ extern "C" {
 typedef int32_t gint;
 /** GLib's boolean. */
 typedef gint gboolean;
-/** GLib's untyped pointer. */
-typedef void* gpointer;
 /** GLib's unsigned integer. */
 typedef uint32_t guint;
 /** GLib's unsigned long, as wide as a pointer on Linux. */
@@ -95,7 +93,7 @@ gboolean g_error_matches(const GError* error, GQuark domain, gint code);
  * @param data Its argument.
  * @return The source's identifier.
  */
-guint g_timeout_add_seconds(guint interval, gboolean (*function)(gpointer data), gpointer data);
+guint g_timeout_add_seconds(guint interval, gboolean (*function)(void* data), void* data);
 
 /**
  * Run a function when a file descriptor has a condition.
@@ -107,8 +105,8 @@ guint g_timeout_add_seconds(guint interval, gboolean (*function)(gpointer data),
  */
 guint g_unix_fd_add(gint fd,
                     GIOCondition condition,
-                    gboolean (*function)(gint fd, GIOCondition condition, gpointer data),
-                    gpointer data);
+                    gboolean (*function)(gint fd, GIOCondition condition, void* data),
+                    void* data);
 
 /**
  * Connect a handler to a signal.
@@ -118,7 +116,7 @@ guint g_unix_fd_add(gint fd,
  * @param data Its argument.
  * @return The connection's identifier.
  */
-gulong g_signal_connect(gpointer instance, const char* signal, void (*handler)(void), gpointer data);
+gulong g_signal_connect(void* instance, const char* signal, void (*handler)(void), void* data);
 
 /**
  * Make an object with properties.
@@ -126,7 +124,7 @@ gulong g_signal_connect(gpointer instance, const char* signal, void (*handler)(v
  * @param first The first property's name, then its value, and so on to a null name.
  * @return The object.
  */
-gpointer g_object_new(GType type, const char* first, ...);
+void* g_object_new(GType type, const char* first, ...);
 
 /**
  * Make a main loop.
