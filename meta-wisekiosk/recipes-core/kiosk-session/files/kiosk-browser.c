@@ -36,7 +36,7 @@ static void die(const char* why) {
     exit(1);
 }
 
-static gboolean load(gpointer view) {
+static gboolean load(void* view) {
     webkit_web_view_load_uri(view, url);
     return G_SOURCE_REMOVE;
 }
@@ -73,7 +73,7 @@ static void on_terminated(WebKitWebView* view, WebKitWebProcessTerminationReason
     die("the web process ended");
 }
 
-static void on_answer(GObject* view, GAsyncResult* result, gpointer data) {
+static void on_answer(GObject* view, GAsyncResult* result, void* data) {
     (void)data;
     g_autoptr(JSCValue) answer = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(view), result, NULL);
 
@@ -81,7 +81,7 @@ static void on_answer(GObject* view, GAsyncResult* result, gpointer data) {
         (void)sd_notify(0, "WATCHDOG=1");
 }
 
-static gboolean ask(gpointer view) {
+static gboolean ask(void* view) {
     webkit_web_view_evaluate_javascript(view, "0", -1, NULL, NULL, NULL, on_answer, NULL);
     return G_SOURCE_CONTINUE;
 }
@@ -95,7 +95,7 @@ static gboolean on_vt1(int active) {
     return length < 0 || (length == 5 && !memcmp(name, "tty1\n", 5));
 }
 
-static gboolean on_switch(int active, GIOCondition condition, gpointer data) {
+static gboolean on_switch(int active, GIOCondition condition, void* data) {
     (void)condition;
     (void)data;
     if (!on_vt1(active))
