@@ -29,7 +29,6 @@ static void die(const char* what) {
 static uint32_t scanned_out(int32_t card) {
     drmModeRes* resources;
 
-    assert(card >= 0);
     resources = drmModeGetResources(card);
     if (!resources)
         die("no display resources");
@@ -43,7 +42,7 @@ static uint32_t scanned_out(int32_t card) {
     exit(1);
 }
 
-int32_t main(void) {
+int main(void) {
     struct dma_buf_sync sync = {.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ};
     int32_t card = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
     int32_t buffer;

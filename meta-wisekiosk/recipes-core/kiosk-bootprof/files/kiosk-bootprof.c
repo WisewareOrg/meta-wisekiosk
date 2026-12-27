@@ -42,8 +42,10 @@
 /* /sys/block/<dev>/stat: rd_ios rd_merges rd_sec rd_ms wr_ios wr_merges
  *                        wr_sec wr_ms inflight io_ticks time_in_queue [...]  */
 #define NDISK 11
+/* The path of the device's stat file. */
+#define DISKPATH 256
 /* One output line, the longest a header with a device name diskpath holds. */
-#define LINE 512
+#define LINE (DISKPATH + 256)
 #define BOOTID 64
 /* A CLOCK_MONOTONIC time, and a step added to one, is below 2^62 ns (146 years), and its seconds below 2^33. */
 #define MAX_TIME_NS (1ULL << 62)
@@ -55,30 +57,30 @@ struct sample {
     uint64_t up_ns; /* CLOCK_MONOTONIC -- same clock as journalctl -o short-monotonic */
     uint64_t cpu[NCPU];
     uint64_t disk[NDISK];
-    unsigned int nrun;
-    unsigned int nproc;
+    uint32_t nrun;
+    uint32_t nproc;
 };
 
 static struct sample samples[MAX_SAMPLES];
-static unsigned int n_samples;
-static unsigned int n_late; /* samples that missed their grid slot */
+static uint32_t n_samples;
+static uint32_t n_late; /* samples that missed their grid slot */
 
 struct modrec {
     char name[MODNAME];
     uint64_t first_ns;
 };
 static struct modrec mods[MAX_MODS];
-static unsigned int n_mods;
-static int mods_overflow;
+static uint32_t n_mods;
+static int32_t mods_overflow;
 
 static int fd_stat = -1, fd_disk = -1, fd_load = -1, fd_mods = -1;
 static const char* out_path = "/data/boot-cpu-io";
 static const char* dev_name = "mmcblk0";
-static unsigned int interval_ms = 1000;
+static uint32_t interval_ms = 1000;
 static uint64_t stop_ns;
 static volatile sig_atomic_t stop_now;
 
-static void on_signal(int32_t sig) {
+static void on_signal(int sig) {
     (void)sig;
     stop_now = 1;
 }
@@ -99,47 +101,18 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
     return n;
 }
 
-/* Read the decimal digits at *s, at most RAWBUF, the size of the buffers read, and step *s past them. A value too large
- * for the type saturates, as strtoull does. */
-static uint64_t parse_decimal(const char** s) {
-    uint64_t value = 0;
-
-    assert(s != NULL && *s != NULL);
-    for (uint32_t k = 0; k < RAWBUF; k++) {
-        const int32_t c = **s;
-
-        if (c < '0' || c > '9')
-            break;
-        const uint64_t digit = (uint64_t)(c - '0');
-
-        if (value > UINT64_MAX / 10U) {
-            value = UINT64_MAX;
-        } else {
-            const uint64_t tens = value * 10U;
-
-            value = UINT64_MAX - tens < digit ? UINT64_MAX : tens + digit;
-        }
-        (*s)++;
-    }
-    return value;
-}
-
-/* Step past the spaces and tabs at s, at most RAWBUF. */
-static const char* skip_blanks(const char* s) {
-    for (uint32_t k = 0; k < RAWBUF && (*s == ' ' || *s == '\t'); k++)
-        s++;
-    return s;
-}
-
 /* Parse up to want unsigned decimals, each after blanks. Returns the count parsed. */
 static uint32_t parse_ulls(const char* s, uint64_t* out, uint32_t want) {
-    uint32_t i;
+    uint32_t i = 0;
+    char* end;
 
-    for (i = 0; i < want; i++) {
-        s = skip_blanks(s);
+    while (i < want) {
+        while (*s == ' ' || *s == '\t')
+            s++;
         if (*s < '0' || *s > '9')
             break;
-        out[i] = parse_decimal(&s);
+        out[i++] = strtoull(s, &end, 10);
+        s = end;
     }
     return i;
 }
@@ -173,6 +146,7 @@ static int32_t read_disk(uint64_t* out) {
 static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     char buf[RAWBUF];
     const char* p;
+    char* stop;
     uint32_t spaces = 0;
     size_t k;
     ssize_t length = reread(fd_load, buf, sizeof buf);
@@ -192,20 +166,12 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     p = buf + k;
     if (spaces != 3 || *p < '0' || *p > '9')
         return -1;
-    *nrun = (uint32_t)parse_decimal(&p);
+    *nrun = (uint32_t)strtoul(p, &stop, 10);
+    p = stop;
     if (*p != '/')
         return -1;
-    p++;
-    *nproc = (uint32_t)parse_decimal(&p);
+    *nproc = (uint32_t)strtoul(p + 1, NULL, 10);
     return 0;
-}
-
-static int32_t same_chars(const char* a, const char* b, size_t len) {
-    for (size_t k = 0; k < len; k++) {
-        if (a[k] != b[k])
-            return 0;
-    }
-    return 1;
 }
 
 /* Add the module named by the len characters at p, first seen at now, unless the table holds it already. */
@@ -215,15 +181,14 @@ static void note_module(const char* p, size_t len, uint64_t now) {
 
     assert(len > 0 && len < MODNAME && count <= MAX_MODS);
     for (i = 0; i < count; i++) {
-        if (mods[i].name[len] == '\0' && same_chars(mods[i].name, p, len))
+        if (mods[i].name[len] == '\0' && strncmp(mods[i].name, p, len) == 0)
             return;
     }
     if (count == MAX_MODS) {
         mods_overflow = 1;
         return;
     }
-    for (size_t k = 0; k < len; k++)
-        mods[count].name[k] = p[k];
+    memcpy(mods[count].name, p, len);
     mods[count].name[len] = '\0';
     mods[count].first_ns = now;
     count++;
@@ -329,7 +294,7 @@ static bool write_header(int fd, uint64_t self_us) {
     char line[LINE];
     const int32_t len =
         snprintf(line, sizeof line,
-                 "# dev=%s interval=%u samples=%u late=%u self_cpu_us=%" PRIu64
+                 "# dev=%s interval=%" PRIu32 " samples=%" PRIu32 " late=%" PRIu32 " self_cpu_us=%" PRIu64
                  " "
                  "first_sample_s=%.3f\n"
                  "# up user nice sys idle iowait irq softirq rd_ios rd_ms wr_ios "
@@ -348,7 +313,7 @@ static bool write_samples(int fd) {
         const int32_t len = snprintf(
             line, sizeof line,
             "%.2f %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64
-            " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %u %u\n",
+            " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu32 " %" PRIu32 "\n",
             (double)s->up_ns / 1e9, s->cpu[0], s->cpu[1], s->cpu[2], s->cpu[3], s->cpu[4], s->cpu[5], s->cpu[6],
             s->disk[0], s->disk[3], s->disk[4], s->disk[7], s->disk[8], s->disk[9], s->nrun, s->nproc);
         const bool put = put_line(fd, line, len);
@@ -363,7 +328,7 @@ static bool write_samples(int fd) {
  * every line was written, stopping at the first that was not. */
 static bool write_modules(int fd) {
     char line[LINE];
-    int32_t len = snprintf(line, sizeof line, "#M count=%u overflow=%d\n", n_mods, mods_overflow);
+    int32_t len = snprintf(line, sizeof line, "#M count=%" PRIu32 " overflow=%" PRId32 "\n", n_mods, mods_overflow);
     bool put = put_line(fd, line, len);
 
     if (!put)
@@ -378,8 +343,8 @@ static bool write_modules(int fd) {
 }
 
 /* Write the profile to <out_path>.<boot id>.txt. The samples are written only after the header is, and a sample line
- * not written still leaves the module lines to be written. Returns 0, or -1 if the profile was not all written. */
-static int32_t flush_output(void) {
+ * not written still leaves the module lines to be written. Returns whether the profile was all written. */
+static bool flush_output(void) {
     char bootid[BOOTID] = "unknown";
     char path[512];
     bool written;
@@ -391,11 +356,11 @@ static int32_t flush_output(void) {
 
     /* A negative result converts to a size past the buffer too. */
     if ((size_t)named >= sizeof path)
-        return -1;
+        return false;
     const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
 
     if (fd < 0)
-        return -1;
+        return false;
     written = write_header(fd, self_us);
     if (written) {
         const bool samples_written = write_samples(fd);
@@ -406,12 +371,12 @@ static int32_t flush_output(void) {
     const int32_t synced = fsync(fd);
     const int32_t closed = close(fd);
 
-    return written && synced == 0 && closed == 0 ? 0 : -1;
+    return written && synced == 0 && closed == 0;
 }
 
 /* Open the sources and parse each once. Returns whether they parsed; if not, the reason is on stderr. */
 static bool open_sources(void) {
-    char diskpath[256];
+    char diskpath[DISKPATH];
     uint64_t c[NCPU];
     uint64_t d[NDISK];
     uint32_t a;
@@ -500,14 +465,13 @@ static void sample_all(void) {
     }
 }
 
-int32_t main(int32_t argc, char** argv) {
+int main(int argc, char** argv) {
     double duration_s = 150.0;
-    int32_t status;
 
     assert(argv != NULL);
     if (argc > 1 && sscanf(argv[1], "%lf", &duration_s) != 1)
         duration_s = 0.0;
-    if (argc > 2 && sscanf(argv[2], "%u", &interval_ms) != 1)
+    if (argc > 2 && sscanf(argv[2], "%" SCNu32, &interval_ms) != 1)
         interval_ms = 0;
     if (argc > 3)
         out_path = argv[3];
@@ -526,8 +490,9 @@ int32_t main(int32_t argc, char** argv) {
     stop_ns = (uint64_t)(duration_s * 1e9);
     sample_all();
 
-    status = flush_output();
-    if (status < 0) {
+    const bool flushed = flush_output();
+
+    if (!flushed) {
         (void)dprintf(STDERR_FILENO, "kiosk-bootprof: the profile was not all written to %s\n", out_path);
         return 1;
     }

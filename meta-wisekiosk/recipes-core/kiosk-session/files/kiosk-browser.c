@@ -103,7 +103,7 @@ static gboolean on_switch(int active, GIOCondition condition, gpointer data) {
     return G_SOURCE_CONTINUE;
 }
 
-int32_t main(int32_t argc, char** argv) {
+int main(int argc, char** argv) {
     assert(argv != NULL);
     if (argc != 2)
         die("usage: kiosk-browser URL");
