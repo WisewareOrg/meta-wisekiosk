@@ -58,8 +58,11 @@ class KioskBrowser : public testing::Test {
     }
 
     void TearDown() override {
-        if (active_fd_ >= 0)
-            (void)close(active_fd_);
+        if (active_fd_ >= 0) {
+            const int32_t closed = close(active_fd_);
+
+            EXPECT_EQ(closed, 0) << "closing the descriptor on the console switch file";
+        }
         (void)std::filesystem::remove_all(dir_);
     }
 
@@ -88,7 +91,7 @@ class KioskBrowser : public testing::Test {
 
     std::string dir_;
     std::string active_;
-    int active_fd_ = -1;
+    int32_t active_fd_ = -1;
 };
 
 TEST_F(KioskBrowser, LoadAsksForThePageOnce) {

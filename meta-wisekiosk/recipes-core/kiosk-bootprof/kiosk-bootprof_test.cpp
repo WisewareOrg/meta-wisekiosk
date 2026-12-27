@@ -68,8 +68,11 @@ class KioskBootprof : public testing::Test {
     }
 
     void TearDown() override {
-        for (const int fd : opened_)
-            (void)close(fd);
+        for (const int32_t fd : opened_) {
+            const int32_t closed = close(fd);
+
+            EXPECT_EQ(closed, 0) << "closing a descriptor on a scratch file";
+        }
         (void)std::filesystem::remove_all(dir_);
     }
 
@@ -117,7 +120,7 @@ class KioskBootprof : public testing::Test {
 
     std::string dir_;
     std::string sources_[SRC_COUNT];
-    std::vector<int> opened_;
+    std::vector<int32_t> opened_;
 };
 
 TEST_F(KioskBootprof, ASignalAsksTheSamplerToStop) {

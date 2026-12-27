@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -23,6 +25,7 @@
 #include <utility>
 
 #include <gmock/gmock.h>
+#include <gtest/gtest.h>
 
 namespace streams {
 
@@ -56,6 +59,30 @@ inline std::string read_file(const std::string& path) {
 }
 
 /**
+ * Read the file a stream was sent to, whole.
+ * @param path The file.
+ * @return Its bytes.
+ * @throws std::system_error The file does not exist: the stream was never sent.
+ */
+inline std::string read_sent(const std::string& path) {
+    const bool sent = std::filesystem::exists(path);
+
+    if (!sent)
+        throw std::system_error(std::make_error_code(std::errc::no_such_file_or_directory),
+                                path + ": the stream was never sent");
+    return read_file(path);
+}
+
+/**
+ * Remove the files `stdout` and `stderr` in a directory, so that only a send can make them.
+ * @param dir The directory.
+ */
+inline void remove_streams_in(const std::string& dir) {
+    (void)std::filesystem::remove(dir + "/stdout");
+    (void)std::filesystem::remove(dir + "/stderr");
+}
+
+/**
  * Point a descriptor at a file, replacing what the file held.
  * @param fd The descriptor.
  * @param path The file.
@@ -72,7 +99,79 @@ inline void send_to(int32_t fd, const std::string& path) {
         throw std::system_error(errno, std::generic_category(), path);
 }
 
-/** Sends stdout and stderr to files for its lifetime, and gives each descriptor back when it ends. */
+/**
+ * In a destructor, which cannot throw: report a call that failed as a failure of the test, with the call's errno.
+ * @param held Whether the call succeeded.
+ * @param what What the call did.
+ * @param fd The descriptor it did it to.
+ */
+inline void fail_unless(bool held, const char* what, int32_t fd) {
+    const int32_t error = errno;
+
+    if (!held)
+        ADD_FAILURE() << what << " descriptor " << fd << ": " << std::strerror(error);
+}
+
+/**
+ * Flush a stream and save a copy of its descriptor.
+ * @param stream The stream.
+ * @param fd Its descriptor.
+ * @return The copy.
+ */
+inline int32_t flushed_and_saved(std::FILE* stream, int32_t fd) {
+    const int32_t flushed = std::fflush(stream);
+
+    if (flushed != 0)
+        throw std::system_error(errno, std::generic_category(), "fflush");
+    const int32_t saved = dup(fd);
+
+    if (saved < 0)
+        throw std::system_error(errno, std::generic_category(), "dup");
+    return saved;
+}
+
+/** Sends one standard stream to a file for its lifetime, and gives its descriptor back when it ends. */
+class Sent {
+  public:
+    /**
+     * @param stream The stream.
+     * @param fd Its descriptor.
+     * @param path The file it goes to.
+     */
+    Sent(std::FILE* stream, int32_t fd, const std::string& path)
+        : stream_(stream), fd_(fd), saved_(flushed_and_saved(stream, fd)) {
+        try {
+            send_to(fd_, path);
+        } catch (...) {
+            const int32_t closed = close(saved_);
+
+            fail_unless(closed == 0, "closing the saved copy of", fd_);
+            throw;
+        }
+    }
+
+    Sent(const Sent&) = delete;
+    Sent& operator=(const Sent&) = delete;
+
+    ~Sent() {
+        const int32_t flushed = std::fflush(stream_);
+
+        fail_unless(flushed == 0, "flushing the stream of", fd_);
+        const int32_t restored = dup2(saved_, fd_);
+
+        fail_unless(restored == fd_, "restoring", fd_);
+        const int32_t closed = close(saved_);
+
+        fail_unless(closed == 0, "closing the saved copy of", fd_);
+    }
+
+  private:
+    std::FILE* const stream_;
+    const int32_t fd_;
+    const int32_t saved_;
+};
+
+/** Sends stdout and stderr to files for its lifetime, and gives each descriptor back when it ends, stderr first. */
 class Redirected {
   public:
     /**
@@ -80,30 +179,11 @@ class Redirected {
      * @param err_path The file stderr goes to.
      */
     Redirected(const std::string& out_path, const std::string& err_path)
-        : saved_out_(dup(STDOUT_FILENO)), saved_err_(dup(STDERR_FILENO)) {
-        if (saved_out_ < 0 || saved_err_ < 0)
-            throw std::system_error(errno, std::generic_category(), "dup");
-        (void)std::fflush(stdout);
-        (void)std::fflush(stderr);
-        send_to(STDOUT_FILENO, out_path);
-        send_to(STDERR_FILENO, err_path);
-    }
-
-    Redirected(const Redirected&) = delete;
-    Redirected& operator=(const Redirected&) = delete;
-
-    ~Redirected() {
-        (void)std::fflush(stdout);
-        (void)std::fflush(stderr);
-        (void)dup2(saved_out_, STDOUT_FILENO);
-        (void)dup2(saved_err_, STDERR_FILENO);
-        (void)close(saved_out_);
-        (void)close(saved_err_);
-    }
+        : out_(stdout, STDOUT_FILENO, out_path), err_(stderr, STDERR_FILENO, err_path) {}
 
   private:
-    const int saved_out_;
-    const int saved_err_;
+    const Sent out_;
+    const Sent err_;
 };
 
 /**
@@ -117,12 +197,13 @@ Written capture(const std::string& dir, Call call) {
     const std::string out_path = dir + "/stdout";
     const std::string err_path = dir + "/stderr";
 
+    remove_streams_in(dir);
     {
         const Redirected redirected(out_path, err_path);
 
         call();
     }
-    return Written{read_file(out_path), read_file(err_path)};
+    return Written{read_sent(out_path), read_sent(err_path)};
 }
 
 /** How a call run in a child process ended, and what it wrote to each stream. */
@@ -302,7 +383,7 @@ inline Ended ended(pid_t child, const Pipe& pipe, const std::string& dir) {
     const std::optional<uint8_t> report = report_read(pipe);
     const int32_t status = status_of(child);
 
-    return ended_as(report, status, Written{read_file(dir + "/stdout"), read_file(dir + "/stderr")});
+    return ended_as(report, status, Written{read_sent(dir + "/stdout"), read_sent(dir + "/stderr")});
 }
 
 /**
@@ -314,6 +395,7 @@ inline Ended ended(pid_t child, const Pipe& pipe, const std::string& dir) {
  */
 template <typename Call>
 Ended capture_in_child(const std::string& dir, Call call) {
+    remove_streams_in(dir);
     const Pipe pipe = flushed_and_piped();
     const pid_t child = fork();
 
