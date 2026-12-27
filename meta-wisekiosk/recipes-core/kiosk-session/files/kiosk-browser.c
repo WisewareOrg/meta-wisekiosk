@@ -122,11 +122,12 @@ int main(int argc, char** argv) {
 
     if (!damage)
         die("this WebKit has no PropagateDamagingInformation");
+    webkit_settings_set_feature_enabled(settings, damage, FALSE);
     WebKitWebView* view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "network-session", webkit_network_session_new_ephemeral(),
                                        "settings", settings, NULL);
 
-    (void)g_signal_connect(view, "load-failed", G_CALLBACK(on_load_failed), NULL);
     (void)g_signal_connect(view, "load-changed", G_CALLBACK(on_load_changed), NULL);
+    (void)g_signal_connect(view, "load-failed", G_CALLBACK(on_load_failed), NULL);
     (void)g_signal_connect(view, "web-process-terminated", G_CALLBACK(on_terminated), NULL);
     (void)load(view);
     (void)g_timeout_add_seconds(PERIOD, ask, view);
