@@ -21,8 +21,10 @@ sample() {
   for kv; do
     printf -v "${kv%%=*}" %s "${kv#*=}"
   done
-  printf 'ts=%s iso=2000-01-01T00:00:00+0000 boot=%s up=1000 load1=%s load5=0.10 load15=0.10 temp=%s thr=%s memused=100 memavail=900 ent=256 disk=10 browser=wpe pid=%s nproc=100 rss_main=50000 rss_total=%s\n' \
-    "$ts" "$boot" "$load1" "$temp" "$thr" "$pid" "$rss_total" >>"$KIOSK_SOAK_LOG"
+  printf 'ts=%s iso=2000-01-01T00:00:00+0000 boot=%s up=1000 load1=%s load5=0.10 load15=0.10 temp=%s thr=%s ' \
+    "$ts" "$boot" "$load1" "$temp" "$thr" >>"$KIOSK_SOAK_LOG"
+  printf 'memused=100 memavail=900 ent=256 disk=10 browser=wpe pid=%s nproc=100 rss_main=50000 rss_total=%s\n' \
+    "$pid" "$rss_total" >>"$KIOSK_SOAK_LOG"
 }
 
 # COUNT samples 300 s apart from ts=1000, rss_total rising 1 kB a sample; arguments override every sample.
@@ -180,7 +182,8 @@ report_line() {
   run --separate-stderr sh "$summary"
 
   [ "$status" -eq 0 ]
-  [ "$(report_line 'slope')" = "  slope            n/a  (two-point series -- endpoint delta above is the only estimate)" ]
+  [ "$(report_line 'slope')" = \
+    "  slope            n/a  (two-point series -- endpoint delta above is the only estimate)" ]
 }
 
 @test "exactly half an hour gives no slope" {
