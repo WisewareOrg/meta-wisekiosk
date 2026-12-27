@@ -3,7 +3,7 @@ test = ["make", "-C", "meta-wisekiosk/recipes-core", "-j2", "check"]
 compile-commands = ["build/c-tests/compile_commands.json"]
 
 [tests]
-# No Python is product code here, a departure from LANG-17: docs/testing.md §"Unit tests".
+# No Python is product code here, a departure from LANG-17: docs/departures.md.
 test-code = [".claude", "docs", "meta-wisekiosk", "tools"]
 
 [[advisory]]

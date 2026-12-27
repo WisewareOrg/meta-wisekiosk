@@ -24,3 +24,68 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Reopen if:** the hook is ruled to fail closed, which then needs a board `rauc install` with `/data/etc`
   unwritable showing the install refused and the booted slot good; or `outage.sh` arms its give-up reboot before
   the cut, so that recovery does not depend on the script running to its end.
+
+## LANG-17 for the Python files whose path names no test word
+
+- **Rule:** LANG-17, test code (`standards/README.md`): a file whose path names no test word is product code, held
+  to LANG-5's coverage.
+- **Applies to:** the Python files under `.claude`, `docs`, `meta-wisekiosk` and `tools`, which `wise-ci.toml`'s
+  `[tests] test-code` names (`tools/rotate.py` and `tools/flash.py`, for example). No other language's files.
+- **Instead:** no Python file here is product code; none is measured for coverage.
+- **Why:** the image holds no Python. No recipe installs a `.py` file or pulls in `python3`, so every Python file is
+  host tooling, build-time BitBake code or a test.
+- **Holder:** a Python file a recipe installs is product code and leaves `test-code` in the same change; review
+  alone holds that, since no check reads what a recipe installs.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** a recipe installs a Python file or pulls in `python3`.
+
+## LANG-3 in the unit tests' Makefile
+
+- **Rule:** LANG-3, toolchain (`standards/README.md`; `standards/cpp.md`'s LANG-3 row): `CC` or `CXX` set in a
+  Makefile is a second pin, and fails.
+- **Applies to:** `meta-wisekiosk/recipes-core/Makefile`, which sets `CC := g++ -x c` when make's default is in
+  force.
+- **Instead:** the C sources of the unit tests compile with the pinned `g++` as a C compiler.
+- **Why:** the shared C check puts only the pinned `g++` on `PATH` and reads the counts with that toolchain's
+  `gcov`, which cannot read another compiler's; no form inside this repository holds LANG-3 at the pin.
+- **Holder:** the Makefile line names no version, so it follows the `conda:gxx` pin in `mise.toml`.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** the shared checks export the pinned `gcc` and `g++` as `CC` and `CXX`; the line is then deleted.
+
+## CXX-2 and JPL Rule 1 in the recipes' compile
+
+- **Rule:** CXX-2 (`standards/cpp.md`) and JPL Rule 1: the language dialect is stated, C99 for JPL.
+- **Applies to:** the `do_compile` of `kiosk-bootprof`, `kiosk-drmgrab` and `kiosk-session`, which state no
+  `-std=`; the board's GCC compiles them at its default.
+- **Instead:** the unit tests compile the same files at `-std=gnu17`, the board compiler's default.
+- **Why:** stating `-std=c99` changes the board's compile, which needs a board build first.
+- **Holder:** review alone.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** a board build at a stated `-std=` passes; one definition is then read by the recipes and the tests.
+
+## JPL Rule 3 in `kiosk-browser.c`'s wait for vt1 (CodeQL alert 1348)
+
+- **Rule:** JPL Rule 3, a shall: every loop has a statically determinable bound.
+- **Applies to:** the loop in `main` that waits for vt1
+  (`meta-wisekiosk/recipes-core/kiosk-session/files/kiosk-browser.c`), and no other loop.
+- **Instead:** the loop waits, unbounded, until another console releases the display.
+- **Why:** no bound leaves a working kiosk's behaviour unchanged: one draws over the console held or restarts the
+  browser. Moving the wait onto GLib's main loop changes a valid run (the watchdog pet at the switch back to vt1,
+  the pet timing, the 5 s re-read of the switch file), and builds the page in a GLib callback no test here shows
+  safe.
+- **Holder:** CodeQL's `cpp/fprime/jpl-c/loop-bounds`, whose alert 1348 stays open until it is dismissed.
+- **Accepted:** proposed in pull request 573. A shall needs a waiver from reviewers independent of the project
+  (JPL D-60411, Conventions) before the alert is dismissed.
+- **Reopen if:** the GLib main-loop form is shown on a board with the watchdog's pets unchanged.
+
+## JPL Rule 17 for the shipped C's `main`s and signal handler
+
+- **Rule:** JPL Rule 17, a should: typedefs that state size and signedness in place of the basic types.
+- **Applies to:** the `int` returns of `main` in `kiosk-bootprof.c`, `kiosk-drmgrab.c` and `kiosk-browser.c`, and
+  `on_signal`'s `int sig` in `kiosk-bootprof.c` (CodeQL alerts 1624, 1618, 1626, 1625), and no other declaration.
+- **Instead:** the basic `int` C11 fixes for each.
+- **Why:** each is `main`, renamed only in the test build by the exports unit's macro, whose `int` return
+  C11 5.1.2.2.1 fixes; a signal handler's parameter is the `int` C11 7.14.1.1 fixes.
+- **Holder:** CodeQL's `cpp/fprime/jpl-c/basic-int-types`; each alert is dismissed "won't fix" with its comment.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** never on its own: the types are the language's.
