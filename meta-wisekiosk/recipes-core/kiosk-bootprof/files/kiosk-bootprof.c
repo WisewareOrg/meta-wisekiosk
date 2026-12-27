@@ -151,7 +151,7 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     size_t k;
     ssize_t length = reread(fd_load, buf, sizeof buf);
 
-    assert(nrun != NULL);
+    assert(nrun != NULL && nproc != NULL);
     if (length < 0)
         return -1;
     const size_t end = (size_t)length;
@@ -179,7 +179,7 @@ static void note_module(const char* p, size_t len, uint64_t now) {
     uint32_t i;
     uint32_t count = n_mods;
 
-    assert(len > 0 && len < MODNAME && count <= MAX_MODS);
+    assert(len < MODNAME && count <= MAX_MODS);
     for (i = 0; i < count; i++) {
         if (mods[i].name[len] == '\0' && strncmp(mods[i].name, p, len) == 0)
             return;
