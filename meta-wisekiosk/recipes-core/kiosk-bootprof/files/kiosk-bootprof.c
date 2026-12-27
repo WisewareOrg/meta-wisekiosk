@@ -151,7 +151,7 @@ static int32_t read_load(uint32_t* nrun, uint32_t* nproc) {
     size_t k;
     ssize_t length = reread(fd_load, buf, sizeof buf);
 
-    assert(nproc != NULL);
+    assert(nrun != NULL);
     if (length < 0)
         return -1;
     const size_t end = (size_t)length;
