@@ -104,7 +104,6 @@ static gboolean on_switch(int active, GIOCondition condition, gpointer data) {
 }
 
 int main(int argc, char** argv) {
-    assert(argv != NULL);
     if (argc != 2)
         die("usage: kiosk-browser URL");
     url = argv[1];
