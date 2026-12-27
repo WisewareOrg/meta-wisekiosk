@@ -632,8 +632,6 @@ class KioskBootprofMain : public KioskBootprof, public testing::WithParamInterfa
     void SetUp() override {
         start_ = std::filesystem::current_path();
         KioskBootprof::SetUp();
-        if (HasFatalFailure())
-            return;
         std::filesystem::current_path(dir_);
     }
 
