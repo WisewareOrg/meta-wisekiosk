@@ -422,7 +422,7 @@ static void sample_all(void) {
     uint64_t next_modscan = 0;
     uint64_t now;
     uint32_t count = 0;
-    uint32_t late = 0;
+    uint32_t late = n_late;
     int32_t status;
 
     assert(interval_ms > 0U);
@@ -455,6 +455,7 @@ static void sample_all(void) {
         now = now_ns();
         if (grid <= now) {
             /* A missed grid slot is counted, at most once a sample, and the grid resyncs. */
+            assert(late < count);
             late++;
             n_late = late;
             grid = add_ns(now_ns(), (uint64_t)interval_ms * 1000000U);
