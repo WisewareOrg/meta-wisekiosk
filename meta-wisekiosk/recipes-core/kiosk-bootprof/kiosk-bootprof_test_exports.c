@@ -84,14 +84,7 @@ static void save_start_once(void) {
     saved = true;
 }
 
-void kiosk_bootprof_reset(void) {
-    save_start_once();
-    (void)memset(samples, 0, sizeof samples);
-    (void)memset(mods, 0, sizeof mods);
-    n_samples = 0;
-    n_late = 0;
-    n_mods = 0;
-    mods_overflow = 0;
+static void restore_initialized_statics(void) {
     fd_stat = start.fd_stat;
     fd_disk = start.fd_disk;
     fd_load = start.fd_load;
@@ -99,8 +92,23 @@ void kiosk_bootprof_reset(void) {
     out_path = start.out_path;
     dev_name = start.dev_name;
     interval_ms = start.interval_ms;
+}
+
+static void zero_uninitialized_statics(void) {
+    (void)memset(samples, 0, sizeof samples);
+    (void)memset(mods, 0, sizeof mods);
+    n_samples = 0;
+    n_late = 0;
+    n_mods = 0;
+    mods_overflow = 0;
     stop_ns = 0;
     stop_now = 0;
+}
+
+void kiosk_bootprof_reset(void) {
+    save_start_once();
+    restore_initialized_statics();
+    zero_uninitialized_statics();
 }
 
 void kiosk_bootprof_put_sample(uint32_t at,
