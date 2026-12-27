@@ -14,6 +14,7 @@
 
 #include "kiosk-drmgrab_mock.h"
 #include "kiosk-drmgrab_test_exports.h"
+#include "rows.hpp"
 #include "streams.hpp"
 
 namespace {
@@ -179,31 +180,29 @@ TEST_P(KioskDrmgrabDeathTest, ExitsOneWithTheReason) {
 
 const std::string NO_FRAME = "kiosk-drmgrab: the panel is driven at no mode, or shows no buffer\n";
 
-INSTANTIATE_TEST_SUITE_P(
-    EachFault,
-    KioskDrmgrabDeathTest,
-    testing::Values(
-        Failure{"open", Fault::OPEN, "", "kiosk-drmgrab: /dev/dri/card0: No such file or directory\n"},
-        Failure{"no_resources", Fault::RESOURCES, "", "kiosk-drmgrab: no display resources: Permission denied\n"},
-        Failure{"no_CRTCs", Fault::NO_CRTCS, "", NO_FRAME},
-        Failure{"negative_CRTC_count", Fault::NEGATIVE_CRTC_COUNT, "", NO_FRAME},
-        Failure{"CRTC_missing", Fault::CRTC_MISSING, "", NO_FRAME},
-        Failure{"CRTC_idle", Fault::CRTC_IDLE, "", NO_FRAME},
-        Failure{"CRTC_dark", Fault::CRTC_DARK, "", NO_FRAME},
-        Failure{"no_framebuffer", Fault::FRAMEBUFFER, "", "kiosk-drmgrab: describe the buffer: Invalid argument\n"},
-        Failure{"no_handle", Fault::HANDLE, "", "kiosk-drmgrab: the driver gives this user no handle to the buffer\n"},
-        Failure{"export", Fault::EXPORT, "", "kiosk-drmgrab: export the buffer: No such file or directory\n"},
-        Failure{"lseek", Fault::LSEEK, "", "kiosk-drmgrab: size the buffer: Illegal seek\n"},
-        Failure{"ends_before_its_plane", Fault::BEFORE_PLANE, "",
-                "kiosk-drmgrab: the buffer ends before its first plane\n"},
-        Failure{"mmap", Fault::MMAP, "", "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
-        Failure{"malloc", Fault::MALLOC, "", "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
-        Failure{"ioctl", Fault::IOCTL, "", "kiosk-drmgrab: wait for the buffer: Device or resource busy\n"},
-        Failure{"short_write", Fault::SHORT_WRITE, HEADER + IMAGE_LESS_LAST,
-                "kiosk-drmgrab: write the buffer: No space left on device\n"},
-        Failure{"flush", Fault::FLUSH, HEADER + IMAGE_LESS_LAST + "l",
-                "kiosk-drmgrab: write the buffer: Input/output error\n"}),
-    [](const testing::TestParamInfo<Failure>& info) { return std::string(info.param.name); });
+const auto EACH_FAULT = testing::Values(
+    Failure{"open", Fault::OPEN, "", "kiosk-drmgrab: /dev/dri/card0: No such file or directory\n"},
+    Failure{"no_resources", Fault::RESOURCES, "", "kiosk-drmgrab: no display resources: Permission denied\n"},
+    Failure{"no_CRTCs", Fault::NO_CRTCS, "", NO_FRAME},
+    Failure{"negative_CRTC_count", Fault::NEGATIVE_CRTC_COUNT, "", NO_FRAME},
+    Failure{"CRTC_missing", Fault::CRTC_MISSING, "", NO_FRAME},
+    Failure{"CRTC_idle", Fault::CRTC_IDLE, "", NO_FRAME},
+    Failure{"CRTC_dark", Fault::CRTC_DARK, "", NO_FRAME},
+    Failure{"no_framebuffer", Fault::FRAMEBUFFER, "", "kiosk-drmgrab: describe the buffer: Invalid argument\n"},
+    Failure{"no_handle", Fault::HANDLE, "", "kiosk-drmgrab: the driver gives this user no handle to the buffer\n"},
+    Failure{"export", Fault::EXPORT, "", "kiosk-drmgrab: export the buffer: No such file or directory\n"},
+    Failure{"lseek", Fault::LSEEK, "", "kiosk-drmgrab: size the buffer: Illegal seek\n"},
+    Failure{"ends_before_its_plane", Fault::BEFORE_PLANE, "",
+            "kiosk-drmgrab: the buffer ends before its first plane\n"},
+    Failure{"mmap", Fault::MMAP, "", "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
+    Failure{"malloc", Fault::MALLOC, "", "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
+    Failure{"ioctl", Fault::IOCTL, "", "kiosk-drmgrab: wait for the buffer: Device or resource busy\n"},
+    Failure{"short_write", Fault::SHORT_WRITE, HEADER + IMAGE_LESS_LAST,
+            "kiosk-drmgrab: write the buffer: No space left on device\n"},
+    Failure{"flush", Fault::FLUSH, HEADER + IMAGE_LESS_LAST + "l",
+            "kiosk-drmgrab: write the buffer: Input/output error\n"});
+
+INSTANTIATE_TEST_SUITE_P(EachFault, KioskDrmgrabDeathTest, EACH_FAULT, row_name<Failure>);
 
 /* A libdrm output the tool asserts on, broken: the tool aborts, and stderr names the function that asserted. */
 class KioskDrmgrabAssertDeathTest : public KioskDrmgrab {};

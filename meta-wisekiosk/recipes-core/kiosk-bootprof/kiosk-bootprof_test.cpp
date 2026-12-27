@@ -23,6 +23,7 @@
 
 #include "kiosk-bootprof_mock.h"
 #include "kiosk-bootprof_test_exports.h"
+#include "rows.hpp"
 #include "streams.hpp"
 
 namespace {
@@ -163,9 +164,7 @@ TEST_P(KioskBootprofParse, ParsesTheLeadingDecimals) {
     EXPECT_EQ(out, written(row)) << "the values parsed, in order, and nothing written past them";
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    EachText,
-    KioskBootprofParse,
+const auto EACH_PARSE_TEXT =
     testing::Values(Parse{"three_values", "1 2 3", 3, {1, 2, 3}},
                     Parse{"tabs_and_blanks", " \t 7\t8", 2, {7, 8}},
                     Parse{"stops_at_want", "1 2", 1, {1}},
@@ -176,8 +175,9 @@ INSTANTIATE_TEST_SUITE_P(
                     Parse{"digits_then_a_letter", "12x 3", 3, {12}},
                     Parse{"uint64_max", "18446744073709551615", 1, {UINT64_MAX}},
                     Parse{"past_uint64_max", "18446744073709551616", 1, {UINT64_MAX}},
-                    Parse{"past_uint64_max_then_another", "99999999999999999999999 4", 2, {UINT64_MAX, 4}}),
-    [](const testing::TestParamInfo<Parse>& info) { return std::string(info.param.name); });
+                    Parse{"past_uint64_max_then_another", "99999999999999999999999 4", 2, {UINT64_MAX, 4}});
+
+INSTANTIATE_TEST_SUITE_P(EachText, KioskBootprofParse, EACH_PARSE_TEXT, row_name<Parse>);
 
 /* Where reread reads from. */
 enum class From {
@@ -221,13 +221,12 @@ TEST_P(KioskBootprofReread, ReadsTheFileFromItsStart) {
     EXPECT_THAT(std::string(buf.data()), row.text) << "the text read";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachDescriptor,
-                         KioskBootprofReread,
-                         testing::Values(Reread{"fills_the_buffer", From::THE_STAT_FILE, 16, Eq(15), _},
-                                         Reread{"small_buffer", From::THE_STAT_FILE, 4, Eq(3), Eq("cpu")},
-                                         Reread{"no_descriptor", From::NO_DESCRIPTOR, 16, Lt(0), _},
-                                         Reread{"a_directory", From::A_DIRECTORY, 16, Lt(0), _}),
-                         [](const testing::TestParamInfo<Reread>& info) { return std::string(info.param.name); });
+const auto EACH_DESCRIPTOR = testing::Values(Reread{"fills_the_buffer", From::THE_STAT_FILE, 16, Eq(15), _},
+                                             Reread{"small_buffer", From::THE_STAT_FILE, 4, Eq(3), Eq("cpu")},
+                                             Reread{"no_descriptor", From::NO_DESCRIPTOR, 16, Lt(0), _},
+                                             Reread{"a_directory", From::A_DIRECTORY, 16, Lt(0), _});
+
+INSTANTIATE_TEST_SUITE_P(EachDescriptor, KioskBootprofReread, EACH_DESCRIPTOR, row_name<Reread>);
 
 /* A source's text, or none, and what its reader gives: its status, and the fields it parsed. */
 struct Reading {
@@ -236,10 +235,6 @@ struct Reading {
     testing::Matcher<int32_t> status;
     testing::Matcher<const std::vector<uint64_t>&> fields;
 };
-
-std::string reading_name(const testing::TestParamInfo<Reading>& info) {
-    return info.param.name;
-}
 
 class KioskBootprofReadCpu : public KioskBootprof, public testing::WithParamInterface<Reading> {};
 
@@ -254,13 +249,12 @@ TEST_P(KioskBootprofReadCpu, ParsesTheCpuLine) {
     EXPECT_THAT(fields, row.fields) << "the cpu line's fields";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachText,
-                         KioskBootprofReadCpu,
-                         testing::Values(Reading{"the_cpu_line", GOOD_STAT, Eq(0), ElementsAre(1, 2, 3, 4, 5, 6, 7)},
-                                         Reading{"not_the_cpu_line", "intr 1 2 3\n", Lt(0), _},
-                                         Reading{"too_few_fields", "cpu  1 2 3\n", Lt(0), _},
-                                         Reading{"no_descriptor", std::nullopt, Lt(0), _}),
-                         reading_name);
+const auto EACH_CPU_TEXT = testing::Values(Reading{"the_cpu_line", GOOD_STAT, Eq(0), ElementsAre(1, 2, 3, 4, 5, 6, 7)},
+                                           Reading{"not_the_cpu_line", "intr 1 2 3\n", Lt(0), _},
+                                           Reading{"too_few_fields", "cpu  1 2 3\n", Lt(0), _},
+                                           Reading{"no_descriptor", std::nullopt, Lt(0), _});
+
+INSTANTIATE_TEST_SUITE_P(EachText, KioskBootprofReadCpu, EACH_CPU_TEXT, row_name<Reading>);
 
 class KioskBootprofReadDisk : public KioskBootprof, public testing::WithParamInterface<Reading> {};
 
@@ -275,13 +269,12 @@ TEST_P(KioskBootprofReadDisk, ParsesTheDisksStatLine) {
     EXPECT_THAT(fields, row.fields) << "the disk's fields";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachText,
-                         KioskBootprofReadDisk,
-                         testing::Values(Reading{"the_stat_line", GOOD_DISK, Eq(0),
-                                                 ElementsAre(11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21)},
-                                         Reading{"too_few_fields", "1 2 3\n", Lt(0), _},
-                                         Reading{"no_descriptor", std::nullopt, Lt(0), _}),
-                         reading_name);
+const auto EACH_DISK_TEXT =
+    testing::Values(Reading{"the_stat_line", GOOD_DISK, Eq(0), ElementsAre(11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21)},
+                    Reading{"too_few_fields", "1 2 3\n", Lt(0), _},
+                    Reading{"no_descriptor", std::nullopt, Lt(0), _});
+
+INSTANTIATE_TEST_SUITE_P(EachText, KioskBootprofReadDisk, EACH_DISK_TEXT, row_name<Reading>);
 
 class KioskBootprofReadLoad : public KioskBootprof, public testing::WithParamInterface<Reading> {};
 
@@ -297,19 +290,18 @@ TEST_P(KioskBootprofReadLoad, ParsesTheFourthField) {
     EXPECT_THAT((std::vector<uint64_t>{nrun, nproc}), row.fields) << "the runnable tasks, then the tasks";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachText,
-                         KioskBootprofReadLoad,
-                         testing::Values(Reading{"the_load_line", GOOD_LOAD, Eq(0), ElementsAre(1, 234)},
-                                         Reading{"too_few_fields", "0.1 0.2\n", Lt(0), _},
-                                         Reading{"a_letter", "0.1 0.2 0.3 x/9\n", Lt(0), _},
-                                         Reading{"the_character_below_0", "0.1 0.2 0.3 #/9\n", Lt(0), _},
-                                         Reading{"the_character_above_9", "0.1 0.2 0.3 :/9\n", Lt(0), _},
-                                         Reading{"no_slash", "0.1 0.2 0.3 1 9\n", Lt(0), _},
-                                         Reading{"no_newline", "0.1 0.2 0.3 1/9", Eq(0), ElementsAre(1, 9)},
-                                         Reading{"a_NUL_before_the_field", std::string("0.1 0.2\0 0.3 1/9\n", 16),
-                                                 Lt(0), _},
-                                         Reading{"no_descriptor", std::nullopt, Lt(0), _}),
-                         reading_name);
+const auto EACH_LOAD_TEXT =
+    testing::Values(Reading{"the_load_line", GOOD_LOAD, Eq(0), ElementsAre(1, 234)},
+                    Reading{"too_few_fields", "0.1 0.2\n", Lt(0), _},
+                    Reading{"a_letter", "0.1 0.2 0.3 x/9\n", Lt(0), _},
+                    Reading{"the_character_below_0", "0.1 0.2 0.3 #/9\n", Lt(0), _},
+                    Reading{"the_character_above_9", "0.1 0.2 0.3 :/9\n", Lt(0), _},
+                    Reading{"no_slash", "0.1 0.2 0.3 1 9\n", Lt(0), _},
+                    Reading{"no_newline", "0.1 0.2 0.3 1/9", Eq(0), ElementsAre(1, 9)},
+                    Reading{"a_NUL_before_the_field", std::string("0.1 0.2\0 0.3 1/9\n", 16), Lt(0), _},
+                    Reading{"no_descriptor", std::nullopt, Lt(0), _});
+
+INSTANTIATE_TEST_SUITE_P(EachText, KioskBootprofReadLoad, EACH_LOAD_TEXT, row_name<Reading>);
 
 /* A module the table holds, and when it was first seen. */
 struct Module {
@@ -386,17 +378,15 @@ std::string more_than_the_table() {
     return text;
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    EachText,
-    KioskBootprofModules,
-    testing::Values(
-        Scan{"no_module_file", std::nullopt, 1, 0, {}, 0},
-        Scan{"empty", "", 2, 0, {}, 0},
-        Scan{"names", NAMES, 3, 3, {{"alpha", 3}, {"alphabet", 3}, {"gamma", 3}}, 0},
-        Scan{"ends_at_a_NUL_in_a_name", std::string("alpha\nab\0cd\n", 12), 5, 2, {{"alpha", 5}, {"ab", 5}}, 0},
-        Scan{"empty_lines", "\n\n\n", 6, 0, {}, 0},
-        Scan{"more_than_the_table", more_than_the_table(), 5, kiosk_bootprof_max_mods, {}, 1}),
-    [](const testing::TestParamInfo<Scan>& info) { return std::string(info.param.name); });
+const auto EACH_MODULES_TEXT = testing::Values(
+    Scan{"no_module_file", std::nullopt, 1, 0, {}, 0},
+    Scan{"empty", "", 2, 0, {}, 0},
+    Scan{"names", NAMES, 3, 3, {{"alpha", 3}, {"alphabet", 3}, {"gamma", 3}}, 0},
+    Scan{"ends_at_a_NUL_in_a_name", std::string("alpha\nab\0cd\n", 12), 5, 2, {{"alpha", 5}, {"ab", 5}}, 0},
+    Scan{"empty_lines", "\n\n\n", 6, 0, {}, 0},
+    Scan{"more_than_the_table", more_than_the_table(), 5, kiosk_bootprof_max_mods, {}, 1});
+
+INSTANTIATE_TEST_SUITE_P(EachText, KioskBootprofModules, EACH_MODULES_TEXT, row_name<Scan>);
 
 TEST_F(KioskBootprofModules, AModuleSeenAgainKeepsItsFirstTime) {
     *kiosk_bootprof_fd_mods = source("modules", NAMES);
@@ -574,17 +564,17 @@ TEST_P(KioskBootprofFlushFailure, ReportsTheProfileNotAllWritten) {
     EXPECT_EQ(written.err, row.err) << "stderr";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachFault,
-                         KioskBootprofFlushFailure,
-                         testing::Values(FlushFailure{"uncreatable", Fault::UNCREATABLE, false, "", 0},
-                                         FlushFailure{"name_too_long", Fault::NAME_TOO_LONG, false, "", 0},
-                                         FlushFailure{"fsync", Fault::FSYNC, false, "", 2},
-                                         FlushFailure{"close", Fault::CLOSE, false, "", 2},
-                                         FlushFailure{"header_write", Fault::HEADER_WRITE, false, "", 1},
-                                         FlushFailure{"sample_write", Fault::SAMPLE_WRITE, false, "", 4},
-                                         FlushFailure{"module_count_write", Fault::MODULE_COUNT_WRITE, false, "", 3},
-                                         FlushFailure{"module_line_write", Fault::MODULE_LINE_WRITE, false, "", 4}),
-                         [](const testing::TestParamInfo<FlushFailure>& info) { return std::string(info.param.name); });
+const auto EACH_FLUSH_FAULT =
+    testing::Values(FlushFailure{"uncreatable", Fault::UNCREATABLE, false, "", 0},
+                    FlushFailure{"name_too_long", Fault::NAME_TOO_LONG, false, "", 0},
+                    FlushFailure{"fsync", Fault::FSYNC, false, "", 2},
+                    FlushFailure{"close", Fault::CLOSE, false, "", 2},
+                    FlushFailure{"header_write", Fault::HEADER_WRITE, false, "", 1},
+                    FlushFailure{"sample_write", Fault::SAMPLE_WRITE, false, "", 4},
+                    FlushFailure{"module_count_write", Fault::MODULE_COUNT_WRITE, false, "", 3},
+                    FlushFailure{"module_line_write", Fault::MODULE_LINE_WRITE, false, "", 4});
+
+INSTANTIATE_TEST_SUITE_P(EachFault, KioskBootprofFlushFailure, EACH_FLUSH_FAULT, row_name<FlushFailure>);
 
 /* How a run's scenario differs from the good one. */
 enum class Scenario {
@@ -722,17 +712,11 @@ TEST_P(KioskBootprofMain, EndsWithItsStatusAndReason) {
     EXPECT_EQ(written.err, row.err) << "stderr";
 }
 
-std::string run_name(const testing::TestParamInfo<Invocation>& info) {
-    return info.param.name;
-}
-
 const std::string OPEN_FAILED = "kiosk-bootprof: open failed (/sys/block/sda/stat): No such file or directory\n";
 /* A device name too long for the disk path's buffer. */
 const std::string LONG_DEV(299, 'd');
 
-INSTANTIATE_TEST_SUITE_P(
-    StartErrors,
-    KioskBootprofMain,
+const auto START_ERRORS =
     testing::Values(Invocation{"no_stat", Scenario::NO_STAT, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
                     Invocation{"no_disk", Scenario::NO_DISK, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
                     Invocation{"no_load", Scenario::NO_LOAD, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
@@ -765,101 +749,97 @@ INSTANTIATE_TEST_SUITE_P(
                                {"0", "1000", "/data/boot-cpu-io"},
                                1,
                                "kiosk-bootprof: the profile was not all written to /data/boot-cpu-io\n",
-                               Field("samples", &After::samples, 1U)}),
-    run_name);
+                               Field("samples", &After::samples, 1U)});
 
-INSTANTIATE_TEST_SUITE_P(
-    Runs,
-    KioskBootprofMain,
-    testing::Values(
-        Invocation{"arguments_not_numbers_read_as_zero",
-                   Scenario::GOOD,
-                   {"bad", "bad", "run", "sda"},
-                   0,
-                   "",
-                   AllOf(Field("samples", &After::samples, 1U), Field("interval", &After::interval, 1000U))},
-        Invocation{"one_sample_then_the_duration_stops_it",
-                   Scenario::GOOD,
-                   {"0", "0", "run", "sda"},
-                   0,
-                   "",
-                   AllOf(Field("samples", &After::samples, 1U),
-                         Field("interval", &After::interval, 1000U),
-                         Field("modules", &After::modules, 2U),
-                         Field("profile", &After::profile, HasSubstr("# dev=sda interval=1000 samples=1 late=0")),
-                         Field("profile",
-                               &After::profile,
-                               HasSubstr("#M count=2 overflow=0\n#M 0.00 mod_a\n#M 0.00 mod_b\n")))},
-        Invocation{"stopped_by_a_signal_on_a_frozen_clock",
-                   Scenario::SIGNAL_AT_THE_THIRD_SLEEP,
-                   {"100", "50", "run"},
-                   0,
-                   "",
-                   AllOf(Field("samples", &After::samples, 3U),
-                         Field("late", &After::late, 0U),
-                         Field("stop", &After::stop, 1))},
-        Invocation{"every_sample_late_on_a_moving_clock",
-                   Scenario::MOVING_CLOCK,
-                   {"100", "1", "run", "sda"},
-                   0,
-                   "",
-                   AllOf(Field("samples", &After::samples, 6U),
-                         Field("late", &After::late, 6U),
-                         Field("profile", &After::profile, HasSubstr("samples=6 late=6")))},
-        Invocation{"no_module_file",
-                   Scenario::NO_MODULES,
-                   {"0", "1000", "run", "sda"},
-                   0,
-                   "",
-                   Field("modules", &After::modules, 0U)},
-        Invocation{"stopped_before_the_first_sample",
-                   Scenario::STOPPED_BEFORE,
-                   {"100", "1000", "run", "sda"},
-                   0,
-                   "",
-                   Field("samples", &After::samples, 0U)},
-        Invocation{"the_sample_buffer_fills",
-                   Scenario::GOOD,
-                   {"100000", "1", "run", "sda"},
-                   0,
-                   "",
-                   Field("samples", &After::samples, kiosk_bootprof_max_samples)}),
-    run_name);
+INSTANTIATE_TEST_SUITE_P(StartErrors, KioskBootprofMain, START_ERRORS, row_name<Invocation>);
 
-INSTANTIATE_TEST_SUITE_P(SourceFailures,
-                         KioskBootprofMain,
-                         testing::Values(Invocation{"the_cpu_read_fails",
-                                                    Scenario::FOURTH_READ_FAILS,
-                                                    {"100", "1000", "run", "sda"},
-                                                    0,
-                                                    "",
-                                                    Field("samples", &After::samples, 0U)},
-                                         Invocation{"the_disk_read_fails",
-                                                    Scenario::FIFTH_READ_FAILS,
-                                                    {"100", "1000", "run", "sda"},
-                                                    0,
-                                                    "",
-                                                    Field("samples", &After::samples, 0U)},
-                                         Invocation{"the_load_read_fails",
-                                                    Scenario::SIXTH_READ_FAILS,
-                                                    {"100", "1000", "run", "sda"},
-                                                    0,
-                                                    "",
-                                                    Field("samples", &After::samples, 0U)},
-                                         Invocation{"the_module_read_fails",
-                                                    Scenario::SEVENTH_READ_FAILS,
-                                                    {"0", "1000", "run", "sda"},
-                                                    0,
-                                                    "",
-                                                    AllOf(Field("samples", &After::samples, 1U),
-                                                          Field("modules", &After::modules, 0U))},
-                                         Invocation{"the_first_lseek_fails",
-                                                    Scenario::FIRST_LSEEK_FAILS,
-                                                    {"0", "1000", "run", "sda"},
-                                                    1,
-                                                    "kiosk-bootprof: /proc/stat cpu line did not parse 7 fields\n",
-                                                    _}),
-                         run_name);
+const auto RUNS = testing::Values(
+    Invocation{"arguments_not_numbers_read_as_zero",
+               Scenario::GOOD,
+               {"bad", "bad", "run", "sda"},
+               0,
+               "",
+               AllOf(Field("samples", &After::samples, 1U), Field("interval", &After::interval, 1000U))},
+    Invocation{
+        "one_sample_then_the_duration_stops_it",
+        Scenario::GOOD,
+        {"0", "0", "run", "sda"},
+        0,
+        "",
+        AllOf(Field("samples", &After::samples, 1U),
+              Field("interval", &After::interval, 1000U),
+              Field("modules", &After::modules, 2U),
+              Field("profile", &After::profile, HasSubstr("# dev=sda interval=1000 samples=1 late=0")),
+              Field("profile", &After::profile, HasSubstr("#M count=2 overflow=0\n#M 0.00 mod_a\n#M 0.00 mod_b\n")))},
+    Invocation{
+        "stopped_by_a_signal_on_a_frozen_clock",
+        Scenario::SIGNAL_AT_THE_THIRD_SLEEP,
+        {"100", "50", "run"},
+        0,
+        "",
+        AllOf(Field("samples", &After::samples, 3U), Field("late", &After::late, 0U), Field("stop", &After::stop, 1))},
+    Invocation{"every_sample_late_on_a_moving_clock",
+               Scenario::MOVING_CLOCK,
+               {"100", "1", "run", "sda"},
+               0,
+               "",
+               AllOf(Field("samples", &After::samples, 6U),
+                     Field("late", &After::late, 6U),
+                     Field("profile", &After::profile, HasSubstr("samples=6 late=6")))},
+    Invocation{"no_module_file",
+               Scenario::NO_MODULES,
+               {"0", "1000", "run", "sda"},
+               0,
+               "",
+               Field("modules", &After::modules, 0U)},
+    Invocation{"stopped_before_the_first_sample",
+               Scenario::STOPPED_BEFORE,
+               {"100", "1000", "run", "sda"},
+               0,
+               "",
+               Field("samples", &After::samples, 0U)},
+    Invocation{"the_sample_buffer_fills",
+               Scenario::GOOD,
+               {"100000", "1", "run", "sda"},
+               0,
+               "",
+               Field("samples", &After::samples, kiosk_bootprof_max_samples)});
+
+INSTANTIATE_TEST_SUITE_P(Runs, KioskBootprofMain, RUNS, row_name<Invocation>);
+
+const auto SOURCE_FAILURES =
+    testing::Values(Invocation{"the_cpu_read_fails",
+                               Scenario::FOURTH_READ_FAILS,
+                               {"100", "1000", "run", "sda"},
+                               0,
+                               "",
+                               Field("samples", &After::samples, 0U)},
+                    Invocation{"the_disk_read_fails",
+                               Scenario::FIFTH_READ_FAILS,
+                               {"100", "1000", "run", "sda"},
+                               0,
+                               "",
+                               Field("samples", &After::samples, 0U)},
+                    Invocation{"the_load_read_fails",
+                               Scenario::SIXTH_READ_FAILS,
+                               {"100", "1000", "run", "sda"},
+                               0,
+                               "",
+                               Field("samples", &After::samples, 0U)},
+                    Invocation{"the_module_read_fails",
+                               Scenario::SEVENTH_READ_FAILS,
+                               {"0", "1000", "run", "sda"},
+                               0,
+                               "",
+                               AllOf(Field("samples", &After::samples, 1U), Field("modules", &After::modules, 0U))},
+                    Invocation{"the_first_lseek_fails",
+                               Scenario::FIRST_LSEEK_FAILS,
+                               {"0", "1000", "run", "sda"},
+                               1,
+                               "kiosk-bootprof: /proc/stat cpu line did not parse 7 fields\n",
+                               _});
+
+INSTANTIATE_TEST_SUITE_P(SourceFailures, KioskBootprofMain, SOURCE_FAILURES, row_name<Invocation>);
 
 /* A function's assertion, run on the input that breaks it: the call aborts, and stderr names the function. */
 class KioskBootprofDeathTest : public KioskBootprof {};
@@ -1003,10 +983,9 @@ TEST_P(KioskBootprofReadLoadDeathTest, AReadIntoNoCountAborts) {
     EXPECT_THAT(ended.written.err, streams::failed_assertion_in("read_load")) << "stderr: read_load's assertion";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachCount,
-                         KioskBootprofReadLoadDeathTest,
-                         testing::Values(NoCount{"no_nrun", true, false}, NoCount{"no_nproc", false, true}),
-                         [](const testing::TestParamInfo<NoCount>& info) { return std::string(info.param.name); });
+const auto EACH_COUNT = testing::Values(NoCount{"no_nrun", true, false}, NoCount{"no_nproc", false, true});
+
+INSTANTIATE_TEST_SUITE_P(EachCount, KioskBootprofReadLoadDeathTest, EACH_COUNT, row_name<NoCount>);
 
 /* A module name cut to this many characters, and how many modules the table holds already. */
 struct UnfitModule {
@@ -1029,11 +1008,10 @@ TEST_P(KioskBootprofNoteModuleDeathTest, ANoteOfAnUnfitModuleAborts) {
     EXPECT_THAT(ended.written.err, streams::failed_assertion_in("note_module")) << "stderr: note_module's assertion";
 }
 
-INSTANTIATE_TEST_SUITE_P(EachOperand,
-                         KioskBootprofNoteModuleDeathTest,
-                         testing::Values(UnfitModule{"empty_name", 0, 0},
-                                         UnfitModule{"name_at_MODNAME", 32, 0},
-                                         UnfitModule{"table_past_full", 5, 513}),
-                         [](const testing::TestParamInfo<UnfitModule>& info) { return std::string(info.param.name); });
+const auto EACH_OPERAND = testing::Values(UnfitModule{"empty_name", 0, 0},
+                                          UnfitModule{"name_at_MODNAME", 32, 0},
+                                          UnfitModule{"table_past_full", 5, 513});
+
+INSTANTIATE_TEST_SUITE_P(EachOperand, KioskBootprofNoteModuleDeathTest, EACH_OPERAND, row_name<UnfitModule>);
 
 }  // namespace

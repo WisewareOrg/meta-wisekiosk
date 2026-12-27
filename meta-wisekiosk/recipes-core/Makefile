@@ -29,7 +29,8 @@ cxx_std := -std=c++17 -isystem $(gtest)/include
 gtest_libs := -L$(gtest)/lib -Wl,-rpath,$(gtest)/lib -lgmock -lgtest_main -lgtest -pthread
 
 define unit
-$$(build)/$(notdir $(1))_test.o: $(1)_test.cpp $(1)_test_exports.h $$(call mock_headers,$(1)) testing/streams.hpp
+$$(build)/$(notdir $(1))_test.o: $(1)_test.cpp $(1)_test_exports.h $$(call mock_headers,$(1)) testing/rows.hpp \
+		testing/streams.hpp
 	mkdir -p $$(build)
 	$$(CXX) $$(CXXFLAGS) $$(cxx_std) $$(includes_$(1)) -c -o $$@ $$<
 

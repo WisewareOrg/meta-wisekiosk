@@ -21,6 +21,7 @@
 
 #include "kiosk-browser_mock.h"
 #include "kiosk-browser_test_exports.h"
+#include "rows.hpp"
 #include "streams.hpp"
 
 namespace {
@@ -511,16 +512,15 @@ TEST_P(KioskBrowserDeathTest, EndsWithItsStatusAndReason) {
     EXPECT_EQ(ended.written.out, "") << "stdout";
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    EachExit,
-    KioskBrowserDeathTest,
+const auto EACH_EXIT =
     testing::Values(Exit{"die", Act::DIE, 1, "kiosk-browser: why\n", nullptr, true},
                     Exit{"terminated", Act::TERMINATED, 1, "kiosk-browser: the web process ended\n", nullptr, true},
                     Exit{"switch_away", Act::SWITCH_AWAY, 0, "", nullptr, true},
                     Exit{"usage_argc_1", Act::USAGE_NO_URL, 1, USAGE, nullptr, true},
                     Exit{"usage_argc_3", Act::USAGE_TWO_ARGUMENTS, 1, USAGE, nullptr, true},
                     Exit{"no_damage_feature", Act::RUN_WITH_A_URL, 1,
-                         "kiosk-browser: this WebKit has no PropagateDamagingInformation\n", "tty1\n", false}),
-    [](const testing::TestParamInfo<Exit>& info) { return std::string(info.param.name); });
+                         "kiosk-browser: this WebKit has no PropagateDamagingInformation\n", "tty1\n", false});
+
+INSTANTIATE_TEST_SUITE_P(EachExit, KioskBrowserDeathTest, EACH_EXIT, row_name<Exit>);
 
 }  // namespace
