@@ -48,9 +48,13 @@ int32_t mock_poll(struct pollfd* fds, nfds_t count, int32_t timeout) {
         /* A scratch file that cannot be written is the mock's failure, never the program's. */
         if (active == NULL)
             abort();
-        if (fputs("tty1\n", active) < 0)
+        const int32_t put = fputs("tty1\n", active);
+
+        if (put < 0)
             abort();
-        if (fclose(active) != 0)
+        const int32_t closed = fclose(active);
+
+        if (closed != 0)
             abort();
     }
     return 0;

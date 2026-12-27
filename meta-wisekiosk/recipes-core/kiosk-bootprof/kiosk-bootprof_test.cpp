@@ -67,7 +67,7 @@ class KioskBootprof : public testing::Test {
     void TearDown() override {
         for (const int fd : opened_)
             (void)close(fd);
-        std::filesystem::remove_all(dir_);
+        (void)std::filesystem::remove_all(dir_);
     }
 
     std::string path(const std::string& name) const { return dir_ + "/" + name; }
@@ -76,7 +76,7 @@ class KioskBootprof : public testing::Test {
     void put(const std::string& name, const std::string& text) const {
         std::ofstream file(path(name), std::ios::binary | std::ios::trunc);
 
-        file << text;
+        (void)(file << text);
         file.close();
         if (file.fail())
             throw std::system_error(errno, std::generic_category(), path(name));
@@ -84,18 +84,27 @@ class KioskBootprof : public testing::Test {
 
     std::string contents(const std::string& name) const { return streams::read_file(path(name)); }
 
-    /* Open a scratch file with its offset at its end, as a reader that read it last leaves it. */
-    int open_at_end(const std::string& name) {
-        const int fd = open(path(name).c_str(), O_RDONLY | O_CLOEXEC);
+    /* Open a path, failing the test if it does not open; the descriptor is closed at teardown. */
+    int32_t open_and_keep(const std::string& where, int32_t flags) {
+        const int fd = open(where.c_str(), flags);
 
-        if (fd < 0 || lseek(fd, 0, SEEK_END) < 0)
-            throw std::system_error(errno, std::generic_category(), path(name));
+        if (fd < 0)
+            throw std::system_error(errno, std::generic_category(), where);
         opened_.push_back(fd);
         return fd;
     }
 
+    /* Open a scratch file with its offset at its end, as a reader that read it last leaves it. */
+    int32_t open_at_end(const std::string& name) {
+        const int32_t fd = open_and_keep(path(name), O_RDONLY | O_CLOEXEC);
+
+        if (lseek(fd, 0, SEEK_END) < 0)
+            throw std::system_error(errno, std::generic_category(), path(name));
+        return fd;
+    }
+
     /* A source's descriptor: a scratch file holding text, open at its end, or none. */
-    int source(const std::string& name, const std::optional<std::string>& text) {
+    int32_t source(const std::string& name, const std::optional<std::string>& text) {
         if (!text)
             return -1;
         put(name, *text);
@@ -177,25 +186,22 @@ struct Reread {
 
 class KioskBootprofReread : public KioskBootprof, public testing::WithParamInterface<Reread> {
   protected:
-    int descriptor(From from) {
+    int32_t descriptor(From from) {
         switch (from) {
             case From::THE_STAT_FILE:
                 return open_at_end("stat");
-            case From::NO_DESCRIPTOR:
-                return -1;
             case From::A_DIRECTORY:
+                return open_and_keep(dir_, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+            case From::NO_DESCRIPTOR:
                 break;
         }
-        const int fd = open(dir_.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-
-        opened_.push_back(fd);
-        return fd;
+        return -1;
     }
 };
 
 TEST_P(KioskBootprofReread, ReadsTheFileFromItsStart) {
     const Reread& row = GetParam();
-    const int fd = descriptor(row.from);
+    const int32_t fd = descriptor(row.from);
     std::vector<char> buf(row.cap, '\0');
 
     const ssize_t length = kiosk_bootprof_reread(fd, buf.data(), row.cap);
@@ -316,11 +322,13 @@ class KioskBootprofModules : public KioskBootprof, public testing::WithParamInte
     static std::vector<std::pair<std::string, uint64_t>> held(const std::vector<Module>& modules) {
         std::vector<std::pair<std::string, uint64_t>> got;
 
-        for (uint32_t i = 0; i < modules.size(); i++) {
-            uint64_t first_ns = 0;
-            const char* field = kiosk_bootprof_module(i, &first_ns);
+        const size_t count = modules.size();
 
-            got.emplace_back(std::string(field, kiosk_bootprof_modname), first_ns);
+        for (size_t i = 0; i < count; i++) {
+            uint64_t first_ns = 0;
+            const char* field = kiosk_bootprof_module(static_cast<uint32_t>(i), &first_ns);
+
+            got.push_back({std::string(field, kiosk_bootprof_modname), first_ns});
         }
         return got;
     }
@@ -329,9 +337,12 @@ class KioskBootprofModules : public KioskBootprof, public testing::WithParamInte
     static std::vector<std::pair<std::string, uint64_t>> expected(const std::vector<Module>& modules) {
         std::vector<std::pair<std::string, uint64_t>> want;
 
-        for (const Module& module : modules)
-            want.emplace_back(module.name + std::string(kiosk_bootprof_modname - module.name.size(), '\0'),
-                              module.first_ns);
+        for (const Module& module : modules) {
+            std::string field = module.name;
+
+            field.resize(kiosk_bootprof_modname, '\0');
+            want.push_back({field, module.first_ns});
+        }
         return want;
     }
 };
@@ -353,11 +364,12 @@ const std::string NAMES =
 /* More modules than the table holds, one a line. */
 std::string more_than_the_table() {
     std::string text;
+    const size_t lines = static_cast<size_t>(kiosk_bootprof_max_mods) + 2U;
 
-    for (uint32_t i = 0; i < kiosk_bootprof_max_mods + 2U; i++) {
+    for (size_t i = 0; i < lines; i++) {
         char line[16];
 
-        (void)std::snprintf(line, sizeof line, "m%06u\n", i);
+        (void)std::snprintf(line, sizeof line, "m%06u\n", static_cast<uint32_t>(i));
         text += line;
     }
     return text;
@@ -499,8 +511,8 @@ class KioskBootprofFlushFailure : public KioskBootprof, public testing::WithPara
             case Fault::NAME_TOO_LONG:
                 /* 505 bytes, so the name with its boot id does not fit, though the name cut to fit would open. */
                 out_ = dir_ + "/";
-                while (out_.size() < 298)
-                    out_ += "./";
+                if (out_.size() < 298)
+                    out_.resize(298, '/');
                 out_.resize(505, 'f');
                 *kiosk_bootprof_out_path = out_.c_str();
                 break;
@@ -682,8 +694,8 @@ TEST_P(KioskBootprofMain, EndsWithItsStatusAndReason) {
     const Invocation& row = GetParam();
     apply(row.scenario);
     std::vector<const char*> argv = {"kiosk-bootprof"};
-    argv.insert(argv.end(), row.args.begin(), row.args.end());
-    int status = -1;
+    (void)argv.insert(argv.end(), row.args.begin(), row.args.end());
+    int32_t status = -1;
 
     const streams::Written written = streams::capture(dir_, [&status, &argv] {
         status = kiosk_bootprof_main(static_cast<int>(argv.size()), const_cast<char**>(argv.data()));

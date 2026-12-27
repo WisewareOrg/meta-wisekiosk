@@ -39,13 +39,13 @@ extern uint32_t* const kiosk_bootprof_n_mods;
 /** The sampler's mods_overflow: a module was seen with the table full. */
 extern int32_t* const kiosk_bootprof_mods_overflow;
 /** The sampler's fd_stat: the descriptor of /proc/stat. */
-extern int* const kiosk_bootprof_fd_stat;
+extern int32_t* const kiosk_bootprof_fd_stat;
 /** The sampler's fd_disk: the descriptor of the disk's stat file. */
-extern int* const kiosk_bootprof_fd_disk;
+extern int32_t* const kiosk_bootprof_fd_disk;
 /** The sampler's fd_load: the descriptor of /proc/loadavg. */
-extern int* const kiosk_bootprof_fd_load;
+extern int32_t* const kiosk_bootprof_fd_load;
 /** The sampler's fd_mods: the descriptor of /proc/modules. */
-extern int* const kiosk_bootprof_fd_mods;
+extern int32_t* const kiosk_bootprof_fd_mods;
 /** The sampler's out_path: the profile's path, less its boot id. */
 extern const char** const kiosk_bootprof_out_path;
 /** The sampler's dev_name: the disk sampled. */
@@ -94,7 +94,7 @@ const char* kiosk_bootprof_module(uint32_t at, uint64_t* first_ns);
  * The sampler's on_signal.
  * @param sig The signal.
  */
-void kiosk_bootprof_on_signal(int sig);
+void kiosk_bootprof_on_signal(int32_t sig);
 
 /**
  * The sampler's reread.

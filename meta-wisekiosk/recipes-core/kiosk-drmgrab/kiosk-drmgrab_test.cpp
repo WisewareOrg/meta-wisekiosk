@@ -53,7 +53,7 @@ class KioskDrmgrab : public testing::Test {
         drmgrab_mock.end = BUFFER_SIZE;
     }
 
-    void TearDown() override { std::filesystem::remove_all(dir_); }
+    void TearDown() override { (void)std::filesystem::remove_all(dir_); }
 
     std::string dir_;
     uint32_t crtc_ids_[4] = {0, 1, 2, 3};
@@ -65,7 +65,7 @@ class KioskDrmgrab : public testing::Test {
 };
 
 TEST_F(KioskDrmgrab, WritesTheFrameThePanelScansOut) {
-    int status = -1;
+    int32_t status = -1;
 
     const streams::Written written = streams::capture(dir_, [&status] { status = kiosk_drmgrab_main(); });
 
@@ -165,7 +165,7 @@ TEST_P(KioskDrmgrabDeathTest, ExitsOneWithTheReason) {
     const std::string out_path = dir_ + "/stdout";
     apply(failure.fault);
 
-    EXPECT_EXIT((streams::send_stdout_to(out_path), kiosk_drmgrab_main()), testing::ExitedWithCode(1),
+    EXPECT_EXIT((streams::send_stdout_to(out_path), (void)kiosk_drmgrab_main()), testing::ExitedWithCode(1),
                 testing::Eq(failure.err));
 
     EXPECT_EQ(streams::read_file(out_path), failure.out) << "stdout, up to the failure";

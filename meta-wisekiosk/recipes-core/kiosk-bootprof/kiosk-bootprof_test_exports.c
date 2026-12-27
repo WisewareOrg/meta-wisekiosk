@@ -46,10 +46,10 @@ uint32_t* const kiosk_bootprof_n_samples = &n_samples;
 uint32_t* const kiosk_bootprof_n_late = &n_late;
 uint32_t* const kiosk_bootprof_n_mods = &n_mods;
 int32_t* const kiosk_bootprof_mods_overflow = &mods_overflow;
-int* const kiosk_bootprof_fd_stat = &fd_stat;
-int* const kiosk_bootprof_fd_disk = &fd_disk;
-int* const kiosk_bootprof_fd_load = &fd_load;
-int* const kiosk_bootprof_fd_mods = &fd_mods;
+int32_t* const kiosk_bootprof_fd_stat = &fd_stat;
+int32_t* const kiosk_bootprof_fd_disk = &fd_disk;
+int32_t* const kiosk_bootprof_fd_load = &fd_load;
+int32_t* const kiosk_bootprof_fd_mods = &fd_mods;
 const char** const kiosk_bootprof_out_path = &out_path;
 const char** const kiosk_bootprof_dev_name = &dev_name;
 uint32_t* const kiosk_bootprof_interval_ms = &interval_ms;
@@ -85,8 +85,12 @@ void kiosk_bootprof_put_sample(uint32_t at,
 }
 
 void kiosk_bootprof_put_module(uint32_t at, const char* name, uint64_t first_ns) {
-    assert(at < MAX_MODS && name != NULL && strlen(name) < MODNAME);
-    (void)memcpy(mods[at].name, name, strlen(name) + 1);
+    assert(at < MAX_MODS && name != NULL);
+    const size_t len = strlen(name);
+
+    assert(len < MODNAME);
+    (void)memcpy(mods[at].name, name, len);
+    mods[at].name[len] = '\0';
     mods[at].first_ns = first_ns;
 }
 
@@ -96,7 +100,7 @@ const char* kiosk_bootprof_module(uint32_t at, uint64_t* first_ns) {
     return mods[at].name;
 }
 
-void kiosk_bootprof_on_signal(int sig) {
+void kiosk_bootprof_on_signal(int32_t sig) {
     on_signal(sig);
 }
 

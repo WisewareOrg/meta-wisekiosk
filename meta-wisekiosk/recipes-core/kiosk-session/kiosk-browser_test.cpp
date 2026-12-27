@@ -52,21 +52,21 @@ class KioskBrowser : public testing::Test {
     void TearDown() override {
         if (active_fd_ >= 0)
             (void)close(active_fd_);
-        std::filesystem::remove_all(dir_);
+        (void)std::filesystem::remove_all(dir_);
     }
 
     /* Write the console switch file, replacing what it held. */
     void put_active(const std::string& text) const {
         std::ofstream file(active_, std::ios::binary | std::ios::trunc);
 
-        file << text;
+        (void)(file << text);
         file.close();
         if (file.fail())
             throw std::system_error(errno, std::generic_category(), active_);
     }
 
     /* Run main with these arguments, argv[0] first. */
-    static int run_main(std::vector<const char*> args) {
+    static int32_t run_main(std::vector<const char*> args) {
         return kiosk_browser_main(static_cast<int>(args.size()), const_cast<char**>(args.data()));
     }
 
@@ -352,7 +352,7 @@ TEST_F(KioskBrowser, ASwitchToVt1KeepsThePage) {
 
 TEST_F(KioskBrowser, WaitsForVt1ThenRunsThePage) {
     browser_mock.poll_switches_at = 3;
-    int status = -1;
+    int32_t status = -1;
 
     const streams::Written written =
         streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://localhost:8080"}); });
@@ -382,7 +382,7 @@ TEST_F(KioskBrowser, WaitsForVt1ThenRunsThePage) {
 
 TEST_F(KioskBrowser, Vt1AtTheStartRunsThePageAtOnce) {
     put_active("tty1\n");
-    int status = -1;
+    int32_t status = -1;
 
     const streams::Written written =
         streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://x"}); });
@@ -396,7 +396,7 @@ TEST_F(KioskBrowser, Vt1AtTheStartRunsThePageAtOnce) {
 
 TEST_F(KioskBrowser, NoSwitchFileRunsThePageAndWatchesNothing) {
     browser_mock.active_exists = false;
-    int status = -1;
+    int32_t status = -1;
 
     const streams::Written written =
         streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://x"}); });
