@@ -24,7 +24,7 @@ printf '%s\n' "$SRC" | awk '
     if (minrss == 0 || v["rss_total"] + 0 < minrss) minrss = v["rss_total"] + 0
     if (v["load1"] + 0 > maxload) maxload = v["load1"] + 0
     if (v["temp"] + 0 > maxtemp) maxtemp = v["temp"] + 0
-    if (v["thr"] != "0x0") thr++
+    if (v["thr"] == "0x0") thr++
   }
   END {
     hours = (last - first) / 3600
@@ -40,7 +40,7 @@ printf '%s\n' "$SRC" | awk '
       printf "  slope            n/a  (%s -- memory series is not one contiguous run)\n", reason
     }
     else if (n == 2) printf "  slope            n/a  (two-point series -- endpoint delta above is the only estimate)\n"
-    else if (hours > 0.6) printf "  slope            %+.1f kB/h  (n=%d)\n", (lrss - frss) / hours, n
+    else if (hours > 0.5) printf "  slope            %+.1f kB/h  (n=%d)\n", (lrss - frss) / hours, n
     printf "  peak temp        %.1f C\n", maxtemp
     printf "  peak load1       %.2f  (includes the sampler wake-up itself)\n", maxload
     printf "  throttled        %d sample(s) with thr != 0x0\n", thr + 0
