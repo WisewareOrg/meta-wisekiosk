@@ -55,8 +55,11 @@ where the call returned, and what it wrote to each stream: the case compares the
 stdout, so the code's own `exit` is observed rather than mocked and a sanitizer's report fails the case even where its
 status is the code's own. A failed assertion runs the same way, the case expecting the signal `SIGABRT`, with stderr
 matched on the function's name and the assertion's text (`streams::failed_assertion_in`), since glibc's message
-carries the file's path and line too. GoogleTest's death-test macros are not used, since their expansion holds `goto`
-(JPL Rule 11). A path that returns runs in process with both streams captured
+carries the file's path and line too; the text is a literal copied from the shipped line, so an assertion reworded
+fails its case. GoogleTest's death-test macros are not used, since their expansion holds a `goto` (JPL Rule 11), an
+unchecked `fprintf` and `fflush` (Rule 14) and conditions with side effects (Rule 19) in the test's own body. The
+suites that fork keep GoogleTest's `DeathTest` suffix, whose suites GoogleTest runs first, so every fork comes before
+any later test could start a thread. A path that returns runs in process with both streams captured
 (`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end the binary as a pass, so
 `check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the file is left behind.
 `meta-wisekiosk/recipes-core/Makefile` builds and runs the three

@@ -83,9 +83,33 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Rule:** JPL Rule 17, a should: typedefs that state size and signedness in place of the basic types.
 - **Applies to:** the `int` returns of `main` in `kiosk-bootprof.c`, `kiosk-drmgrab.c` and `kiosk-browser.c`, and
   `on_signal`'s `int sig` in `kiosk-bootprof.c` (CodeQL alerts 1624, 1618, 1626, 1625), and no other declaration.
-- **Instead:** the basic `int` C11 fixes for each.
-- **Why:** each is `main`, renamed only in the test build by the exports unit's macro, whose `int` return
-  C11 5.1.2.2.1 fixes; a signal handler's parameter is the `int` C11 7.14.1.1 fixes.
+- **Instead:** each is spelled `int`.
+- **Why:** C11 fixes each type as `int`: `main`'s return (5.1.2.2.1, which lets "a typedef name defined as int"
+  spell it) and a signal handler's parameter (7.14.1.1). It does not fix the spelling: `int32_t` is in F´'s allowed
+  list and is `int` on glibc, so `int32_t` would close the alerts, but the program would then be valid only because
+  the C library chose `int` for `int32_t`, which C11 leaves to it. Each `main` is renamed only in the test build, by
+  the exports unit's macro. F´'s exemption for an external API does not reach them: the `main`s return literals, not
+  an external call's result, `errno`, a system struct's field or a local holding one; `sig` is used only in
+  `(void)sig;`, and `on_signal` is never called, only passed to `signal` as a pointer, so no argument, call or
+  comparison exempts it.
 - **Holder:** CodeQL's `cpp/fprime/jpl-c/basic-int-types`; each alert is dismissed "won't fix" with its comment.
 - **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
-- **Reopen if:** never on its own: the types are the language's.
+- **Reopen if:** the organization's C standard names a sized spelling for `main`'s return and a handler's
+  parameter.
+
+## SH-3 in `keyboard.sh` and `kiosk-soak.sh`
+
+- **Rule:** SH-3, when to use shell (`standards/shell.md`): a script of more than 100 lines is rewritten in another
+  language.
+- **Applies to:** `tests/target_suite/keyboard.sh` (123 lines on `main`), split into `keyboard.sh`,
+  `keyboard-wait.sh` and the sourced `keyboard-lib.sh`; and
+  `meta-wisekiosk/recipes-core/kiosk-soak/files/kiosk-soak.sh` (107 lines on `main`), split into `kiosk-soak.sh`
+  and `kiosk-soak-summary.sh`. No other script.
+- **Instead:** each is split into shell scripts within the count, not rewritten in another language.
+- **Why:** both run on the board, which has busybox's `sh` and `awk` and no other interpreter; the only other
+  language there is C. Each part is one step of the original (a phase wait, the report), so the split follows the
+  scripts' own seams.
+- **Holder:** the shared checks' line count holds each part within 100 lines; review alone holds that a split is not
+  used to keep a script in shell elsewhere.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** the image gains an interpreter the scripts could be written in, or a part grows past the count.
