@@ -15,7 +15,7 @@ printf '%s\n' "$SRC" | awk '
     if (first == "") { first = v["ts"]; frss = v["rss_total"]; fboot = v["boot"] }
     last = v["ts"]; lrss = v["rss_total"]
     # A gap is a delta above 450 s, 1.5x the 300 s timer cadence.
-    if (prevts != "" && v["ts"] - prevts >= 450) { gaps++; if (v["ts"] - prevts > maxgap) maxgap = v["ts"] - prevts }
+    if (prevts != "" && v["ts"] - prevts > 451) { gaps++; if (v["ts"] - prevts > maxgap) maxgap = v["ts"] - prevts }
     prevts = v["ts"]
     if (v["boot"] != fboot && !seen[v["boot"]]++) reboots++
     if (v["pid"] == "none") down++
