@@ -16,7 +16,10 @@ mitmproxy = "12.3.2"
 "conda:gxx" = "16.2.0"
 # The unit-test framework the C unit tests link.
 "conda:gtest" = "1.18.0"
-# The shell and applets the shell tests run the shipped busybox scripts under (SH-8); upstream builds x86_64 only.
+# The bash that the bash scripts, their bats tests and bats itself run under (shell.md's LANG-3 row).
+"conda:bash" = "5.3"
+# The shell and applets the bats tests run the shipped busybox scripts under: upstream's build, not the board's
+# (departures.md, SH-8).
 "http:busybox" = { version = "1.35.0", url = "https://busybox.net/downloads/binaries/{{ version }}-x86_64-linux-musl/busybox" }
 
 [env]

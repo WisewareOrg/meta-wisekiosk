@@ -42,7 +42,9 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 `python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
 (`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, under
 busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/testing/busybox.sh`; the busybox is
-pinned in `mise.toml`).
+pinned in `mise.toml`), at another build, a departure `departures.md` states. The bats tests, bats itself and the
+bash scripts they start run under the bash `mise.toml` pins, found first on `PATH`: mise-action puts it there in CI,
+and `mise activate` or mise's shims do so locally.
 A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
 framework cpp.md's LANG-9 row reads). The shipped file is C, which a C++ unit cannot include, so a C unit beside it,
 `<unit>_test_exports.c`, includes the recipe's own source file whole, so the code under test is the code the image

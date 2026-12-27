@@ -14,6 +14,12 @@
       "groupName": "webkit-closure pins"
     },
     {
+      "description": "mise's conda backend names a package without its channel; the conda datasource takes the channel from the registry URL, and every conda pin here is conda-forge's.",
+      "matchManagers": ["mise"],
+      "matchDatasources": ["conda"],
+      "registryUrls": ["https://api.anaconda.org/package/conda-forge"]
+    },
+    {
       "description": "Pinned to python-kasa/python-kasa PR 1592's commit for the bench plug's TPAP login; move to a release that carries TPAP.",
       "matchDepNames": ["python-kasa"],
       "enabled": false

@@ -113,3 +113,36 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   used to keep a script in shell elsewhere.
 - **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
 - **Reopen if:** the image gains an interpreter the scripts could be written in, or a part grows past the count.
+
+## SH-8 in the bats tests of the busybox scripts
+
+- **Rule:** SH-8, tests (`standards/shell.md`, read at bfdccde): a script is tested under the shell it runs in.
+- **Applies to:** every `.bats` file that loads `meta-wisekiosk/recipes-core/testing/busybox.sh`
+  (`kiosk-netcheck_test.bats`, `kiosk-soak-summary_test.bats`), and no other test.
+- **Instead:** the scripts run under busybox.net's 1.35.0 x86_64 musl build of upstream's defconfig. The board runs
+  poky's 1.36.1, built from poky's defconfig, its fragments and 31 patches, on glibc. Measured against that config:
+  `sleep` is an ash builtin on the board and a command on `PATH` under the pin; the pin carries 203 applets the
+  board's config does not (`timeout` and `base64` among them), and `$RANDOM` and fractional `read -t`.
+- **Why:** no route through a mise backend gives a busybox built as the board's is. busybox.net's newest x86_64
+  binary is 1.35.0; Arch's 1.36.1 runs its applets before `PATH`; mise cannot unpack Alpine's apk; conda and aqua
+  carry none. A busybox built from poky's recipe inputs matches the board, and needs a published release to pin.
+- **Holder:** review alone: a script that calls an applet or builtin the board lacks, or a test that mocks a
+  builtin as a command, passes here. `kiosk-netcheck_test.bats` is such a test: its `sleep` mock, which advances the
+  simulated uptime, is never called under the board's shell, where its eight no-LAN cases hang.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** a busybox built from poky's recipe inputs is published with a checksum `mise.lock` can hold.
+
+## LANG-12 for the pinned bash
+
+- **Rule:** LANG-12, toolchain updates (`standards/README.md`, read at bfdccde): each toolchain pin is kept at the
+  toolchain's latest stable release; shell.md's LANG-3 row makes `bash` that toolchain.
+- **Applies to:** `"conda:bash"` in `mise.toml`, and no other pin.
+- **Instead:** bash 5.3 as conda-forge builds it, GNU's 5.3 with none of its official patches (it reports 5.3.0);
+  GNU's latest is 5.3 at patch 20.
+- **Why:** no route gives a patched bash with a checksum `mise.lock` holds and a release Renovate reads.
+  conda-forge's only 5.3 build applies no patch; aqua's registry has no bash; the GitHub release builds stop at
+  5.2. A bash built here would meet the version and leave nothing that sees GNU's next patch.
+- **Holder:** Renovate's conda lookup, through `renovate.json`'s conda-forge registry rule: it opens the pull
+  request when conda-forge publishes a later bash.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Reopen if:** conda-forge publishes bash at 5.3's latest patch; the entry is deleted with that bump.
