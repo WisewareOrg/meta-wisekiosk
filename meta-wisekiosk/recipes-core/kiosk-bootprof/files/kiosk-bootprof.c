@@ -422,7 +422,7 @@ static void sample_all(void) {
     uint64_t next_modscan = 0;
     uint64_t now;
     uint32_t count = 0;
-    uint32_t late = n_late; /* n_late is 0 at entry; starting from it lets a test reach late's bound. */
+    uint32_t late = n_late;
     int32_t status;
 
     assert(interval_ms > 0U);
