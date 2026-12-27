@@ -284,7 +284,7 @@ static uint64_t self_cpu_us(void) {
 static bool put_line(int fd, const char* line, int32_t len) {
     ssize_t written;
 
-    assert(len >= 0);
+    assert(len < LINE);
     written = write(fd, line, (size_t)len);
     return written == (ssize_t)len;
 }
