@@ -103,15 +103,14 @@ static ssize_t reread(int fd, char* buf, size_t cap) {
 
 /* Parse up to want unsigned decimals, each after blanks. Returns the count parsed. */
 static uint32_t parse_ulls(const char* s, uint64_t* out, uint32_t want) {
-    uint32_t i = 0;
+    uint32_t i;
     char* end;
 
-    while (i < want) {
-        while (*s == ' ' || *s == '\t')
-            s++;
+    for (i = 0; i < want; i++) {
+        s += strspn(s, " \t");
         if (*s < '0' || *s > '9')
             break;
-        out[i++] = strtoull(s, &end, 10);
+        out[i] = strtoull(s, &end, 10);
         s = end;
     }
     return i;
@@ -188,7 +187,7 @@ static void note_module(const char* p, size_t len, uint64_t now) {
         mods_overflow = 1;
         return;
     }
-    memcpy(mods[count].name, p, len);
+    (void)memcpy(mods[count].name, p, len);
     mods[count].name[len] = '\0';
     mods[count].first_ns = now;
     count++;
