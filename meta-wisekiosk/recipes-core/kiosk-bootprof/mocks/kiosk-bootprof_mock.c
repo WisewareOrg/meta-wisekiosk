@@ -92,8 +92,6 @@ int32_t mock_snprintf(char* buf, size_t size, const char* format, ...) {
     va_list args;
 
     bootprof_mock.snprintf_calls = bump(bootprof_mock.snprintf_calls);
-    if (bootprof_mock.snprintf_calls == bootprof_mock.snprintf_fail_at)
-        return -1;
     va_start(args, format);
     const int32_t length = vsnprintf(buf, size, format, args);
     va_end(args);
