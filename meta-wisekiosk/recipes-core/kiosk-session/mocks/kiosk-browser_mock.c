@@ -169,23 +169,10 @@ const char* webkit_web_view_get_title(WebKitWebView* view) {
     return browser_mock.title;
 }
 
-void webkit_web_view_evaluate_javascript(WebKitWebView* view,
-                                         const char* script,
-                                         gssize length,
-                                         const char* world,
-                                         const char* source,
-                                         GCancellable* cancellable,
-                                         void (*callback)(GObject* source, GAsyncResult* result, gpointer data),
-                                         gpointer data) {
-    (void)view;
-    (void)length;
-    (void)world;
-    (void)source;
-    (void)cancellable;
-    (void)data;
-    assert(script != NULL && callback != NULL);
-    browser_mock.script_run = script;
-    browser_mock.script_callback = callback;
+void mock_evaluate_javascript(struct mock_evaluate_javascript_call call) {
+    assert(call.script != NULL && call.callback != NULL);
+    browser_mock.script_run = call.script;
+    browser_mock.script_callback = call.callback;
 }
 
 JSCValue* webkit_web_view_evaluate_javascript_finish(WebKitWebView* view, GAsyncResult* result, GError** error) {

@@ -76,25 +76,39 @@ void webkit_web_view_load_uri(WebKitWebView* view, const char* uri);
  */
 const char* webkit_web_view_get_title(WebKitWebView* view);
 
+/** The arguments of one webkit_web_view_evaluate_javascript call, in WebKit's order and types. */
+struct mock_evaluate_javascript_call {
+    WebKitWebView* view;        ///< The view.
+    const char* script;         ///< The script.
+    gssize length;              ///< Its length, or -1 for a terminated string.
+    const char* world;          ///< The world to run it in, or null.
+    const char* source;         ///< The source name, or null.
+    GCancellable* cancellable;  ///< A cancellation, or null.
+    void (*callback)(GObject* source, GAsyncResult* result, gpointer data);  ///< Called with the outcome.
+    gpointer data;                                                           ///< The callback's argument.
+};
+
 /**
  * Run JavaScript in the page.
- * @param view The view.
- * @param script The script.
- * @param length Its length, or -1 for a terminated string.
- * @param world The world to run it in, or null.
- * @param source The source name, or null.
- * @param cancellable A cancellation, or null.
- * @param callback Called with the outcome.
- * @param data The callback's argument.
+ * @param call The arguments of webkit_web_view_evaluate_javascript.
  */
-void webkit_web_view_evaluate_javascript(WebKitWebView* view,
-                                         const char* script,
-                                         gssize length,
-                                         const char* world,
-                                         const char* source,
-                                         GCancellable* cancellable,
-                                         void (*callback)(GObject* source, GAsyncResult* result, gpointer data),
-                                         gpointer data);
+void mock_evaluate_javascript(struct mock_evaluate_javascript_call call);
+
+/**
+ * Run JavaScript in the page: WebKit's eight arguments, passed to mock_evaluate_javascript as one call, each converted
+ * to its member's type as an argument would be to its parameter's. The parameters are named apart from the members,
+ * since a parameter's name would also replace the designator after the dot.
+ */
+#define webkit_web_view_evaluate_javascript(the_view, the_script, the_length, the_world, the_source, the_cancellable, \
+                                            the_callback, the_data)                                                   \
+    mock_evaluate_javascript((struct mock_evaluate_javascript_call){.view = (the_view),                               \
+                                                                    .script = (the_script),                           \
+                                                                    .length = (the_length),                           \
+                                                                    .world = (the_world),                             \
+                                                                    .source = (the_source),                           \
+                                                                    .cancellable = (the_cancellable),                 \
+                                                                    .callback = (the_callback),                       \
+                                                                    .data = (the_data)})
 
 /**
  * Take the value of a finished script.
