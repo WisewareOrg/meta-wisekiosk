@@ -887,6 +887,8 @@ TEST_F(KioskBootprofDeathTest, ALateCountAboveTheSamplesTakenAborts) {
     std::vector<const char*> argv = {"kiosk-bootprof", "100", "1", out.c_str(), "sda"};
     bootprof_mock.clock_step_ns = 400000000ULL;
     bootprof_mock.sleep_stop_at = 6;
+    /* sample_all starts its late count from n_late, which is 0 at entry once per process, so presetting it is the way
+     * to reach the assertion that late is below the samples taken. */
     *kiosk_bootprof_n_late = 1;
 
     const streams::Ended ended = streams::capture_in_child(
