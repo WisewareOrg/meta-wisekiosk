@@ -8,7 +8,7 @@
 set -eu
 LOG=${KIOSK_SOAK_LOG:-/data/kiosk-soak.log}
 N=${1:-0}
-[ "$N" -gt 0 ] 2>/dev/null && SRC=$(tail -n "$N" "$LOG") || SRC=$(cat "$LOG")
+[ "$N" -gt 0 ] 2>/dev/null && SRC=$(head -n "$N" "$LOG") || SRC=$(cat "$LOG")
 printf '%s\n' "$SRC" | awk '
   { for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
     n++
@@ -27,7 +27,7 @@ printf '%s\n' "$SRC" | awk '
     if (v["thr"] != "0x0") thr++
   }
   END {
-    hours = (last - first) / 60
+    hours = (last - first) / 3600
     printf "  samples          %d over %.1f h\n", n, hours
     printf "  reboots          %d\n", reboots + 0
     printf "  browser restarts %d\n", restarts + 0
