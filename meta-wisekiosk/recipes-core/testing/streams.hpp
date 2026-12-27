@@ -20,6 +20,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -119,7 +120,7 @@ inline void fail_unless(bool held, const char* what, int32_t fd) {
  * @param fd Its descriptor.
  * @return The copy.
  */
-inline int32_t flushed_and_saved(std::FILE* stream, int32_t fd) {
+inline int32_t flush_and_save_copy(std::FILE* stream, int32_t fd) {
     const int32_t flushed = std::fflush(stream);
 
     if (flushed != 0)
@@ -140,7 +141,7 @@ class Sent {
      * @param path The file it goes to.
      */
     Sent(std::FILE* stream, int32_t fd, const std::string& path)
-        : stream_(stream), fd_(fd), saved_(flushed_and_saved(stream, fd)) {
+        : stream_(stream), fd_(fd), saved_(flush_and_save_copy(stream, fd)) {
         try {
             send_to(fd_, path);
         } catch (...) {
@@ -229,7 +230,7 @@ struct Pipe {
  * Flush every stdio stream, so the child starts with no byte of the parent's buffered, and open the report pipe.
  * @return The pipe.
  */
-inline Pipe flushed_and_piped() {
+inline Pipe flush_all_and_open_pipe() {
     const int32_t flushed = std::fflush(nullptr);
 
     if (flushed != 0)
@@ -311,7 +312,7 @@ template <typename Call>
  * @param pipe The pipe.
  * @return The report, or none where the child wrote none.
  */
-inline std::optional<uint8_t> report_read(const Pipe& pipe) {
+inline std::optional<uint8_t> read_report_and_close(const Pipe& pipe) {
     const int32_t write_closed = close(pipe.write_end);
     uint8_t byte = 0;
     const ssize_t got = read(pipe.read_end, &byte, 1);
@@ -327,7 +328,7 @@ inline std::optional<uint8_t> report_read(const Pipe& pipe) {
  * @param child The child.
  * @return Its wait status.
  */
-inline int32_t status_of(pid_t child) {
+inline int32_t wait_for_status(pid_t child) {
     int32_t status = 0;
     const pid_t waited = waitpid(child, &status, 0);
 
@@ -341,6 +342,7 @@ inline int32_t status_of(pid_t child) {
  * @param status Its wait status.
  * @param written What it wrote to each stream.
  * @return How it ended.
+ * @throws std::runtime_error It ended by neither an exit nor a signal, or by SIGKILL, the helper's own.
  */
 inline Ended ended_unreported(int32_t status, Written written) {
     const bool exited = WIFEXITED(status);
@@ -350,7 +352,7 @@ inline Ended ended_unreported(int32_t status, Written written) {
     if (exited)
         return Ended{WEXITSTATUS(status), std::nullopt, std::move(written)};
     if (!signalled || by == SIGKILL)
-        throw std::system_error(std::make_error_code(std::errc::io_error), "the child sent no stream or no report");
+        throw std::runtime_error("the child sent no stream or no report");
     return Ended{std::nullopt, by, std::move(written)};
 }
 
@@ -361,6 +363,7 @@ inline Ended ended_unreported(int32_t status, Written written) {
  * @param status Its wait status.
  * @param written What it wrote to each stream.
  * @return How it ended.
+ * @throws std::runtime_error The call threw.
  */
 inline Ended ended_as(const std::optional<uint8_t>& report, int32_t status, Written written) {
     const bool returned = report == std::optional<uint8_t>(RETURNED);
@@ -369,7 +372,7 @@ inline Ended ended_as(const std::optional<uint8_t>& report, int32_t status, Writ
     if (returned)
         return Ended{std::nullopt, std::nullopt, std::move(written)};
     if (reported)
-        throw std::system_error(std::make_error_code(std::errc::invalid_argument), "the call threw");
+        throw std::runtime_error("the call threw");
     return ended_unreported(status, std::move(written));
 }
 
@@ -380,9 +383,9 @@ inline Ended ended_as(const std::optional<uint8_t>& report, int32_t status, Writ
  * @param dir The directory that received the files `stdout` and `stderr`.
  * @return How it ended, and what it wrote to each stream.
  */
-inline Ended ended(pid_t child, const Pipe& pipe, const std::string& dir) {
-    const std::optional<uint8_t> report = report_read(pipe);
-    const int32_t status = status_of(child);
+inline Ended wait_for_child(pid_t child, const Pipe& pipe, const std::string& dir) {
+    const std::optional<uint8_t> report = read_report_and_close(pipe);
+    const int32_t status = wait_for_status(child);
 
     return ended_as(report, status, Written{read_sent(dir + "/stdout"), read_sent(dir + "/stderr")});
 }
@@ -397,14 +400,14 @@ inline Ended ended(pid_t child, const Pipe& pipe, const std::string& dir) {
 template <typename Call>
 Ended capture_in_child(const std::string& dir, Call call) {
     remove_streams_in(dir);
-    const Pipe pipe = flushed_and_piped();
+    const Pipe pipe = flush_all_and_open_pipe();
     const pid_t child = fork();
 
     if (child < 0)
         throw std::system_error(errno, std::generic_category(), "fork");
     if (child == 0)
         run_in_child(dir, call, pipe.write_end);
-    return ended(child, pipe, dir);
+    return wait_for_child(child, pipe, dir);
 }
 
 }  // namespace streams
