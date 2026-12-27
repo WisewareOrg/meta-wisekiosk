@@ -27,7 +27,7 @@ printf '%s\n' "$SRC" | awk '
     if (v["thr"] != "0x0") thr++
   }
   END {
-    hours = (last - first) / 3600
+    hours = (last - first) / 60
     printf "  samples          %d over %.1f h\n", n, hours
     printf "  reboots          %d\n", reboots + 0
     printf "  browser restarts %d\n", restarts + 0
