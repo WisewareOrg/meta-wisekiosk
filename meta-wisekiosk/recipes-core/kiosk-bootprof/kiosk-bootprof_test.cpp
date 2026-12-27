@@ -179,40 +179,31 @@ const auto EACH_PARSE_TEXT =
 
 INSTANTIATE_TEST_SUITE_P(EachText, KioskBootprofParse, EACH_PARSE_TEXT, row_name<Parse>);
 
-/* Where reread reads from. */
-enum class From {
-    THE_STAT_FILE,
-    NO_DESCRIPTOR,
-    A_DIRECTORY,
-};
+class KioskBootprofReread;
 
-/* A descriptor, the buffer's size, and what reread gives. */
+/* Where reread reads from, the buffer's size, and what reread gives. */
 struct Reread {
     const char* name;
-    From from;
+    int32_t (*const descriptor)(KioskBootprofReread&);
     size_t cap;
     testing::Matcher<ssize_t> length;
     testing::Matcher<const std::string&> text;
 };
 
 class KioskBootprofReread : public KioskBootprof, public testing::WithParamInterface<Reread> {
-  protected:
-    int32_t descriptor(From from) {
-        switch (from) {
-            case From::THE_STAT_FILE:
-                return open_at_end("stat");
-            case From::A_DIRECTORY:
-                return open_and_keep(dir_, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-            case From::NO_DESCRIPTOR:
-                break;
-        }
-        return -1;
+  public:
+    static int32_t the_stat_file_at_its_end(KioskBootprofReread& test) { return test.open_at_end("stat"); }
+
+    static int32_t no_descriptor(KioskBootprofReread&) { return -1; }
+
+    static int32_t a_directory(KioskBootprofReread& test) {
+        return test.open_and_keep(test.dir_, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     }
 };
 
 TEST_P(KioskBootprofReread, ReadsTheFileFromItsStart) {
     const Reread& row = GetParam();
-    const int32_t fd = descriptor(row.from);
+    const int32_t fd = row.descriptor(*this);
     std::vector<char> buf(row.cap, '\0');
 
     const ssize_t length = kiosk_bootprof_reread(fd, buf.data(), row.cap);
@@ -221,10 +212,11 @@ TEST_P(KioskBootprofReread, ReadsTheFileFromItsStart) {
     EXPECT_THAT(std::string(buf.data()), row.text) << "the text read";
 }
 
-const auto EACH_DESCRIPTOR = testing::Values(Reread{"fills_the_buffer", From::THE_STAT_FILE, 16, Eq(15), _},
-                                             Reread{"small_buffer", From::THE_STAT_FILE, 4, Eq(3), Eq("cpu")},
-                                             Reread{"no_descriptor", From::NO_DESCRIPTOR, 16, Lt(0), _},
-                                             Reread{"a_directory", From::A_DIRECTORY, 16, Lt(0), _});
+const auto EACH_DESCRIPTOR =
+    testing::Values(Reread{"fills_the_buffer", KioskBootprofReread::the_stat_file_at_its_end, 16, Eq(15), _},
+                    Reread{"small_buffer", KioskBootprofReread::the_stat_file_at_its_end, 4, Eq(3), Eq("cpu")},
+                    Reread{"no_descriptor", KioskBootprofReread::no_descriptor, 16, Lt(0), _},
+                    Reread{"a_directory", KioskBootprofReread::a_directory, 16, Lt(0), _});
 
 INSTANTIATE_TEST_SUITE_P(EachDescriptor, KioskBootprofReread, EACH_DESCRIPTOR, row_name<Reread>);
 
@@ -475,69 +467,52 @@ TEST_F(KioskBootprof, FlushWritesEachSampleAndModule) {
     EXPECT_EQ(written.err, "") << "stderr";
 }
 
-/* Each way the profile is not all written. */
-enum class Fault {
-    UNCREATABLE,
-    NAME_TOO_LONG,
-    FSYNC,
-    CLOSE,
-    HEADER_WRITE,
-    SAMPLE_WRITE,
-    MODULE_COUNT_WRITE,
-    MODULE_LINE_WRITE,
-};
+class KioskBootprofFlushFailure;
 
-/* A fault, flush_output's status, what it writes to stderr, and the writes made. */
+/* A way the profile is not all written, flush_output's status, what it writes to stderr, and the writes made. */
 struct FlushFailure {
     const char* name;
-    Fault fault;
+    void (*const arrange)(KioskBootprofFlushFailure&);
     bool status;
     std::string err;
     uint32_t writes;
 };
 
+/* The profile goes to the scratch file flush, named with its boot id. */
 class KioskBootprofFlushFailure : public KioskBootprof, public testing::WithParamInterface<FlushFailure> {
+  public:
+    static void an_uncreatable_path(KioskBootprofFlushFailure&) {
+        *kiosk_bootprof_out_path = "/nonexistent-directory/out";
+    }
+
+    /* 505 bytes, so the name with its boot id does not fit, though the name cut to fit would open. */
+    static void a_name_too_long(KioskBootprofFlushFailure& test) {
+        test.out_ = test.dir_ + "/";
+        if (test.out_.size() < 298)
+            test.out_.resize(298, '/');
+        test.out_.resize(505, 'f');
+        *kiosk_bootprof_out_path = test.out_.c_str();
+    }
+
+    static void fsync_fails(KioskBootprofFlushFailure&) { bootprof_mock.fsync_fails = true; }
+
+    static void close_fails(KioskBootprofFlushFailure&) { bootprof_mock.close_fails = true; }
+
+    static void the_header_write_fails(KioskBootprofFlushFailure&) { fail_write(1); }
+
+    static void the_sample_write_fails(KioskBootprofFlushFailure&) { fail_write(2); }
+
+    static void the_module_count_write_fails(KioskBootprofFlushFailure&) { fail_write(3); }
+
+    static void the_module_line_write_fails(KioskBootprofFlushFailure&) { fail_write(4); }
+
   protected:
     void SetUp() override {
         KioskBootprof::SetUp();
         if (HasFatalFailure())
             return;
         out_ = path("flush");
-    }
-
-    void apply(Fault fault) {
         *kiosk_bootprof_out_path = out_.c_str();
-        switch (fault) {
-            case Fault::UNCREATABLE:
-                *kiosk_bootprof_out_path = "/nonexistent-directory/out";
-                break;
-            case Fault::NAME_TOO_LONG:
-                /* 505 bytes, so the name with its boot id does not fit, though the name cut to fit would open. */
-                out_ = dir_ + "/";
-                if (out_.size() < 298)
-                    out_.resize(298, '/');
-                out_.resize(505, 'f');
-                *kiosk_bootprof_out_path = out_.c_str();
-                break;
-            case Fault::FSYNC:
-                bootprof_mock.fsync_fails = true;
-                break;
-            case Fault::CLOSE:
-                bootprof_mock.close_fails = true;
-                break;
-            case Fault::HEADER_WRITE:
-                fail_write(1);
-                break;
-            case Fault::SAMPLE_WRITE:
-                fail_write(2);
-                break;
-            case Fault::MODULE_COUNT_WRITE:
-                fail_write(3);
-                break;
-            case Fault::MODULE_LINE_WRITE:
-                fail_write(4);
-                break;
-        }
     }
 
     /* One sample and one module, so the profile is four writes, and the one at this count fails. */
@@ -553,7 +528,7 @@ class KioskBootprofFlushFailure : public KioskBootprof, public testing::WithPara
 
 TEST_P(KioskBootprofFlushFailure, ReportsTheProfileNotAllWritten) {
     const FlushFailure& row = GetParam();
-    apply(row.fault);
+    row.arrange(*this);
     bool flushed = !row.status;
 
     const streams::Written written = streams::capture(dir_, [&flushed] { flushed = kiosk_bootprof_flush_output(); });
@@ -564,37 +539,19 @@ TEST_P(KioskBootprofFlushFailure, ReportsTheProfileNotAllWritten) {
     EXPECT_EQ(written.err, row.err) << "stderr";
 }
 
-const auto EACH_FLUSH_FAULT =
-    testing::Values(FlushFailure{"uncreatable", Fault::UNCREATABLE, false, "", 0},
-                    FlushFailure{"name_too_long", Fault::NAME_TOO_LONG, false, "", 0},
-                    FlushFailure{"fsync", Fault::FSYNC, false, "", 2},
-                    FlushFailure{"close", Fault::CLOSE, false, "", 2},
-                    FlushFailure{"header_write", Fault::HEADER_WRITE, false, "", 1},
-                    FlushFailure{"sample_write", Fault::SAMPLE_WRITE, false, "", 4},
-                    FlushFailure{"module_count_write", Fault::MODULE_COUNT_WRITE, false, "", 3},
-                    FlushFailure{"module_line_write", Fault::MODULE_LINE_WRITE, false, "", 4});
+const auto EACH_FLUSH_FAULT = testing::Values(
+    FlushFailure{"uncreatable", KioskBootprofFlushFailure::an_uncreatable_path, false, "", 0},
+    FlushFailure{"name_too_long", KioskBootprofFlushFailure::a_name_too_long, false, "", 0},
+    FlushFailure{"fsync", KioskBootprofFlushFailure::fsync_fails, false, "", 2},
+    FlushFailure{"close", KioskBootprofFlushFailure::close_fails, false, "", 2},
+    FlushFailure{"header_write", KioskBootprofFlushFailure::the_header_write_fails, false, "", 1},
+    FlushFailure{"sample_write", KioskBootprofFlushFailure::the_sample_write_fails, false, "", 4},
+    FlushFailure{"module_count_write", KioskBootprofFlushFailure::the_module_count_write_fails, false, "", 3},
+    FlushFailure{"module_line_write", KioskBootprofFlushFailure::the_module_line_write_fails, false, "", 4});
 
 INSTANTIATE_TEST_SUITE_P(EachFault, KioskBootprofFlushFailure, EACH_FLUSH_FAULT, row_name<FlushFailure>);
 
-/* How a run's scenario differs from the good one. */
-enum class Scenario {
-    GOOD,
-    NO_STAT,
-    NO_DISK,
-    NO_LOAD,
-    STAT_NONSENSE,
-    DISK_SHORT,
-    LOAD_SHORT,
-    NO_MODULES,
-    SIGNAL_AT_THE_THIRD_SLEEP,
-    MOVING_CLOCK,
-    STOPPED_BEFORE,
-    FOURTH_READ_FAILS,
-    FIFTH_READ_FAILS,
-    SIXTH_READ_FAILS,
-    SEVENTH_READ_FAILS,
-    FIRST_LSEEK_FAILS,
-};
+class KioskBootprofMain;
 
 /* What the sampler holds after a run, and the profile run.boot-1.txt it wrote. */
 struct After {
@@ -607,18 +564,55 @@ struct After {
     std::string profile;
 };
 
-/* A scenario, the arguments after argv[0], main's status, what it writes to stderr, and what it leaves. */
+/* How the run differs from the good one, the arguments after argv[0], main's status, what it writes to stderr, and
+ * what it leaves. */
 struct Invocation {
     const char* name;
-    Scenario scenario;
+    void (*const arrange)(KioskBootprofMain&);
     std::vector<const char*> args;
-    int status;
+    int32_t status;
     std::string err;
     testing::Matcher<const After&> after;
 };
 
 /* Each run starts in its scratch directory, so a relative output path lands there. */
 class KioskBootprofMain : public KioskBootprof, public testing::WithParamInterface<Invocation> {
+  public:
+    static void as_set_up(KioskBootprofMain&) {}
+
+    static void no_stat_source(KioskBootprofMain&) { bootprof_mock.source_path[SRC_STAT] = nullptr; }
+
+    static void no_disk_source(KioskBootprofMain&) { bootprof_mock.source_path[SRC_DISK] = nullptr; }
+
+    static void no_load_source(KioskBootprofMain&) { bootprof_mock.source_path[SRC_LOAD] = nullptr; }
+
+    static void the_stat_line_nonsense(KioskBootprofMain& test) { test.put("stat", "nonsense\n"); }
+
+    static void the_disk_line_short(KioskBootprofMain& test) { test.put("disk", "1 2\n"); }
+
+    static void the_load_line_short(KioskBootprofMain& test) { test.put("load", "0\n"); }
+
+    static void no_module_source(KioskBootprofMain&) { bootprof_mock.source_path[SRC_MODULES] = nullptr; }
+
+    static void a_signal_at_the_third_sleep(KioskBootprofMain&) { bootprof_mock.sleep_stop_at = 3; }
+
+    static void a_clock_moving_400_ms_a_read_and_a_signal_at_the_sixth_sleep(KioskBootprofMain&) {
+        bootprof_mock.clock_step_ns = 400000000ULL;
+        bootprof_mock.sleep_stop_at = 6;
+    }
+
+    static void stopped_before_the_start(KioskBootprofMain&) { *kiosk_bootprof_stop_now = 1; }
+
+    static void the_fourth_read_fails(KioskBootprofMain&) { bootprof_mock.read_fail_at = 4; }
+
+    static void the_fifth_read_fails(KioskBootprofMain&) { bootprof_mock.read_fail_at = 5; }
+
+    static void the_sixth_read_fails(KioskBootprofMain&) { bootprof_mock.read_fail_at = 6; }
+
+    static void the_seventh_read_fails(KioskBootprofMain&) { bootprof_mock.read_fail_at = 7; }
+
+    static void the_first_lseek_fails(KioskBootprofMain&) { bootprof_mock.lseek_fail_at = 1; }
+
   protected:
     void SetUp() override {
         start_ = std::filesystem::current_path();
@@ -633,59 +627,6 @@ class KioskBootprofMain : public KioskBootprof, public testing::WithParamInterfa
         KioskBootprof::TearDown();
     }
 
-    void apply(Scenario scenario) {
-        switch (scenario) {
-            case Scenario::GOOD:
-                break;
-            case Scenario::NO_STAT:
-                bootprof_mock.source_path[SRC_STAT] = nullptr;
-                break;
-            case Scenario::NO_DISK:
-                bootprof_mock.source_path[SRC_DISK] = nullptr;
-                break;
-            case Scenario::NO_LOAD:
-                bootprof_mock.source_path[SRC_LOAD] = nullptr;
-                break;
-            case Scenario::STAT_NONSENSE:
-                put("stat", "nonsense\n");
-                break;
-            case Scenario::DISK_SHORT:
-                put("disk", "1 2\n");
-                break;
-            case Scenario::LOAD_SHORT:
-                put("load", "0\n");
-                break;
-            case Scenario::NO_MODULES:
-                bootprof_mock.source_path[SRC_MODULES] = nullptr;
-                break;
-            case Scenario::SIGNAL_AT_THE_THIRD_SLEEP:
-                bootprof_mock.sleep_stop_at = 3;
-                break;
-            case Scenario::MOVING_CLOCK:
-                bootprof_mock.clock_step_ns = 400000000ULL;
-                bootprof_mock.sleep_stop_at = 6;
-                break;
-            case Scenario::STOPPED_BEFORE:
-                *kiosk_bootprof_stop_now = 1;
-                break;
-            case Scenario::FOURTH_READ_FAILS:
-                bootprof_mock.read_fail_at = 4;
-                break;
-            case Scenario::FIFTH_READ_FAILS:
-                bootprof_mock.read_fail_at = 5;
-                break;
-            case Scenario::SIXTH_READ_FAILS:
-                bootprof_mock.read_fail_at = 6;
-                break;
-            case Scenario::SEVENTH_READ_FAILS:
-                bootprof_mock.read_fail_at = 7;
-                break;
-            case Scenario::FIRST_LSEEK_FAILS:
-                bootprof_mock.lseek_fail_at = 1;
-                break;
-        }
-    }
-
     After after() const {
         return After{*kiosk_bootprof_n_samples,   *kiosk_bootprof_n_late,   *kiosk_bootprof_n_mods,
                      *kiosk_bootprof_interval_ms, bootprof_mock.read_calls, *kiosk_bootprof_stop_now,
@@ -697,7 +638,7 @@ class KioskBootprofMain : public KioskBootprof, public testing::WithParamInterfa
 
 TEST_P(KioskBootprofMain, EndsWithItsStatusAndReason) {
     const Invocation& row = GetParam();
-    apply(row.scenario);
+    row.arrange(*this);
     std::vector<const char*> argv = {"kiosk-bootprof"};
     (void)argv.insert(argv.end(), row.args.begin(), row.args.end());
     int32_t status = -1;
@@ -716,53 +657,53 @@ const std::string OPEN_FAILED = "kiosk-bootprof: open failed (/sys/block/sda/sta
 /* A device name too long for the disk path's buffer. */
 const std::string LONG_DEV(299, 'd');
 
-const auto START_ERRORS =
-    testing::Values(Invocation{"no_stat", Scenario::NO_STAT, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
-                    Invocation{"no_disk", Scenario::NO_DISK, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
-                    Invocation{"no_load", Scenario::NO_LOAD, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
-                    Invocation{"stat_does_not_parse",
-                               Scenario::STAT_NONSENSE,
-                               {},
-                               1,
-                               "kiosk-bootprof: /proc/stat cpu line did not parse 7 fields\n",
-                               _},
-                    Invocation{"disk_does_not_parse",
-                               Scenario::DISK_SHORT,
-                               {"1"},
-                               1,
-                               "kiosk-bootprof: /sys/block/mmcblk0/stat did not parse 11 fields\n",
-                               _},
-                    Invocation{"load_does_not_parse",
-                               Scenario::LOAD_SHORT,
-                               {"1", "0"},
-                               1,
-                               "kiosk-bootprof: /proc/loadavg field 4 did not parse\n",
-                               _},
-                    Invocation{"device_name_too_long",
-                               Scenario::GOOD,
-                               {"0", "1000", "m", LONG_DEV.c_str()},
-                               1,
-                               "kiosk-bootprof: the device name is too long: " + LONG_DEV + "\n",
-                               Field("reads", &After::reads, 0U)},
-                    Invocation{"profile_not_written",
-                               Scenario::GOOD,
-                               {"0", "1000", "/data/boot-cpu-io"},
-                               1,
-                               "kiosk-bootprof: the profile was not all written to /data/boot-cpu-io\n",
-                               Field("samples", &After::samples, 1U)});
+const auto START_ERRORS = testing::Values(
+    Invocation{"no_stat", KioskBootprofMain::no_stat_source, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
+    Invocation{"no_disk", KioskBootprofMain::no_disk_source, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
+    Invocation{"no_load", KioskBootprofMain::no_load_source, {"1", "10", "m", "sda"}, 1, OPEN_FAILED, _},
+    Invocation{"stat_does_not_parse",
+               KioskBootprofMain::the_stat_line_nonsense,
+               {},
+               1,
+               "kiosk-bootprof: /proc/stat cpu line did not parse 7 fields\n",
+               _},
+    Invocation{"disk_does_not_parse",
+               KioskBootprofMain::the_disk_line_short,
+               {"1"},
+               1,
+               "kiosk-bootprof: /sys/block/mmcblk0/stat did not parse 11 fields\n",
+               _},
+    Invocation{"load_does_not_parse",
+               KioskBootprofMain::the_load_line_short,
+               {"1", "0"},
+               1,
+               "kiosk-bootprof: /proc/loadavg field 4 did not parse\n",
+               _},
+    Invocation{"device_name_too_long",
+               KioskBootprofMain::as_set_up,
+               {"0", "1000", "m", LONG_DEV.c_str()},
+               1,
+               "kiosk-bootprof: the device name is too long: " + LONG_DEV + "\n",
+               Field("reads", &After::reads, 0U)},
+    Invocation{"profile_not_written",
+               KioskBootprofMain::as_set_up,
+               {"0", "1000", "/data/boot-cpu-io"},
+               1,
+               "kiosk-bootprof: the profile was not all written to /data/boot-cpu-io\n",
+               Field("samples", &After::samples, 1U)});
 
 INSTANTIATE_TEST_SUITE_P(StartErrors, KioskBootprofMain, START_ERRORS, row_name<Invocation>);
 
 const auto RUNS = testing::Values(
     Invocation{"arguments_not_numbers_read_as_zero",
-               Scenario::GOOD,
+               KioskBootprofMain::as_set_up,
                {"bad", "bad", "run", "sda"},
                0,
                "",
                AllOf(Field("samples", &After::samples, 1U), Field("interval", &After::interval, 1000U))},
     Invocation{
         "one_sample_then_the_duration_stops_it",
-        Scenario::GOOD,
+        KioskBootprofMain::as_set_up,
         {"0", "0", "run", "sda"},
         0,
         "",
@@ -773,13 +714,13 @@ const auto RUNS = testing::Values(
               Field("profile", &After::profile, HasSubstr("#M count=2 overflow=0\n#M 0.00 mod_a\n#M 0.00 mod_b\n")))},
     Invocation{
         "stopped_by_a_signal_on_a_frozen_clock",
-        Scenario::SIGNAL_AT_THE_THIRD_SLEEP,
+        KioskBootprofMain::a_signal_at_the_third_sleep,
         {"100", "50", "run"},
         0,
         "",
         AllOf(Field("samples", &After::samples, 3U), Field("late", &After::late, 0U), Field("stop", &After::stop, 1))},
     Invocation{"every_sample_late_on_a_moving_clock",
-               Scenario::MOVING_CLOCK,
+               KioskBootprofMain::a_clock_moving_400_ms_a_read_and_a_signal_at_the_sixth_sleep,
                {"100", "1", "run", "sda"},
                0,
                "",
@@ -787,19 +728,19 @@ const auto RUNS = testing::Values(
                      Field("late", &After::late, 6U),
                      Field("profile", &After::profile, HasSubstr("samples=6 late=6")))},
     Invocation{"no_module_file",
-               Scenario::NO_MODULES,
+               KioskBootprofMain::no_module_source,
                {"0", "1000", "run", "sda"},
                0,
                "",
                Field("modules", &After::modules, 0U)},
     Invocation{"stopped_before_the_first_sample",
-               Scenario::STOPPED_BEFORE,
+               KioskBootprofMain::stopped_before_the_start,
                {"100", "1000", "run", "sda"},
                0,
                "",
                Field("samples", &After::samples, 0U)},
     Invocation{"the_sample_buffer_fills",
-               Scenario::GOOD,
+               KioskBootprofMain::as_set_up,
                {"100000", "1", "run", "sda"},
                0,
                "",
@@ -809,31 +750,31 @@ INSTANTIATE_TEST_SUITE_P(Runs, KioskBootprofMain, RUNS, row_name<Invocation>);
 
 const auto SOURCE_FAILURES =
     testing::Values(Invocation{"the_cpu_read_fails",
-                               Scenario::FOURTH_READ_FAILS,
+                               KioskBootprofMain::the_fourth_read_fails,
                                {"100", "1000", "run", "sda"},
                                0,
                                "",
                                Field("samples", &After::samples, 0U)},
                     Invocation{"the_disk_read_fails",
-                               Scenario::FIFTH_READ_FAILS,
+                               KioskBootprofMain::the_fifth_read_fails,
                                {"100", "1000", "run", "sda"},
                                0,
                                "",
                                Field("samples", &After::samples, 0U)},
                     Invocation{"the_load_read_fails",
-                               Scenario::SIXTH_READ_FAILS,
+                               KioskBootprofMain::the_sixth_read_fails,
                                {"100", "1000", "run", "sda"},
                                0,
                                "",
                                Field("samples", &After::samples, 0U)},
                     Invocation{"the_module_read_fails",
-                               Scenario::SEVENTH_READ_FAILS,
+                               KioskBootprofMain::the_seventh_read_fails,
                                {"0", "1000", "run", "sda"},
                                0,
                                "",
                                AllOf(Field("samples", &After::samples, 1U), Field("modules", &After::modules, 0U))},
                     Invocation{"the_first_lseek_fails",
-                               Scenario::FIRST_LSEEK_FAILS,
+                               KioskBootprofMain::the_first_lseek_fails,
                                {"0", "1000", "run", "sda"},
                                1,
                                "kiosk-bootprof: /proc/stat cpu line did not parse 7 fields\n",

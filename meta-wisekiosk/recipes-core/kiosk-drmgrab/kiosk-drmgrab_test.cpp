@@ -78,98 +78,59 @@ TEST_F(KioskDrmgrab, WritesTheFrameThePanelScansOut) {
     EXPECT_EQ(drmgrab_mock.requested, 9U) << "the framebuffer described: the one the lit CRTC shows";
 }
 
-/* Each way the tool fails. */
-enum class Fault {
-    OPEN,
-    RESOURCES,
-    NO_CRTCS,
-    NEGATIVE_CRTC_COUNT,
-    CRTC_MISSING,
-    CRTC_IDLE,
-    CRTC_DARK,
-    FRAMEBUFFER,
-    HANDLE,
-    EXPORT,
-    LSEEK,
-    BEFORE_PLANE,
-    MMAP,
-    MALLOC,
-    IOCTL,
-    SHORT_WRITE,
-    FLUSH,
-};
+class KioskDrmgrabDeathTest;
 
-/* A fault, and what the tool writes before it exits 1. */
+/* A way the tool fails, and what it writes before it exits 1. */
 struct Failure {
     const char* name;
-    Fault fault;
+    void (*const arrange)(KioskDrmgrabDeathTest&);
     std::string out;
     std::string err;
 };
 
 class KioskDrmgrabDeathTest : public KioskDrmgrab, public testing::WithParamInterface<Failure> {
-  protected:
-    void apply(Fault fault) {
-        switch (fault) {
-            case Fault::OPEN:
-                drmgrab_mock.card = -1;
-                break;
-            case Fault::RESOURCES:
-                drmgrab_mock.resources = nullptr;
-                break;
-            case Fault::NO_CRTCS:
-                resources_.count_crtcs = 0;
-                break;
-            case Fault::NEGATIVE_CRTC_COUNT:
-                resources_.count_crtcs = -1;
-                resources_.crtcs = nullptr;
-                break;
-            case Fault::CRTC_MISSING:
-                drmgrab_mock.crtcs[2] = nullptr;
-                break;
-            case Fault::CRTC_IDLE:
-                drmgrab_mock.crtcs[2] = &idle_;
-                break;
-            case Fault::CRTC_DARK:
-                drmgrab_mock.crtcs[2] = &dark_;
-                break;
-            case Fault::FRAMEBUFFER:
-                drmgrab_mock.fb = nullptr;
-                break;
-            case Fault::HANDLE:
-                framebuffer_.handles[0] = 0;
-                break;
-            case Fault::EXPORT:
-                drmgrab_mock.export_status = -1;
-                break;
-            case Fault::LSEEK:
-                drmgrab_mock.end = -1;
-                break;
-            case Fault::BEFORE_PLANE:
-                drmgrab_mock.end = PLANE_OFFSET - 1;
-                break;
-            case Fault::MMAP:
-                drmgrab_mock.map_fails = true;
-                break;
-            case Fault::MALLOC:
-                drmgrab_mock.malloc_fails = true;
-                break;
-            case Fault::IOCTL:
-                drmgrab_mock.ioctl_status = -1;
-                break;
-            case Fault::SHORT_WRITE:
-                drmgrab_mock.short_write = true;
-                break;
-            case Fault::FLUSH:
-                drmgrab_mock.flush_status = -1;
-                break;
-        }
+  public:
+    static void the_card_does_not_open(KioskDrmgrabDeathTest&) { drmgrab_mock.card = -1; }
+
+    static void no_resources(KioskDrmgrabDeathTest&) { drmgrab_mock.resources = nullptr; }
+
+    static void no_crtcs(KioskDrmgrabDeathTest& test) { test.resources_.count_crtcs = 0; }
+
+    static void a_negative_crtc_count(KioskDrmgrabDeathTest& test) {
+        test.resources_.count_crtcs = -1;
+        test.resources_.crtcs = nullptr;
     }
+
+    static void the_third_crtc_missing(KioskDrmgrabDeathTest&) { drmgrab_mock.crtcs[2] = nullptr; }
+
+    static void the_third_crtc_idle(KioskDrmgrabDeathTest& test) { drmgrab_mock.crtcs[2] = &test.idle_; }
+
+    static void the_third_crtc_dark(KioskDrmgrabDeathTest& test) { drmgrab_mock.crtcs[2] = &test.dark_; }
+
+    static void no_framebuffer(KioskDrmgrabDeathTest&) { drmgrab_mock.fb = nullptr; }
+
+    static void no_handle(KioskDrmgrabDeathTest& test) { test.framebuffer_.handles[0] = 0; }
+
+    static void the_export_fails(KioskDrmgrabDeathTest&) { drmgrab_mock.export_status = -1; }
+
+    static void the_lseek_fails(KioskDrmgrabDeathTest&) { drmgrab_mock.end = -1; }
+
+    static void the_buffer_ends_before_its_plane(KioskDrmgrabDeathTest&) { drmgrab_mock.end = PLANE_OFFSET - 1; }
+
+    static void the_map_fails(KioskDrmgrabDeathTest&) { drmgrab_mock.map_fails = true; }
+
+    static void the_malloc_fails(KioskDrmgrabDeathTest&) { drmgrab_mock.malloc_fails = true; }
+
+    static void the_ioctl_fails(KioskDrmgrabDeathTest&) { drmgrab_mock.ioctl_status = -1; }
+
+    static void a_short_write(KioskDrmgrabDeathTest&) { drmgrab_mock.short_write = true; }
+
+    static void the_flush_fails(KioskDrmgrabDeathTest&) { drmgrab_mock.flush_status = -1; }
 };
 
 TEST_P(KioskDrmgrabDeathTest, ExitsOneWithTheReason) {
     const Failure& failure = GetParam();
-    apply(failure.fault);
+    failure.arrange(*this);
 
     const streams::Ended ended = streams::capture_in_child(dir_, [] { (void)kiosk_drmgrab_main(); });
 
@@ -181,25 +142,33 @@ TEST_P(KioskDrmgrabDeathTest, ExitsOneWithTheReason) {
 const std::string NO_FRAME = "kiosk-drmgrab: the panel is driven at no mode, or shows no buffer\n";
 
 const auto EACH_FAULT = testing::Values(
-    Failure{"open", Fault::OPEN, "", "kiosk-drmgrab: /dev/dri/card0: No such file or directory\n"},
-    Failure{"no_resources", Fault::RESOURCES, "", "kiosk-drmgrab: no display resources: Permission denied\n"},
-    Failure{"no_CRTCs", Fault::NO_CRTCS, "", NO_FRAME},
-    Failure{"negative_CRTC_count", Fault::NEGATIVE_CRTC_COUNT, "", NO_FRAME},
-    Failure{"CRTC_missing", Fault::CRTC_MISSING, "", NO_FRAME},
-    Failure{"CRTC_idle", Fault::CRTC_IDLE, "", NO_FRAME},
-    Failure{"CRTC_dark", Fault::CRTC_DARK, "", NO_FRAME},
-    Failure{"no_framebuffer", Fault::FRAMEBUFFER, "", "kiosk-drmgrab: describe the buffer: Invalid argument\n"},
-    Failure{"no_handle", Fault::HANDLE, "", "kiosk-drmgrab: the driver gives this user no handle to the buffer\n"},
-    Failure{"export", Fault::EXPORT, "", "kiosk-drmgrab: export the buffer: No such file or directory\n"},
-    Failure{"lseek", Fault::LSEEK, "", "kiosk-drmgrab: size the buffer: Illegal seek\n"},
-    Failure{"ends_before_its_plane", Fault::BEFORE_PLANE, "",
+    Failure{"open", KioskDrmgrabDeathTest::the_card_does_not_open, "",
+            "kiosk-drmgrab: /dev/dri/card0: No such file or directory\n"},
+    Failure{"no_resources", KioskDrmgrabDeathTest::no_resources, "",
+            "kiosk-drmgrab: no display resources: Permission denied\n"},
+    Failure{"no_CRTCs", KioskDrmgrabDeathTest::no_crtcs, "", NO_FRAME},
+    Failure{"negative_CRTC_count", KioskDrmgrabDeathTest::a_negative_crtc_count, "", NO_FRAME},
+    Failure{"CRTC_missing", KioskDrmgrabDeathTest::the_third_crtc_missing, "", NO_FRAME},
+    Failure{"CRTC_idle", KioskDrmgrabDeathTest::the_third_crtc_idle, "", NO_FRAME},
+    Failure{"CRTC_dark", KioskDrmgrabDeathTest::the_third_crtc_dark, "", NO_FRAME},
+    Failure{"no_framebuffer", KioskDrmgrabDeathTest::no_framebuffer, "",
+            "kiosk-drmgrab: describe the buffer: Invalid argument\n"},
+    Failure{"no_handle", KioskDrmgrabDeathTest::no_handle, "",
+            "kiosk-drmgrab: the driver gives this user no handle to the buffer\n"},
+    Failure{"export", KioskDrmgrabDeathTest::the_export_fails, "",
+            "kiosk-drmgrab: export the buffer: No such file or directory\n"},
+    Failure{"lseek", KioskDrmgrabDeathTest::the_lseek_fails, "", "kiosk-drmgrab: size the buffer: Illegal seek\n"},
+    Failure{"ends_before_its_plane", KioskDrmgrabDeathTest::the_buffer_ends_before_its_plane, "",
             "kiosk-drmgrab: the buffer ends before its first plane\n"},
-    Failure{"mmap", Fault::MMAP, "", "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
-    Failure{"malloc", Fault::MALLOC, "", "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
-    Failure{"ioctl", Fault::IOCTL, "", "kiosk-drmgrab: wait for the buffer: Device or resource busy\n"},
-    Failure{"short_write", Fault::SHORT_WRITE, HEADER + IMAGE_LESS_LAST,
+    Failure{"mmap", KioskDrmgrabDeathTest::the_map_fails, "",
+            "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
+    Failure{"malloc", KioskDrmgrabDeathTest::the_malloc_fails, "",
+            "kiosk-drmgrab: map the buffer: Cannot allocate memory\n"},
+    Failure{"ioctl", KioskDrmgrabDeathTest::the_ioctl_fails, "",
+            "kiosk-drmgrab: wait for the buffer: Device or resource busy\n"},
+    Failure{"short_write", KioskDrmgrabDeathTest::a_short_write, HEADER + IMAGE_LESS_LAST,
             "kiosk-drmgrab: write the buffer: No space left on device\n"},
-    Failure{"flush", Fault::FLUSH, HEADER + IMAGE_LESS_LAST + "l",
+    Failure{"flush", KioskDrmgrabDeathTest::the_flush_fails, HEADER + IMAGE_LESS_LAST + "l",
             "kiosk-drmgrab: write the buffer: Input/output error\n"});
 
 INSTANTIATE_TEST_SUITE_P(EachFault, KioskDrmgrabDeathTest, EACH_FAULT, row_name<Failure>);

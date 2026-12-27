@@ -452,51 +452,39 @@ TEST_F(KioskBrowserMainDeathTest, MainWithNoArgumentsVectorAborts) {
     EXPECT_THAT(ended.written.err, streams::failed_assertion_in("main")) << "stderr: main's assertion";
 }
 
-/* Each way the program exits. */
-enum class Act {
-    DIE,
-    TERMINATED,
-    SWITCH_AWAY,
-    USAGE_NO_URL,
-    USAGE_TWO_ARGUMENTS,
-    RUN_WITH_A_URL,
-};
+class KioskBrowserDeathTest;
 
-/* An act, how the program ends (its status and what it writes to stderr, with nothing on stdout), and the
+/* A way the program exits, how it ends (its status and what it writes to stderr, with nothing on stdout), and the
  * scenario it acts in: the console switch file's text, or nullptr for the fixture's, and whether WebKit has the
  * damage feature. */
 struct Exit {
     const char* name;
-    Act act;
-    int status;
+    void (*const act)(KioskBrowserDeathTest&);
+    int32_t status;
     std::string err;
     const char* active;
     bool damage_feature;
 };
 
 class KioskBrowserDeathTest : public KioskBrowser, public testing::WithParamInterface<Exit> {
-  protected:
-    void act(Act act) {
-        switch (act) {
-            case Act::DIE:
-                kiosk_browser_die("why");
-            case Act::TERMINATED:
-                kiosk_browser_on_terminated(&browser_mock.view_object, WEBKIT_WEB_PROCESS_CRASHED);
-                break;
-            case Act::SWITCH_AWAY:
-                (void)kiosk_browser_on_switch(active_fd_, G_IO_PRI, nullptr);
-                break;
-            case Act::USAGE_NO_URL:
-                (void)run_main({"kiosk-browser"});
-                break;
-            case Act::USAGE_TWO_ARGUMENTS:
-                (void)run_main({"kiosk-browser", "http://x", "extra"});
-                break;
-            case Act::RUN_WITH_A_URL:
-                (void)run_main({"kiosk-browser", "http://x"});
-                break;
-        }
+  public:
+    static void die(KioskBrowserDeathTest&) { kiosk_browser_die("why"); }
+
+    static void the_web_process_crashes(KioskBrowserDeathTest&) {
+        kiosk_browser_on_terminated(&browser_mock.view_object, WEBKIT_WEB_PROCESS_CRASHED);
     }
+
+    static void switch_away(KioskBrowserDeathTest& test) {
+        (void)kiosk_browser_on_switch(test.active_fd_, G_IO_PRI, nullptr);
+    }
+
+    static void run_with_no_url(KioskBrowserDeathTest&) { (void)run_main({"kiosk-browser"}); }
+
+    static void run_with_two_arguments(KioskBrowserDeathTest&) {
+        (void)run_main({"kiosk-browser", "http://x", "extra"});
+    }
+
+    static void run_with_a_url(KioskBrowserDeathTest&) { (void)run_main({"kiosk-browser", "http://x"}); }
 };
 
 TEST_P(KioskBrowserDeathTest, EndsWithItsStatusAndReason) {
@@ -505,7 +493,7 @@ TEST_P(KioskBrowserDeathTest, EndsWithItsStatusAndReason) {
         put_active(ending.active);
     browser_mock.has_damage_feature = ending.damage_feature;
 
-    const streams::Ended ended = streams::capture_in_child(dir_, [this, &ending] { act(ending.act); });
+    const streams::Ended ended = streams::capture_in_child(dir_, [this, &ending] { ending.act(*this); });
 
     EXPECT_EQ(ended.exit_code, ending.status) << "the status the program exited with";
     EXPECT_EQ(ended.written.err, ending.err) << "stderr: the reason";
@@ -513,12 +501,13 @@ TEST_P(KioskBrowserDeathTest, EndsWithItsStatusAndReason) {
 }
 
 const auto EACH_EXIT =
-    testing::Values(Exit{"die", Act::DIE, 1, "kiosk-browser: why\n", nullptr, true},
-                    Exit{"terminated", Act::TERMINATED, 1, "kiosk-browser: the web process ended\n", nullptr, true},
-                    Exit{"switch_away", Act::SWITCH_AWAY, 0, "", nullptr, true},
-                    Exit{"usage_argc_1", Act::USAGE_NO_URL, 1, USAGE, nullptr, true},
-                    Exit{"usage_argc_3", Act::USAGE_TWO_ARGUMENTS, 1, USAGE, nullptr, true},
-                    Exit{"no_damage_feature", Act::RUN_WITH_A_URL, 1,
+    testing::Values(Exit{"die", KioskBrowserDeathTest::die, 1, "kiosk-browser: why\n", nullptr, true},
+                    Exit{"terminated", KioskBrowserDeathTest::the_web_process_crashes, 1,
+                         "kiosk-browser: the web process ended\n", nullptr, true},
+                    Exit{"switch_away", KioskBrowserDeathTest::switch_away, 0, "", nullptr, true},
+                    Exit{"usage_argc_1", KioskBrowserDeathTest::run_with_no_url, 1, USAGE, nullptr, true},
+                    Exit{"usage_argc_3", KioskBrowserDeathTest::run_with_two_arguments, 1, USAGE, nullptr, true},
+                    Exit{"no_damage_feature", KioskBrowserDeathTest::run_with_a_url, 1,
                          "kiosk-browser: this WebKit has no PropagateDamagingInformation\n", "tty1\n", false});
 
 INSTANTIATE_TEST_SUITE_P(EachExit, KioskBrowserDeathTest, EACH_EXIT, row_name<Exit>);
