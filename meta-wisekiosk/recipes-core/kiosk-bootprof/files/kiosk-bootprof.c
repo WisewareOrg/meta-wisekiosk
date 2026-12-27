@@ -108,6 +108,7 @@ static bool parse_ulls(const char* s, uint64_t* out, uint32_t want) {
     char* end;
 
     for (i = 0; i < want; i++) {
+        out[i] = 0;
         s += strspn(s, " \t");
         if (*s < '0' || *s > '9')
             break;
