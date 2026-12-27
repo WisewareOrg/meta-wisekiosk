@@ -1,0 +1,484 @@
+/* Unit tests for files/kiosk-browser.c, linked through kiosk-browser_test_exports.c. GLib, WPE WebKit and systemd's
+ * notification calls are mocks that record in browser_mock what the program asks of them and answer as the test
+ * says; the console switch file is a scratch file the test writes. A path that returns runs in process with both
+ * streams captured; a path that exits is a death test, whose child sends stdout to a scratch file the test reads
+ * once the child has exited.
+ */
+#include <fcntl.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include "kiosk-browser_mock.h"
+#include "kiosk-browser_test_exports.h"
+#include "streams.hpp"
+
+namespace {
+
+const std::string USAGE = "kiosk-browser: usage: kiosk-browser URL\n";
+
+/* The program's start: the console in front is tty2, and WebKit has the damage feature. Each test has its own
+ * scratch directory, and a descriptor open on its console switch file. */
+class KioskBrowser : public testing::Test {
+  protected:
+    void SetUp() override {
+        std::string pattern = testing::TempDir() + "kiosk-browser-XXXXXX";
+
+        ASSERT_NE(mkdtemp(pattern.data()), nullptr) << "the scratch directory under " << testing::TempDir();
+        dir_ = pattern;
+        active_ = dir_ + "/active";
+        mock_reset();
+        *kiosk_browser_url = nullptr;
+        *kiosk_browser_failed = FALSE;
+        *kiosk_browser_logged = FALSE;
+        browser_mock.active_exists = true;
+        browser_mock.active_path = active_.c_str();
+        browser_mock.has_damage_feature = true;
+        browser_mock.fd_added = -1;
+        put_active("tty2\n");
+        active_fd_ = open(active_.c_str(), O_RDONLY | O_CLOEXEC);
+        ASSERT_GE(active_fd_, 0) << "the descriptor on " << active_;
+    }
+
+    void TearDown() override {
+        if (active_fd_ >= 0)
+            (void)close(active_fd_);
+        std::filesystem::remove_all(dir_);
+    }
+
+    /* Write the console switch file, replacing what it held. */
+    void put_active(const std::string& text) const {
+        std::ofstream file(active_, std::ios::binary | std::ios::trunc);
+
+        file << text;
+        file.close();
+        if (file.fail())
+            throw std::system_error(errno, std::generic_category(), active_);
+    }
+
+    /* Run main with these arguments, argv[0] first. */
+    static int run_main(std::vector<const char*> args) {
+        return kiosk_browser_main(static_cast<int>(args.size()), const_cast<char**>(args.data()));
+    }
+
+    std::string dir_;
+    std::string active_;
+    int active_fd_ = -1;
+};
+
+TEST_F(KioskBrowser, LoadAsksForThePageOnce) {
+    *kiosk_browser_url = "http://localhost:8080";
+    gboolean kept = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [&kept] { kept = kiosk_browser_load(&browser_mock.view_object); });
+
+    EXPECT_EQ(kept, G_SOURCE_REMOVE) << "what load tells its timeout source: run no more";
+    EXPECT_STREQ(browser_mock.loaded_uri, "http://localhost:8080") << "the page the view was asked to load";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, ACancelledLoadIsNotRetried) {
+    GError cancelled = {WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED, const_cast<char*>("cancelled")};
+    gboolean handled = TRUE;
+
+    const streams::Written written = streams::capture(dir_, [&handled, &cancelled] {
+        handled = kiosk_browser_on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED,
+                                               const_cast<char*>("http://x"), &cancelled);
+    });
+
+    EXPECT_EQ(handled, FALSE) << "whether the failure was handled, which leaves WebKit's own handling to run";
+    EXPECT_EQ(*kiosk_browser_failed, TRUE) << "failed, which keeps the finish of this load from reading as loaded";
+    EXPECT_EQ(*kiosk_browser_logged, FALSE) << "logged: a cancel is no failure to log";
+    EXPECT_EQ(browser_mock.timeout_count, 0U) << "the retries scheduled";
+    EXPECT_STREQ(browser_mock.notices, "") << "what was sent to the service manager";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFailedLoadIsLoggedAndRetriedEveryFiveSeconds) {
+    GError refused = {WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_FAILED, const_cast<char*>("refused")};
+    gboolean handled = TRUE;
+
+    const streams::Written written = streams::capture(dir_, [&handled, &refused] {
+        handled = kiosk_browser_on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED,
+                                               const_cast<char*>("http://x"), &refused);
+    });
+
+    EXPECT_EQ(handled, FALSE) << "whether the failure was handled, which leaves WebKit's own handling to run";
+    EXPECT_EQ(*kiosk_browser_logged, TRUE) << "logged, so the next failure is not logged again";
+    EXPECT_EQ(browser_mock.timeout_count, 1U) << "the retries scheduled";
+    EXPECT_EQ(browser_mock.timeout_interval, 5U) << "the seconds before the retry";
+    EXPECT_EQ(browser_mock.timeout_function, kiosk_browser_load_address) << "what the retry runs: load";
+    EXPECT_EQ(browser_mock.timeout_data, &browser_mock.view_object) << "the view the retry loads into";
+    EXPECT_STREQ(browser_mock.notices, "STATUS=load failed: refused\n") << "the status: the error";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "kiosk-browser: load of http://x failed: refused, retrying every 5 s\n") << "stderr";
+}
+
+/* A cancel's code in another domain is another error. */
+TEST_F(KioskBrowser, AnotherDomainsErrorIsLoggedAndRetried) {
+    GError other_domain = {77, WEBKIT_NETWORK_ERROR_CANCELLED, const_cast<char*>("other")};
+    gboolean handled = TRUE;
+
+    const streams::Written written = streams::capture(dir_, [&handled, &other_domain] {
+        handled = kiosk_browser_on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED,
+                                               const_cast<char*>("http://x"), &other_domain);
+    });
+
+    EXPECT_EQ(handled, FALSE) << "whether the failure was handled, which leaves WebKit's own handling to run";
+    EXPECT_EQ(*kiosk_browser_logged, TRUE) << "logged, so the next failure is not logged again";
+    EXPECT_EQ(browser_mock.timeout_count, 1U) << "the retries scheduled";
+    EXPECT_STREQ(browser_mock.notices, "STATUS=load failed: other\n") << "the status: the error";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "kiosk-browser: load of http://x failed: other, retrying every 5 s\n") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFailureAlreadyLoggedIsNotLoggedAgain) {
+    GError refused = {WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_FAILED, const_cast<char*>("refused")};
+    *kiosk_browser_logged = TRUE;
+
+    const streams::Written written = streams::capture(dir_, [&refused] {
+        (void)kiosk_browser_on_load_failed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED,
+                                           const_cast<char*>("http://x"), &refused);
+    });
+
+    EXPECT_EQ(browser_mock.timeout_count, 1U) << "the retries scheduled";
+    EXPECT_STREQ(browser_mock.notices, "STATUS=load failed: refused\n") << "the status: the error";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr, where a failure was logged already";
+}
+
+TEST_F(KioskBrowser, AStartedLoadClearsTheFailure) {
+    browser_mock.title = "Page";
+    *kiosk_browser_failed = TRUE;
+    *kiosk_browser_logged = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_STARTED); });
+
+    EXPECT_EQ(*kiosk_browser_failed, FALSE) << "failed, for the load now under way";
+    EXPECT_EQ(*kiosk_browser_logged, TRUE) << "logged, which only a load that finishes clears";
+    EXPECT_STREQ(browser_mock.notices, "") << "the status sent, where nothing has loaded yet";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFinishedLoadSendsLoadedAndItsTitle) {
+    browser_mock.title = "Page";
+    *kiosk_browser_logged = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED); });
+
+    EXPECT_EQ(*kiosk_browser_logged, FALSE) << "logged, so the next failure is logged again";
+    EXPECT_STREQ(browser_mock.notices, "STATUS=loaded Page\n") << "the status: loaded, and the title";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFailedLoadsFinishSendsNothing) {
+    browser_mock.title = "Page";
+    *kiosk_browser_failed = TRUE;
+    *kiosk_browser_logged = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED); });
+
+    EXPECT_EQ(*kiosk_browser_logged, TRUE) << "logged, where the load failed";
+    EXPECT_STREQ(browser_mock.notices, "") << "the status sent, where the page shown is the last one";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFinishWithNoTitleSendsNothing) {
+    *kiosk_browser_logged = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED); });
+
+    EXPECT_EQ(*kiosk_browser_logged, TRUE) << "logged, where no page has a title";
+    EXPECT_STREQ(browser_mock.notices, "") << "the status sent";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFinishWithAnEmptyTitleSendsNothing) {
+    browser_mock.title = "";
+    *kiosk_browser_logged = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_FINISHED); });
+
+    EXPECT_EQ(*kiosk_browser_logged, TRUE) << "logged, where the page's title is empty";
+    EXPECT_STREQ(browser_mock.notices, "") << "the status sent";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, ARedirectSendsNothing) {
+    browser_mock.title = "Page";
+
+    const streams::Written written = streams::capture(
+        dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_REDIRECTED); });
+
+    EXPECT_STREQ(browser_mock.notices, "") << "the status sent, which only a finish sends";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, ACommitSendsNothing) {
+    browser_mock.title = "Page";
+
+    const streams::Written written =
+        streams::capture(dir_, [] { kiosk_browser_on_load_changed(&browser_mock.view_object, WEBKIT_LOAD_COMMITTED); });
+
+    EXPECT_STREQ(browser_mock.notices, "") << "the status sent, which only a finish sends";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AskRunsAScriptWhoseAnswerGoesToOnAnswer) {
+    gboolean kept = FALSE;
+
+    const streams::Written written =
+        streams::capture(dir_, [&kept] { kept = kiosk_browser_ask(&browser_mock.view_object); });
+
+    EXPECT_EQ(kept, G_SOURCE_CONTINUE) << "what ask tells its timeout source: run again";
+    EXPECT_STREQ(browser_mock.script_run, "0") << "the script run in the page";
+    EXPECT_EQ(browser_mock.script_callback, kiosk_browser_on_answer_address) << "where its outcome goes: on_answer";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, NoAnswerPetsNoWatchdog) {
+    const streams::Written written = streams::capture(
+        dir_, [] { kiosk_browser_on_answer(reinterpret_cast<GObject*>(&browser_mock.view_object), nullptr, nullptr); });
+
+    EXPECT_STREQ(browser_mock.notices, "") << "what was sent to the service manager, where the page did not answer";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AnAnswerPetsTheWatchdog) {
+    browser_mock.answers = true;
+
+    const streams::Written written = streams::capture(
+        dir_, [] { kiosk_browser_on_answer(reinterpret_cast<GObject*>(&browser_mock.view_object), nullptr, nullptr); });
+
+    EXPECT_STREQ(browser_mock.notices, "WATCHDOG=1\n") << "what was sent to the service manager";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, Tty2IsNotVt1) {
+    gboolean front = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [this, &front] { front = kiosk_browser_on_vt1(active_fd_); });
+
+    EXPECT_EQ(front, FALSE) << "whether vt1 is in front, where the file reads tty2";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, Tty1IsVt1) {
+    put_active("tty1\n");
+    gboolean front = FALSE;
+
+    const streams::Written written =
+        streams::capture(dir_, [this, &front] { front = kiosk_browser_on_vt1(active_fd_); });
+
+    EXPECT_EQ(front, TRUE) << "whether vt1 is in front, where the file reads tty1";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, Tty12IsNotVt1) {
+    put_active("tty12\n");
+    gboolean front = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [this, &front] { front = kiosk_browser_on_vt1(active_fd_); });
+
+    EXPECT_EQ(front, FALSE) << "whether vt1 is in front, where the file reads tty12";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, ATruncatedNameIsNotVt1) {
+    put_active("tty");
+    gboolean front = TRUE;
+
+    const streams::Written written =
+        streams::capture(dir_, [this, &front] { front = kiosk_browser_on_vt1(active_fd_); });
+
+    EXPECT_EQ(front, FALSE) << "whether vt1 is in front, where the file reads tty and no number";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, AFileThatCannotBeReadCountsAsVt1) {
+    gboolean front = FALSE;
+
+    const streams::Written written = streams::capture(dir_, [&front] { front = kiosk_browser_on_vt1(-1); });
+
+    EXPECT_EQ(front, TRUE) << "whether vt1 is in front, where the file cannot be read";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, ASwitchToVt1KeepsThePage) {
+    put_active("tty1\n");
+    gboolean kept = FALSE;
+
+    const streams::Written written =
+        streams::capture(dir_, [this, &kept] { kept = kiosk_browser_on_switch(active_fd_, G_IO_PRI, nullptr); });
+
+    EXPECT_EQ(kept, G_SOURCE_CONTINUE) << "what on_switch tells its source: watch on";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, WaitsForVt1ThenRunsThePage) {
+    browser_mock.poll_switches_at = 3;
+    int status = -1;
+
+    const streams::Written written =
+        streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://localhost:8080"}); });
+
+    EXPECT_EQ(status, 0) << "main's status, once its main loop ends";
+    EXPECT_EQ(browser_mock.poll_calls, 3U) << "the polls before vt1 came to the front, at the third";
+    EXPECT_STREQ(browser_mock.notices, "WATCHDOG=1\nWATCHDOG=1\nWATCHDOG=1\n") << "the watchdog, pet at each poll";
+    EXPECT_STREQ(*kiosk_browser_url, "http://localhost:8080") << "url: the argument";
+    EXPECT_STREQ(browser_mock.loaded_uri, "http://localhost:8080") << "the page the view was asked to load";
+    EXPECT_TRUE(browser_mock.feature_disabled) << "whether PropagateDamagingInformation was switched off";
+    EXPECT_EQ(browser_mock.connected_count, 3U) << "the handlers connected";
+    EXPECT_STREQ(browser_mock.connected_names[0], "load-failed") << "the first signal connected";
+    EXPECT_EQ(browser_mock.connected[0], kiosk_browser_on_load_failed_address) << "its handler: on_load_failed";
+    EXPECT_STREQ(browser_mock.connected_names[1], "load-changed") << "the second signal connected";
+    EXPECT_EQ(browser_mock.connected[1], kiosk_browser_on_load_changed_address) << "its handler: on_load_changed";
+    EXPECT_STREQ(browser_mock.connected_names[2], "web-process-terminated") << "the third signal connected";
+    EXPECT_EQ(browser_mock.connected[2], kiosk_browser_on_terminated_address) << "its handler: on_terminated";
+    EXPECT_EQ(browser_mock.timeout_function, kiosk_browser_ask_address) << "what the timeout runs: ask";
+    EXPECT_EQ(browser_mock.timeout_interval, 5U) << "the seconds between asks";
+    EXPECT_EQ(browser_mock.timeout_data, &browser_mock.view_object) << "the view asked";
+    EXPECT_EQ(browser_mock.fd_function, kiosk_browser_on_switch_address) << "what a console switch runs: on_switch";
+    EXPECT_GE(browser_mock.fd_added, 0) << "the descriptor watched for a switch";
+    EXPECT_EQ(browser_mock.loops_run, 1U) << "the main loops run";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, Vt1AtTheStartRunsThePageAtOnce) {
+    put_active("tty1\n");
+    int status = -1;
+
+    const streams::Written written =
+        streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://x"}); });
+
+    EXPECT_EQ(status, 0) << "main's status, once its main loop ends";
+    EXPECT_EQ(browser_mock.poll_calls, 0U) << "the polls, where vt1 was in front at the start";
+    EXPECT_EQ(browser_mock.loops_run, 1U) << "the main loops run";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+TEST_F(KioskBrowser, NoSwitchFileRunsThePageAndWatchesNothing) {
+    browser_mock.active_exists = false;
+    int status = -1;
+
+    const streams::Written written =
+        streams::capture(dir_, [&status] { status = run_main({"kiosk-browser", "http://x"}); });
+
+    EXPECT_EQ(status, 0) << "main's status, once its main loop ends";
+    EXPECT_EQ(browser_mock.poll_calls, 0U) << "the polls, where the switch file does not exist";
+    EXPECT_EQ(browser_mock.loops_run, 1U) << "the main loops run";
+    EXPECT_EQ(browser_mock.fd_added, -1) << "the descriptor watched for a switch: none";
+    EXPECT_EQ(written.out, "") << "stdout";
+    EXPECT_EQ(written.err, "") << "stderr";
+}
+
+/* Each way the program exits. */
+enum class Act {
+    DIE,
+    TERMINATED,
+    SWITCH_AWAY,
+    USAGE_NO_URL,
+    USAGE_TWO_ARGUMENTS,
+    RUN_WITH_A_URL,
+};
+
+/* An act, how the program ends (its status and what it writes to stderr, with nothing on stdout), and the
+ * scenario it acts in: the console switch file's text, or nullptr for the fixture's, and whether WebKit has the
+ * damage feature. */
+struct Exit {
+    const char* name;
+    Act act;
+    int status;
+    std::string err;
+    const char* active;
+    bool damage_feature;
+};
+
+class KioskBrowserDeathTest : public KioskBrowser, public testing::WithParamInterface<Exit> {
+  protected:
+    void act(Act act) {
+        switch (act) {
+            case Act::DIE:
+                kiosk_browser_die("why");
+            case Act::TERMINATED:
+                kiosk_browser_on_terminated(&browser_mock.view_object, WEBKIT_WEB_PROCESS_CRASHED);
+                break;
+            case Act::SWITCH_AWAY:
+                (void)kiosk_browser_on_switch(active_fd_, G_IO_PRI, nullptr);
+                break;
+            case Act::USAGE_NO_URL:
+                (void)run_main({"kiosk-browser"});
+                break;
+            case Act::USAGE_TWO_ARGUMENTS:
+                (void)run_main({"kiosk-browser", "http://x", "extra"});
+                break;
+            case Act::RUN_WITH_A_URL:
+                (void)run_main({"kiosk-browser", "http://x"});
+                break;
+        }
+    }
+};
+
+TEST_P(KioskBrowserDeathTest, EndsWithItsStatusAndReason) {
+    const Exit& ending = GetParam();
+    const std::string out_path = dir_ + "/stdout";
+    if (ending.active != nullptr)
+        put_active(ending.active);
+    browser_mock.has_damage_feature = ending.damage_feature;
+
+    EXPECT_EXIT((streams::send_stdout_to(out_path), act(ending.act)), testing::ExitedWithCode(ending.status),
+                testing::Eq(ending.err));
+
+    EXPECT_EQ(streams::read_file(out_path), "") << "stdout";
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    EachExit,
+    KioskBrowserDeathTest,
+    testing::Values(Exit{"die", Act::DIE, 1, "kiosk-browser: why\n", nullptr, true},
+                    Exit{"terminated", Act::TERMINATED, 1, "kiosk-browser: the web process ended\n", nullptr, true},
+                    Exit{"switch_away", Act::SWITCH_AWAY, 0, "", nullptr, true},
+                    Exit{"usage_argc_1", Act::USAGE_NO_URL, 1, USAGE, nullptr, true},
+                    Exit{"usage_argc_3", Act::USAGE_TWO_ARGUMENTS, 1, USAGE, nullptr, true},
+                    Exit{"no_damage_feature", Act::RUN_WITH_A_URL, 1,
+                         "kiosk-browser: this WebKit has no PropagateDamagingInformation\n", "tty1\n", false}),
+    [](const testing::TestParamInfo<Exit>& info) { return std::string(info.param.name); });
+
+}  // namespace

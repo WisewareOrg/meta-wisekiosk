@@ -1,4 +1,4 @@
-/** The mocks kiosk-drmgrab_test.c redirects the tool's system calls to, and the scenario they answer from. */
+/** The mocks kiosk-drmgrab_test_exports.c redirects the tool's system calls to, and the scenario they answer from. */
 #ifndef KIOSK_DRMGRAB_MOCK_H
 #define KIOSK_DRMGRAB_MOCK_H
 
@@ -9,6 +9,10 @@
 #include <sys/types.h>
 
 #include <xf86drmMode.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /** The size of the mapped screen buffer. */
 #define BUFFER_SIZE 64
@@ -98,5 +102,9 @@ size_t mock_fwrite(const void* data, size_t size, size_t count, FILE* stream);
  * @return The status.
  */
 int32_t mock_fflush(FILE* stream);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

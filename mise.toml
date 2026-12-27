@@ -14,6 +14,8 @@ mitmproxy = "12.3.2"
 7zip = "26.06"
 # The C compiler of the unit tests wise-ci builds; conda-forge ships one prebuilt for every host.
 "conda:gxx" = "16.2.0"
+# The unit-test framework the C unit tests link.
+"conda:gtest" = "1.18.0"
 
 [env]
 # Without it, uv builds the .venv on a Python it finds itself, and keeps one built on another, around the pin.

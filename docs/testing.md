@@ -45,18 +45,22 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 `files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
 `python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
 (`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check.
-A unit test of a shipped C file is a C `<unit>_test.c` in its recipe's directory, which includes the recipe's own
-source file whole, so the code under test is the code the image builds. Libraries the file calls
-(libdrm, GLib, WPE WebKit, systemd) are mocks under the recipe's `mocks/`, and the system calls it makes are
-redirected by macros before the include to the mocks of `mocks/<unit>_mock.c`, a separate unit no redirection
-reaches. Each case runs in a child process: the case runner, `meta-wisekiosk/recipes-core/testing/case.c`, shared by
-the three tests, passes it only when it ended as the case states (returned, or exited with its status), no check
-failed, and its stdout and stderr equal the expected text exactly, so the code's own `exit` is observed rather than
-mocked, and a sanitizer's report fails the case even where its status is the code's own. Why the runner is built and
-not adopted is in the header of `meta-wisekiosk/recipes-core/Makefile`, which builds and runs the three
-(`make -C meta-wisekiosk/recipes-core check`); `wise-ci.toml`'s `[cpp] test` names that command, so the
-`wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds them to 100% of lines and
-branches.
+A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
+framework cpp.md's LANG-9 row reads). The shipped file is C, which a C++ unit cannot include, so a C unit beside it,
+`<unit>_test_exports.c`, includes the recipe's own source file whole, so the code under test is the code the image
+builds, and gives the test external names for the static functions and state it calls; `<unit>_test_exports.h`
+declares them for both sides. Libraries the file calls (libdrm, GLib, WPE WebKit, systemd) are mocks under the
+recipe's `mocks/`, and the system calls it makes are redirected by macros before the include to the mocks of
+`mocks/<unit>_mock.c`, a separate unit no redirection reaches. A path that ends in `exit` is a death test:
+`EXPECT_EXIT` with `ExitedWithCode(<status>)` and an exact `testing::Eq` match on its stderr, so the code's own
+`exit` is observed rather than mocked and a sanitizer's report fails the case even where its status is the code's
+own; its stdout goes to a scratch file that the case compares afterwards. A path that returns runs in process with
+both streams captured (`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end
+the binary as a pass, so `check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the
+file is left behind. `meta-wisekiosk/recipes-core/Makefile` builds and runs the three
+(`make -C meta-wisekiosk/recipes-core check`), against GoogleTest from `mise.toml`; `wise-ci.toml`'s `[cpp] test`
+names that command, so the `wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds the
+shipped files to 100% of lines and branches.
 
 ## Running it
 

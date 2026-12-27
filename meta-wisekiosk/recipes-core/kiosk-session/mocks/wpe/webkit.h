@@ -4,6 +4,10 @@
 
 #include <glib-unix.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** A web view. */
 typedef struct _WebKitWebView {
     uint8_t unused;  ///< Nothing.
@@ -36,8 +40,10 @@ typedef struct _JSCValue {
 
 /** The stages of a load. */
 typedef enum {
-    WEBKIT_LOAD_STARTED,  ///< The load began.
-    WEBKIT_LOAD_FINISHED  ///< The load ended, whether it worked or not.
+    WEBKIT_LOAD_STARTED,     ///< The load began.
+    WEBKIT_LOAD_REDIRECTED,  ///< The request was redirected.
+    WEBKIT_LOAD_COMMITTED,   ///< The first data arrived.
+    WEBKIT_LOAD_FINISHED     ///< The load ended, whether it worked or not.
 } WebKitLoadEvent;
 
 /** Why a web process ended. */
@@ -49,8 +55,10 @@ typedef enum {
 #define WEBKIT_TYPE_WEB_VIEW 1UL
 /** The domain of a network error. */
 #define WEBKIT_NETWORK_ERROR 2U
+/** The code of a load that failed. */
+#define WEBKIT_NETWORK_ERROR_FAILED 399
 /** The code of a load that was cancelled. */
-#define WEBKIT_NETWORK_ERROR_CANCELLED 3
+#define WEBKIT_NETWORK_ERROR_CANCELLED 302
 /** Cast an object to a web view. */
 #define WEBKIT_WEB_VIEW(object) ((WebKitWebView*)(object))
 
@@ -84,8 +92,8 @@ void webkit_web_view_evaluate_javascript(WebKitWebView* view,
                                          gssize length,
                                          const char* world,
                                          const char* source,
-                                         gpointer cancellable,
-                                         GAsyncReadyCallback callback,
+                                         GCancellable* cancellable,
+                                         void (*callback)(GObject* source, GAsyncResult* result, gpointer data),
                                          gpointer data);
 
 /**
@@ -131,5 +139,9 @@ void webkit_settings_set_feature_enabled(WebKitSettings* settings, WebKitFeature
  * @return The session.
  */
 WebKitNetworkSession* webkit_network_session_new_ephemeral(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

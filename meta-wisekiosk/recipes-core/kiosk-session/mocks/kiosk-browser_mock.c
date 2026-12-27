@@ -8,11 +8,10 @@
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <systemd/sd-daemon.h>
-
-#include "case.h"
 
 /* A mock called this many times in one case is a test that does not end. */
 #define COUNT_LIMIT ((size_t)1000000)
@@ -35,7 +34,7 @@ int32_t mock_open(const char* path, int32_t flags) {
         errno = ENOENT;
         return -1;
     }
-    return open(case_path(MOCK_ACTIVE), flags);
+    return open(browser_mock.active_path, flags);
 }
 
 int32_t mock_poll(struct pollfd* fds, nfds_t count, int32_t timeout) {
@@ -43,8 +42,17 @@ int32_t mock_poll(struct pollfd* fds, nfds_t count, int32_t timeout) {
     (void)count;
     (void)timeout;
     browser_mock.poll_calls = count_up(browser_mock.poll_calls);
-    if (browser_mock.poll_calls == browser_mock.poll_switches_at)
-        case_put(MOCK_ACTIVE, "tty1\n");
+    if (browser_mock.poll_calls == browser_mock.poll_switches_at) {
+        FILE* const active = fopen(browser_mock.active_path, "w");
+
+        /* A scratch file that cannot be written is the mock's failure, never the program's. */
+        if (active == NULL)
+            abort();
+        if (fputs("tty1\n", active) < 0)
+            abort();
+        if (fclose(active) != 0)
+            abort();
+    }
     return 0;
 }
 
@@ -79,7 +87,7 @@ gboolean g_error_matches(const GError* error, GQuark domain, gint code) {
     return error->domain == domain && error->code == code;
 }
 
-guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data) {
+guint g_timeout_add_seconds(guint interval, gboolean (*function)(gpointer data), gpointer data) {
     browser_mock.timeout_interval = interval;
     browser_mock.timeout_function = function;
     browser_mock.timeout_data = data;
@@ -87,7 +95,10 @@ guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data)
     return (guint)browser_mock.timeout_count;
 }
 
-guint g_unix_fd_add(gint fd, GIOCondition condition, GUnixFDSourceFunc function, gpointer data) {
+guint g_unix_fd_add(gint fd,
+                    GIOCondition condition,
+                    gboolean (*function)(gint fd, GIOCondition condition, gpointer data),
+                    gpointer data) {
     (void)condition;
     (void)data;
     browser_mock.fd_added = fd;
@@ -95,7 +106,7 @@ guint g_unix_fd_add(gint fd, GIOCondition condition, GUnixFDSourceFunc function,
     return 1;
 }
 
-gulong g_signal_connect(gpointer instance, const char* signal, GCallback handler, gpointer data) {
+gulong g_signal_connect(gpointer instance, const char* signal, void (*handler)(void), gpointer data) {
     const size_t at = browser_mock.connected_count;
 
     (void)instance;
@@ -113,7 +124,7 @@ gpointer g_object_new(GType type, const char* first, ...) {
     return &browser_mock.view_object;
 }
 
-GMainLoop* g_main_loop_new(gpointer context, gboolean running) {
+GMainLoop* g_main_loop_new(GMainContext* context, gboolean running) {
     static GMainLoop loop_object;
 
     (void)context;
@@ -158,8 +169,8 @@ void webkit_web_view_evaluate_javascript(WebKitWebView* view,
                                          gssize length,
                                          const char* world,
                                          const char* source,
-                                         gpointer cancellable,
-                                         GAsyncReadyCallback callback,
+                                         GCancellable* cancellable,
+                                         void (*callback)(GObject* source, GAsyncResult* result, gpointer data),
                                          gpointer data) {
     (void)view;
     (void)length;

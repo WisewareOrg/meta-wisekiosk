@@ -4,6 +4,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** The display resources of a card. */
 typedef struct _drmModeRes {
     int32_t count_crtcs;  ///< How many scanout engines there are.
@@ -49,5 +53,9 @@ drmModeCrtc* drmModeGetCrtc(int32_t fd, uint32_t crtcId);
  * @return The description, or NULL.
  */
 drmModeFB2* drmModeGetFB2(int32_t fd, uint32_t bufferId);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

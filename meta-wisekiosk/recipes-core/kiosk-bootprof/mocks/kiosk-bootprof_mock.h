@@ -1,4 +1,4 @@
-/** The mocks kiosk-bootprof_test.c redirects the sampler's OS calls to, and the scenario they answer from. */
+/** The mocks kiosk-bootprof_test_exports.c redirects the sampler's OS calls to, and the scenario they answer from. */
 #ifndef KIOSK_BOOTPROF_MOCK_H
 #define KIOSK_BOOTPROF_MOCK_H
 
@@ -7,6 +7,10 @@
 #include <stdint.h>
 #include <sys/types.h>
 #include <time.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /** The fixed sources the sampler opens, in the order source_path holds them. */
 enum source { SRC_STAT, SRC_LOAD, SRC_MODULES, SRC_BOOTID, SRC_DISK, SRC_COUNT };
@@ -101,5 +105,9 @@ int32_t mock_fsync(int32_t fd);
  * @return 0, or -1.
  */
 int32_t mock_close(int32_t fd);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

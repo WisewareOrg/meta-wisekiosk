@@ -6,6 +6,10 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /** GLib's integer. */
 typedef int32_t gint;
 /** GLib's boolean. */
@@ -58,17 +62,14 @@ typedef struct _GMainLoop {
     uint8_t unused;  ///< Nothing.
 } GMainLoop;
 
-/** A function a timeout runs. */
-typedef gboolean (*GSourceFunc)(gpointer data);
-/** A function a file descriptor source runs. */
-typedef gboolean (*GUnixFDSourceFunc)(gint fd, GIOCondition condition, gpointer data);
-/** A function that finishes an asynchronous call. */
-typedef void (*GAsyncReadyCallback)(GObject* source, GAsyncResult* result, gpointer data);
-/** A signal handler, to be cast back to its own type. */
-typedef void (*GCallback)(void);
+/** The sources a main loop runs, opaque as in GLib. */
+typedef struct _GMainContext GMainContext;
 
-/** Cast a function to a signal handler. */
-#define G_CALLBACK(function) ((GCallback)(function))
+/** A cancellation of an asynchronous call, opaque as in GIO. */
+typedef struct _GCancellable GCancellable;
+
+/** Cast a function to a signal handler, which GLib casts back to its own type. */
+#define G_CALLBACK(function) ((void (*)(void))(function))
 /** Declare a pointer that GLib frees at the end of its scope; the mock does not free. */
 #define g_autoptr(type) type*
 
@@ -94,7 +95,7 @@ gboolean g_error_matches(const GError* error, GQuark domain, gint code);
  * @param data Its argument.
  * @return The source's identifier.
  */
-guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data);
+guint g_timeout_add_seconds(guint interval, gboolean (*function)(gpointer data), gpointer data);
 
 /**
  * Run a function when a file descriptor has a condition.
@@ -104,7 +105,10 @@ guint g_timeout_add_seconds(guint interval, GSourceFunc function, gpointer data)
  * @param data Its argument.
  * @return The source's identifier.
  */
-guint g_unix_fd_add(gint fd, GIOCondition condition, GUnixFDSourceFunc function, gpointer data);
+guint g_unix_fd_add(gint fd,
+                    GIOCondition condition,
+                    gboolean (*function)(gint fd, GIOCondition condition, gpointer data),
+                    gpointer data);
 
 /**
  * Connect a handler to a signal.
@@ -114,7 +118,7 @@ guint g_unix_fd_add(gint fd, GIOCondition condition, GUnixFDSourceFunc function,
  * @param data Its argument.
  * @return The connection's identifier.
  */
-gulong g_signal_connect(gpointer instance, const char* signal, GCallback handler, gpointer data);
+gulong g_signal_connect(gpointer instance, const char* signal, void (*handler)(void), gpointer data);
 
 /**
  * Make an object with properties.
@@ -130,12 +134,16 @@ gpointer g_object_new(GType type, const char* first, ...);
  * @param running Whether it is already running.
  * @return The loop.
  */
-GMainLoop* g_main_loop_new(gpointer context, gboolean running);
+GMainLoop* g_main_loop_new(GMainContext* context, gboolean running);
 
 /**
  * Run a main loop until it quits.
  * @param loop The loop.
  */
 void g_main_loop_run(GMainLoop* loop);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
