@@ -57,7 +57,7 @@ int32_t mock_poll(struct pollfd* fds, nfds_t count, int32_t timeout) {
     (void)timeout;
     browser_mock.poll_calls = count_up(browser_mock.poll_calls);
     if (browser_mock.poll_calls == browser_mock.poll_switches_at)
-        switch_console_to_vt1("/dev/full");
+        switch_console_to_vt1(browser_mock.active_path);
     return 0;
 }
 

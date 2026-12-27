@@ -57,43 +57,17 @@ const char** const kiosk_bootprof_dev_name = &dev_name;
 uint32_t* const kiosk_bootprof_interval_ms = &interval_ms;
 volatile sig_atomic_t* const kiosk_bootprof_stop_now = &stop_now;
 
-/* The statics the shipped file gives a written initializer, as they stand before the first test. */
-static struct start {
-    int fd_stat, fd_disk, fd_load, fd_mods;
-    const char* out_path;
-    const char* dev_name;
-    uint32_t interval_ms;
-} start;
-static bool start_saved;
-
-static void save_start_once(void) {
-    if (start_saved)
-        return;
-    start = (struct start){.fd_stat = fd_stat,
-                           .fd_disk = fd_disk,
-                           .fd_load = fd_load,
-                           .fd_mods = fd_mods,
-                           .out_path = out_path,
-                           .dev_name = dev_name,
-                           .interval_ms = interval_ms};
-    start_saved = true;
-}
-
 void kiosk_bootprof_reset(void) {
-    save_start_once();
     (void)memset(samples, 0, sizeof samples);
     (void)memset(mods, 0, sizeof mods);
     n_samples = 0;
     n_late = 0;
     n_mods = 0;
     mods_overflow = 0;
-    fd_stat = start.fd_stat;
-    fd_disk = start.fd_disk;
-    fd_load = start.fd_load;
-    fd_mods = start.fd_mods;
-    out_path = start.out_path;
-    dev_name = start.dev_name;
-    interval_ms = start.interval_ms;
+    fd_stat = fd_disk = fd_load = fd_mods = -1;
+    out_path = "/data/boot-cpu-io";
+    dev_name = "mmcblk0";
+    interval_ms = 1000;
     stop_ns = 0;
     stop_now = 0;
 }

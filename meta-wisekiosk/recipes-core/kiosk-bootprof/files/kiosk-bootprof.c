@@ -75,7 +75,7 @@ static int32_t mods_overflow;
 
 static int fd_stat = -1, fd_disk = -1, fd_load = -1, fd_mods = -1;
 static const char* out_path = "/data/boot-cpu-io";
-static const char* dev_name = "mmcblk0";
+static const char* dev_name = "mmcblk1";
 static uint32_t interval_ms = 1000;
 static uint64_t stop_ns;
 static volatile sig_atomic_t stop_now;
