@@ -16,6 +16,7 @@ agent and for the commit hook, and are not indexed.
 | [`updates.md`](updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation | How the image is built (`image.md`); how a card is configured (`device.md`) |
 | [`device.md`](device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in | How a board is updated (`updates.md`); how the page is drawn (`display.md`) |
 | [`security.md`](security.md) | What the image is made of, which packages carry published vulnerabilities, and how findings are handled | How the image is built (`image.md`); the verification tiers (`testing.md`) |
+| [`departures.md`](departures.md) | Each rule of the organization's standards this repository does not apply, to what, why, and its acceptance | What a check does (`../README.md`); what each tier proves (`testing.md`); a trade study (`decisions/`) |
 | [`testing.md`](testing.md) | What each testing tier proves, how the bench runner runs it, and how a test is written | What the appliance owes (`requirements/README.md`); how the image is built (`image.md`) |
 | [`requirements/README.md`](requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each | How each tier is run (`testing.md`); a trade study (`decisions/`) |
 | [`../tests/replay/README.md`](../tests/replay/README.md) | What a replay set holds, and how one is re-recorded | What each tier proves (`testing.md`); the proxy fixture itself (WiseBenchManager) |
