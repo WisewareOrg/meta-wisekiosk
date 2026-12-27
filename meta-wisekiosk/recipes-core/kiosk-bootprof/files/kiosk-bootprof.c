@@ -75,7 +75,7 @@ static int32_t mods_overflow;
 
 static int fd_stat = -1, fd_disk = -1, fd_load = -1, fd_mods = -1;
 static const char* out_path = "/data/boot-cpu-io";
-static const char* dev_name = "mmcblk0";
+static const char* dev_name = "mmcblk1";
 static uint32_t interval_ms = 1000;
 static uint64_t stop_ns;
 static volatile sig_atomic_t stop_now;
@@ -422,7 +422,7 @@ static void sample_all(void) {
     uint64_t next_modscan = 0;
     uint64_t now;
     uint32_t count = 0;
-    uint32_t late = 0;
+    uint32_t late = n_late;
     int32_t status;
 
     assert(interval_ms > 0U);
@@ -455,6 +455,7 @@ static void sample_all(void) {
         now = now_ns();
         if (grid <= now) {
             /* A missed grid slot is counted, at most once a sample, and the grid resyncs. */
+            assert(late < count);
             late++;
             n_late = late;
             grid = add_ns(now_ns(), (uint64_t)interval_ms * 1000000U);
