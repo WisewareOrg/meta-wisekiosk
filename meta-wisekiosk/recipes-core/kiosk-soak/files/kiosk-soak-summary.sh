@@ -8,7 +8,7 @@
 set -eu
 LOG=${KIOSK_SOAK_LOG:-/data/kiosk-soak.log}
 N=${1:-0}
-[ "$N" -gt 0 ] 2>/dev/null && SRC=$(head -n "$N" "$LOG") || SRC=$(cat "$LOG")
+[ "$N" -ge 0 ] 2>/dev/null && SRC=$(tail -n "$N" "$LOG") || SRC=$(cat "$LOG")
 printf '%s\n' "$SRC" | awk '
   { for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
     n++
