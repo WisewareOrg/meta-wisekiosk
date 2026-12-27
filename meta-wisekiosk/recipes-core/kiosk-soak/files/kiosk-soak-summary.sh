@@ -8,7 +8,7 @@
 set -eu
 LOG=${KIOSK_SOAK_LOG:-/data/kiosk-soak.log}
 N=${1:-0}
-[ "$N" -gt 0 ] 2>/dev/null && SRC=$(tail -n "$N" "$LOG") || SRC=$(cat "$LOG")
+[ "$N" -gt 0 ] 2>/dev/null && SRC=$(tail -n "$N" "$LOG") || SRC=$(cat "$LOG" 2>/dev/null || true)
 printf '%s\n' "$SRC" | awk '
   { for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
     n++
@@ -24,7 +24,7 @@ printf '%s\n' "$SRC" | awk '
     if (minrss == 0 || v["rss_total"] + 0 < minrss) minrss = v["rss_total"] + 0
     if (v["load1"] + 0 > maxload) maxload = v["load1"] + 0
     if (v["temp"] + 0 > maxtemp) maxtemp = v["temp"] + 0
-    if (v["thr"] == "0x0") thr++
+    if (v["thr"] != "0x0") thr++
   }
   END {
     hours = (last - first) / 3600
