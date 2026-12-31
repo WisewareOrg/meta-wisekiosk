@@ -17,7 +17,7 @@ readonly SUDO=(sudo ${SUDO_ASKPASS:+-A})
 builds='allBuilds[url,artifacts[fileName]]'
 run=$("${CURL[@]}" --silent --get "${JENKINS_FOLDER_URL:?}/api/xml" \
   --data-urlencode "tree=jobs[$builds,jobs[$builds]]" \
-  --data-urlencode "xpath=(//build[artifact/fileName='$IMAGE.bz2'])[1]/url/text()" \
+  --data-urlencode "xpath=(//allBuild[artifact/fileName='$IMAGE.bz2'])[1]/url/text()" \
   --data-urlencode "wrapper=run")
 run=${run#<run>}
 run=${run%</run>}
