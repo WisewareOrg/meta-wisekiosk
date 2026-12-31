@@ -17,11 +17,24 @@ lives outside this repository, on the card, and none becomes something bitbake r
 one image per site, with that site's wireless credentials inside every update bundle.
 
 ```sh
-just flash <commit> /dev/sdX   # the full commit hash, and the whole card, not a partition
+just flash <commit> /dev/sdX         # the full commit hash, and the whole card, not a partition
+just flash-clean <commit> /dev/sdX   # the same, for a used kiosk card that goes to someone else
 ```
 
-`just flash` writes the card image Jenkins built from that commit, for the board type `BENCH_MACHINE` names
-([`image.md`](image.md) lists them). It asks Jenkins for the build, and stops with nothing written when there is none.
+Which one depends on the card, because `just flash` leaves the old data wherever the image is empty:
+
+| The card | Write it with |
+|---|---|
+| New, or your own board's | `just flash`: the fast one |
+| A used kiosk card that goes to someone else | `just flash-clean`: overwrites everything the kiosk stored on the card |
+| A used card that held anything but a kiosk | Overwrite the whole card with another tool first, then `just flash`: neither recipe reaches past the image's end |
+
+The image covers all of a kiosk's partitions because `/data` keeps the size it was built with; meta-autonomos's
+`grow-data` feature, which this layer leaves off, would let it outgrow the image. Overwriting does not reach blocks the
+card's own controller has retired.
+
+Both write the card image Jenkins built from that commit, for the board type `BENCH_MACHINE` names
+([`image.md`](image.md) lists them). They ask Jenkins for the build, and stop with nothing written when there is none.
 Which images Jenkins offers is [`testing.md`](testing.md) §"Running it". Where Jenkins is, and a login that can read there, come from the environment
 or the untracked `.env`:
 
@@ -30,14 +43,16 @@ JENKINS_FOLDER_URL=https://jenkins.example.com/job/<folder>   # the folder that 
 JENKINS_LOGIN='<user>:<password or API token>'
 ```
 
-[`bmaptool`](https://github.com/yoctoproject/bmaptool) does the writing, as root through `sudo`. It checks what it
-writes against the checksums in the image's block map, and does not read the card back. It refuses a device that is in
-use, and one whose sysfs `removable` is not 1, so a built-in card slot that reports 0 cannot be written; use a USB card
-reader.
+[`bmaptool`](https://github.com/yoctoproject/bmaptool) does the writing, as root through `sudo`. It refuses a device that
+is in use, and one whose sysfs `removable` is not 1, so a built-in card slot that reports 0 cannot be written; use a USB
+card reader.
 
-`bmaptool` writes only the blocks the image uses, and leaves the rest of a used card as it was. So `just flash` then
-clears the gap before the first partition, which holds the boot script's backup sector: its old settings would otherwise
-choose the new card's first slot ([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md)
+`just flash` writes only the blocks in the image's block map, and checks them against its checksums as it writes.
+`just flash-clean` does without the map, so nothing checks those checksums; it runs `bzip2 --test` on the image before it
+writes, which finds a damaged or incomplete file. Neither reads the card back.
+
+Both then clear the gap before the first partition, which holds the boot script's backup sector: its old settings would
+otherwise choose the new card's first slot ([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md)
 §"The backup sector").
 
 Without Jenkins, write the `.wic.bz2` your own build leaves in `build/tmp-<machine>/deploy/images/<machine>/` with any tool that writes a whole

@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 # Writes the card image Jenkins built from a commit. docs/device.md, "Configuring a card", gives its settings.
 #
-#   tools/flash.sh <machine> <commit> <device>     from the repository root, as `just flash` runs it
+#   tools/flash.sh <machine> <commit> <device> [--clean]     from the repository root
+#
+# `just flash` runs it without --clean, `just flash-clean` with it.
 set -euo pipefail
 
-readonly MACHINE=${1:?usage: flash.sh <machine> <commit> <device>}
-readonly COMMIT=${2:?usage: flash.sh <machine> <commit> <device>}
-readonly DEVICE=${3:?usage: flash.sh <machine> <commit> <device>}
+readonly USAGE='usage: flash.sh <machine> <commit> <device> [--clean]'
+readonly MACHINE=${1:?$USAGE}
+readonly COMMIT=${2:?$USAGE}
+readonly DEVICE=${3:?$USAGE}
+readonly MODE=${4:-}
+if [[ -n $MODE && $MODE != --clean ]]; then
+  echo "$USAGE" >&2
+  exit 2
+fi
 readonly IMAGE=$MACHINE-$COMMIT.wic
 readonly CARD=build/card
 # curl fills in {{JENKINS_LOGIN}} from the environment itself, so the login is on no command line.
@@ -30,9 +38,14 @@ rm -rf "$CARD"
 "${CURL[@]}" --fail-early --create-dirs --output-dir "$CARD" --remote-name \
   "${run}artifact/build/out/$IMAGE.{bz2,bmap}"
 
+# Without the block map bmaptool exits 0 on a damaged image, having written only part of it.
+if [[ $MODE == --clean ]]; then
+  bzip2 --test "$CARD/$IMAGE.bz2"
+fi
+
 echo "Writing $IMAGE to:"
 lsblk --nodeps --output PATH,SIZE,MODEL "$DEVICE"
-"${SUDO[@]}" .venv/bin/python -B -m bmaptool copy --removable-device "$CARD/$IMAGE.bz2" "$DEVICE"
+"${SUDO[@]}" .venv/bin/python -B -m bmaptool copy ${MODE:+--nobmap} --removable-device "$CARD/$IMAGE.bz2" "$DEVICE"
 
 # Clears the gap before the first partition: docs/device.md, "Configuring a card".
 first=$("${SUDO[@]}" partx --raw --noheadings --nr 1 --output START "$DEVICE")
