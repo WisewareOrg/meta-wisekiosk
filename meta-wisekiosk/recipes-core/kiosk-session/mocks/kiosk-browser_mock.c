@@ -16,6 +16,9 @@
 /* A mock called this many times in one case is a test that does not end. */
 #define COUNT_LIMIT ((size_t)1000000)
 
+/* A g_object_new call naming more properties than this, or whose list is not ended, is a test that is wrong. */
+#define PROPERTY_LIMIT ((size_t)8)
+
 struct kiosk_browser_mock browser_mock;
 
 static size_t count_up(size_t count) {
@@ -125,18 +128,22 @@ gulong g_signal_connect(void* instance, const char* signal, void (*handler)(void
 
 void* g_object_new(GType type, const char* first, ...) {
     va_list properties;
+    const char* name = first;
 
     (void)type;
+    assert(first != NULL);
     va_start(properties, first);
-    for (const char* name = first; name != NULL; name = va_arg(properties, const char*)) {
+    for (size_t read = 0; read < PROPERTY_LIMIT && name != NULL; read++) {
         const void* value = va_arg(properties, const void*);
 
         if (strcmp(name, "settings") == 0)
             browser_mock.view_settings = value;
         if (strcmp(name, "network-session") == 0)
             browser_mock.view_session = value;
+        name = va_arg(properties, const char*);
     }
     va_end(properties);
+    assert(name == NULL);
     return &browser_mock.view_object;
 }
 
