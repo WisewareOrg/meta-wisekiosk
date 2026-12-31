@@ -23,11 +23,10 @@ setting, a render node held by a process, a flag on a unit file, a probe channel
 mechanisms that deliver a need. They live in the launcher, the recipes and `docs/testing.md`, are
 recorded as context in the run record, and this tree never asserts them.
 
-The gate — [`wise-ci`](https://github.com/WisewareOrg/wise-ci)'s `reqs` check, run by
-the CI `wise-ci` job at the commit pinned in `pyproject.toml`/`uv.lock`, and imported by the local
-item validator from the same pin — it reviews the whole tree, not a
-diff, so every run checks every item. `just check` runs it by hand, with the same stages, the
-citation rule among them.
+The gate is [`wise-ci`](https://github.com/WisewareOrg/wise-ci)'s `reqs` check. The CI `wise-ci` job runs it at
+the commit pinned in `pyproject.toml`/`uv.lock`, and the local item validator imports it from the same pin. It
+reviews the whole tree, not a diff, so every run checks every item. `just check` runs it by hand, with the same
+stages, the citation rule among them.
 
 The empty `.claude/.doorstop.skip-all` is committed: it keeps Doorstop from walking worktrees under
 `.claude/` as extra roots, and `reqs` requires it tracked.
