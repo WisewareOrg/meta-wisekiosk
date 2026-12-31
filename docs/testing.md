@@ -213,8 +213,8 @@ too, so the `-k` is what leaves that suite out. A session handed a build is refu
 `just kiosk-diagnose -k <name> -rP` runs a case by hand, on the board `LG_ENV` describes, `/board/env.yaml` unless set.
 That is a look at a board, never evidence. `radio_under_load` alone changes nothing on the board, so it alone is run by
 hand. The others change it while they run: `card_frame_stutter`, `frame_cpu_profile`, `stall_timeline` and `update_cost`
-put it behind the replay and turn the inspector on, `boot_profile` installs a unit and restarts it, and
-`wifi_crash_restart` crashes it.
+put it behind the replay and turn the inspector on, `boot_profile` installs a unit and reboots the
+board, and `wifi_crash_restart` crashes it.
 
 `-k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
