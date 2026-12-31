@@ -131,10 +131,10 @@ debugfs -R "cat /etc/systemd/system/wpa_supplicant.service" \
 
 ## The WiseKiosk application
 
-The image builds the application from source, both halves at one pinned commit, offline and with
-nothing generated committed: the API client and types are generated from the pinned commit on every
-build, and the Go module list and npm shrinkwrap are derived from the pin at build entry. How is
-[`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md); the
+The image builds the application from source, both halves at one pinned commit, with nothing generated
+committed: the API client and types are generated from the pinned commit on every build. Each half's
+compile downloads the dependencies the app's own lock file names, so building a new app commit needs
+the internet. How is [`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md); the
 Node.js the frontend build runs on is
 [`recipes-devtools/nodejs`](../meta-wisekiosk/recipes-devtools/nodejs/README.md).
 
@@ -169,7 +169,7 @@ that `.venv` when it exists, since `just` reads no shell startup file; each tool
 when its prerequisite is missing.
 
 The rest of the toolchain comes from mise, pinned in `mise.toml` and locked in `mise.lock`: `just`,
-`uv`, the prebuilt Python the `.venv` is built on, Go, which lists the app's modules before a build, the `nginx` that
+`uv`, the prebuilt Python the `.venv` is built on, the `nginx` that
 `just kiosk-install` serves a bundle with, and the tools the checks run. CI installs the same
 versions through `jdx/mise-action`. `mise.toml` also hands uv the path of mise's Python, so `uv sync`
 and every `uv run` build the `.venv` on it and rebuild one left on another Python. A machine that runs
@@ -203,13 +203,13 @@ A failed upload is logged and does not fail the run, so a wrong setting shows on
 docker compose run --rm build    # kas fetches sources/, applies the patches, builds core-image-base
 ```
 
-Before its command, the compose service writes the build inputs derived from the tree: the build stamp below, the Go module
-list and the shrinkwrap. On a Jenkins agent the [`Jenkinsfile`](../Jenkinsfile) writes the same after its checkout. A `kas` run
-without them is wrong: on a fresh clone BitBake refuses to parse, and on a tree that has built before it builds
+Before its command, the compose service writes the build stamp below, the one build input derived from the tree. On a
+Jenkins agent the [`Jenkinsfile`](../Jenkinsfile) writes the same after its checkout. A `kas` run
+without it is wrong: on a fresh clone BitBake refuses to parse, and on a tree that has built before it builds
 against the previous run's commit, which the reproducibility gate then refuses.
 
-Nothing this tree can regenerate from what is already pinned is committed: the writers above produce it
-at build entry and it is gitignored. A pin is never regenerable, so a pin (a layer commit,
+Nothing this tree can regenerate from what is already pinned is committed: it is written before the build
+and gitignored. A pin is never regenerable, so a pin (a layer commit,
 `pyproject.toml`, `uv.lock`) is committed.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any

@@ -2,7 +2,7 @@
 
 `nodejs-binary-native_<version>.bb` is a native-only recipe that unpacks the official Node.js tarball for
 the build host (`x64` or `arm64`, mapped from `BUILD_ARCH`) into the native sysroot. Node is a build-host
-tool here: it runs vite, orval and json-schema-to-typescript for the frontend and never reaches the
+tool here: it runs npm, vite, orval and json-schema-to-typescript for the frontend and never reaches the
 device.
 
 ## How it fits
