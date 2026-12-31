@@ -81,7 +81,7 @@ The [`Jenkinsfile`](../Jenkinsfile) builds, checks and tests one board type per 
 ```mermaid
 flowchart LR
   subgraph image["image stage, agent yocto"]
-    build["just build"] --> bundle["just kiosk-bundle"] --> push["cache-push"] --> host["host suite"] --> keep["bundle archived and stashed"]
+    build["just build"] --> bundle["just kiosk-bundle"] --> push["tools/cache-push.sh"] --> host["host suite"] --> keep["bundle archived and stashed"]
   end
   subgraph board["board stage, agent board-&lt;machine&gt;"]
     target["target suite, installing the bundle on the board"]
@@ -91,7 +91,7 @@ flowchart LR
 
 - **The image stage** runs on an agent labelled `yocto`, whose image is the kas image, so
   `tools/kas-run.sh` runs `kas` directly and no recipe starts a container. Its steps are in the
-  [`Jenkinsfile`](../Jenkinsfile); `cache-push` uploads the build's sstate to the cache server
+  [`Jenkinsfile`](../Jenkinsfile); `tools/cache-push.sh` uploads the build's sstate to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **The board stage** runs on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs

@@ -173,7 +173,7 @@ mise install
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
 A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
-`BB_HASHSERVE`. On the Jenkins `yocto` agent, `cache-push` uploads the finished build's sstate to it
+`BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's sstate to it
 ([`testing.md`](testing.md) §"Running it"). With neither variable set, a build uses `SSTATE_DIR` alone.
 
 ## Building

@@ -33,21 +33,23 @@ def source(String commit) {
 def image(String machine) {
     def commit = ''
     node('yocto') {
-        commit = source('')
-        try {
-            sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
-            sh 'mise exec -- uv run --locked just build'
-            sh 'mise exec -- uv run --locked just kiosk-bundle'
-            sh 'cache-push'
-            sh 'mise exec -- uv run --locked pytest tests/host_suite -v --capture=tee-sys --junitxml=records/host.xml'
-            sh '''
-                rm -rf build/out && mkdir build/out
-                cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
-            '''
-            archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
-            stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
-        } finally {
-            junit testResults: 'records/host.xml', allowEmptyResults: true
+        ws('workspace/kiosk') {
+            commit = source('')
+            try {
+                sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
+                sh 'mise exec -- uv run --locked just build'
+                sh 'mise exec -- uv run --locked just kiosk-bundle'
+                sh 'tools/cache-push.sh'
+                sh 'mise exec -- uv run --locked pytest tests/host_suite -v --capture=tee-sys --junitxml=records/host.xml'
+                sh '''
+                    rm -rf build/out && mkdir build/out
+                    cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
+                '''
+                archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
+                stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
+            } finally {
+                junit testResults: 'records/host.xml', allowEmptyResults: true
+            }
         }
     }
     return commit
