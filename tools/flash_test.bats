@@ -49,9 +49,9 @@ MOCK
   cd "$work"
 }
 
-# flash -- a successful run of the shipped script for a made-up machine, commit and device
+# flash [ARG...] -- a successful run of the shipped script for a made-up machine, commit and device
 flash() {
-  run bash "$shipped" pi abc123 /dev/mock-card
+  run bash "$shipped" pi abc123 /dev/mock-card "$@"
   [ "$status" -eq 0 ] || {
     echo "$output"
     return 1
@@ -99,9 +99,25 @@ assert_called() {
   local image=build/card/pi-abc123.wic.bz2
   flash
   assert_called "sudo .venv/bin/python -B -m bmaptool copy --removable-device $image /dev/mock-card"
+  ! grep -qF -- --nobmap "$CALLS"
   assert_called "sudo partx --raw --noheadings --nr 1 --output START /dev/mock-card"
   assert_called "sudo dd if=/dev/zero of=/dev/mock-card bs=512 seek=1 count=2047 conv=fsync status=none"
   [ "$(grep -n '^python ' "$CALLS" | cut -d: -f1)" -lt "$(grep -n '^dd ' "$CALLS" | cut -d: -f1)" ]
+}
+
+@test "--clean writes the whole image, empty space included, as root, to the same device" {
+  flash --clean
+  assert_called "sudo .venv/bin/python -B -m bmaptool copy"
+  assert_called " --nobmap "
+  assert_called " --removable-device "
+  assert_called " build/card/pi-abc123.wic.bz2 /dev/mock-card"
+}
+
+@test "an unknown fourth argument exits non-zero with the usage and runs nothing" {
+  run bash "$shipped" pi abc123 /dev/mock-card --wipe
+  [ "$status" -ne 0 ]
+  [[ $output == *usage* ]]
+  [ ! -e "$CALLS" ]
 }
 
 @test "sudo asks through the askpass program when one is set" {

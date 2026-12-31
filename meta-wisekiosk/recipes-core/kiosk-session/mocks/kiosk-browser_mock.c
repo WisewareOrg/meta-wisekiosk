@@ -16,7 +16,7 @@
 /* A mock called this many times in one case is a test that does not end. */
 #define COUNT_LIMIT ((size_t)1000000)
 
-/* A g_object_new call naming more properties than this, or whose list is not ended, is a test that is wrong. */
+/* A g_object_new call naming more properties than this, or whose list is not ended, is a call that is wrong. */
 #define PROPERTY_LIMIT ((size_t)8)
 
 struct kiosk_browser_mock browser_mock;
