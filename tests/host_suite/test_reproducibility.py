@@ -12,9 +12,7 @@ def test_the_image_names_the_commit_it_was_built_from(rootfs: Path) -> None:
     """
     head = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
 
-    layers = [line.split() for line in (rootfs / "etc/buildinfo").read_text().splitlines()]
+    lines = (rootfs / "etc/buildinfo").read_text().splitlines()
 
-    revisions = [words[2:] for words in layers if words[:2] == ["meta-wisekiosk", "="]]
-    assert [[revision.rpartition(":")[2] for revision in words] for words in revisions] == [[head]], (
-        f"/etc/buildinfo gives meta-wisekiosk as {revisions}, not {head}"
-    )
+    (layer,) = [line for line in lines if line.startswith("meta-wisekiosk ")]
+    assert layer.endswith(f":{head}"), f"/etc/buildinfo says {layer!r}, not commit {head}"

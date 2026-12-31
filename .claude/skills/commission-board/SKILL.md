@@ -12,7 +12,7 @@ description: >-
 The steps a new board takes from a blank card to a pipeline run. The owner's parts are:
 
 - a one-time `usbipd bind` of the card reader, as a Windows administrator;
-- answering the one `sudo` prompt of the flash;
+- answering the `sudo` prompt of the flash;
 - moving the card into the board and powering it.
 
 No step names a board, an address or a bus id in a tracked file. Those go in the gitignored `local/`
@@ -37,8 +37,9 @@ BENCH_MACHINE=<machine> just flash <commit> /dev/sdX
 `<commit>` is the full hash of a commit Jenkins has built for that machine. When it has none, start the pipeline on that
 commit first ([`docs/testing.md`](../../../docs/testing.md) §"Running it").
 
-`just flash` does not ask before writing. Its `sudo` prompt comes once the image is fetched, and with `SUDO_ASKPASS` set
-it is on the desktop, which the owner answers. Tell them which device it names.
+`just flash` does not ask before writing, and its `sudo` prompt names no device: tell the owner which device you will
+pass before you run it. The prompt comes once the image is fetched, and with `SUDO_ASKPASS` set it is on the desktop,
+which the owner answers. A second one can follow the write, if the first authorization has expired.
 
 ## 2. Configure the card, with no `sudo`
 

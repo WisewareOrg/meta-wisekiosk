@@ -44,7 +44,7 @@ busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/t
 pinned in `mise.toml`), at another build, a departure `departures.md` states. The no-LAN cases of
 `kiosk-netcheck_test.bats` are shown under the pinned busybox only: their `sleep` mock on `PATH` advances the
 simulated uptime, and the board's busybox runs `sleep` as an ash builtin, so under a build of the board's config the
-mock is never called and those cases hang. The bats tests, bats itself and the bash scripts they start run under the
+mock is never called and those cases hang. Bats itself runs under the
 bash `mise.toml` pins, found first on `PATH`: mise-action puts it there in CI, and `mise activate` or mise's shims do
 so locally.
 A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
