@@ -31,7 +31,10 @@ setup() {
   cat >"$scratch/sysbin/kas" <<'MOCK'
 #!/bin/sh
 echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG"
-echo "keys=$([ -L local/keys ] && echo link || echo none) marker=$([ -e local/keys/marker ] && echo yes || echo no)" >> "$LOG.local"
+keys=none marker=no
+[ -L local/keys ] && keys=link
+[ -e local/keys/marker ] && marker=yes
+echo "keys=$keys marker=$marker" >> "$LOG.local"
 echo "venv=${VIRTUAL_ENV:-unset}" >> "$LOG.local"
 echo "path=$PATH" >> "$LOG.local"
 printf '%s\n' "$@" >> "$LOG.args"
