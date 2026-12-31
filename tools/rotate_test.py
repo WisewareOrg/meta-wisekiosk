@@ -61,7 +61,8 @@ class TestRotate:
         """
         if argv[0] == "tools/kas-run.sh":
             self.kas_calls.append(list(argv))
-            (self.deploy / "update-bundle-m.raucb").write_text(f"bundle {len(self.kas_calls)}")
+            override = Path(argv[2].partition(":")[2])
+            (self.deploy / "update-bundle-m.raucb").write_text(override.read_text())
             return subprocess.CompletedProcess(argv, 0)
         if argv[0] == "tools/kiosk-ssh.sh":
             self.ssh_calls.append(list(argv))
@@ -166,7 +167,7 @@ class TestRotate:
         assert "cannot reach some-board" in err
 
     def test_build_leaves_both_bundles_once_the_rootfs_bakes_the_new_cert(self) -> None:
-        """Each build's bundle is in build/rotation, where `run` takes it from."""
+        """Each build's bundle is in build/rotation, signed with the key its build was given."""
         self.run(["keygen", "../made"])
         self.keyring = (self.root.parent / "made" / "signing.cert.pem").read_bytes()
         self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
@@ -175,11 +176,18 @@ class TestRotate:
         code, err = self.run(["build", "../made"])
 
         assert (code, err) == (0, "")
-        assert (self.root / "build" / "rotation" / "new-signed.raucb").read_text() == "bundle 1"
-        assert (self.root / "build" / "rotation" / "transition.raucb").read_text() == "bundle 2"
+        signed_with = {
+            name: (self.root / "build" / "rotation" / name).read_text() for name in ("new-signed.raucb", "transition.raucb")
+        }
+        assert "signing.key.pem" in signed_with["new-signed.raucb"], "new-signed.raucb was not built signing with the new key"
+        assert "old.key.pem" in signed_with["transition.raucb"], "transition.raucb was not built signing with the old key"
 
     def test_build_leaves_no_bundle_where_the_rootfs_bakes_another_cert(self) -> None:
-        """`run` finds nothing to install after a build whose keyring is not the new cert."""
+        """`run` finds nothing to install after a build whose keyring is not the new cert, even after an earlier build."""
+        rotation = self.root / "build" / "rotation"
+        rotation.mkdir(parents=True)
+        for name in ("new-signed.raucb", "transition.raucb"):
+            (rotation / name).write_text("from an earlier build")
         self.run(["keygen", "../made"])
         self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
         (self.deploy / "core-image-base-m.rootfs.ext4").write_text("")
