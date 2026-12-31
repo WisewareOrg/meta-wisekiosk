@@ -6,7 +6,8 @@
 # order kiosk-soak.sh writes. Each case states only the fields it varies; the expected lines are derived by hand
 # from the script's header and the recipe README's "Reading a long run".
 #
-# Each case runs the script under the board's shell and applets, with no host command on PATH
+# Each case runs the script under the pinned busybox's shell and applets, not the board's build (docs/departures.md,
+# "SH-8 in the bats tests of the busybox scripts"), with no host command on PATH
 # (recipes-core/testing/busybox.sh).
 
 bats_require_minimum_version 1.5.0
