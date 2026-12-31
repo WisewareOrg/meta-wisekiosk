@@ -51,21 +51,24 @@ teardown() {
 
 # a scratch checkout of the script, its system directories replaced, and its mocked build-input writers
 mkcheckout() {
-  mkdir -p "$scratch/$1/.venv/bin" "$scratch/$1/tools" "$scratch/$1/meta-wisekiosk/classes" "$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
-  sed "s|^PATH=[^ ]* exec kas |PATH=$scratch/sysbin exec kas |" "$shipped" >"$scratch/$1/tools/kas-run.sh"
-  grep -q "^PATH=$scratch/sysbin exec kas " "$scratch/$1/tools/kas-run.sh" || {
+  local dir=$scratch/$1
+  mkdir -p "$dir/.venv/bin" "$dir/tools" "$dir/meta-wisekiosk/classes" "$dir/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
+  sed "s|^PATH=[^ ]* exec kas |PATH=$scratch/sysbin exec kas |" "$shipped" >"$dir/tools/kas-run.sh"
+  grep -q "^PATH=$scratch/sysbin exec kas " "$dir/tools/kas-run.sh" || {
     echo "the script's final PATH=<directories> exec kas line was not found to replace"
     return 1
   }
-  cp "$scratch/bin/kas" "$scratch/$1/.venv/bin/kas"
+  cp "$scratch/bin/kas" "$dir/.venv/bin/kas"
   # shellcheck disable=SC2016 # the mock expands its own variable
-  printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' >"$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
-  : >"$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
+  printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' \
+    >"$dir/meta-wisekiosk/classes/write-build-rev.sh"
+  : >"$dir/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
   # shellcheck disable=SC2016 # the mock expands its own variable
-  printf '#!/bin/sh\nexit "${MOCK_CHECK_STATUS:-0}"\n' >"$scratch/$1/tools/check-build-env.sh"
+  printf '#!/bin/sh\nexit "${MOCK_CHECK_STATUS:-0}"\n' >"$dir/tools/check-build-env.sh"
   # shellcheck disable=SC2016 # the mock expands its own variables
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >>"$LOG.build-env"\nexit "${MOCK_BUILD_ENV_STATUS:-0}"\n' >"$scratch/$1/tools/build-env.sh"
-  chmod +x "$scratch/$1/.venv/bin/kas" "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >>"$LOG.build-env"\nexit "${MOCK_BUILD_ENV_STATUS:-0}"\n' \
+    >"$dir/tools/build-env.sh"
+  chmod +x "$dir/.venv/bin/kas" "$dir/tools/"*.sh "$dir/meta-wisekiosk/classes/"*.sh
 }
 
 # in_checkout NAME COMMAND... -- runs the command from inside the named scratch checkout
