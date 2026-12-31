@@ -96,7 +96,7 @@ assert_called() {
   ! grep -qF ".wic.bmap" "$CALLS"
 }
 
-@test "the downloaded image is tested, then written whole to the device as root, and nothing else is written" {
+@test "the downloaded image is tested, then written whole to the device as root" {
   flash
   assert_called "bzip2 --test build/card/pi-abc123.wic.bz2"
   assert_called "sudo .venv/bin/python -B -m bmaptool copy --nobmap --removable-device build/card/pi-abc123.wic.bz2 \
