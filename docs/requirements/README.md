@@ -23,15 +23,14 @@ setting, a render node held by a process, a flag on a unit file, a probe channel
 mechanisms that deliver a need. They live in the launcher, the recipes and `docs/testing.md`, are
 recorded as context in the run record, and this tree never asserts them.
 
-The gate — [`wise-ci`](https://github.com/WisewareOrg/wise-ci)'s shared `check-reqs`, run by
-the CI `guards` job at the commit pinned in `.github/workflows/guards.yml`, and installed for the
-local item validator at the commit pinned in `pyproject.toml`/`uv.lock` — it reviews the whole tree, not a
-diff, so every run checks every item. `just check-reqs` runs it by hand, with the same stages, the
+The gate — [`wise-ci`](https://github.com/WisewareOrg/wise-ci)'s `reqs` check, run by
+the CI `wise-ci` job at the commit pinned in `pyproject.toml`/`uv.lock`, and imported by the local
+item validator from the same pin — it reviews the whole tree, not a
+diff, so every run checks every item. `just check` runs it by hand, with the same stages, the
 citation rule among them.
 
 The empty `.claude/.doorstop.skip-all` is committed: it keeps Doorstop from walking worktrees under
-`.claude/` as extra roots; `just check-reqs` creates an untracked `build/.doorstop.skip-all` before it runs, so Doorstop
-skips the bench's build worktrees; `build/` is wholly ignored and nothing in it is committed.
+`.claude/` as extra roots, and `reqs` requires it tracked.
 
 The tree holds the appliance's own needs. The application's requirements stay in the application's
 own tree; no item here realises, cites or tracks one of them.
@@ -39,7 +38,7 @@ own tree; no item here realises, cites or tracks one of them.
 Acceptance runs for a `TST` item live in gitignored `local/`, never under this tree, and are cited
 from the pull request that lands the case.
 
-**An item awaiting its own decomposition sits `active: false`** — the same idiom `check-reqs`
+**An item awaiting its own decomposition sits `active: false`** — the same idiom `reqs`
 already documents for a `TST` item with no verification yet, applied one tier up for a `SYS`/`SRS`
 item whose children are a later step's scope. It is reactivated in the pull request that adds those
 children, never left inactive once they exist.

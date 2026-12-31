@@ -1,7 +1,7 @@
 """Unit test for kiosk-screenshot.py: the tool turns a constructed buffer into the picture it holds, or refuses it.
 
 Host only, on the standard library. Each test runs the
-tool itself, with a stand-in `labgrid-client` that runs the capture command on this host and a stand-in
+tool itself, with a mock `labgrid-client` that runs the capture command on this host and a mock
 `kiosk-drmgrab` that writes the buffer. The buffers and their pixels are worked out here, without the
 tool's decoder.
 """
@@ -35,7 +35,7 @@ def _load_pixels() -> Callable[[bytes], tuple[int, int, list[tuple[int, int, int
 
 
 pixels = _load_pixels()
-# hands what follows the word `labgrid-client` to the stand-in, so the launcher's own flags are not judged
+# hands what follows the word `labgrid-client` to the mock, so the launcher's own flags are not judged
 _UV = """\
 while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
 [ "$#" -gt 0 ] || { echo "no labgrid-client in the arguments" >&2; exit 97; }
@@ -107,7 +107,7 @@ class TestDecoder(unittest.TestCase):
     """The tool turns a constructed buffer into the picture it holds, or refuses it."""
 
     def setUp(self) -> None:
-        """Make a directory holding the stand-in `uv` and `labgrid-client` and a reader that sends, until replaced."""
+        """Make a directory holding the mock `uv` and `labgrid-client` and a reader that sends, until replaced."""
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
@@ -213,7 +213,7 @@ class TestDecoder(unittest.TestCase):
         self.assertIn("capture failed on the device", shot.reason)
 
     def _install(self, name: str, body: str) -> None:
-        """Put a stand-in command on the tool's PATH.
+        """Put a mock command on the tool's PATH.
 
         Args:
             name: the command.

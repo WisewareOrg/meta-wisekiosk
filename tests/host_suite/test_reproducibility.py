@@ -5,8 +5,8 @@ import subprocess
 import just_values
 
 
-def test_reproducibility_gate():
-    """The build hook's rootfs names a clean, pushed HEAD (reproducibility-gate.sh)."""
+def test_reproducibility_gate() -> None:
+    """The build hook's rootfs names a clean, pushed HEAD (reproducibility-gate.py)."""
     image = just_values.evaluate("rootfs-file")
-    result = subprocess.run(["tools/reproducibility-gate.sh", "--image", image], check=False)
+    result = subprocess.run(["tools/reproducibility-gate.py", "--image", image], check=False)
     assert result.returncode == 0

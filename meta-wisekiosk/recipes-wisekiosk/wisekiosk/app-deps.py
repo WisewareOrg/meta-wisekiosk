@@ -74,7 +74,7 @@ GIT_LOCAL_VARS = frozenset(
 )
 
 
-def clean_env(**extra: str):
+def clean_env(**extra: str) -> dict[str, str]:
     """The ambient environment with git's repo-local variables removed.
 
     Args:
@@ -92,7 +92,7 @@ def clean_env(**extra: str):
 _LEFTOVER_WORKDIRS = []
 
 
-def _cleanup_workdirs():
+def _cleanup_workdirs() -> None:
     """Remove every workdir `fetch_cache` created and not yet removed."""
     while _LEFTOVER_WORKDIRS:
         shutil.rmtree(_LEFTOVER_WORKDIRS.pop(), ignore_errors=True)
@@ -111,7 +111,7 @@ def refuse(message: str) -> int:
     return 2
 
 
-def _src_inc_fields():
+def _src_inc_fields() -> tuple[str, str]:
     """(url, srcrev) as bitbake reads them from wisekiosk-src.inc.
 
     Returns:
@@ -216,7 +216,7 @@ def _app_go(repo: Path) -> str:
     return str(Path(goroot) / "bin" / "go")
 
 
-def current_srcrev(inc_path: Path = INC_PATH):
+def current_srcrev(inc_path: Path = INC_PATH) -> str | None:
     """Return the WISEKIOSK_GOMODS_SRCREV that inc_path records.
 
     Args:
@@ -231,7 +231,7 @@ def current_srcrev(inc_path: Path = INC_PATH):
     return m.group(1) if m else None
 
 
-def _deps_modules(list_json: str):
+def _deps_modules(list_json: str) -> list[tuple[str, str]]:
     """(path, version) for every non-main module that `go list -json=Dir,Module -deps` reports.
 
     Only modules providing at least one package count, deduplicated, in first-seen order. The output is a
@@ -262,7 +262,7 @@ def _deps_modules(list_json: str):
     return modules
 
 
-def check_complete(modules: list[tuple[str, str]], cache_dir: Path):
+def check_complete(modules: list[tuple[str, str]], cache_dir: Path) -> list[tuple[str, str]]:
     """Every (path, version) in `modules` must have its escaped `.zip` under cache_dir.
 
     A module absent from `modules` may keep a mod-only entry.
@@ -376,7 +376,8 @@ def fetch_lockfile(url: str, srcrev: str) -> bytes:
         The file's bytes.
     """
     try:
-        with urllib.request.urlopen(_raw_url(url, srcrev)) as response:
+        raw_url = _raw_url(url, srcrev)  # an https URL by construction
+        with urllib.request.urlopen(raw_url) as response:  # noqa: S310 -- raw_url is https, never file: or custom
             return response.read()
     except urllib.error.HTTPError as exc:
         sys.exit(refuse(f"{exc.url}: HTTP {exc.code}"))

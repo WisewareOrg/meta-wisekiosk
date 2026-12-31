@@ -16,7 +16,7 @@ A known file that names a pattern's `id` is refused.
 
 The pre-commit hook, installed by `just install-hooks`, refuses a commit when that file is missing or
 holds no rule, or when `gitleaks` is not on `PATH`; CI has no `local/`, so it runs the patterns alone.
-A refusal prints each finding's file, line and remedy, and neither a `gitleaks:allow` comment nor a
+A refusal prints each finding's file, line and remedy, and neither gitleaks's allow comment nor a
 `.gitleaksignore` exempts one. By hand:
 
 ```sh

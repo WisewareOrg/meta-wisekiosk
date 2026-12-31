@@ -1,6 +1,6 @@
 # kiosk-soak
 
-`kiosk-soak_1.0.bb` installs `/usr/bin/kiosk-soak.sh`, a oneshot `kiosk-soak.service` and
+`kiosk-soak_1.0.bb` installs `/usr/bin/kiosk-soak.sh`, `/usr/bin/kiosk-soak-summary.sh`, a oneshot `kiosk-soak.service` and
 `kiosk-soak.timer`. The timer (enabled in `timers.target`) runs the sampler 5 minutes after boot and
 every 5 minutes after, with `AccuracySec=1s`. Each run appends one `key=value` line to
 `/data/kiosk-soak.log`: boot id, uptime, load, temperature, throttle flags, memory, disk, and the
@@ -10,9 +10,9 @@ renderer holds most of the memory). The log is capped at `KIOSK_SOAK_MAXLINES` l
 ## How it fits
 
 - The log lives on `/data`, so it survives an A/B update.
-- `kiosk-soak.sh --summary [N]` reports over the last N samples: reboots, browser restarts, gaps,
+- `kiosk-soak.sh --summary [N]` runs `kiosk-soak-summary.sh [N]`, which reports over the last N samples: reboots, browser restarts, gaps,
   samples without a browser, RSS range, slope, peak temperature and load, throttled samples.
-- The script's header documents each field of a log line.
+- The sampler's header documents each field of a log line.
 
 Part of [the device](../../../docs/device.md).
 

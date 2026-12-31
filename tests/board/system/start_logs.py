@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-SCRIPT_PATH = "/tmp/test-cleanup-order.sh"
+SCRIPT_PATH = "/tmp/test-cleanup-order.sh"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 MARKER_UNIT = "test-early-marker.service"
 MARKER_RECORD_PATH = "/run/test-early-marker.record"
 SNAPSHOT_DIR = "/data/test-journal-snapshot"

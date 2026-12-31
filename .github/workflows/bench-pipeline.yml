@@ -5,8 +5,15 @@ name: bench-pipeline
 on:
   pull_request:
 permissions: {}
+
+# A superseded pull-request run is cancelled.
+concurrency:
+  group: bench-pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   post-bench-pipeline-placeholder:
+    name: post-bench-pipeline-placeholder
     runs-on: ubuntu-latest
     steps:
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -14,15 +21,18 @@ jobs:
         with:
           app-id: 5286902
           private-key: ${{ secrets.WISEBENCH_APP_PRIVATE_KEY }}
+          permission-checks: write # posts the check runs
 
       - name: Post the bench-pipeline check runs
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for machine in raspberrypi0-wifi raspberrypi3-64; do
-            gh api "repos/${{ github.repository }}/check-runs" \
+            gh api "repos/${REPOSITORY}/check-runs" \
               -f name="bench-pipeline ($machine)" \
-              -f head_sha='${{ github.event.pull_request.head.sha }}' \
+              -f head_sha="$HEAD_SHA" \
               -f status='completed' \
               -f conclusion='success' \
               -f 'output[title]=runs in the merge queue' \

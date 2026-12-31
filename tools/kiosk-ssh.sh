@@ -17,12 +17,16 @@
 # terminal, which would turn the remote output's newlines into CRLF.
 #
 # A backgrounded SSH command often exits 1 even when the work succeeded; query state afterwards.
-set -uo pipefail
+set -euo pipefail
 
 PLACE=${1:?usage: kiosk-ssh.sh <place> <command>}
 shift
 
-[ "$#" -gt 0 ] || { echo "usage: kiosk-ssh.sh <place> <command>" >&2; exit 2; }
+[[ "$#" -gt 0 ]] || {
+  echo "usage: kiosk-ssh.sh <place> <command>" >&2; exit 2
+}
 
-[ -t 0 ] && exec </dev/null
-exec uv run --locked --quiet --project "$(cd "$(dirname "$0")/.." && pwd)" labgrid-client -p "$PLACE" ssh "$@"
+[[ -t 0 ]] && exec </dev/null
+script_dir=$(dirname "$0")
+tree=$(cd "$script_dir/.." && pwd)
+exec uv run --locked --quiet --project "$tree" labgrid-client -p "$PLACE" ssh "$@"

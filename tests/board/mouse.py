@@ -3,7 +3,7 @@
 from board.part import invalid_if
 from board.virtual_input import VirtualInput
 
-_DIR = "/tmp/test-mouse"
+_DIR = "/tmp/test-mouse"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 _UNIT = "test-mouse"
 _ATTACH_SECONDS = 1
 

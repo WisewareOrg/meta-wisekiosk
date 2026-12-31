@@ -14,8 +14,8 @@ from repo_tree import ROOT, Repo
 SUITE_DIR = ROOT / "tests" / "target_suite"
 BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
-GATE_TREE = r'^[^#]*reproducibility-gate\.sh" --tree'
-GATE_IMAGE = r'^[^#]*reproducibility-gate\.sh" --image'
+GATE_TREE = r"^[^#]*reproducibility-gate\.py[^#]*--tree"
+GATE_IMAGE = r"^[^#]*reproducibility-gate\.py[^#]*--image"
 SCAN_CI = r"^[^#]*\.githooks/identity-scan\.sh"
 DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
 DIAGNOSE_DESELECTS_TARGET = r"^[^#]*bench test .* -- tests/diagnostics .*--deselect tests/target_suite([[:space:]]|$)"
@@ -31,15 +31,15 @@ class TestGateWiring:
 
     def test_kiosk_install_runs_the_gate_on_the_tree(self) -> None:
         """An install that skips the tree check ships a build nobody can name."""
-        hits = self.repo.grep(GATE_TREE, "tools/kiosk-install.sh")
+        hits = self.repo.grep(GATE_TREE, "tools/kiosk-install.py")
 
-        assert hits, "tools/kiosk-install.sh no longer runs reproducibility-gate.sh --tree on a non-comment line"
+        assert hits, "tools/kiosk-install.py no longer runs reproducibility-gate.py --tree on a non-comment line"
 
     def test_flash_runs_the_gate_on_the_image(self) -> None:
         """A flash that skips the image check can write a stale or foreign image to a card."""
-        hits = self.repo.grep(GATE_IMAGE, "tools/flash.sh")
+        hits = self.repo.grep(GATE_IMAGE, "tools/flash.py")
 
-        assert hits, "tools/flash.sh no longer runs reproducibility-gate.sh --image on a non-comment line"
+        assert hits, "tools/flash.py no longer runs reproducibility-gate.py --image on a non-comment line"
 
     def test_ci_runs_the_identity_scan(self) -> None:
         """CI's identity scan is the only one a `--no-verify` commit meets."""
@@ -63,8 +63,8 @@ class TestGateWiring:
         )
 
 
-class _BuildStarted(Exception):
-    """Raised by the recording stand-in for `subprocess.run`, so no build runs."""
+class _BuildStartedError(Exception):
+    """Raised by the recording mock of `subprocess.run`, so no build runs."""
 
 
 class TestInSuiteBuildsRunThroughTheBench:
@@ -72,7 +72,7 @@ class TestInSuiteBuildsRunThroughTheBench:
 
     @pytest.fixture(autouse=True)
     def record_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Replace `subprocess.run` with a stand-in that records its argv and stops the call.
+        """Replace `subprocess.run` with a mock that records its argv and stops the call.
 
         Args:
             monkeypatch: replaces `subprocess.run` and `just_values.evaluate`, and puts the suite directories on
@@ -88,10 +88,10 @@ class TestInSuiteBuildsRunThroughTheBench:
                 **_kwargs: the call's other keyword arguments, ignored.
 
             Raises:
-                _BuildStarted: always, so no build runs.
+                _BuildStartedError: always, so no build runs.
             """
             self.argv = [str(word) for word in argv]
-            raise _BuildStarted
+            raise _BuildStartedError
 
         monkeypatch.syspath_prepend(str(SUITE_DIR))
         monkeypatch.syspath_prepend(str(ROOT / "tests"))
@@ -104,7 +104,7 @@ class TestInSuiteBuildsRunThroughTheBench:
                 name: the Justfile variable asked for.
 
             Returns:
-                The stand-in kas file name.
+                The mock kas file name.
             """
             answers = {"config": "kiosk-wiring.yaml"}
             assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
@@ -150,7 +150,7 @@ class TestInSuiteBuildsRunThroughTheBench:
         with contextlib.ExitStack() as cleanup:
             directory = container_dir.ContainerDir(cleanup, "wiring")
 
-            with pytest.raises(_BuildStarted):
+            with pytest.raises(_BuildStartedError):
                 directory.run_script("any.sh")
 
         assert self.argv[:6] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh"), "shell"]
@@ -160,12 +160,12 @@ class TestInSuiteBuildsRunThroughTheBench:
         """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
 
         Args:
-            tmp_path: holds the stand-in bench image.
+            tmp_path: holds the mock bench image.
         """
         image = tmp_path / "any.raucb"
         image.write_bytes(b"")
         candidate_bundles = self.load("candidate_bundles")
-        with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStarted):
+        with contextlib.ExitStack() as cleanup, pytest.raises(_BuildStartedError):
             candidate_bundles.CandidateBundles.build(cleanup, "any-commit", image)
 
         expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"
@@ -186,8 +186,8 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
     from board.updates import Updates
     from just_values import recipe_parameters
 
-    board_stand_in = SimpleNamespace(place="a-place")
-    command = Updates(cast("Board", board_stand_in)).bench_image_install_command(Path("/bench/image.raucb"))
+    mock_board = SimpleNamespace(place="a-place")
+    command = Updates(cast("Board", mock_board)).bench_image_install_command(Path("/bench/image.raucb"))
 
     assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
     given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))

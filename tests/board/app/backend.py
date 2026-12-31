@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 # the CA the replay proxy signs its answers with, as mitmproxy writes it on the test host
 _PROXY_CA_PATH = Path.home() / ".mitmproxy" / "mitmproxy-ca-cert.pem"
-_PROXY_CA_BOARD_PATH = "/tmp/replay-ca.pem"
+_PROXY_CA_BOARD_PATH = "/tmp/replay-ca.pem"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 
 
 class Backend(Unit):
