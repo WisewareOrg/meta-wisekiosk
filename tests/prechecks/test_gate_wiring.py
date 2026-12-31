@@ -135,7 +135,7 @@ class TestInSuiteBuildsRunKasRun:
         """The candidate bundles are built through the repository's `tools/kas-run.sh shell`.
 
         Args:
-            tmp_path: holds the mock bench image.
+            tmp_path: holds the mock candidate image.
         """
         image = tmp_path / "any.raucb"
         image.write_bytes(b"")

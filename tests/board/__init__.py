@@ -86,7 +86,7 @@ class Board:
         GIVE_UP_SECONDS: how long a wait for the board lasts; past every bound, so a slow board fails on
             its bound rather than on the wait.
         POWER_SWITCH: the labgrid driver class of the board's switched plug, which `cut_power` drives; a
-            bench without a plug has none in its env file.
+            board without a plug has none in its env file.
         READ_RETRY_SECONDS: how long a read passed it as `retry_for` keeps reconnecting and retrying.
     """
 

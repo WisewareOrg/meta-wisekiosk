@@ -1,11 +1,11 @@
 """Unit test for kiosk-install.py: an install to a board, end to end against a mock board.
 
-The mock board is a `kiosk-ssh.sh` beside the tool, called as `kiosk-ssh.sh <place> <command>`: it answers the
+The mock board is a `kiosk-ssh.sh` beside the tool, called as `kiosk-ssh.sh <board> <command>`: it answers the
 reads and leaves the streaming commands sleeping. `nginx` and `curl` are mocks too: the nginx mock records the port
 and the files its configuration serves, writes its pid file as nginx does once it holds the port, and stays up until it
 is stopped; the curl mock always gets an answer. Each mock records its calls in a log the cases read. A `flock`, an
-`ssh` and a `getent` on `PATH` record their calls, since an install takes no host lock and resolves no address: the
-board's one CI runner serialises installs.
+`ssh` and a `getent` on `PATH` record their calls, since an install takes no host lock and resolves no address; keeping a second install
+off the board is the caller's, as docs/updates.md says.
 """
 
 import importlib.util
@@ -136,7 +136,7 @@ class Rig:
         monkeypatch.chdir(root)
 
     def install(self) -> int:
-        """Run the tool for the place and the bundle.
+        """Run the tool for the board and the bundle.
 
         Returns:
             Its exit status.
