@@ -10,8 +10,7 @@ Two bbclasses, both enabled from `includes/kiosk.yaml`.
   timesyncd is the only consumer.
 - `kiosk-buildinfo-cachesafe.bbclass` (`IMAGE_CLASSES`): requires `KIOSK_BUILDINFO_REV` (from
   `conf/build-rev.inc`), fails the parse when it is unset, and adds
-  it to `do_image[vardeps]`. `image-buildinfo` reads git inside `do_image` but hashes nothing, so without
-  the entry bitbake replays a stale `/etc/buildinfo`.
+  it to `do_image[vardeps]`; [`docs/image.md`](../../docs/image.md) §"What commit an image was built from" says why.
 
 ## How it fits
 

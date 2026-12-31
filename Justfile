@@ -91,7 +91,7 @@ rotate *args:
     OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.py "$@"
 
 [group('board')]
-[doc("Run the diagnostics bank against the board LG_ENV describes, as it is: just kiosk-diagnose [-k <name>] [-rP]")]
+[doc("Look at the board LG_ENV describes with a diagnostic, never evidence: just kiosk-diagnose -k <name> [-rP]; docs/testing.md says which change the board")]
 [positional-arguments]
 kiosk-diagnose *args:
     uv run --locked pytest tests/diagnostics --lg-env "${LG_ENV:-/board/env.yaml}" "$@"

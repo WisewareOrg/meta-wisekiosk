@@ -47,7 +47,8 @@ fi
 
 add ""
 add "Where the state lives, in reading order:"
-add "    README.md                       what this repository is, and the index of every document"
+add "    README.md                       what this repository is"
+add "    docs/README.md                  the index of every document"
 add "    CLAUDE.md                       the agent working rules"
 add "    local/                          gitignored operator notes, keys, raw captures"
 add ""

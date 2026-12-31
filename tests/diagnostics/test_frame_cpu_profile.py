@@ -9,9 +9,7 @@ observer running and its overhead unmeasured, so it is not comparable to TST009'
 and the board is not read inside the window.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
-TST009 does, and its cleanup undoes both, so it runs by hand on a running board:
-
-    just kiosk-diagnose -k frame_cpu_profile -rP
+TST009 does, and its cleanup undoes both.
 """
 
 import json

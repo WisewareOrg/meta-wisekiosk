@@ -235,7 +235,7 @@ store for every builder.
 BitBake rebuilds every task whose signature a change reaches, and WPE WebKit is by far the largest
 of them. So what a change costs is decided by whether it reaches WebKit's dependency closure —
 WebKit itself or anything it builds against. A change that does is a rebuild of hours, decided before
-it is started, not discovered afterwards. The common cases:
+it is started. The common cases:
 
 - **WebKit alone**: a change to webkit's `PACKAGECONFIG`, to a WebKit recipe that its build tasks
   read, or a bump of the `meta-webkit` pin.
@@ -254,8 +254,7 @@ it is started, not discovered afterwards. The common cases:
   rerun, and the image's `do_rootfs` and every task after it; the rebuilt bundle reaches a board only
   when it is installed.
 
-The first two are a rebuild of hours on a build host, so each is decided before starting, not
-discovered afterwards. `includes/kiosk.yaml` holds WebKit's own build levers: no debug information
+`includes/kiosk.yaml` holds WebKit's own build levers: no debug information
 (`DEBUG_FLAGS:remove:pn-wpewebkit`) and its own `PARALLEL_MAKE` (§"How many jobs a build runs").
 
 Cheap to rebuild is not the same as reaching a board. The `config.txt` knobs (`GPU_MEM`, HDMI,

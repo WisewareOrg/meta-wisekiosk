@@ -1,9 +1,7 @@
 # Builds and runs the unit tests of the C files the kiosk recipes compile, which docs/testing.md §"Unit tests"
-# describes. Per unit, <recipe>/<unit>_test_exports.c is the shipped files/<unit>.c compiled as C, with its calls
-# redirected to the mocks of <recipe>/mocks/<unit>_mock.c; <recipe>/<unit>_test.cpp holds its GoogleTest cases. The
-# build reads CFLAGS, CXXFLAGS and LDFLAGS from the environment, where the shared C check sets the coverage, sanitizer
-# and warning flags, and writes the compilation database cppcheck reads, one entry per source. check runs every
-# binary, and fails if one fails or exits before its tests finish.
+# describes. The build reads CFLAGS, CXXFLAGS and LDFLAGS from the environment, where the shared C check sets the
+# coverage, sanitizer and warning flags, and writes the compilation database cppcheck reads, one entry per source.
+# check runs every binary, and fails if one fails or exits before its tests finish.
 #   make -C meta-wisekiosk/recipes-core check
 
 # g++ as a C compiler: docs/departures.md, "LANG-3 in the unit tests' Makefile". Each source compiles alone with -c,

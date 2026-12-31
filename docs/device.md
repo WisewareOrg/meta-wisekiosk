@@ -139,12 +139,13 @@ core below it, at a tenth of peak CPU.
 
 ## Reaching a board
 
-Every recipe that talks to a board takes the board's name as its first argument; there is no default
-board, and a recipe called without one is refused. The name is the one `ssh` connects to as `root`, and
-it is kept in the gitignored `local/`, since no address is in the tree. The name is the first argument,
-after the subcommand for `rotate`, and has no default because a default would let the environment pick
-the board for a keyring change. Only [`tools/kiosk-ssh.sh`](../tools/kiosk-ssh.sh) opens a connection to a
-board; a recipe reaches one through it or through a `tools/` script that uses it. It does not check the board's
+Every recipe that talks to a board takes the board's name as its first argument, and is refused without
+one, except `just kiosk-diagnose`: it reaches the board a labgrid env file describes, through labgrid
+([`testing.md`](testing.md) §"Running it"). The name is the one `ssh` connects to as `root`, and
+it is kept in the gitignored `local/`, since no address is in the tree. It comes after the
+subcommand for `rotate`, and has no default because a default would let the environment pick
+the board for a keyring change. These recipes reach the board through
+[`tools/kiosk-ssh.sh`](../tools/kiosk-ssh.sh). It does not check the board's
 host key, because each slot generates its own and a board's key changes with its image. The
 [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
 
