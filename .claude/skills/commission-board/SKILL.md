@@ -117,4 +117,4 @@ tools/kiosk-ssh.sh <board> 'cat > /data/config/config.json && systemctl restart 
 
 Start the Jenkins pipeline with `BENCH_MACHINE` set to the board's machine and `BUILD` off, so the suite tests
 the board as the card was flashed ([`docs/testing.md`](../../../docs/testing.md) §"Running it" covers the
-parameters and what the suite runs). The run's result is its `records/target.xml` in the Jenkins build.
+parameters and what the suite runs). The run's result is its `records/suite.xml` in the Jenkins build.

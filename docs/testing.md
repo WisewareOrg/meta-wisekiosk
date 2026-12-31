@@ -76,33 +76,48 @@ shipped files to 100% of lines and branches.
 ## Running it
 
 The [`Jenkinsfile`](../Jenkinsfile) builds, checks and tests one board type per branch of its
-`parallel` step, in two stages, on two kinds of Jenkins agent:
+`parallel` step, in three stages, on two kinds of Jenkins agent:
 
 ```mermaid
 flowchart LR
-  subgraph image["image stage, agent yocto"]
-    build["just build"] --> bundle["just kiosk-bundle"] --> push["tools/cache-push.sh"] --> host["host suite"] --> keep["bundle archived and stashed"]
+  subgraph image["agent yocto"]
+    build["Build"] --> host["Host tests"]
   end
-  subgraph board["board stage, agent board-&lt;machine&gt;"]
-    target["target suite, installing the bundle on the board"]
+  subgraph board["agent board-&lt;machine&gt;"]
+    target["Board tests"]
   end
-  keep --> target
+  host --> target
 ```
 
-- **The image stage** runs on an agent labelled `yocto`, whose image is the kas image, so
-  `tools/kas-run.sh` runs `kas` directly and no recipe starts a container. Its steps are in the
-  [`Jenkinsfile`](../Jenkinsfile); `tools/cache-push.sh` uploads the build's sstate to the cache server
+Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
+
+- **Build** and **Host tests** run on an agent labelled `yocto`, whose image is the kas image, so
+  `tools/kas-run.sh` runs `kas` directly and no recipe starts a container. Build archives and stashes the
+  bundle, and `tools/cache-push.sh` uploads the build's sstate to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
-- **The board stage** runs on an agent labelled `board-<machine>`, which holds that board's labgrid
+- **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
   `pytest tests/target_suite --lg-env /board/env.yaml --bench-candidate <HEAD> --bench-image <bundle>`
   followed by the run's `PYTEST_ARGS`. Both options come from the `wisebench` pytest plugin in the dev
   dependency group; the candidate is the commit the agent checked out.
 
-Each run publishes the two suites' results as JUnit records (`records/host.xml`, `records/target.xml`).
+Each suite publishes its results as a JUnit record, `records/suite.xml`, in its stage.
+
+A run prints one line, `bench-plan`, before it starts, because Jenkins says nothing of a stage before it
+starts. WiseBenchManager's web view of the runs (`souschef`) reads it to show the steps still to come. It is made
+from the same list the run is made from:
+
+`bench-plan {"v":2,"lanes":[{"lane":...,"steps":[{"id":...,"kind":...,"label":...,"runs_on":...}]}]}`
+
+- `lane`: the parallel branch's name, here the board type.
+- `steps`: in running order; each follows the one before it.
+- `id`: the step's name within its lane.
+- `kind`: `build` or `test`.
+- `label`: what a view calls the step.
+- `runs_on`: the label of the agent it needs.
 
 **A merge-queue entry** (a branch named `gh-readonly-queue/…`) runs both board types in parallel, always
-with the image stage. Each posts a `bench-pipeline (<machine>)` check on the entry's commit: in progress
+with the Build and Host tests steps. Each posts a `bench-pipeline (<machine>)` check on the entry's commit: in progress
 while it runs, then `success` or `failure`. On a pull request the `bench-pipeline` workflow
 ([`.github/workflows/bench-pipeline.yml`](../.github/workflows/bench-pipeline.yml)) posts a passing
 `bench-pipeline (<machine>)` check for each board type, so the real result is the one in the queue.
@@ -122,7 +137,7 @@ neither, because its `properties` step would replace the job's parameters.
 | Parameter | Effect |
 |---|---|
 | `BENCH_MACHINE` | `raspberrypi0-wifi`, `raspberrypi3-64`, or `all` for both: what is built, and which `board-<machine>` agent tests it. |
-| `BUILD` | Off: no image stage, no `--bench-candidate` or `--bench-image`, so the target suite tests the board as it is and installs nothing. |
+| `BUILD` | Off: no Build or Host tests step, no `--bench-candidate` or `--bench-image`, so the target suite tests the board as it is and installs nothing. |
 | `PYTEST_ARGS` | Added after `tests/target_suite`: `--periodic`, `--soak`, `-k <name>`. A queue entry passes none. |
 
 `--periodic` adds the tests marked `periodic` ("Ordering and selection"). `--soak` adds a day-long run of
@@ -199,7 +214,7 @@ Every install the target suite makes goes through [`tools/kiosk-install.py`](../
 so the agent needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the agent's server fails to fetch the bundle.
 
-A run with `BUILD` off runs the target suite only: no image stage, no host suite, and `bench_candidate` stays
+A run with `BUILD` off runs the target suite only: no Build or Host tests step, and `bench_candidate` stays
 `None`, so it tests a running board without a build and installs nothing.
 
 Every dedicated test on a board is a pytest case under `tests/`, run through the pipeline with
@@ -240,7 +255,7 @@ constructed buffers and no board, runs in CI. A run with `PYTEST_ARGS` set to
 
 The board comes from labgrid's own env file — a target named `main`, a `NetworkService` resource carrying
 the board's address, an `SSHDriver` — kept untracked, since this repository is public and the address is
-site-specific. On a board runner it is the agent's `/board/env.yaml`, which the board stage hands the target
+site-specific. On a board runner it is the agent's `/board/env.yaml`, which the Board tests step hands the target
 suite with `--lg-env`; a plain `pytest` run points at one with `LG_ENV`. The agent's environment carries
 `PIPELINE_KEYS_DIR` for this layer.
 

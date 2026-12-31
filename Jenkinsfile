@@ -14,6 +14,54 @@ def pytestArgs = queued ? '' : params.PYTEST_ARGS
 // a soak holds the board for a day
 def hours = pytestArgs.contains('--soak') ? 30 : 5
 
+// A board type's steps, in order. The run is made from this list, and so is the plan it prints.
+def steps(String machine, boolean build, String pytestArgs) {
+    def image = [
+        [id: 'build', kind: 'build', label: 'Build', runs_on: 'yocto', run: { buildImage(machine) }],
+        [id: 'host', kind: 'test', label: 'Host tests', runs_on: 'yocto', run: { hostTests() }]
+    ]
+    def board = [
+        [id: 'board', kind: 'test', label: 'Board tests', runs_on: "board-${machine}".toString(),
+            run: { boardTests(machine, build, pytestArgs) }]
+    ]
+    return build ? image + board : board
+}
+
+def buildImage(String machine) {
+    sh 'mise exec -- uv run --locked just build'
+    sh 'mise exec -- uv run --locked just kiosk-bundle'
+    sh 'tools/cache-push.sh'
+    sh '''
+        rm -rf build/out && mkdir build/out
+        cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
+    '''
+    archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
+    stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
+}
+
+def hostTests() {
+    suite('tests/host_suite', '')
+}
+
+def boardTests(String machine, boolean build, String pytestArgs) {
+    def candidate = ''
+    if (build) {
+        sh 'rm -rf build/out'
+        unstash "bundle-${machine}"
+        candidate = '--bench-candidate "$(git rev-parse HEAD)" --bench-image "$(realpath build/out/*.raucb)"'
+    }
+    suite('tests/target_suite', "--lg-env /board/env.yaml ${candidate} ${pytestArgs}")
+}
+
+def suite(String path, String arguments) {
+    sh 'rm -rf records'
+    try {
+        sh "mise exec -- uv run --locked pytest ${path} -v --capture=tee-sys --junitxml=records/suite.xml ${arguments}"
+    } finally {
+        junit testResults: 'records/suite.xml', allowEmptyResults: true
+    }
+}
+
 def check(boolean queued, String machine, Map result) {
     if (queued) {
         publishChecks([name: "bench-pipeline (${machine})", detailsURL: env.BUILD_URL] + result)
@@ -31,66 +79,31 @@ def source(Map run) {
     sh 'git clean -ffdq'
 }
 
-def image(Map run, String machine) {
-    node('yocto') {
-        ws('kiosk-tree') {  // docs/testing.md, "Running it"
-            source(run)
-            try {
-                sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
-                sh 'mise exec -- uv run --locked just build'
-                sh 'mise exec -- uv run --locked just kiosk-bundle'
-                sh 'tools/cache-push.sh'
-                sh 'mise exec -- uv run --locked pytest tests/host_suite -v --capture=tee-sys --junitxml=records/host.xml'
-                sh '''
-                    rm -rf build/out && mkdir build/out
-                    cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
-                '''
-                archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
-                stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
-            } finally {
-                junit testResults: 'records/host.xml', allowEmptyResults: true
-            }
-        }
-    }
-}
+def lanes = machines.collectEntries { machine -> [(machine): steps(machine, build, pytestArgs)] }
 
-def board(Map run, String machine, boolean build, String pytestArgs) {
-    node("board-${machine}") {
-        ws('kiosk-tree') {  // docs/testing.md, "Running it"
-            source(run)
-            try {
-                sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
-                def candidate = ''
-                if (build) {
-                    sh 'rm -rf build/out'
-                    unstash "bundle-${machine}"
-                    candidate = '--bench-candidate "$(git rev-parse HEAD)" --bench-image "$(realpath build/out/*.raucb)"'
-                }
-                sh 'mise exec -- uv run --locked pytest tests/target_suite -v --capture=tee-sys --lg-env /board/env.yaml ' +
-                    "--junitxml=records/target.xml ${candidate} ${pytestArgs}"
-            } finally {
-                junit testResults: 'records/target.xml', allowEmptyResults: true
-            }
-        }
-    }
-}
-
-// What this run will do, for a view to show what is still to come: Jenkins says nothing of a stage before it starts.
-echo 'bench-plan ' + groovy.json.JsonOutput.toJson(
-    [v: 1, lanes: machines.collect { [board: it, parts: build ? ['build', 'host', 'board'] : ['board']] }])
+// Jenkins says nothing of a stage before it starts. docs/testing.md, "Running it", gives the fields.
+echo 'bench-plan ' + groovy.json.JsonOutput.toJson([v: 2, lanes: lanes.collect { machine, steps ->
+    [lane: machine, steps: steps.collect { [id: it.id, kind: it.kind, label: it.label, runs_on: it.runs_on] }]
+}])
 
 timestamps {
     timeout(time: hours, unit: 'HOURS') {
-        parallel machines.collectEntries { machine ->
+        parallel lanes.collectEntries { machine, steps ->
             [(machine): {
                 withEnv(["BENCH_MACHINE=${machine}", 'PYTHONUNBUFFERED=1']) {
                     def passed = false
                     check(queued, machine, [status: 'IN_PROGRESS', title: 'building and testing'])
                     try {
-                        if (build) {
-                            stage("image (${machine})") { image(run, machine) }
+                        // Steps on one agent share its turn, so nothing rebuilds the tree between them.
+                        steps.groupBy { it.runs_on }.each { agent, group ->
+                            node(agent) {
+                                ws('kiosk-tree') {  // docs/testing.md, "Running it"
+                                    source(run)
+                                    sh 'mise trust -q && mise exec -- uv sync --locked'
+                                    group.each { step -> stage("${step.label} (${machine})") { step.run() } }
+                                }
+                            }
                         }
-                        stage("board (${machine})") { board(run, machine, build, pytestArgs) }
                         passed = true
                     } finally {
                         check(queued, machine, passed
