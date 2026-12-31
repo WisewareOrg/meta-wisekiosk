@@ -175,6 +175,8 @@ The two suites:
   the suite's cleanup. `System.restart_logging_marker` (`tests/board/system/__init__.py`) puts a one-shot unit in
   `/etc` that removes itself in the start it arms, and `System.cleanup_order` hard-links the journal's
   archived files into a snapshot on `/data`; `install_candidate` removes what a dead run left of either.
+  `System.restart_with_log_storage_late` sets the board's log aside on `/data`, put back by the suite's cleanup, or by
+  `install_candidate` after a dead run; what the board logged in between is dropped with it.
   A unit a test puts in `/etc` goes through `Unit.install` (`tests/board/unit.py`), which registers its
   removal on the board's cleanup.
   While the keyboard test runs, the panel shows the board's text console.

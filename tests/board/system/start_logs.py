@@ -8,6 +8,17 @@ SCRIPT_PATH = "/tmp/test-cleanup-order.sh"  # noqa: S108 -- a path on the board,
 MARKER_UNIT = "test-early-marker.service"
 MARKER_RECORD_PATH = "/run/test-early-marker.record"
 SNAPSHOT_DIR = "/data/test-journal-snapshot"
+LOG_DIR = "/data/log"
+LOG_ASIDE_DIR = "/data/test-log-aside"
+QUIET_READS = 3
+# holds a start until it has had nothing else running on that many reads in a row, a second apart, or its uptime is
+# 120 s, which is past the 90 s a start waits for a missing device and inside `Board.restart_with`'s wait; `$$` is
+# systemd's literal `$`
+HOLD_UNTIL_QUIET = (
+    f'quiet=0; while [ $$quiet -lt {QUIET_READS} ] && [ "$$(cut -d. -f1 /proc/uptime)" -lt 120 ]; do sleep 1; '
+    'if [ "$$(systemctl list-jobs --no-legend | grep -c " running")" = 1 ]; '
+    f'then quiet=$$((quiet + 1)); else quiet=0; fi; done; echo "quiet $$quiet" > {MARKER_RECORD_PATH}; '
+)
 _STEP = re.compile(r"^step (\d+) files=(\d+) marker=([01]) older=(\d+)$")
 SCRIPT_SRC = str(Path(__file__).resolve().parent / "cleanup-order.sh")
 
