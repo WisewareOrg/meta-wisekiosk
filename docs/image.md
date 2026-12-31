@@ -161,7 +161,7 @@ A Jenkins agent is this container already, so nothing there starts one.
 kas gives BitBake a `PATH` of the system directories only, so neither the project's `.venv` nor mise's tools reach it.
 
 Writing a card and updating a board run on your own machine, outside the container. There, `just flash` needs `curl` 8.3
-or later, and `just rotate` needs `debugfs` (`e2fsprogs`) and `openssl`.
+or later, and `just rotate run` needs `openssl`.
 What the CVE scan needs is [`security.md`](security.md) §"What is scanned and where".
 
 The repository's own Python tooling, PyYAML and pytest for the prechecks and the suites, installs with

@@ -33,7 +33,8 @@ runs `bats` over every tracked `.bats` file, so a shell test in a file named oth
 test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
 `test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable.
 
-A shell script has a bats test, as SH-8 asks. The helpers of the test setup, such as `tests/just_values.py`, have none.
+The shell scripts in `tools/` and the identity scan have bats tests, as SH-8 asks. The helpers of the test setup, such as
+`tests/just_values.py`, have no tests of their own.
 
 No Python file here is product code, a departure from LANG-17 that `departures.md` states, with its reason and
 what reopens it. `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
