@@ -90,58 +90,45 @@ assert_called() {
   ! grep -qF "made-up-token" "$CALLS"
 }
 
-@test "the image and its block map are downloaded, logged in, from that run into build/card" {
+@test "the image alone is downloaded, logged in, from that run into build/card" {
   flash
   assert_called "--expand-user {{JENKINS_LOGIN}} --fail-early --create-dirs --output-dir build/card"
-  assert_called "https://ci.invalid/job/a/5/artifact/build/out/pi-abc123.wic.{bz2,bmap}"
+  assert_called "https://ci.invalid/job/a/5/artifact/build/out/pi-abc123.wic.bz2"
+  ! grep -qF ".wic.bmap" "$CALLS"
 }
 
-@test "the image is written, and the gap before the first partition zeroed after it, all as root" {
-  local image=build/card/pi-abc123.wic.bz2
+@test "the downloaded image is tested, then written whole to the device as root, and nothing else is written" {
   flash
-  assert_called "sudo .venv/bin/python -B -m bmaptool copy --removable-device $image /dev/mock-card"
-  ! grep -qF -- --nobmap "$CALLS"
-  assert_called "sudo partx --raw --noheadings --nr 1 --output START /dev/mock-card"
-  assert_called "sudo dd if=/dev/zero of=/dev/mock-card bs=512 seek=1 count=2047 conv=fsync status=none"
-  [ "$(grep -n '^python ' "$CALLS" | cut -d: -f1)" -lt "$(grep -n '^dd ' "$CALLS" | cut -d: -f1)" ]
-}
-
-@test "--clean writes the whole image, empty space included, as root, to the same device" {
-  flash --clean
-  assert_called "sudo .venv/bin/python -B -m bmaptool copy"
-  assert_called " --nobmap "
-  assert_called " --removable-device "
-  assert_called " build/card/pi-abc123.wic.bz2 /dev/mock-card"
-}
-
-@test "--clean refuses an image that fails bzip2's test, before anything runs through sudo" {
-  BZIP2_FAILS=1 run bash "$shipped" pi abc123 /dev/mock-card --clean
-  [ "$status" -ne 0 ]
   assert_called "bzip2 --test build/card/pi-abc123.wic.bz2"
-  ! grep -q '^sudo ' "$CALLS"
+  assert_called "sudo .venv/bin/python -B -m bmaptool copy --nobmap --removable-device build/card/pi-abc123.wic.bz2 \
+/dev/mock-card"
+  [ "$(grep -n '^bzip2 ' "$CALLS" | cut -d: -f1)" -lt "$(grep -n '^sudo ' "$CALLS" | cut -d: -f1)" ]
+  ! grep -qE '^(partx|dd) |^sudo (-A )?(partx|dd) ' "$CALLS"
 }
 
-@test "an unknown fourth argument exits non-zero with the usage and runs nothing" {
-  run bash "$shipped" pi abc123 /dev/mock-card --wipe
-  [ "$status" -ne 0 ]
-  [[ $output == *usage* ]]
-  [ ! -e "$CALLS" ]
+@test "any fourth argument exits non-zero with the usage and runs nothing" {
+  local argument
+  for argument in --clean --wipe; do
+    rm -f "$CALLS"
+    run bash "$shipped" pi abc123 /dev/mock-card "$argument"
+    [ "$status" -ne 0 ]
+    [[ $output == *usage* ]]
+    [ ! -e "$CALLS" ]
+  done
 }
 
 @test "sudo asks through the askpass program when one is set" {
   SUDO_ASKPASS=/askpass flash
   assert_called "sudo -A .venv/bin/python"
-  assert_called "sudo -A partx"
-  assert_called "sudo -A dd"
 }
 
-@test "a failed query, download or write exits non-zero and leaves the device's first sectors alone" {
+@test "a failed query, download or image test exits non-zero before sudo, and a failed write exits non-zero" {
   local failure
-  for failure in QUERY_FAILS DOWNLOAD_FAILS WRITE_FAILS; do
+  for failure in QUERY_FAILS DOWNLOAD_FAILS BZIP2_FAILS WRITE_FAILS; do
     rm -f "$CALLS"
     env "$failure=1" bash "$shipped" pi abc123 /dev/mock-card && return 1
-    ! grep -q '^dd ' "$CALLS" || {
-      echo "$failure: dd ran"
+    [ "$failure" = WRITE_FAILS ] || ! grep -q '^sudo ' "$CALLS" || {
+      echo "$failure: sudo ran"
       return 1
     }
   done
