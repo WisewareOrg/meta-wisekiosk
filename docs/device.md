@@ -34,10 +34,10 @@ JENKINS_LOGIN='<user>:<password or API token>'
 is in use, and one whose sysfs `removable` is not 1, so a built-in card slot that reports 0 cannot be written; use a USB
 card reader.
 
-It writes the whole image, empty space included, which overwrites everything an earlier kiosk stored on the card: `/data`
-keeps the size it was built with, since this layer leaves meta-autonomos's `grow-data` feature off. On a USB reader that
-took 6.5 minutes, download included. A card that held something other than a kiosk can still hold that beyond the image's
-end, so overwrite the whole of it before giving it away.
+It writes the whole image, empty space included, so it takes minutes. That writes over every partition an earlier kiosk
+had on the card: `/data` keeps the size it was built with, since this layer leaves meta-autonomos's `grow-data` feature
+off. A card that held something other than a kiosk can still hold that beyond the image's end, so overwrite the whole of
+it before giving it away.
 
 The image is tested with `bzip2 --test` before anything is written, which finds a damaged or incomplete download. The
 card is not read back.
