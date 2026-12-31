@@ -3,8 +3,8 @@
 #   bats tools/flash_test.bats
 #
 # Runs the SHIPPED script (or the one named by FLASH_UNDER_TEST) in a scratch directory. Every outside command it calls
-# (`curl`, `sudo`, `lsblk`, `partx`, `dd`, and the venv's python that runs bmaptool) is a mock in that directory, first
-# on PATH, that appends its argv to one log. No device is read or written.
+# (`curl`, `sudo`, `lsblk`, `partx`, `dd`, `bzip2`, and the venv's python that runs bmaptool) is a mock in that
+# directory, first on PATH, that appends its argv to one log. No device is read or written.
 
 setup() {
   local root name
@@ -13,7 +13,7 @@ setup() {
   work=$BATS_TEST_TMPDIR/work
   mkdir -p "$work/bin" "$work/.venv/bin"
   export CALLS=$work/calls
-  for name in curl sudo lsblk partx dd; do
+  for name in curl sudo lsblk partx dd bzip2; do
     cat >"$work/bin/$name" <<'MOCK'
 #!/usr/bin/env bash
 {
@@ -32,6 +32,7 @@ case ${0##*/} in
     ;;
   partx) echo 2048 ;;
   python) [[ -z ${WRITE_FAILS:-} ]] ;;
+  bzip2) [[ -z ${BZIP2_FAILS:-} ]] ;;
   sudo)
     [[ $1 == -A ]] && shift
     exec "$@"
@@ -111,6 +112,13 @@ assert_called() {
   assert_called " --nobmap "
   assert_called " --removable-device "
   assert_called " build/card/pi-abc123.wic.bz2 /dev/mock-card"
+}
+
+@test "--clean refuses an image that fails bzip2's test, before anything runs through sudo" {
+  BZIP2_FAILS=1 run bash "$shipped" pi abc123 /dev/mock-card --clean
+  [ "$status" -ne 0 ]
+  assert_called "bzip2 --test build/card/pi-abc123.wic.bz2"
+  ! grep -q '^sudo ' "$CALLS"
 }
 
 @test "an unknown fourth argument exits non-zero with the usage and runs nothing" {
