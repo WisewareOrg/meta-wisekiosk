@@ -172,6 +172,10 @@ mise install
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
+**What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
+`BAKERY_ORG` and `BAKERY_PROJECT`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
+A failed upload is logged and does not fail the run, so a wrong setting shows only in the log.
+
 A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
 `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's sstate to it
 ([`testing.md`](testing.md) §"Running it"). With neither variable set, a build uses `SSTATE_DIR` alone.
