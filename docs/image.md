@@ -179,15 +179,27 @@ directories only, so neither the project's `.venv` nor mise's tools reach BitBak
 | `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads, each an existing directory. By hand, one left unset is made under `~/.cache/meta-wisekiosk`. In the build environment both are required: `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
+| `SOURCE_MIRROR_URL` | Optional: the site's source mirror, an HTTP directory. A build looks there for each source by its file name, then upstream. Handed to BitBake the same way. |
 | `BENCH_MACHINE` | Optional: the board type the `Justfile`'s recipes act on, as the top of this page says. `tools/kas-run.sh` does not read it: the kas file it is given names the board. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys, where they are outside the checkout. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
-A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
-`BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's sstate to it
-([`testing.md`](testing.md) §"Running it"). With neither variable set, a build uses `SSTATE_DIR` alone.
+A cache server therefore supplies sstate through `SSTATE_MIRRORS`, sources through `SOURCE_MIRROR_URL` and hash
+equivalence through `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's
+sstate and downloads to it ([`testing.md`](testing.md) §"Running it"). With none of them set, a build uses `SSTATE_DIR`
+and `DL_DIR` alone, and fetches from upstream. Setting any of them changes no task's signature.
+
+**What the source mirror holds.** With `SOURCE_MIRROR_URL` set, a build that fetches a Git source also writes a tarball
+of its one pinned commit to `DL_DIR`, and a build that finds that tarball on the mirror clones nothing. BitBake can also
+make a tarball of a whole repository, but its name stays the same as the repository grows, so a server that never
+replaces a file would keep the first one, and the kernel's is gigabytes. A file from the mirror is checked against the recipe's
+checksum like one from upstream; a Git tarball has no checksum of its own, only the commit it must hold.
+
+Two things a build fetches do not come from the mirror, so a build in a fresh checkout still needs the network: the
+upstream layers, which kas clones, and the backend's Go modules. The script that lists those modules downloads them from
+the Go proxy as the build starts, and the cache server's flat directory cannot hold files that share a name.
 
 **What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
-`BAKERY_ORG` and `BAKERY_PROJECT`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
+`BAKERY_ORG` and `BAKERY_PROJECT`, `SSTATE_DIR` and `DL_DIR`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
 A failed upload is logged and does not fail the run, so a wrong setting shows only in the log.
 
 ## The repository's tools

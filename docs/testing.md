@@ -94,7 +94,7 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 - Every agent is the build environment ([`image.md`](image.md) §"The build environment"), so no step starts a container. A run
   whose agent was built from another `build-env/` than its commit's stops before its first step, printing the difference.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
-  never offered. `tools/cache-push.sh` uploads the build's sstate to the cache server
+  never offered. `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
   ([`image.md`](image.md) §"The build environment").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
