@@ -105,6 +105,7 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── classes/
 │   ├── lib/wisekiosk/             the layer's Python for bitbake
 │   └── recipes-*/
+├── build-env/, compose.yaml       the container the image is built in
 ├── Justfile                       build, card, board and audit commands
 ├── Jenkinsfile                    the pipeline: build, host suite, board suite
 ├── tools/                         flashing a card, bundle delivery, key
@@ -120,13 +121,13 @@ these files.
 
 ## Quick start
 
-Set up the build host once — the repository's Python tools, `kas` among them, and the cache variables — as
-[`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
+A build needs git, Docker and a signing key of your own: [`docs/image.md`](docs/image.md) §"Setting up a build host"
+gives the commands from a fresh clone. The other recipes run on your own machine, with the tools it names installed:
 
 ```sh
-just build                          # the image (docs/image.md)
-just flash /dev/sdX                 # a new card (docs/device.md); edit its /boot/config files before first boot
-just kiosk-install <board> <bundle> # an update to a running board (docs/updates.md)
+docker compose run --rm build              # the image (docs/image.md)
+just flash /dev/sdX                        # a new card (docs/device.md); edit its /boot/config files before first boot
+just kiosk-install <board> <bundle>        # an update to a running board (docs/updates.md)
 tools/kiosk-ssh.sh <board> 'systemctl reboot'
 ```
 

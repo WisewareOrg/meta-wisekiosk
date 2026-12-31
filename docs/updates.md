@@ -201,7 +201,7 @@ than falling back to another key and producing an image the boards reject. Befor
 key is restored from the backup, or, for a new fleet, made with `just rotate keygen local/keys/<name>`.
 A fresh key buys no access to boards that trust another; that takes a rotation, below. A Jenkins
 agent's workspace holds no key of its own: its environment names `PIPELINE_KEYS_DIR`, which
-[`tools/kas-run.sh`](../tools/kas-run.sh) links at `local/keys`.
+the `Jenkinsfile` links at `local/keys`.
 
 `just flash` checks the keyring baked into the image against this key and refuses a card that
 differs, or one whose image and rootfs come from different builds: a card written with the wrong
@@ -234,7 +234,7 @@ keeps a queued job from installing over a board in mid-rotation.
 1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
    `rotate build` will not rotate a key to itself.
-2. **Build the two bundles** — `just rotate build local/keys/<name>` writes `transition.raucb` and
+2. **Build the two bundles** — `docker compose run --rm build just rotate build local/keys/<name>` writes `transition.raucb` and
    `new-signed.raucb` under the gitignored `build/rotation/`, and checks with `debugfs` that the
    keyring baked into the rootfs is the new certificate; it fails when `debugfs` or the rootfs is
    missing. A build whose keyring is not shown to be the new certificate leaves its bundles in

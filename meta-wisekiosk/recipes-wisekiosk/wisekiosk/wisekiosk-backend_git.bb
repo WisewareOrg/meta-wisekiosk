@@ -9,8 +9,8 @@ require wisekiosk-backend-go-mods.inc
 python () {
     if d.getVar('WISEKIOSK_GOMODS_SRCREV') != d.getVar('SRCREV'):
         bb.fatal("wisekiosk-backend-go-mods.inc is missing or stale for this "
-                 "SRCREV: run `just build`, or any other entry point that "
-                 "runs app-deps.py, before bitbake.")
+                 "SRCREV: run app-deps.py before bitbake; `docker compose run "
+                 "--rm build` and the Jenkinsfile do it for you.")
 }
 
 # scarthgap unpacks file:// SRC_URI into WORKDIR; go.bbclass redirects only the git entry.

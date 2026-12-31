@@ -41,7 +41,7 @@ class CandidateBundles(NamedTuple):
     def build(
         cls, cleanup: contextlib.ExitStack, bench_candidate: str | None, bench_image: Path | None
     ) -> "CandidateBundles":
-        """Build the test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
+        """Build the test bundles in a `/tmp` run directory through `kas`.
 
         They are copies of the candidate image the start-of-run install used, which is copied into the run
         directory. Skips the test outside a build, where there is no candidate bundle.
@@ -65,7 +65,7 @@ class CandidateBundles(NamedTuple):
         shutil.copy(bench_image, staged)
         subprocess.run(
             [
-                str(_REPO / "tools" / "kas-run.sh"),
+                "kas",
                 "shell",
                 just_values.evaluate("config"),
                 "-c",

@@ -27,7 +27,7 @@ A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts n
 integration tests live in `tests/`. A test that covers several units
 sits beside them, in the directory they share. The `python` check of `wise-ci`
 finds the Python ones by name, with no list to maintain: pytest runs every tracked `*_test.py`, wherever
-they are. A shell test is a bats-core `.bats` file (`tools/kas-run_test.bats`, `tools/kiosk-ssh_test.bats`,
+they are. A shell test is a bats-core `.bats` file (`tools/kiosk-ssh_test.bats`,
 `meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
 runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
 test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
@@ -91,8 +91,10 @@ flowchart LR
 
 Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
 
-- **Build** and **Host tests** run on an agent labelled `yocto`, whose image supplies what BitBake needs from its host,
-  so `tools/kas-run.sh` runs the repository's pinned `kas` directly and no recipe starts a container. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
+- Every agent runs in the container this repository defines ([`image.md`](image.md) §"Setting up a build host"), so no recipe
+  starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
+- **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
+  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
   never offered. `tools/cache-push.sh` uploads the build's sstate to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
@@ -195,7 +197,7 @@ The two suites:
   removal on the board's cleanup.
   While the keyboard test runs, the panel shows the board's text console.
 
-The `periodic` tests make their test bundles with `tools/kas-run.sh`, so a `--periodic` run needs, on the
+The `periodic` tests make their test bundles with `kas`, so a `--periodic` run needs, on the
 agent that runs the suite, the build environment of [`image.md`](image.md) §"Setting up a build host", the checkout's own build tree, and the signing
 keys. The refused-update tests' bundles are built under `build/`. The image-update
 tests' bundles are built in a directory under the host's `/tmp`: they are signed by the operator key and

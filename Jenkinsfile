@@ -28,14 +28,31 @@ def turns(String machine, boolean build, String pytestArgs) {
 }
 
 def buildImage(String machine) {
-    sh 'mise exec -- uv run --locked just build'
-    sh 'mise exec -- uv run --locked just kiosk-bundle'
+    try {
+        sh 'mise exec -- uv run --locked just build'
+        sh 'mise exec -- uv run --locked just kiosk-bundle'
+    } finally {
+        keepRecords(machine)
+    }
     sh 'tools/cache-push.sh'
     sh '''
         rm -rf build/out && mkdir build/out
         cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
     '''
     stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
+}
+
+// Archives what Yocto wrote about the build. Its own failure is logged and changes no result.
+def keepRecords(String machine) {
+    catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', catchInterruptions: false) {
+        sh '''
+            mkdir -p records
+            cd build
+            { ls -d "tmp-$BENCH_MACHINE/buildstats" buildhistory/images || true; find buildhistory/packages -name latest; } |
+                tar czf "../records/$BENCH_MACHINE.tar.gz" -T -
+        '''
+        archiveArtifacts artifacts: "records/${machine}.tar.gz", allowEmptyArchive: true
+    }
 }
 
 def hostTests() {
@@ -101,7 +118,11 @@ timestamps {
                             node(turn.runs_on) {
                                 ws('kiosk-tree') {  // docs/testing.md, "Running it"
                                     source(run)
+                                    sh 'mkdir -p local && ln -sfnT "$PIPELINE_KEYS_DIR" local/keys'
                                     sh 'mise trust -q && mise exec -- uv sync --locked'
+                                    // The build's two generated inputs, which compose.yaml writes for a build by hand
+                                    writeFile file: 'meta-wisekiosk/conf/build-rev.inc', text: "KIOSK_BUILDINFO_REV = '${run.commit}'\n"
+                                    sh 'mise exec -- python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py'
                                     turn.steps.each { step -> stage("${step.label} (${machine})") { step.action() } }
                                 }
                             }

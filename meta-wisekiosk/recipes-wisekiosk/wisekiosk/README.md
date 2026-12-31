@@ -22,8 +22,8 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
   tree, and the backend's `GOPROXY` is that tree alone. The
   frontend's npm closure arrives from `npm-shrinkwrap.json` through the `npmsw` fetcher.
 - Neither `wisekiosk-backend-go-mods.inc` nor `wisekiosk-frontend/npm-shrinkwrap.json` is committed.
-  `app-deps.py` writes them from the pinned commit at every `just build`
-  entry, and each records the commit it was made for (a variable in the `.inc`, a gitignored `.srcrev`
+  `app-deps.py` writes them from the pinned commit before every build, run by `compose.yaml` or the
+  `Jenkinsfile`, and each records the commit it was made for (a variable in the `.inc`, a gitignored `.srcrev`
   beside the shrinkwrap). Each recipe fails the parse when its file is missing or stale for `SRCREV`.
 - `nodejs-binary-native` supplies node at build time ([`recipes-devtools/nodejs`](../../recipes-devtools/nodejs/README.md)).
 - `SRCREV` follows the app's `main` through Renovate; see
