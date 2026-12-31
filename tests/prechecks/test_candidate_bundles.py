@@ -14,7 +14,7 @@ class _Handed(NamedTuple):
     """What the bundle script was handed.
 
     Attributes:
-        run_dir: the run directory the container mounts.
+        run_dir: the run directory the script is given.
         image: the image path, the script's last argument.
         image_bytes: what the image held when the script ran.
     """
@@ -25,12 +25,12 @@ class _Handed(NamedTuple):
 
 
 def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The script's last argument is a copy of the bench's image, inside the run directory the container mounts.
+    """The script's last argument is a copy of the bench's image, inside the run directory the script is given.
 
     The candidate bundle stays the original.
 
     Args:
-        monkeypatch: puts the suite's modules on the import path and stands in for the build container.
+        monkeypatch: puts the suite's modules on the import path and mocks the build script.
         tmp_path: where the run directory is made.
     """
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
@@ -44,7 +44,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
     handed: list[_Handed] = []
 
     def mock_run(command: list[str], **kwargs: object) -> object:
-        """Run `just` for real; take any other command as the build container's script and record what it sees.
+        """Run `just` for real; take any other command as the build script and record what it sees.
 
         Args:
             command: the command.

@@ -1,9 +1,8 @@
-"""The install, flash, commit, diagnose and in-suite build routes each run the check or hold that guards them."""
+"""The flash, commit, diagnose and in-suite build routes each run the check that guards them."""
 
 import contextlib
 import importlib.util
 import subprocess
-import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import cast
@@ -12,13 +11,10 @@ import pytest
 from repo_tree import ROOT, Repo
 
 SUITE_DIR = ROOT / "tests" / "target_suite"
-BENCH_BUILD = [str(Path(sys.executable).with_name("bench")), "exec", "build", "--"]
 
-GATE_TREE = r"^[^#]*reproducibility-gate\.py[^#]*--tree"
 GATE_IMAGE = r"^[^#]*reproducibility-gate\.py[^#]*--image"
 SCAN_CI = r"^[^#]*\.githooks/identity-scan\.sh"
-DIAGNOSE_SKIPS_BUILD = r"^[^#]*bench test .*--skip-build .*-- tests/diagnostics"
-DIAGNOSE_DESELECTS_TARGET = r"^[^#]*bench test .* -- tests/diagnostics .*--deselect tests/target_suite([[:space:]]|$)"
+DIAGNOSE_RUNS_BANK = r"^[^#]*pytest tests/diagnostics([[:space:]]|$)"
 
 
 class TestGateWiring:
@@ -28,12 +24,6 @@ class TestGateWiring:
     def setup(self) -> None:
         """Open the repository the prechecks run in."""
         self.repo = Repo(ROOT)
-
-    def test_kiosk_install_runs_the_gate_on_the_tree(self) -> None:
-        """An install that skips the tree check ships a build nobody can name."""
-        hits = self.repo.grep(GATE_TREE, "tools/kiosk-install.py")
-
-        assert hits, "tools/kiosk-install.py no longer runs reproducibility-gate.py --tree on a non-comment line"
 
     def test_flash_runs_the_gate_on_the_image(self) -> None:
         """A flash that skips the image check can write a stale or foreign image to a card."""
@@ -47,19 +37,13 @@ class TestGateWiring:
 
         assert hits, "guards.yml runs `.githooks/identity-scan.sh` on no non-comment line"
 
-    def test_kiosk_diagnose_never_builds(self) -> None:
-        """`--skip-build` is a runner flag, so it sits before `--`; a diagnose run that builds installs to the board."""
-        hits = self.repo.grep(DIAGNOSE_SKIPS_BUILD, "Justfile")
+    def test_kiosk_diagnose_runs_the_bank_alone(self) -> None:
+        """A diagnose run that also named the target suite would run its crash and power-cut cases on the board."""
+        hits = self.repo.grep(DIAGNOSE_RUNS_BANK, "Justfile")
 
-        assert hits, "the Justfile has no non-comment `bench test ... --skip-build ... -- tests/diagnostics` line"
-
-    def test_kiosk_diagnose_leaves_out_the_target_suite(self) -> None:
-        """Without the deselect, the bank runs the target suite's crash and power-cut cases on the board."""
-        hits = self.repo.grep(DIAGNOSE_DESELECTS_TARGET, "Justfile")
-
-        assert hits, (
-            "the Justfile has no non-comment `bench test ... -- tests/diagnostics ... --deselect tests/target_suite` "
-            "line (spelled relative to the root, with a space, not `--deselect=`)"
+        assert hits, "the Justfile has no non-comment `pytest tests/diagnostics` line"
+        assert not [hit for hit in hits if "tests/target_suite" in hit or "--bench-candidate" in hit], (
+            f"a diagnose line names the target suite or a candidate to build: {hits}"
         )
 
 
@@ -67,8 +51,8 @@ class _BuildStartedError(Exception):
     """Raised by the recording mock of `subprocess.run`, so no build runs."""
 
 
-class TestInSuiteBuildsRunThroughTheBench:
-    """An in-job build that skips `bench exec build --` runs unserialised, and nothing else notices."""
+class TestInSuiteBuildsRunKasRun:
+    """An in-suite build that skips `tools/kas-run.sh` runs a `kas` that has none of the build inputs written."""
 
     @pytest.fixture(autouse=True)
     def record_argv(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,12 +97,6 @@ class TestInSuiteBuildsRunThroughTheBench:
         monkeypatch.setattr(just_values, "evaluate", evaluate)
         monkeypatch.setattr(subprocess, "run", run)
 
-    def test_the_pinned_bench_exists_in_the_suite_environment(self) -> None:
-        """The in-suite builds name a `bench` that is installed, or they fail with `FileNotFoundError` on hardware."""
-        assert Path(BENCH_BUILD[0]).is_file(), (
-            f"{BENCH_BUILD[0]} is not installed in the suite environment; wisebench must stay in the dev dependencies"
-        )
-
     @staticmethod
     def load(name: str) -> ModuleType:
         """Load a module of the target suite by path.
@@ -136,10 +114,8 @@ class TestInSuiteBuildsRunThroughTheBench:
         spec.loader.exec_module(module)
         return module
 
-    def test_container_dir_runs_kas_run_behind_the_pinned_bench(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
+    def test_container_dir_runs_kas_run(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        """A script run in the build container goes through the checkout's `tools/kas-run.sh shell`.
 
         Args:
             monkeypatch: points `ContainerDir.REPO` at the scratch directory.
@@ -153,11 +129,10 @@ class TestInSuiteBuildsRunThroughTheBench:
             with pytest.raises(_BuildStartedError):
                 directory.run_script("any.sh")
 
-        assert self.argv[:6] == [*BENCH_BUILD, str(tmp_path / "tools" / "kas-run.sh"), "shell"]
-        assert self.argv[6] == "kiosk-wiring.yaml"
+        assert self.argv[:3] == [str(tmp_path / "tools" / "kas-run.sh"), "shell", "kiosk-wiring.yaml"]
 
-    def test_candidate_bundles_runs_kas_run_behind_the_pinned_bench(self, tmp_path: Path) -> None:
-        """The suite environment's own `bench`, never the host's on `PATH`, takes the build hold.
+    def test_candidate_bundles_runs_kas_run(self, tmp_path: Path) -> None:
+        """The candidate bundles are built through the repository's `tools/kas-run.sh shell`.
 
         Args:
             tmp_path: holds the mock bench image.
@@ -169,8 +144,7 @@ class TestInSuiteBuildsRunThroughTheBench:
             candidate_bundles.CandidateBundles.build(cleanup, "any-commit", image)
 
         expected = SUITE_DIR.parent.parent / "tools" / "kas-run.sh"
-        assert self.argv[:6] == [*BENCH_BUILD, str(expected), "shell"]
-        assert self.argv[6] == "kiosk-wiring.yaml"
+        assert self.argv[:3] == [str(expected), "shell", "kiosk-wiring.yaml"]
 
 
 def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_the_image(

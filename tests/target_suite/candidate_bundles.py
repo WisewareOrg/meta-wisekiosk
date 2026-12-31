@@ -1,7 +1,6 @@
 """The image updates the image-update tests offer: copies of the candidate's bundle, edited and re-signed."""
 
 import contextlib
-import os
 import shutil
 import subprocess
 import tempfile
@@ -12,10 +11,9 @@ from typing import NamedTuple
 import just_values
 import pytest
 from board.app.inspector import Inspector
-from container_dir import BENCH_BUILD
 
 _REPO = Path(__file__).resolve().parents[2]
-_BUNDLES_SCRIPT = "/work/tests/target_suite/update_bundles.py"
+_BUNDLES_SCRIPT = _REPO / "tests/target_suite/update_bundles.py"
 
 
 class CandidateBundles(NamedTuple):
@@ -57,7 +55,7 @@ class CandidateBundles(NamedTuple):
             The bundles.
         """
         if bench_image is None:
-            pytest.skip("no bench_image: a plain pytest run, or bench test --skip-build")
+            pytest.skip("no bench_image: a plain pytest run, or a pipeline run with BUILD off")
         run_dir = Path(tempfile.mkdtemp(prefix="kiosk-update-bundles-", dir="/tmp"))
         cleanup.callback(shutil.rmtree, run_dir)
         nonce = uuid.uuid4().hex
@@ -67,7 +65,6 @@ class CandidateBundles(NamedTuple):
         shutil.copy(bench_image, staged)
         subprocess.run(
             [
-                *BENCH_BUILD,
                 str(_REPO / "tools" / "kas-run.sh"),
                 "shell",
                 just_values.evaluate("config"),
@@ -75,7 +72,6 @@ class CandidateBundles(NamedTuple):
                 f"python3 {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} {staged}",
             ],
             cwd=_REPO,
-            env={**os.environ, "KAS_RUN_TMP_DIR": str(run_dir)},
             check=True,
         )
         return cls(
