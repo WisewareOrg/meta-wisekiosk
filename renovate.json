@@ -14,11 +14,6 @@
       "groupName": "webkit-closure pins"
     },
     {
-      "description": "A change to the build environment needs the Jenkins agents redeployed before it is queued (docs/testing.md, \"Changing the build environment\").",
-      "matchFileNames": ["build-env/**"],
-      "automerge": false
-    },
-    {
       "description": "mise's conda backend names a package without its channel; the conda datasource takes the channel from the registry URL, and every conda pin here is conda-forge's.",
       "matchManagers": ["mise"],
       "matchDatasources": ["conda"],
