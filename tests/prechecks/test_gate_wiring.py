@@ -2,6 +2,7 @@
 
 import contextlib
 import importlib.util
+import re
 import subprocess
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -36,6 +37,24 @@ class TestGateWiring:
         hits = self.repo.grep(SCAN_CI, ".github/workflows/guards.yml")
 
         assert hits, "guards.yml runs `.githooks/identity-scan.sh` on no non-comment line"
+
+    def test_the_pipeline_and_the_merge_queue_check_name_the_same_board_types(self) -> None:
+        """Both post `bench-pipeline (<machine>)`; a board type in one list only leaves the other's check unposted."""
+        jenkinsfile = (ROOT / "Jenkinsfile").read_text()
+        workflow = (ROOT / ".github" / "workflows" / "bench-pipeline.yml").read_text()
+        listed = re.search(r"def boardTypes = \[([^\]]*)\]", jenkinsfile)
+        looped = re.search(r"for machine in ([^;]+); do", workflow)
+        assert listed, "the Jenkinsfile has no `def boardTypes = [...]` line to read"
+        assert looped, "bench-pipeline.yml has no `for machine in ...; do` loop to read"
+
+        in_jenkinsfile = set(re.findall(r"'([^']+)'", listed.group(1)))
+        in_workflow = set(looped.group(1).split())
+
+        assert in_jenkinsfile, "the Jenkinsfile's boardTypes list names no board type"
+        assert in_workflow, "bench-pipeline.yml's machine loop names no board type"
+        assert in_jenkinsfile == in_workflow, (
+            f"the Jenkinsfile posts checks for {sorted(in_jenkinsfile)}, bench-pipeline.yml for {sorted(in_workflow)}"
+        )
 
     def test_kiosk_diagnose_runs_the_bank_alone(self) -> None:
         """A diagnose run that also named the target suite would run its crash and power-cut cases on the board."""
