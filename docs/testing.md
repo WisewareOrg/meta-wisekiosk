@@ -5,7 +5,7 @@ What proves a change is good enough to ship, at each tier.
 | Tier | Guarantees | Runs |
 |---|---|---|
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (its README lists them); every unit test passes (the `python`, `shell` and `cpp` checks of the `wise-ci` job, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
-| Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally, and in Jenkins on every merge-queue entry; never in the GitHub Actions workflows, which do not build. |
+| Build (`docker compose run --rm build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally, and in Jenkins on every merge-queue entry; never in the GitHub Actions workflows, which do not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs names the commit the build started from, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | In Jenkins, on the build agent, after the build; a run started with `BUILD` off skips it. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a board whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | Jenkins: one run on each board type per merge-queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule the site's Jenkins holds, with `PYTEST_ARGS` set to `--periodic` ("Running it"). Its result is the run's record, as for any run. |
@@ -27,7 +27,8 @@ A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts n
 integration tests live in `tests/`. A test that covers several units
 sits beside them, in the directory they share. The `python` check of `wise-ci`
 finds the Python ones by name, with no list to maintain: pytest runs every tracked `*_test.py`, wherever
-they are. A shell test is a bats-core `.bats` file (`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
+they are. A shell test is a bats-core `.bats` file
+(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
 runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
 test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
 `test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. Test helpers, gates and small
@@ -91,9 +92,10 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 - Every agent runs in the container this repository defines ([`image.md`](image.md) §"Setting up a build host"), so no recipe
   starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
-  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle for the board, and Host tests archive the bundle and the card image
-  with its block map once they pass, so an image that failed them is never offered. A card image is named
-  `<machine>-<commit>.wic.bz2`, which `just flash` looks up ([`device.md`](device.md) §"Configuring a card"). `tools/cache-push.sh` uploads the build's sstate to the cache server
+  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle for the
+  board, and Host tests archive the bundle and the card image with its block map once they pass, so an image that
+  failed them is never offered. A card image is named `<machine>-<commit>.wic.bz2`, which `just flash` looks up
+  ([`device.md`](device.md) §"Configuring a card"). `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
@@ -145,8 +147,9 @@ TST014<!-- Memory over a long run --> and does not judge that run's growth bound
 
 A run's timeout counts the wait for an agent, and a soak holds its board for a day, so a queue entry waiting for that board can time out untested and posts its check as not passed.
 
-A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
-([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
+A by-hand build or recipe takes its machine from `BENCH_MACHINE` ([`image.md`](image.md)): for a 3A+, run
+`BENCH_MACHINE=raspberrypi3-64 docker compose run --rm build just kiosk-bundle`, or
+`BENCH_MACHINE=raspberrypi3-64 just <recipe>` for a recipe that builds nothing.
 
 The two suites:
 

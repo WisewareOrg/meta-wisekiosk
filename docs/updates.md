@@ -94,8 +94,8 @@ tools/kiosk-ssh.sh <board> 'systemctl reboot'                    # reboot into i
 just kiosk-rollback <board>                                      # if the new slot comes up wrong
 ```
 
-`just build` builds the image only; `just kiosk-bundle` builds the
-signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)).
+`docker compose run --rm build` builds the image only; `docker compose run --rm build just kiosk-bundle`
+builds the signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)).
 It leaves the bundle at `build/tmp-<machine>/deploy/images/<machine>/update-bundle-<machine>.raucb`,
 the file `just kiosk-install` is given. RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
@@ -240,7 +240,7 @@ keeps a queued job from installing over a board in mid-rotation.
    `build/rotation/unverified/`, where `rotate run` does not look. This step takes two full builds.
 3. **Rotate one board and prove it** — `just rotate run <board> local/keys/<name>`. The board
    and the new key directory are both required, so no default can choose the board.
-4. **Rotate every other board** the same way, once per board type: `rotate build` builds the bundles
+4. **Rotate every other board** the same way, once per board type: step 2 builds the bundles
    for the machine `BENCH_MACHINE` names, so a second board type takes its own pass. Flashing a card with the new keyring is the fallback,
    never a step ahead of the first board's proof.
 

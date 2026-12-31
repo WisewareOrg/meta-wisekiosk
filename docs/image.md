@@ -188,14 +188,23 @@ mise install
 | `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads. `compose.yaml` sets both, to a volume or to the directory you name; the site sets them on a Jenkins agent. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
+| `SOURCE_MIRROR_URL` | Optional: the site's source mirror, an HTTP directory. A build looks there for each source by its file name, then upstream. Handed to BitBake the same way. |
+| `NETRC_FILE` | Optional: a netrc file with the login of a mirror that needs one, readable by its owner only. kas hands it to BitBake. By hand the path is the container's: put the file at `local/netrc` and set `NETRC_FILE=/work/local/netrc`. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys, on a Jenkins agent. The [`Jenkinsfile`](../Jenkinsfile) links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
-A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
-`BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's sstate to it
-([`testing.md`](testing.md) §"Running it"). With neither variable set, a build uses `SSTATE_DIR` alone.
+A cache server therefore supplies sstate through `SSTATE_MIRRORS`, sources through `SOURCE_MIRROR_URL` and hash
+equivalence through `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's
+sstate and downloads to it ([`testing.md`](testing.md) §"Running it"). With none of them set, a build uses `SSTATE_DIR`
+and `DL_DIR` alone, and fetches from upstream. Setting any of them changes no task's signature.
+
+**What the source mirror holds.** With `SOURCE_MIRROR_URL` set, a build keeps each Git source it fetches as a tarball of
+the one pinned commit, and that is what is uploaded: BitBake's tarball of a whole repository keeps one name as the
+repository grows, and the cache server never replaces a file. The mirror holds what BitBake's fetcher downloads. The
+upstream layers, which kas clones, and the app's Go modules and npm packages, which its compile downloads, always come
+from upstream.
 
 **What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
-`BAKERY_ORG` and `BAKERY_PROJECT`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
+`BAKERY_ORG` and `BAKERY_PROJECT`, `SSTATE_DIR` and `DL_DIR`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
 A failed upload is logged and does not fail the run, so a wrong setting shows only in the log.
 
 ## Building
