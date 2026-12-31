@@ -23,8 +23,8 @@ python () {
     recorded = open(stamp).read().strip() if os.path.exists(stamp) else None
     if not os.path.exists(shrinkwrap) or recorded != d.getVar('SRCREV'):
         bb.fatal("npm-shrinkwrap.json is missing or stale for this SRCREV: "
-                 "run `just build`, or any other entry point that runs "
-                 "app-deps.py, before bitbake.")
+                 "run app-deps.py before bitbake; `docker compose run --rm "
+                 "build` and the Jenkinsfile do it for you.")
 }
 
 # Build-host only, no `inherit npm`: npmsw places the closure and the output is the vite bundle.

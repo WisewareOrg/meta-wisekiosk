@@ -37,7 +37,7 @@ class RefusedOffers(NamedTuple):
 
     @classmethod
     def build(cls, cleanup: contextlib.ExitStack, board_compatible: str) -> "RefusedOffers":
-        """Build both bundles under `build/refused-updates/` through `tools/kas-run.sh`.
+        """Build both bundles under `build/refused-updates/` through `kas`.
 
         Args:
             cleanup: removes the work directory when it unwinds.

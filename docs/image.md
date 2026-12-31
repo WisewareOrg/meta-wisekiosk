@@ -2,14 +2,14 @@
 
 BitBake builds the image; kas tells it what to build from. Each board has one entry point,
 `kiosk-<machine>.yaml` at the repository root, which includes the shared image,
-[`includes/kiosk.yaml`](../includes/kiosk.yaml). `just build` is the one command, and this repository's own layer,
+[`includes/kiosk.yaml`](../includes/kiosk.yaml). `docker compose run --rm build` is the one command, and this repository's own layer,
 `meta-wisekiosk/`, sits on top of pinned upstream layers. This document is written for someone who
 has not used Yocto: it assumes you know what a compiler and a package are, and nothing else.
 
 A board's file holds its `machine:` and only what that board needs (the Zero W's `kiosk-cpufreq`);
 the Justfile names it from `BENCH_MACHINE`, which defaults to `raspberrypi0-wifi`. The Jenkins pipeline sets
 `BENCH_MACHINE` for each board type it builds ([`testing.md`](testing.md) §"Running it"); by
-hand, set it in the environment: `BENCH_MACHINE=raspberrypi3-64 just build`.
+hand, set it in the environment: `BENCH_MACHINE=raspberrypi3-64 docker compose run --rm build`.
 
 ## Layers
 
@@ -47,7 +47,7 @@ Priority settles conflicts only; every enabled upstream layer still does its wor
 
 ## What kas does
 
-`kas build kiosk-<machine>.yaml`, which `just build` runs through `tools/kas-run.sh`, does this in order:
+`kas build kiosk-<machine>.yaml`, which `just build` runs, does this in order:
 
 1. **Reads the config chain.** `kiosk-<machine>.yaml` includes `includes/kiosk.yaml`, which includes
    `includes/base.yaml` and `includes/platforms/raspberrypi.yaml`; `includes/base.yaml` includes
@@ -62,7 +62,7 @@ Priority settles conflicts only; every enabled upstream layer still does its wor
    block, concatenated — ordinary BitBake assignments.
 6. **Runs `bitbake core-image-base`**, the `target:`.
 
-`tools/kas-run.sh checkout kiosk-<machine>.yaml` stops after the fifth step, which is the fast way
+`docker compose run --rm build kas checkout kiosk-<machine>.yaml` stops after the fifth step, which is the fast way
 to see what a config change produced.
 
 **kas merges `local_conf_header` by block name, and the top-level file wins.** A block named the
@@ -96,7 +96,7 @@ serves HTTP and HTTPS only and refuses the `git://` port.
 ### Bumping a pin
 
 1. Edit the `commit:` in its include file.
-2. `tools/kas-run.sh checkout kiosk-<machine>.yaml`. kas re-clones and re-applies every
+2. `docker compose run --rm build kas checkout kiosk-<machine>.yaml`. kas re-clones and re-applies every
    patch; a patch that does not apply fails here, which means upstream touched a patched file.
 3. Regenerate such a patch against the new upstream commit with `git format-patch` into
    `patches/<repo>/`, keeping its header's reason and upstream status.
@@ -146,18 +146,19 @@ So a build host is a machine with git and Docker, and the build needs a signing 
 then build:
 
 ```sh
-tools/build-env.sh tools/rotate.py keygen local/keys/<fleet-key>   # the name is fleet-key in the Justfile
-tools/kas-run.sh build kiosk-raspberrypi0-wifi.yaml
+docker compose run --rm build tools/rotate.py keygen local/keys/<fleet-key>   # the name is fleet-key in the Justfile
+docker compose run --rm build
 ```
 
 An image signed with your own key updates only boards flashed with it ([`updates.md`](updates.md) §"The signing key").
-`just build` runs the second command where `just` is installed.
+The service runs `just build` unless it is given another command, and every recipe or tool that builds is one:
+`docker compose run --rm build <command>`. A linked worktree does not work
+there, because its git directory is outside it.
 
-[`tools/build-env.sh`](../tools/build-env.sh) builds the container's image and runs one command in it, with the checkout mounted
-at its own path and `~/.cache/meta-wisekiosk` holding the container's home and the caches. [`tools/kas-run.sh`](../tools/kas-run.sh)
-goes through it unless it is in the container already. A Jenkins agent runs in this container too, so nothing there starts one.
-BitBake runs on the container's own Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the
-system directories only, so neither the project's `.venv` nor mise's tools reach BitBake.
+[`compose.yaml`](../compose.yaml) mounts the checkout and keeps the caches in Docker volumes. The variables below that it hands
+on, and `BUILDER_UID` and `BUILDER_GID` where your own user is not 1000 and 1000, come from the environment or from an untracked `.env`.
+A Jenkins agent is this container already, so nothing there starts one.
+kas gives BitBake a `PATH` of the system directories only, so neither the project's `.venv` nor mise's tools reach it.
 
 The flash and update paths run on the machine they are called on, and also need `git`, `debugfs` (`e2fsprogs`) and `openssl`.
 What the CVE scan needs is [`security.md`](security.md) §"What is scanned and where".
@@ -179,15 +180,15 @@ mise trust
 mise install
 ```
 
-**The environment `tools/kas-run.sh` reads.**
+**The environment a build reads.**
 
 | Variable | Meaning |
 |---|---|
-| `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads, each an existing directory. By hand, one left unset is made under `~/.cache/meta-wisekiosk`. In the container both are required: `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
+| `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads. `compose.yaml` sets both, to a volume or to the directory you name; the site sets them on a Jenkins agent. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `SOURCE_MIRROR_URL` | Optional: the site's source mirror, an HTTP directory. A build looks there for each source by its file name, then upstream. Handed to BitBake the same way. |
-| `PIPELINE_KEYS_DIR` | Optional: the signing keys. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
+| `PIPELINE_KEYS_DIR` | Optional: the signing keys, on a Jenkins agent. The [`Jenkinsfile`](../Jenkinsfile) links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
 A cache server therefore supplies sstate through `SSTATE_MIRRORS`, sources through `SOURCE_MIRROR_URL` and hash
 equivalence through `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's
@@ -206,24 +207,22 @@ A failed upload is logged and does not fail the run, so a wrong setting shows on
 ## Building
 
 ```sh
-just build    # kas fetches sources/, applies the patches, builds core-image-base
+docker compose run --rm build    # kas fetches sources/, applies the patches, builds core-image-base
 ```
 
-`just build` runs [`tools/kas-run.sh`](../tools/kas-run.sh) in the checkout it is called from. `kas-run.sh`
-writes the build inputs derived from the tree — the build stamp below, the Go module list and the
-shrinkwrap — and then runs `kas`. Build with `just build`, never `kas` directly: calling it directly
-skips the writers: on a fresh clone BitBake refuses to parse, and on a tree
-that has built before it builds against the previous run's commit, which the reproducibility gate
-then refuses.
+Before its command, the compose service writes the build inputs derived from the tree: the build stamp below, the Go module
+list and the shrinkwrap. On a Jenkins agent the [`Jenkinsfile`](../Jenkinsfile) writes the same after its checkout. A `kas` run
+without them is wrong: on a fresh clone BitBake refuses to parse, and on a tree that has built before it builds
+against the previous run's commit, which the reproducibility gate then refuses.
 
 Nothing this tree can regenerate from what is already pinned is committed: the writers above produce it
 at build entry and it is gitignored. A pin is never regenerable, so a pin (a layer commit,
 `pyproject.toml`, `uv.lock`) is committed.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
-compiling starts. `kas-run.sh` takes no lock, so two builds in one checkout are the caller's to keep apart;
-each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it"). `just flash` builds the image, then
-flashes it from `build/`.
+compiling starts. Nothing takes a lock, so two builds in one checkout are the caller's to keep apart;
+each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it"). `just flash` writes the last build
+from `build/`, on the machine that holds the card.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `includes/kiosk.yaml`, so builders that share an sstate
@@ -311,9 +310,8 @@ only docs or tooling would replay the previous build's stamp.
 `do_image[vardeps]`: a moved HEAD gives `do_image` a new signature, so `do_image`,
 `do_image_ext4` and `do_image_complete` regenerate while `do_rootfs`, where the hours are, stays
 cached. The commit is resolved on the host by
-[`meta-wisekiosk/classes/write-build-rev.sh`](../meta-wisekiosk/classes/write-build-rev.sh), which `tools/kas-run.sh` runs
-before its `kas` call, and read as a plain
-assignment from the gitignored `meta-wisekiosk/conf/build-rev.inc`. Nothing is computed at parse
+`compose.yaml` or the `Jenkinsfile` before a build, and read as a plain assignment from the gitignored
+`meta-wisekiosk/conf/build-rev.inc`. Nothing is computed at parse
 time, so every parse in every context reads the same bytes, and a build with no stamp fails the parse
 with the class's own message. The class is reached through `IMAGE_CLASSES`, a deferred inherit, so
 its append lands after `image.bbclass`'s on the same flag; `bitbake-dumpsig` on `do_image` shows

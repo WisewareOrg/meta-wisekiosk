@@ -1,0 +1,43 @@
+# The container the image is built in, for a build by hand: docs/image.md, "Setting up a build host".
+name: meta-wisekiosk
+services:
+  build:
+    build:
+      context: build-env
+      args:
+        BUILDER_UID: ${BUILDER_UID:-1000}
+        BUILDER_GID: ${BUILDER_GID:-1000}
+    pull_policy: build
+    init: true
+    working_dir: /work
+    # The build's two generated inputs, then the command. The Jenkinsfile writes the same two.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        echo "KIOSK_BUILDINFO_REV = '$$(git rev-parse HEAD)'" > meta-wisekiosk/conf/build-rev.inc &&
+        mise exec -- python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py &&
+        exec mise exec -- "$$@"
+      - build
+    command: [just, build]
+    volumes:
+      - .:/work
+      - home:/builder
+      - ${SSTATE_DIR:-sstate-cache}:/cache/sstate-cache
+      - ${DL_DIR:-downloads}:/cache/downloads
+    environment:
+      MISE_TRUSTED_CONFIG_PATHS: /work
+      SSTATE_DIR: /cache/sstate-cache
+      DL_DIR: /cache/downloads
+      # Handed on where they are set
+      SSTATE_MIRRORS:
+      SOURCE_MIRROR_URL:
+      BB_HASHSERVE:
+      BENCH_MACHINE:
+      BB_NUMBER_THREADS:
+      PARALLEL_MAKE:
+
+volumes:
+  home:
+  sstate-cache:
+  downloads:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the bundles the image-update tests offer, under `tools/kas-run.sh shell`.
+"""Build the bundles the image-update tests offer, under `kas shell`.
 
 The image is merged-usr: /sbin, /bin and /lib are symlinks, so paths here are the /usr ones.
 
@@ -14,7 +14,7 @@ Usage: update_bundles.py <run-dir> <nonce> <stamp> <inspector-env> <candidate>
   inspector-env the VARIABLE=value that turns the browser's remote inspector on
   candidate the candidate's bundle, the one the board was installed with, a copy inside run-dir
 
-It runs where `bitbake` is on the path, under `tools/kas-run.sh shell`, on that environment's Python 3 and its
+It runs where `bitbake` is on the path, under `kas shell`, on that environment's Python 3 and its
 standard library alone.
 """
 

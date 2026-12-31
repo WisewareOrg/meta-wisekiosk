@@ -8,6 +8,6 @@ COPY --from=mise /usr/local/bin/mise /usr/local/bin/mise
 # The user it runs as: bind-mounted files stay that user's own.
 ARG BUILDER_UID=1000
 ARG BUILDER_GID=1000
-RUN groupmod -o -g "$BUILDER_GID" builder && usermod -o -u "$BUILDER_UID" -g "$BUILDER_GID" builder
+RUN groupmod -o -g "$BUILDER_GID" builder && usermod -o -u "$BUILDER_UID" -g "$BUILDER_GID" builder \
+ && install -d -o builder -g builder /cache/sstate-cache /cache/downloads
 USER builder
-ENV IN_BUILD_ENV=1

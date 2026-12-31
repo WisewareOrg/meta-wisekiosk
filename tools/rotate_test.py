@@ -1,7 +1,7 @@
 """The rotation tool refuses what it should before it reaches a key, a build or a board.
 
-Each case runs the tool from a scratch checkout. `kas-run.sh`, `kiosk-ssh.sh` and `debugfs` are mocks of the commands
-the tool runs, so no build and no board is reached: `kas-run.sh` leaves a bundle where the tool looks for one,
+Each case runs the tool from a scratch checkout. `kas`, `kiosk-ssh.sh` and `debugfs` are mocks of the commands
+the tool runs, so no build and no board is reached: `kas` leaves a bundle where the tool looks for one,
 `kiosk-ssh.sh` answers as a board that cannot be reached, and `debugfs` gives the keyring the case sets. debugfs is
 looked up through a mock of `shutil.which`. The keygen case and the case that builds both bundles run the real openssl.
 """
@@ -17,7 +17,7 @@ CERT = "-----BEGIN CERTIFICATE-----\nCERT-new\n-----END CERTIFICATE-----\n"
 
 
 class TestRotate:
-    """Every step's refusals and calls, from a scratch checkout, with a `kas-run.sh` mock that leaves the bundle."""
+    """Every step's refusals and calls, from a scratch checkout, with a `kas` mock that leaves the bundle."""
 
     @pytest.fixture(autouse=True)
     def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -59,7 +59,7 @@ class TestRotate:
         Returns:
             The finished command.
         """
-        if argv[0] == "tools/kas-run.sh":
+        if argv[0] == "kas":
             self.kas_calls.append(list(argv))
             override = Path(argv[2].partition(":")[2])
             (self.deploy / "update-bundle-m.raucb").write_text(override.read_text())

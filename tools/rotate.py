@@ -193,7 +193,7 @@ def build_bundle(kconfig: str, override: Path, link: Path, target: Path, label: 
         RefusalError: The build failed or left no bundle.
     """
     built = subprocess.run(
-        ["tools/kas-run.sh", "shell", f"{kconfig}:{override}", "-c", "bitbake update-bundle"], check=False
+        ["kas", "shell", f"{kconfig}:{override}", "-c", "bitbake update-bundle"], check=False
     )
     if built.returncode:
         raise RefusalError([], built.returncode)
