@@ -14,5 +14,6 @@ def test_the_image_names_the_commit_it_was_built_from(rootfs: Path) -> None:
 
     lines = (rootfs / "etc/buildinfo").read_text().splitlines()
 
-    (layer,) = [line for line in lines if line.startswith("meta-wisekiosk ")]
-    assert layer.endswith(f":{head}"), f"/etc/buildinfo says {layer!r}, not commit {head}"
+    layers = [line for line in lines if line.startswith("meta-wisekiosk ")]
+    assert len(layers) == 1, f"/etc/buildinfo names this layer {len(layers)} times, not once: {lines!r}"
+    assert layers[0].endswith(f":{head}"), f"/etc/buildinfo says {layers[0]!r}, not commit {head}"
