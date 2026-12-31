@@ -148,6 +148,8 @@ def check_image(image: str, head: str) -> bool:
             f"REFUSING: /etc/buildinfo in {image} has no meta-wisekiosk layer line -- "
             "the layer was renamed or is not in BBLAYERS"
         )
+    if layer[3:]:
+        return refuse(f"REFUSING: {image} was built from an edited tree ({' '.join(layer[3:])}) -- build from a clean one")
     if not SHA.fullmatch(commit):
         return refuse(
             f"REFUSING: the image records '{commit}', not a 40-character sha -- "

@@ -30,12 +30,6 @@ kiosk-bundle-file := deploy-dir + "/update-bundle-" + machine + ".raucb"
 
 wic-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
 
-fetched-dir := justfile_directory() / "build/fetched"
-
-fetched-wic-file := fetched-dir / file_name(wic-file)
-
-fetched-rootfs-file := fetched-dir / file_name(rootfs-file)
-
 [private]
 default: help
 
@@ -76,9 +70,8 @@ kiosk-bundle:
 
 [group('card')]
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
-flash device:
-    just _fetch-image {{fetched-dir}}
-    tools/flash.py "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
+flash device: build
+    tools/flash.py "{{device}}" "{{wic-file}}" "{{rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
@@ -121,13 +114,4 @@ check:
 [group('audit')]
 [doc("Scan the last build's SBOM for CVEs: summary to stdout, full CSV beside the SBOM (needs network and git)")]
 audit:
-    just _audit
-
-[private]
-_audit:
     mise exec -- uv run --locked sbom-cve-check --sbom-path {{spdx-archive}} --yocto-vex-manifest {{vex-manifest}} --export-type summary --export-path - --export-type csv --export-path {{cve-csv}}
-
-[private]
-_fetch-image dest: build
-    mkdir -p {{dest}}
-    cp -P {{wic-file}} {{rootfs-file}} "$(realpath {{wic-file}})" "$(realpath {{rootfs-file}})" {{dest}}

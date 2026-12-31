@@ -196,7 +196,7 @@ at build entry and it is gitignored. A pin is never regenerable, so a pin (a lay
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. `kas-run.sh` takes no lock, so two builds in one checkout are the caller's to keep apart;
 each Jenkins agent builds in its own workspace. `just flash` builds the image, then
-copies what it needs from `build/` into `build/fetched/`.
+flashes it from `build/`.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `includes/kiosk.yaml`, so builders that share an sstate
