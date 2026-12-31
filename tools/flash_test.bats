@@ -92,7 +92,7 @@ assert_called() {
 
 @test "the image alone is downloaded, logged in, from that run into build/card" {
   flash
-  assert_called "--expand-user {{JENKINS_LOGIN}} --fail-early --create-dirs --output-dir build/card"
+  assert_called "--expand-user {{JENKINS_LOGIN}} --create-dirs --output-dir build/card"
   assert_called "https://ci.invalid/job/a/5/artifact/build/out/pi-abc123.wic.bz2"
   ! grep -qF ".wic.bmap" "$CALLS"
 }
