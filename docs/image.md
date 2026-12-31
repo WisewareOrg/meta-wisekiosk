@@ -142,13 +142,14 @@ Node.js the frontend build runs on is
 
 [`tools/kas-run.sh`](../tools/kas-run.sh) runs the `kas` the repository pins (`uv.lock`), installed into `.venv/` by
 `uv sync`, and starts no container, so a build host is a machine with `uv` and what BitBake needs from its host.
-The Jenkins `yocto` agent's image supplies that, and its own `kas` is not used. BitBake runs on the image's own
-Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the system directories only, so neither the
-project's `.venv` nor mise's tools reach BitBake. It refuses, before any writer runs, when `.venv/bin/kas` is missing. The flash and update paths also need `git`,
+The Jenkins `yocto` agent's image supplies that, and its own `kas` is not used. `kas-run.sh` brings the `.venv` up to `uv.lock`
+itself (`uv sync --locked`) before any writer runs, so a stale `.venv` never runs an old `kas`. BitBake runs on the
+image's own Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the system directories only,
+so neither the project's `.venv` nor mise's tools reach BitBake. The flash and update paths also need `git`,
 `debugfs` (`e2fsprogs`), `openssl` and, for `just kiosk-install`, `nginx`. What the CVE scan
 needs is [`security.md`](security.md) §"What is scanned and where".
 
-The repository's own Python tooling — PyYAML and pytest for the prechecks and the suites — installs with
+The repository's own Python tooling — `kas`, and PyYAML and pytest for the prechecks and the suites — installs with
 `uv sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and `uv.lock`. The Justfile uses
 that `.venv` when it exists, since `just` reads no shell startup file; each tool refuses rather than skips
 when its prerequisite is missing.
