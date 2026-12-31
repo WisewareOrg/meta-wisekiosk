@@ -179,7 +179,7 @@ directories only, so neither the project's `.venv` nor mise's tools reach BitBak
 | `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads, each an existing directory. By hand, one left unset is made under `~/.cache/meta-wisekiosk`. In the build environment both are required: `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
-| `BENCH_MACHINE` | Optional: the board type the build is for, `raspberrypi0-wifi` unless set; handed to the container by `tools/build-env.sh`, and set per board type by the Jenkins pipeline ([`testing.md`](testing.md) §"Running it"). |
+| `BENCH_MACHINE` | Optional: the board type the `Justfile`'s recipes act on, as the top of this page says. `tools/kas-run.sh` does not read it: the kas file it is given names the board. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys, where they are outside the checkout. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
 A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
