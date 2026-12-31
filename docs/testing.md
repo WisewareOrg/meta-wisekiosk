@@ -296,7 +296,6 @@ steps stand in for that:
    in the new environment. Until it merges, any other entry whose commit has the base branch's definition stops; if it is
    abandoned, the agents go back to the base branch's commit.
 
-Renovate proposes the updates of the images it is made from, and none merges itself, since each needs that redeploy.
 
 ## What no test does
 
