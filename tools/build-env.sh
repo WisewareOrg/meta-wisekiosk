@@ -11,7 +11,7 @@ Needs Docker. The checkout is mounted at its own path, and so are the caches and
 
 Environment:
   SSTATE_DIR, DL_DIR  optional; unset, each is a directory made under ~/.cache/meta-wisekiosk
-  BB_HASHSERVE, SSTATE_MIRRORS, PIPELINE_KEYS_DIR, BENCH_MACHINE  optional, handed on
+  BB_HASHSERVE, SSTATE_MIRRORS, SOURCE_MIRROR_URL, PIPELINE_KEYS_DIR, BENCH_MACHINE  optional, handed on
   Each is described in docs/image.md, "The build environment".
 
 Exits with the command's status, or docker's if the image does not build or the container does not start.
@@ -57,7 +57,7 @@ options+=(
   --mount "type=bind,src=$cache/home,dst=/builder"
   --mount "type=bind,src=$SSTATE_DIR,dst=$SSTATE_DIR" --env "SSTATE_DIR=$SSTATE_DIR"
   --mount "type=bind,src=$DL_DIR,dst=$DL_DIR" --env "DL_DIR=$DL_DIR"
-  --env SSTATE_MIRRORS --env BB_HASHSERVE --env BENCH_MACHINE
+  --env SSTATE_MIRRORS --env SOURCE_MIRROR_URL --env BB_HASHSERVE --env BENCH_MACHINE
 )
 if [[ -n "${PIPELINE_KEYS_DIR:-}" ]]; then
   options+=(--mount "type=bind,src=$PIPELINE_KEYS_DIR,dst=$PIPELINE_KEYS_DIR,readonly" --env PIPELINE_KEYS_DIR)

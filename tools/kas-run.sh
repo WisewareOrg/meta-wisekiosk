@@ -11,7 +11,7 @@ through tools/build-env.sh and runs there.
 
 Environment, in the build environment:
   SSTATE_DIR, DL_DIR  required, each an existing directory
-  BB_HASHSERVE, SSTATE_MIRRORS, PIPELINE_KEYS_DIR  optional
+  BB_HASHSERVE, SSTATE_MIRRORS, SOURCE_MIRROR_URL, PIPELINE_KEYS_DIR  optional
   Each is described in docs/image.md, "The build environment".
 
 Exits with kas's status, a failing writer's status, 1 if the build environment is not the checkout's, SSTATE_DIR
