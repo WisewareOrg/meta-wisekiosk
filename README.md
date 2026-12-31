@@ -126,6 +126,7 @@ gives the commands from a fresh clone. The other recipes run on your own machine
 
 ```sh
 docker compose run --rm build              # the image (docs/image.md)
+docker compose run --rm build just kiosk-bundle   # the update bundle (docs/updates.md)
 just flash /dev/sdX                        # a new card (docs/device.md); edit its /boot/config files before first boot
 just kiosk-install <board> <bundle>        # an update to a running board (docs/updates.md)
 tools/kiosk-ssh.sh <board> 'systemctl reboot'
