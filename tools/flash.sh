@@ -13,8 +13,8 @@ readonly CARD=build/card
 readonly CURL=(curl --fail --show-error --variable %JENKINS_LOGIN --expand-user '{{JENKINS_LOGIN}}')
 readonly SUDO=(sudo ${SUDO_ASKPASS:+-A})
 
-# The newest run that kept this image, among the folder's jobs and the merge queue's one job per entry.
-builds='builds[url,artifacts[fileName]]'
+# A run that kept this image, among the folder's jobs and the merge queue's one job per entry.
+builds='allBuilds[url,artifacts[fileName]]'
 run=$("${CURL[@]}" --silent --get "${JENKINS_FOLDER_URL:?}/api/xml" \
   --data-urlencode "tree=jobs[$builds,jobs[$builds]]" \
   --data-urlencode "xpath=(//build[artifact/fileName='$IMAGE.bz2'])[1]/url/text()" \

@@ -121,7 +121,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Applies to:** every `.bats` file that loads `meta-wisekiosk/recipes-core/testing/busybox.sh`
   (`kiosk-netcheck_test.bats`, `kiosk-soak-summary_test.bats`), and no other test.
 - **Instead:** the scripts run under busybox.net's 1.35.0 x86_64 musl build of upstream's defconfig. The board runs
-  poky's later release, built from poky's defconfig, its fragments and patches, on glibc. Against that config:
+  the busybox the pinned poky builds, from poky's defconfig, its fragments and patches, on glibc. Against that config:
   `sleep` is an ash builtin on the board and a command on `PATH` under the pin; the pin carries applets the
   board's config does not (`timeout` and `base64` among them), and `$RANDOM` and fractional `read -t`.
 - **Why:** no route through a mise backend gives a busybox built as the board's is. busybox.net's newest x86_64

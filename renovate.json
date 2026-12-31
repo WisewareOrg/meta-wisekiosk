@@ -25,10 +25,9 @@
       "enabled": false
     },
     {
-      "description": "The registry returns no release timestamp, so the preset's release-age wait would hold these forever.",
-      "matchManagers": ["custom.regex"],
+      "description": "Only Docker Hub gives an image's release timestamp; without this, the preset's release-age wait would hold an image of any other registry forever.",
       "matchDatasources": ["docker"],
-      "minimumReleaseAge": null
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
       "description": "The kernel's commit and version move in one pull request. Neither source gives a release timestamp, so the preset's release-age wait would hold them forever.",

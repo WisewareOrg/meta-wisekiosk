@@ -15,7 +15,8 @@ services:
       - sh
       - -c
       - >-
-        echo "KIOSK_BUILDINFO_REV = '$$(git rev-parse HEAD)'" > meta-wisekiosk/conf/build-rev.inc &&
+        rev=$$(git rev-parse HEAD) &&
+        echo "KIOSK_BUILDINFO_REV = '$$rev'" > meta-wisekiosk/conf/build-rev.inc &&
         exec mise exec -- "$$@"
       - build
     command: [just, build]

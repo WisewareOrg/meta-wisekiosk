@@ -21,7 +21,7 @@ Before `run`, see docs/updates.md, "Rotating the key". A run stopped by a
 signal (INT, TERM) stops the install it started, which can leave the board mid-install; running
 `rotate run` again resumes.
 
-Exit: 0 done; 2 bad usage; 1 any refusal or failure.
+Exit: 0 done; 2 bad usage; 1 a refusal; a failed command's own status.
 """
 
 import os
@@ -570,7 +570,7 @@ def main(argv: Sequence[str]) -> int:
         argv: The step and its arguments.
 
     Returns:
-        The exit status: 0 done, 2 bad usage, 1 any refusal or failure.
+        The exit status: 0 done, 2 bad usage, 1 a refusal, or the status of the command that failed.
     """
     steps = {"keygen": keygen, "build": build, "run": run}
     os.chdir(ROOT)
