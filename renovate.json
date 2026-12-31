@@ -14,6 +14,22 @@
       "groupName": "webkit-closure pins"
     },
     {
+      "description": "A change to the build environment needs the Jenkins agents redeployed before it is queued (docs/testing.md, \"Changing the build environment\"), so its updates come together, monthly, and none merges itself. Not every registry gives a release timestamp, so the preset's release-age wait would hold some forever.",
+      "matchFileNames": ["build-env/**"],
+      "groupName": "build environment",
+      "schedule": ["on the first day of the month"],
+      "automerge": false,
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "The build environment's image and each workflow's mise-action step pin a mise of their own; they move in one pull request, after the same release-age wait, so to the same version.",
+      "matchDepNames": ["jdx/mise", "jdxcode/mise"],
+      "groupName": "build environment",
+      "schedule": ["on the first day of the month"],
+      "automerge": false,
+      "minimumReleaseAge": "3 days"
+    },
+    {
       "description": "mise's conda backend names a package without its channel; the conda datasource takes the channel from the registry URL, and every conda pin here is conda-forge's.",
       "matchManagers": ["mise"],
       "matchDatasources": ["conda"],
