@@ -13,7 +13,7 @@ local/
 # Agent scratch space: drafts, seeded-defect fixtures, tool output.
 scratchpad/
 
-# Written by the Jenkinsfile: each suite's JUnit report.
+# Written by the Jenkinsfile: each suite's JUnit report, and the archive of what Yocto recorded.
 records/
 
 # The build stamp, written before every build.

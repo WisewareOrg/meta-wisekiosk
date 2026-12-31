@@ -162,7 +162,7 @@ kas gives BitBake a `PATH` of the system directories only, so neither the projec
 The flash and update paths run on the machine they are called on, and also need `git`, `debugfs` (`e2fsprogs`) and `openssl`.
 What the CVE scan needs is [`security.md`](security.md) §"What is scanned and where".
 
-The repository's own Python tooling, PyYAML and pytest for the prechecks and the suites, installs with
+The Python tools the recipes, the prechecks and the suites use install with
 `uv sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and `uv.lock`. The Justfile uses
 that `.venv` when it exists, since `just` reads no shell startup file; each tool refuses rather than skips
 when its prerequisite is missing.
@@ -188,7 +188,7 @@ mise install
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `SOURCE_MIRROR_URL` | Optional: the site's source mirror, an HTTP directory. A build looks there for each source by its file name, then upstream. Handed to BitBake the same way. |
 | `NETRC_FILE` | Optional: a netrc file with the login of a mirror that needs one, readable by its owner only. kas hands it to BitBake. By hand the path is the container's: put the file at `local/netrc` and set `NETRC_FILE=/work/local/netrc`. |
-| `PIPELINE_KEYS_DIR` | Optional: the signing keys, on a Jenkins agent. The [`Jenkinsfile`](../Jenkinsfile) links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
+| `PIPELINE_KEYS_DIR` | Every Jenkins agent sets it: the directory of the signing keys. A build by hand does not read it. The [`Jenkinsfile`](../Jenkinsfile) links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
 A cache server therefore supplies sstate through `SSTATE_MIRRORS`, sources through `SOURCE_MIRROR_URL` and hash
 equivalence through `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's
