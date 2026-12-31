@@ -31,6 +31,7 @@ echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >
 echo "keys=$([ -L local/keys ] && echo link || echo none) marker=$([ -e local/keys/marker ] && echo yes || echo no)" >> "$LOG.local"
 echo "venv=${VIRTUAL_ENV:-unset}" >> "$LOG.local"
 printf '%s\n' "$@" >> "$LOG.args"
+exit "${MOCK_KAS_STATUS:-0}"
 MOCK
   # shellcheck disable=SC2016 # the decoy expands its own arguments
   printf '#!/bin/sh\necho "kas $*" >> "$DECOY_CALLS"\nexit 99\n' >"$scratch/bin/kas"
@@ -53,7 +54,7 @@ mkcheckout() {
     return 1
   }
   # shellcheck disable=SC2016 # the mock expands its own variable
-  printf '#!/bin/sh\necho writer >> "$LOG.writers"\n' >"$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
+  printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' >"$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
   : >"$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
   chmod +x "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
 }
@@ -65,9 +66,9 @@ in_checkout() {
   (cd "$scratch/$dir" && "$@")
 }
 
-# refuses_cache VAR HOW -- the run with the cache variable unset, missing or a regular file stops before the
+# assert_refuses_cache VAR HOW -- the run with the cache variable unset, missing or a regular file stops before the
 # writers and kas and names the variable
-refuses_cache() {
+assert_refuses_cache() {
   local var=$1 how=$2
   mkcheckout cache
   : >"$scratch/a-file"
@@ -82,39 +83,51 @@ refuses_cache() {
   [[ $output == *"$var"* ]]
 }
 
-# 1. a keyed call, in a checkout whose local/keys links to another keys directory already
-keyed_call() {
+# 1. a checkout whose local/keys links to another keys directory already, and the keyed call made in it
+seed_keyed_checkout() {
   mkcheckout keyed
   mkdir -p "$scratch/keys-src" "$scratch/keys-old" "$scratch/keyed/local"
   : >"$scratch/keys-src/marker"
   ln -s "$scratch/keys-old" "$scratch/keyed/local/keys"
+}
+
+run_keyed_call() {
   run in_checkout keyed env VIRTUAL_ENV=/some/venv PIPELINE_KEYS_DIR="$scratch/keys-src" \
     tools/kas-run.sh build 'k.yaml:o.yaml' --flag 'two words'
-  [ "$status" -eq 0 ]
 }
 
 @test "a keyed call links local/keys to PIPELINE_KEYS_DIR before kas runs, replacing the link there" {
-  keyed_call
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
   grep -qx "keys=link marker=yes" "$log.local"
 }
 
 @test "the build-input writers run before kas" {
-  keyed_call
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
   grep -qx "begin writers_ran_first=yes" "$log"
 }
 
 @test "kas gets the arguments as given" {
-  keyed_call
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
   [ "$(cat "$log.args")" = "$(printf '%s\n' build k.yaml:o.yaml --flag 'two words')" ]
 }
 
 @test "kas runs without the caller's VIRTUAL_ENV" {
-  keyed_call
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
   grep -qx "venv=unset" "$log.local"
 }
 
 @test "kas is the one in the system directories, not the one on the caller's PATH" {
-  keyed_call
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
   [ ! -e "$DECOY_CALLS" ]
 }
 
@@ -162,25 +175,40 @@ keyed_call() {
 # 5. each cache variable, unset or naming a missing directory or a regular file, stops the run before the writers
 # and kas, naming the variable
 @test "SSTATE_DIR unset stops the run before the writers and kas, naming SSTATE_DIR" {
-  refuses_cache SSTATE_DIR unset
+  assert_refuses_cache SSTATE_DIR unset
 }
 
 @test "SSTATE_DIR missing stops the run before the writers and kas, naming SSTATE_DIR" {
-  refuses_cache SSTATE_DIR missing
+  assert_refuses_cache SSTATE_DIR missing
 }
 
 @test "SSTATE_DIR file stops the run before the writers and kas, naming SSTATE_DIR" {
-  refuses_cache SSTATE_DIR file
+  assert_refuses_cache SSTATE_DIR file
 }
 
 @test "DL_DIR unset stops the run before the writers and kas, naming DL_DIR" {
-  refuses_cache DL_DIR unset
+  assert_refuses_cache DL_DIR unset
 }
 
 @test "DL_DIR missing stops the run before the writers and kas, naming DL_DIR" {
-  refuses_cache DL_DIR missing
+  assert_refuses_cache DL_DIR missing
 }
 
 @test "DL_DIR file stops the run before the writers and kas, naming DL_DIR" {
-  refuses_cache DL_DIR file
+  assert_refuses_cache DL_DIR file
+}
+
+# 6. what kas or a writer ends with is the run's end
+@test "kas's own exit status is the run's" {
+  mkcheckout failing
+  run in_checkout failing env MOCK_KAS_STATUS=7 tools/kas-run.sh build f.yaml
+  [ "$status" -eq 7 ]
+  grep -qx "begin writers_ran_first=yes" "$log"
+}
+
+@test "a failing writer ends the run with a non-zero status and kas is not run" {
+  mkcheckout failing-writer
+  run in_checkout failing-writer env MOCK_WRITER_STATUS=3 tools/kas-run.sh build f.yaml
+  [ "$status" -ne 0 ]
+  [ ! -e "$log" ]
 }

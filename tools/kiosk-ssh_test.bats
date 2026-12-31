@@ -25,52 +25,35 @@ MOCK
   use_pinned_bash "$root/mise.toml"
 }
 
-# argv_ends WORD... -- the last words of the recorded argv are the given ones
-argv_ends() {
+# assert_argv_ends WORD... -- the last words of the recorded argv are the given ones
+assert_argv_ends() {
   [ "$(tail -n "$#" "$CALLS")" = "$(printf '%s\n' "$@")" ]
-}
-
-# given_option SETTING -- ssh was given `-o SETTING`, as two words
-given_option() {
-  bash "$shipped" board-a true </dev/null >/dev/null 2>&1
-  [ "$(grep -xF -B1 -- "$1" "$CALLS" | head -n1)" = -o ]
 }
 
 # 1. the argv, one word per argument
 @test "ssh runs as root on the named board with the command as its last word" {
   bash "$shipped" board-a 'uptime -p' </dev/null >/dev/null 2>&1
-  argv_ends root@board-a 'uptime -p'
+  assert_argv_ends root@board-a 'uptime -p'
 }
 
 @test "several command words stay separate arguments" {
   bash "$shipped" board-b bash -s </dev/null >/dev/null 2>&1
-  argv_ends root@board-b bash -s
+  assert_argv_ends root@board-b bash -s
 }
 
 # 2. the options: never prompt, keep no host key (each slot makes its own, so a board's key changes with its image),
 # give up connecting after 10 s, and drop a session whose board misses 4 keepalives 15 s apart
-@test "ssh never prompts" {
-  given_option BatchMode=yes
-}
-
-@test "ssh takes any host key" {
-  given_option StrictHostKeyChecking=no
-}
-
-@test "ssh keeps no host key" {
-  given_option UserKnownHostsFile=/dev/null
-}
-
-@test "ssh gives up connecting after 10 s" {
-  given_option ConnectTimeout=10
-}
-
-@test "ssh sends a keepalive every 15 s" {
-  given_option ServerAliveInterval=15
-}
-
-@test "ssh drops a session after 4 missed keepalives" {
-  given_option ServerAliveCountMax=4
+@test "ssh is given each connection option as -o SETTING" {
+  bash "$shipped" board-a true </dev/null >/dev/null 2>&1
+  local setting missing=()
+  for setting in BatchMode=yes StrictHostKeyChecking=no UserKnownHostsFile=/dev/null ConnectTimeout=10 \
+    ServerAliveInterval=15 ServerAliveCountMax=4; do
+    [ "$(grep -xF -B1 -- "$setting" "$CALLS" | head -n1)" = -o ] || missing+=("$setting")
+  done
+  [ "${#missing[@]}" -eq 0 ] || {
+    echo "ssh was not given -o for: ${missing[*]}"
+    return 1
+  }
 }
 
 # 3. a terminal on stdin is detached before ssh runs
