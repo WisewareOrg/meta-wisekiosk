@@ -1,4 +1,4 @@
-"""The routes that write an image each run the check that guards them, and the two lists of board types agree."""
+"""The flash, commit, diagnose and in-suite build routes each run the check that guards them; the board types agree."""
 
 import contextlib
 import importlib.util
