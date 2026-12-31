@@ -25,7 +25,7 @@ def pytest_collection_finish(session: pytest.Session) -> None:
     """
     if session.config.getoption("--bench-candidate") is not None:
         raise pytest.UsageError(
-            "the diagnostics run against the board as it is, never on a build: start the run with BUILD off"
+            "the diagnostics run against the board as it is, never on a build: run them with `just kiosk-diagnose`"
         )
 
 
