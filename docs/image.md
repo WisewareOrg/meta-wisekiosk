@@ -131,10 +131,10 @@ debugfs -R "cat /etc/systemd/system/wpa_supplicant.service" \
 
 ## The WiseKiosk application
 
-The image builds the application from source, both halves at one pinned commit, offline and with
-nothing generated committed: the API client and types are generated from the pinned commit on every
-build, and the Go module list and npm shrinkwrap are derived from the pin at build entry. How is
-[`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md); the
+The image builds the application from source, both halves at one pinned commit, with nothing generated
+committed: the API client and types are generated from the pinned commit on every build. Each half's
+compile downloads the dependencies the app's own lock file names, so building a new app commit needs
+the internet. How is [`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md); the
 Node.js the frontend build runs on is
 [`recipes-devtools/nodejs`](../meta-wisekiosk/recipes-devtools/nodejs/README.md).
 
@@ -169,7 +169,7 @@ that `.venv` when it exists, since `just` reads no shell startup file; each tool
 when its prerequisite is missing.
 
 The rest of the toolchain comes from mise, pinned in `mise.toml` and locked in `mise.lock`: `just`,
-`uv`, the prebuilt Python the `.venv` is built on, Go, which lists the app's modules before a build, the `nginx` that
+`uv`, the prebuilt Python the `.venv` is built on, the `nginx` that
 `just kiosk-install` serves a bundle with, and the tools the checks run. CI installs the same
 versions through `jdx/mise-action`. `mise.toml` also hands uv the path of mise's Python, so `uv sync`
 and every `uv run` build the `.venv` on it and rebuild one left on another Python. A machine that runs
@@ -188,6 +188,7 @@ mise install
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `SOURCE_MIRROR_URL` | Optional: the site's source mirror, an HTTP directory. A build looks there for each source by its file name, then upstream. Handed to BitBake the same way. |
+| `NETRC_FILE` | Optional: a netrc file with the login of a mirror that needs one, readable by its owner only. kas hands it to BitBake. By hand the path is the container's: put the file at `local/netrc` and set `NETRC_FILE=/work/local/netrc`. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys, on a Jenkins agent. The [`Jenkinsfile`](../Jenkinsfile) links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
 A cache server therefore supplies sstate through `SSTATE_MIRRORS`, sources through `SOURCE_MIRROR_URL` and hash
@@ -197,8 +198,9 @@ and `DL_DIR` alone, and fetches from upstream. Setting any of them changes no ta
 
 **What the source mirror holds.** With `SOURCE_MIRROR_URL` set, a build keeps each Git source it fetches as a tarball of
 the one pinned commit, and that is what is uploaded: BitBake's tarball of a whole repository keeps one name as the
-repository grows, and the cache server never replaces a file. The upstream layers, which kas clones, and the backend's
-Go modules, whose files share names, still come from upstream.
+repository grows, and the cache server never replaces a file. The mirror holds what BitBake's fetcher downloads. The
+upstream layers, which kas clones, and the app's Go modules and npm packages, which its compile downloads, always come
+from upstream.
 
 **What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
 `BAKERY_ORG` and `BAKERY_PROJECT`, `SSTATE_DIR` and `DL_DIR`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
@@ -210,13 +212,13 @@ A failed upload is logged and does not fail the run, so a wrong setting shows on
 docker compose run --rm build    # kas fetches sources/, applies the patches, builds core-image-base
 ```
 
-Before its command, the compose service writes the build inputs derived from the tree: the build stamp below, the Go module
-list and the shrinkwrap. On a Jenkins agent the [`Jenkinsfile`](../Jenkinsfile) writes the same after its checkout. A `kas` run
-without them is wrong: on a fresh clone BitBake refuses to parse, and on a tree that has built before it builds
+Before its command, the compose service writes the build stamp below, the one build input derived from the tree. On a
+Jenkins agent the [`Jenkinsfile`](../Jenkinsfile) writes the same after its checkout. A `kas` run
+without it is wrong: on a fresh clone BitBake refuses to parse, and on a tree that has built before it builds
 against the previous run's commit, which the reproducibility gate then refuses.
 
-Nothing this tree can regenerate from what is already pinned is committed: the writers above produce it
-at build entry and it is gitignored. A pin is never regenerable, so a pin (a layer commit,
+Nothing this tree can regenerate from what is already pinned is committed: it is written before the build
+and gitignored. A pin is never regenerable, so a pin (a layer commit,
 `pyproject.toml`, `uv.lock`) is committed.
 
 The first build clones every repository in the chain into `sources/`, several GB, before any

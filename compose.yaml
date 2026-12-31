@@ -10,13 +10,12 @@ services:
     pull_policy: build
     init: true
     working_dir: /work
-    # The build's two generated inputs, then the command. The Jenkinsfile writes the same two.
+    # The commit being built, then the command. The Jenkinsfile writes the same.
     entrypoint:
       - sh
       - -c
       - >-
         echo "KIOSK_BUILDINFO_REV = '$$(git rev-parse HEAD)'" > meta-wisekiosk/conf/build-rev.inc &&
-        mise exec -- python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py &&
         exec mise exec -- "$$@"
       - build
     command: [just, build]
@@ -33,6 +32,7 @@ services:
       SSTATE_MIRRORS:
       SOURCE_MIRROR_URL:
       BB_HASHSERVE:
+      NETRC_FILE:
       BENCH_MACHINE:
       BB_NUMBER_THREADS:
       PARALLEL_MAKE:

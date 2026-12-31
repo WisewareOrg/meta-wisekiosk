@@ -41,6 +41,7 @@ from toolkit import RefusalError
 
 ROOT = Path(__file__).resolve().parent.parent
 SSH = "tools/kiosk-ssh.sh"
+BUILD = "docker compose run --rm build just rotate build"
 USAGE = [
     "usage: rotate.py keygen <outdir> [common-name]",
     "       rotate.py build <new-keydir>   (OLD_KEYDIR and MACHINE set)",
@@ -159,7 +160,7 @@ def check_build_inputs(new_keydir: str) -> Path:
     """
     old_dir, machine = os.environ.get("OLD_KEYDIR", ""), os.environ.get("MACHINE", "")
     if not old_dir or not machine:
-        raise RefusalError(["OLD_KEYDIR and MACHINE must be set -- run 'just rotate build <new-keydir>'"])
+        raise RefusalError([f"OLD_KEYDIR and MACHINE must be set -- run '{BUILD} <new-keydir>'"])
     for name in (KEY, CERT):
         if not Path(new_keydir, name).is_file():
             raise RefusalError([f"no {name} in {new_keydir}"])
@@ -173,7 +174,7 @@ def check_build_inputs(new_keydir: str) -> Path:
                 "refusing: new keydir and old keydir are the same directory",
                 f"  both resolve to {real_new}",
                 "a rotation needs a NEW key -- generate one with 'just rotate keygen <outdir>',",
-                "then 'just rotate build <outdir>'.",
+                f"then '{BUILD} <outdir>'.",
             ]
         )
     return Path(real_old)
@@ -552,7 +553,7 @@ def run(args: Sequence[str]) -> int:
         raise RefusalError([f"no {CERT} in {new_keydir}"])
     for name in BUNDLES:
         if not (bundles / name).is_file():
-            raise RefusalError([f"missing {bundles / name} -- run: just rotate build <new-keydir>"])
+            raise RefusalError([f"missing {bundles / name} -- run: {BUILD} <new-keydir>"])
     board_run = BoardRun(board, new_keydir, bundles)
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, toolkit.terminate)
