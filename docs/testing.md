@@ -31,8 +31,10 @@ they are. A shell test is a bats-core `.bats` file (`tools/kiosk-ssh_test.bats`,
 `meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
 runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
 test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
-`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. Test helpers and gates have no permanent
-tests.
+`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable.
+
+A shell script has a bats test, as SH-8 asks. The helpers of the test setup, such as `tests/just_values.py`, have none.
+
 No Python file here is product code, a departure from LANG-17 that `departures.md` states, with its reason and
 what reopens it. `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
 names no test word. A Python test is written for the behaviour it checks, never for a coverage figure.

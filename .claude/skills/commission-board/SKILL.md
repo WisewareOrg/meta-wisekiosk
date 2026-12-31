@@ -21,9 +21,10 @@ No step names a board, an address or a bus id in a tracked file. Those go in the
 ## 1. Flash the card
 
 [`docs/device.md`](../../../docs/device.md) §"Configuring a card" owns what `just flash` checks and
-writes, and the Jenkins settings it needs. On a host that runs the tree in WSL, the card reader is a Windows USB device. WSL sees it only
-while it is attached with [usbipd-win](https://github.com/dorssel/usbipd-win), so the reader goes to WSL
-for the flash and back to Windows for the configuration:
+writes, and the Jenkins settings it needs. On a host that runs the tree in WSL, the card reader is a
+Windows USB device. WSL sees it only while it is attached with
+[usbipd-win](https://github.com/dorssel/usbipd-win), so the reader goes to WSL for the flash and back to
+Windows for the configuration:
 
 ```sh
 usbipd.exe list                          # the reader is the "USB Mass Storage Device" row; note its BUSID
