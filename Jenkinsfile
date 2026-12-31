@@ -74,6 +74,10 @@ def board(String machine, String built, String pytestArgs) {
     }
 }
 
+// What this run will do, for a view to show what is still to come: Jenkins says nothing of a stage before it starts.
+echo 'bench-plan ' + groovy.json.JsonOutput.toJson(
+    [v: 1, lanes: machines.collect { [board: it, parts: build ? ['build', 'host', 'board'] : ['board']] }])
+
 timestamps {
     timeout(time: hours, unit: 'HOURS') {
         parallel machines.collectEntries { machine ->
