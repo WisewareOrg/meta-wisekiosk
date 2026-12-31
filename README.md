@@ -109,7 +109,8 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 ├── Justfile                       build, card, board and audit commands
 ├── Jenkinsfile                    the pipeline: build, host suite, board suite
 ├── tools/                         flashing a card, bundle delivery, key
-│                                  rotation and the reproducibility gate
+│                                  rotation, the reproducibility gate and
+│                                  the build environment's launcher and check
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the host and target suites; tests/prechecks/ needs no board;
 │                                  unit tests sit beside their units (docs/testing.md)

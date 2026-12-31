@@ -161,7 +161,7 @@ your own key updates only boards flashed with it. `just build` is the same comma
 [`tools/kas-run.sh`](../tools/kas-run.sh) runs `kas` directly when it is already in the build environment. Anywhere
 else it starts that environment first, through [`tools/build-env.sh`](../tools/build-env.sh), which builds the image for the
 calling user and runs the command in a container that has the checkout mounted at its own path. Rootless Docker maps user ids
-another way and is not supported. A Jenkins agent already is the build environment (the `agent` stage of the same Dockerfile adds the
+another way and is not supported. A Jenkins agent is the build environment (the `agent` stage of the same Dockerfile adds the
 program that connects it to Jenkins, and the cache server's client), so nothing there starts a container or holds a Docker socket.
 
 **A run in another environment stops.** Each image carries a copy of the `build-env/` it was built from, and

@@ -1,5 +1,4 @@
-# The build environment (docs/image.md, "The build environment"). A changed byte in this directory makes a new one:
-# tools/check-build-env.sh compares it with the copy each image carries.
+# The build environment (docs/image.md, "The build environment").
 
 FROM jdxcode/mise:2026.12.20@sha256:9ca62459bad917fc9f84a46fd2fcd75bdc289c68ed64b043688b93eeb8821f72 AS mise
 FROM jenkins/inbound-agent:latest-jdk21@sha256:2e9657263a6eec5c87f7230e039f4105fc2b61d93e80e2f300a74ca50f79d3a2 AS jenkins

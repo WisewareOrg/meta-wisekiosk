@@ -1,5 +1,5 @@
-# Builds the images build-env/ describes and, from a clone, one recipe by the commands docs/image.md gives. Jenkins
-# cannot: its agents are the environment before the change (docs/testing.md, "Changing the build environment").
+# Builds the images build-env/ describes and one recipe by the commands docs/image.md gives (docs/testing.md,
+# "Changing the build environment").
 name: build-env
 
 on:
