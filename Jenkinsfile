@@ -56,19 +56,21 @@ def image(Map run, String machine) {
 
 def board(Map run, String machine, boolean build, String pytestArgs) {
     node("board-${machine}") {
-        source(run)
-        try {
-            sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
-            def candidate = ''
-            if (build) {
-                sh 'rm -rf build/out'
-                unstash "bundle-${machine}"
-                candidate = '--bench-candidate "$(git rev-parse HEAD)" --bench-image "$(realpath build/out/*.raucb)"'
+        ws('kiosk-tree') {
+            source(run)
+            try {
+                sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
+                def candidate = ''
+                if (build) {
+                    sh 'rm -rf build/out'
+                    unstash "bundle-${machine}"
+                    candidate = '--bench-candidate "$(git rev-parse HEAD)" --bench-image "$(realpath build/out/*.raucb)"'
+                }
+                sh 'mise exec -- uv run --locked pytest tests/target_suite -v --capture=tee-sys --lg-env /board/env.yaml ' +
+                    "--junitxml=records/target.xml ${candidate} ${pytestArgs}"
+            } finally {
+                junit testResults: 'records/target.xml', allowEmptyResults: true
             }
-            sh 'mise exec -- uv run --locked pytest tests/target_suite -v --capture=tee-sys --lg-env /board/env.yaml ' +
-                "--junitxml=records/target.xml ${candidate} ${pytestArgs}"
-        } finally {
-            junit testResults: 'records/target.xml', allowEmptyResults: true
         }
     }
 }

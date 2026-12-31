@@ -149,7 +149,10 @@ def check_image(image: str, head: str) -> bool:
             "the layer was renamed or is not in BBLAYERS"
         )
     if layer[3:]:
-        return refuse(f"REFUSING: {image} was built from an edited tree ({' '.join(layer[3:])}) -- build from a clean one")
+        return refuse(
+            f"REFUSING: {image} was built from an edited tree ({' '.join(layer[3:])}) -- a clean tree at the "
+            "same commit may keep the old image; delete build/tmp-<machine> and build again"
+        )
     if not SHA.fullmatch(commit):
         return refuse(
             f"REFUSING: the image records '{commit}', not a 40-character sha -- "
