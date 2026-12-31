@@ -185,6 +185,14 @@ class TestImage:
         assert refused is True
         assert message in self.capsys.readouterr().err
 
+    def test_an_image_built_from_an_edited_tree_is_refused_though_it_names_head(self) -> None:
+        """BitBake appends ` -- modified` to the layer line when the tree it built from was dirty."""
+        self.record.write_text(f"meta-wisekiosk = main:{'f' * 40} -- modified\n")
+
+        refused = gate.check_image(str(self.image), "f" * 40)
+
+        assert refused is True, "the image names HEAD but records that its tree was modified, and was passed"
+
     def test_an_image_naming_head_passes(self) -> None:
         """The image's recorded commit is HEAD."""
         self.record.write_text(f"meta-wisekiosk = main:{'f' * 40}\n")
