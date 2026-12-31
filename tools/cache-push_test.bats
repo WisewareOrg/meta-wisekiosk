@@ -1,10 +1,11 @@
 # Unit test for tools/cache-push.sh: a site without a cache server skips the upload, a failed upload is reported
-# and does not fail the run, and `bakery` is given the organisation, the project and the sstate directory.
+# and does not fail the run, and `bakery` is given the organisation, the project, the sstate directory and the
+# downloads folders.
 #
 #   bats tools/cache-push_test.bats
 #
 # Runs the SHIPPED script (or the one named by CACHE_PUSH_UNDER_TEST) with a mock `bakery` on PATH that records its
-# argv and exits with $BAKERY_STATUS.
+# argv, one line a call, and exits with $BAKERY_STATUS.
 
 setup() {
   local root
@@ -15,7 +16,7 @@ setup() {
   export CALLS=$scratch/calls
   cat >"$scratch/bin/bakery" <<'MOCK'
 #!/bin/sh
-printf '%s\n' "$@" > "$CALLS"
+echo "$*" >> "$CALLS"
 exit "${BAKERY_STATUS:-0}"
 MOCK
   chmod +x "$scratch/bin/bakery"
@@ -32,7 +33,18 @@ MOCK
 
 @test "bakery is given the organisation, the project and the sstate directory" {
   BAKERY_SERVER=cache.invalid run sh "$shipped"
-  [ "$(cat "$CALLS")" = "$(printf '%s\n' sstate push an-org a-project "$SSTATE_DIR")" ]
+  [ "$(cat "$CALLS")" = "sstate push an-org a-project $SSTATE_DIR" ]
+}
+
+@test "the downloads folder and each folder under uninative are uploaded too" {
+  mkdir -p "$scratch/dl/uninative/h1" "$scratch/dl/uninative/h2"
+  touch "$scratch/dl/uninative/a-file"
+  BAKERY_SERVER=cache.invalid DL_DIR=$scratch/dl run sh "$shipped"
+  [ "$(cat "$CALLS")" = "$(printf '%s\n' \
+    "sstate push an-org a-project $SSTATE_DIR" \
+    "downloads push an-org a-project $scratch/dl" \
+    "downloads push an-org a-project $scratch/dl/uninative/h1" \
+    "downloads push an-org a-project $scratch/dl/uninative/h2")" ]
 }
 
 @test "a failed upload is reported with its status and the run still succeeds" {
