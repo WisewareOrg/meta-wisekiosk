@@ -41,6 +41,9 @@ clears the gap before the first partition, which holds the boot script's backup 
 choose the new card's first slot ([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md)
 §"The backup sector").
 
+Without Jenkins, write the `.wic.bz2` your own build leaves in `deploy/images/<machine>` with any tool that writes a whole
+card image.
+
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
 files are missing, makes cleaned copies of the four files in `/run/kiosk`, applies the hostname from the copy, keeps the machine-id on `/data`, and
 seeds the app's configuration, `/data/config/config.json`, from the image's example when there is none.
