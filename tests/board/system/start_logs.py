@@ -10,6 +10,8 @@ MARKER_RECORD_PATH = "/run/test-early-marker.record"
 SNAPSHOT_DIR = "/data/test-journal-snapshot"
 LOG_DIR = "/data/log"
 LOG_ASIDE_DIR = "/data/test-log-aside"
+# mount-fdir, from meta-autonomos, mounts /data itself when it finds it not mounted, without waiting for data.mount
+STORAGE_MOUNTERS = "data.mount mount-fdir.service"
 QUIET_READS = 3
 # holds a start until it has had nothing else running on that many reads in a row, a second apart, or its uptime is
 # 120 s, which is past the 90 s a start waits for a missing device and inside `Board.restart_with`'s wait; `$$` is

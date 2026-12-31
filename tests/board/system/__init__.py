@@ -152,11 +152,12 @@ class System(Part):
 
         The log on `/data` is set aside, and what an earlier start made of it in the root file system, under the mount
         point, is removed, so the start finds no log folder on either; `/var/log` is in memory and starts empty. The
-        rest of `/data` stays. A one-shot unit (`_arm_marker`) holds `data.mount` back until nothing else in the start
-        is running, so all that is left waits for the storage; then it logs the marker and lets the mount go. The unit
-        is removed before this returns, because an image update leaves it behind in the other slot. The log is put back
-        when the test ends (`restore_log`). The check is invalid unless the start came to rest before the marker, and
-        the marker is proven logged before the storage was mounted.
+        rest of `/data` stays. A one-shot unit (`_arm_marker`) holds back both units that mount `/data`
+        (`start_logs.STORAGE_MOUNTERS`) until nothing else in the start is running, so all that is left waits for the
+        storage; then it logs the marker and lets the mount go. The unit is removed before this returns, because an
+        image update leaves it behind in the other slot. The log is put back when the test ends (`restore_log`). The
+        check is invalid unless the start came to rest before the marker, and the marker is proven logged before the
+        storage was mounted.
 
         Returns:
             The marker, once the storage is mounted.
@@ -165,7 +166,7 @@ class System(Part):
         marker = str(uuid.uuid4())
         board.cleanup.callback(self.restore_log)
         board.cleanup.callback(self.remove_start_marker_files)
-        self._arm_marker(marker, before="data.mount", hold=start_logs.HOLD_UNTIL_QUIET)
+        self._arm_marker(marker, before=start_logs.STORAGE_MOUNTERS, hold=start_logs.HOLD_UNTIL_QUIET)
         root = "/run/test-root"
         board.run(
             f"mkdir -p {root} && mount --bind / {root} && "
@@ -287,7 +288,7 @@ class System(Part):
 
         Args:
             marker: the line the start logs.
-            before: the unit that starts only once the marker is logged.
+            before: the unit, or units separated by spaces, that start only once the marker is logged.
             hold: shell commands the unit runs before it logs the marker, each ended by `;`.
         """
         unit = Unit(self._board, start_logs.MARKER_UNIT)
