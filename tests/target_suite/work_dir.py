@@ -1,4 +1,4 @@
-"""A work directory under the repository's `build/`, which a script run through `tools/kas-run.sh shell` writes into."""
+"""A work directory under the repository's `build/`, which a script run through `kas shell` writes into."""
 
 import contextlib
 import shutil
@@ -13,7 +13,7 @@ class WorkDir:
     """A fresh directory under `build/<name>/`, removed when the cleanup unwinds, that a script writes into.
 
     Attributes:
-        REPO: the repository root, from which `tools/kas-run.sh` runs.
+        REPO: the repository root, from which `kas` runs.
         path: the directory.
     """
 
@@ -33,7 +33,7 @@ class WorkDir:
         cleanup.callback(shutil.rmtree, self.path)
 
     def run_script(self, script: str, *args: str) -> None:
-        """Run `tests/target_suite/<script>` through `tools/kas-run.sh shell` with `path` as its first argument.
+        """Run `tests/target_suite/<script>` through `kas shell` with `path` as its first argument.
 
         Args:
             script: the script's file name.
@@ -42,7 +42,7 @@ class WorkDir:
         words = " ".join((str(self.path), *args))
         subprocess.run(
             [
-                str(self.REPO / "tools" / "kas-run.sh"),
+                "kas",
                 "shell",
                 just_values.evaluate("config"),
                 "-c",

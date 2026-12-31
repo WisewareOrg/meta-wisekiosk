@@ -201,7 +201,7 @@ than falling back to another key and producing an image the boards reject. Befor
 key is restored from the backup, or, for a new fleet, made with `just rotate keygen local/keys/<name>`.
 A fresh key buys no access to boards that trust another; that takes a rotation, below. A Jenkins
 agent's workspace holds no key of its own: its environment names `PIPELINE_KEYS_DIR`, which
-[`tools/kas-run.sh`](../tools/kas-run.sh) links at `local/keys`.
+the `Jenkinsfile` links at `local/keys`.
 
 `just flash` checks the keyring baked into the image against this key and refuses a card that
 differs, or one whose image and rootfs come from different builds: a card written with the wrong

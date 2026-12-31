@@ -88,7 +88,7 @@ def check_inputs(image: str, rootfs: str, fleet_cert: str) -> None:
         RefusalError: An input is missing, debugfs is, or the image and the rootfs come from two builds.
     """
     if not os.path.isfile(image):
-        raise RefusalError([f"Error: Image not found: {image}", "Did you run 'just build' first?"])
+        raise RefusalError([f"Error: Image not found: {image}", "Did you run 'docker compose run --rm build' first?"])
     if not os.path.isfile(fleet_cert):
         raise RefusalError([f"Error: fleet cert not found: {fleet_cert}"])
     if not os.path.isfile(rootfs):
@@ -102,7 +102,7 @@ def check_inputs(image: str, rootfs: str, fleet_cert: str) -> None:
                 "Error: cannot tie the rootfs to the image being flashed",
                 f"  image  build: {image_stamp or 'unknown'}",
                 f"  rootfs build: {rootfs_stamp or 'unknown'}",
-                "One is stale. Re-run 'just build' so both come from one build.",
+                "One is stale. Re-run 'docker compose run --rm build' so both come from one build.",
             ]
         )
 

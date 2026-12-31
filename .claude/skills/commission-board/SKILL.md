@@ -29,7 +29,7 @@ for the flash and back to Windows for the configuration:
 usbipd.exe list                          # the reader is the "USB Mass Storage Device" row; note its BUSID
 usbipd.exe attach --wsl --busid <busid>  # needs the row to be Shared: the owner's one-time `usbipd bind`
 lsblk -o NAME,SIZE,TRAN,RM,LABEL         # the card is the usb disk with RM=1
-BENCH_MACHINE=<machine> docker compose run --rm build just build
+BENCH_MACHINE=<machine> docker compose run --rm build
 BENCH_MACHINE=<machine> just flash /dev/sdX
 ```
 

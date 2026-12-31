@@ -22,7 +22,7 @@ Two bbclasses, both enabled from `includes/kiosk.yaml`.
 - `ROOTFS_POSTPROCESS_COMMAND` takes the bare function name, never `name;`: `image.bbclass` splits the
   raw value on whitespace into vardeps, so a glued `;` names no function and the body reaches no task
   hash.
-- `just build` runs `write-build-rev.sh`, which supplies `KIOSK_BUILDINFO_REV`. How the commit
+- `compose.yaml` and the `Jenkinsfile` run `write-build-rev.sh` before a build, which supplies `KIOSK_BUILDINFO_REV`. How the commit
   reaches the image is in [`docs/image.md`](../../docs/image.md) §"What commit an image was built from".
 
 Part of [the image](../../docs/image.md).

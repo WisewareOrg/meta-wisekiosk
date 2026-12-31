@@ -46,17 +46,17 @@ install-hooks:
 [group('build')]
 [doc("Build the kiosk image using kas")]
 build:
-    tools/kas-run.sh build {{config}}
+    kas build {{config}}
 
 [group('build')]
 [doc("Open a shell in the build environment")]
 shell:
-    tools/kas-run.sh shell {{config}}
+    kas shell {{config}}
 
 [group('build')]
 [doc("Clean the build environment")]
 clean:
-    tools/kas-run.sh purge {{config}}
+    kas purge {{config}}
 
 [group('build')]
 [doc("Remove all build artifacts and sources, and start fresh")]
@@ -66,7 +66,7 @@ spotless: clean
 [group('build')]
 [doc("Build the RAUC update bundle, which `just build` does not")]
 kiosk-bundle:
-    tools/kas-run.sh shell {{config}} -c "bitbake update-bundle"
+    kas shell {{config}} -c "bitbake update-bundle"
 
 [group('card')]
 [doc("Flash the built WIC image to an SD card, once it is shown to bake the fleet keyring")]

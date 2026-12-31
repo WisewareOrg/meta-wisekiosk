@@ -163,7 +163,7 @@ def check_image(image: str, head: str) -> bool:
             "REFUSING: the image was not built from HEAD:",
             f"        image: {commit}",
             f"        HEAD : {head}",
-            "        run `just build` -- the host sha is in do_image's",
+            "        run `docker compose run --rm build` -- the host sha is in do_image's",
             "        signature (kiosk-buildinfo-cachesafe), so a moved HEAD re-stamps.",
             "        Or check out the commit the image came from.",
         )
