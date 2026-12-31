@@ -3,11 +3,12 @@
 #   bats tools/kas-run_test.bats
 #
 # Runs the SHIPPED script (or the one named by KAS_RUN_UNDER_TEST) from scratch checkouts. The script ends in
-# `PATH=<the system directories> exec kas "$@"`, so a mock `kas` on the caller's PATH is never the one it runs:
-# each scratch copy has that directory list replaced by one scratch directory holding the mock `kas`, and the
-# case fails if the replacement did not apply. A decoy `kas` on the caller's PATH fails and records its call. The
-# mock `kas` records its arguments, whether the writers had run, whether `local/keys` is a link to a directory
-# holding a marker file, and the VIRTUAL_ENV it was given. Mocked besides are the build-input writers. HOME is a
+# `PATH=<the system directories> exec "$PWD/.venv/bin/kas" "$@"`: the kas the checkout's lock pins, run with only the
+# system directories as its PATH. Each scratch copy has that directory list replaced by one scratch directory, and the
+# case fails if the replacement did not apply. A decoy `kas` on the caller's PATH and one in that scratch directory
+# fail and record their calls. The mock `kas`, in each checkout's `.venv/bin`, records its arguments, whether the
+# writers had run, whether `local/keys` is a link to a directory holding a marker file, and the VIRTUAL_ENV and PATH
+# it was given. Mocked besides are the build-input writers. HOME is a
 # scratch directory; nothing touches a real build.
 #
 # A case fails when run as root, where the unwritable directory the failed-link case makes does not deny a write.
@@ -25,16 +26,18 @@ setup() {
   export LOG=$log
   export DECOY_CALLS=$scratch/decoy-calls
 
-  cat >"$scratch/sysbin/kas" <<'MOCK'
+  cat >"$scratch/kas-mock" <<'MOCK'
 #!/bin/sh
 echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG"
 echo "keys=$([ -L local/keys ] && echo link || echo none) marker=$([ -e local/keys/marker ] && echo yes || echo no)" >> "$LOG.local"
 echo "venv=${VIRTUAL_ENV:-unset}" >> "$LOG.local"
+echo "path=$PATH" >> "$LOG.local"
 printf '%s\n' "$@" >> "$LOG.args"
 exit "${MOCK_KAS_STATUS:-0}"
 MOCK
   # shellcheck disable=SC2016 # the decoy expands its own arguments
   printf '#!/bin/sh\necho "kas $*" >> "$DECOY_CALLS"\nexit 99\n' >"$scratch/bin/kas"
+  cp "$scratch/bin/kas" "$scratch/sysbin/kas"
   chmod +x "$scratch/bin/"* "$scratch/sysbin/"*
   export PATH=$scratch/bin:$PATH
   load ../meta-wisekiosk/recipes-core/testing/bash.sh
@@ -47,16 +50,17 @@ teardown() {
 
 # a scratch checkout of the script, its system directories replaced, and its mocked build-input writers
 mkcheckout() {
-  mkdir -p "$scratch/$1/tools" "$scratch/$1/meta-wisekiosk/classes" "$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
-  sed "s|^PATH=[^ ]* exec kas|PATH=$scratch/sysbin exec kas|" "$shipped" >"$scratch/$1/tools/kas-run.sh"
-  grep -q "^PATH=$scratch/sysbin exec kas" "$scratch/$1/tools/kas-run.sh" || {
-    echo "the script's final PATH=<directories> exec kas line was not found to replace"
+  mkdir -p "$scratch/$1/.venv/bin" "$scratch/$1/tools" "$scratch/$1/meta-wisekiosk/classes" "$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
+  sed "s|^PATH=[^ ]* exec |PATH=$scratch/sysbin exec |" "$shipped" >"$scratch/$1/tools/kas-run.sh"
+  grep -q "^PATH=$scratch/sysbin exec " "$scratch/$1/tools/kas-run.sh" || {
+    echo "the script's final PATH=<directories> exec <kas> line was not found to replace"
     return 1
   }
+  cp "$scratch/kas-mock" "$scratch/$1/.venv/bin/kas"
   # shellcheck disable=SC2016 # the mock expands its own variable
   printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' >"$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
   : >"$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
-  chmod +x "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
+  chmod +x "$scratch/$1/.venv/bin/kas" "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
 }
 
 # in_checkout NAME COMMAND... -- runs the command from inside the named scratch checkout
@@ -124,10 +128,28 @@ run_keyed_call() {
   grep -qx "venv=unset" "$log.local"
 }
 
-@test "kas is the one in the system directories, not the one on the caller's PATH" {
+@test "kas is the checkout's .venv/bin/kas, not one in the system directories or on the caller's PATH" {
   seed_keyed_checkout
   run_keyed_call
   [ "$status" -eq 0 ]
+  [ ! -e "$DECOY_CALLS" ]
+  [ -e "$log.local" ]
+}
+
+@test "kas gets the system directories as its PATH and nothing else" {
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
+  grep -qx "path=$scratch/sysbin" "$log.local"
+}
+
+@test "a checkout without .venv/bin/kas stops before the writers with status 1, naming uv sync" {
+  mkcheckout novenv
+  rm "$scratch/novenv/.venv/bin/kas"
+  run in_checkout novenv tools/kas-run.sh build c.yaml
+  [ "$status" -eq 1 ]
+  [[ $output == *"uv sync"* ]]
+  [ ! -e "$log.writers" ]
   [ ! -e "$DECOY_CALLS" ]
 }
 
