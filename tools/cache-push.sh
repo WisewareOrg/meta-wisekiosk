@@ -13,7 +13,7 @@ push() {
 
 push sstate "$SSTATE_DIR"
 # bakery uploads a directory's own files only; BitBake asks a mirror for a file by name, whatever directory holds it.
-for directory in "$DL_DIR" "$DL_DIR/npm2" "$DL_DIR"/uninative/*; do
+for directory in "$DL_DIR" "$DL_DIR"/uninative/*; do
   if [ -d "$directory" ]; then
     push downloads "$directory"
   fi
