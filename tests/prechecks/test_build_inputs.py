@@ -48,6 +48,38 @@ class TestBuildInputs:
 
         assert hits == [], "a *_COMMAND glues `;` to a function name:\n" + "\n".join(hits)
 
+    @pytest.mark.parametrize(
+        ("mirror", "expected"),
+        [
+            (None, {"INHERIT": "", "BB_GIT_SHALLOW": "0", "BB_GENERATE_SHALLOW_TARBALLS": "0"}),
+            (
+                "http://mirror.invalid/downloads",
+                {"INHERIT": "own-mirrors", "BB_GIT_SHALLOW": "1", "BB_GENERATE_SHALLOW_TARBALLS": "1"},
+            ),
+        ],
+        ids=["unset", "set"],
+    )
+    def test_a_source_mirror_is_used_only_where_the_site_names_one(
+        self, mirror: str | None, expected: dict[str, str]
+    ) -> None:
+        """`includes/base.yaml` hands on SOURCE_MIRROR_URL, and only a site that sets it fetches through a mirror.
+
+        The expressions are evaluated as bitbake's inline Python is.
+
+        Args:
+            mirror: SOURCE_MIRROR_URL as the environment sets it, or None.
+            expected: Each variable's value.
+        """
+        base = yaml.safe_load((self.repo.root / "includes/base.yaml").read_text())
+        block = base["local_conf_header"]["source-mirror"]
+        expressions = dict(re.findall(r'^(\w+) \+?= "\$\{@(.*)\}"$', block, re.MULTILINE))
+        datastore = SimpleNamespace(getVar={"SOURCE_MIRROR_URL": mirror}.get)
+
+        values = {name: eval(text, {"d": datastore}) for name, text in expressions.items()}  # noqa: S307 - the tracked expression
+
+        assert base["env"]["SOURCE_MIRROR_URL"] is None
+        assert values == expected
+
     def test_webkit_job_count_evaluates_on_this_layers_python(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """WebKit's `PARALLEL_MAKE` in `includes/kiosk.yaml` calls `wisekiosk.jobs` with `WEBKIT_RAM_PER_JOB`.
 

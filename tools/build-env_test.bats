@@ -10,7 +10,7 @@ setup() {
   root=$(cd "$BATS_TEST_DIRNAME/.." && pwd)
   scratch=$BATS_TEST_TMPDIR
   checkout=$scratch/checkout
-  unset SSTATE_DIR DL_DIR SSTATE_MIRRORS BB_HASHSERVE PIPELINE_KEYS_DIR BENCH_MACHINE XDG_CACHE_HOME
+  unset SSTATE_DIR DL_DIR SSTATE_MIRRORS SOURCE_MIRROR_URL BB_HASHSERVE PIPELINE_KEYS_DIR BENCH_MACHINE XDG_CACHE_HOME
   export HOME=$scratch/home CALLS=$scratch/calls MOCK_IMAGE_ID=sha256:0123abcd
   mkdir -p "$HOME" "$CALLS" "$scratch/bin" "$checkout/tools" "$checkout/build-env"
   git init -q "$checkout"
@@ -102,7 +102,7 @@ assert_run_has() {
 @test "the site's cache server settings and the machine are handed on" {
   run "$checkout/tools/build-env.sh" true
   [ "$status" -eq 0 ]
-  assert_run_has SSTATE_MIRRORS BB_HASHSERVE BENCH_MACHINE
+  assert_run_has SSTATE_MIRRORS SOURCE_MIRROR_URL BB_HASHSERVE BENCH_MACHINE
 }
 
 @test "the job-count overrides are handed on" {
