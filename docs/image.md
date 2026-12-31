@@ -189,15 +189,10 @@ equivalence through `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-p
 sstate and downloads to it ([`testing.md`](testing.md) §"Running it"). With none of them set, a build uses `SSTATE_DIR`
 and `DL_DIR` alone, and fetches from upstream. Setting any of them changes no task's signature.
 
-**What the source mirror holds.** With `SOURCE_MIRROR_URL` set, a build that fetches a Git source also writes a tarball
-of its one pinned commit to `DL_DIR`, and a build that finds that tarball on the mirror clones nothing. BitBake can also
-make a tarball of a whole repository, but its name stays the same as the repository grows, so a server that never
-replaces a file would keep the first one, and the kernel's is gigabytes. A file from the mirror is checked against the recipe's
-checksum like one from upstream; a Git tarball has no checksum of its own, only the commit it must hold.
-
-Two things a build fetches do not come from the mirror, so a build in a fresh checkout still needs the network: the
-upstream layers, which kas clones, and the backend's Go modules. The script that lists those modules downloads them from
-the Go proxy as the build starts, and the cache server's flat directory cannot hold files that share a name.
+**What the source mirror holds.** With `SOURCE_MIRROR_URL` set, a build keeps each Git source it fetches as a tarball of
+the one pinned commit, and that is what is uploaded: BitBake's tarball of a whole repository keeps one name as the
+repository grows, and the cache server never replaces a file. The upstream layers, which kas clones, and the backend's
+Go modules, whose files share names, still come from upstream.
 
 **What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
 `BAKERY_ORG` and `BAKERY_PROJECT`, `SSTATE_DIR` and `DL_DIR`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.

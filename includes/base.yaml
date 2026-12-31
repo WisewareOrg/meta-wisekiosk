@@ -10,9 +10,7 @@ env:
   SOURCE_MIRROR_URL: null
 
 local_conf_header:
-  # A site's source mirror is tried before upstream. It gets and gives each Git source as a tarball of its one commit
-  # (docs/image.md §"The build environment"): BitBake's tarball of a whole repository keeps one name as the
-  # repository grows, and the kernel's is gigabytes.
+  # A site's source mirror is tried before upstream (docs/image.md §"The build environment").
   source-mirror: |
     INHERIT += "${@'own-mirrors' if d.getVar('SOURCE_MIRROR_URL') else ''}"
     BB_GIT_SHALLOW = "${@'1' if d.getVar('SOURCE_MIRROR_URL') else '0'}"
