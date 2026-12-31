@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Refuse to put an image on a board unless the software on it can be rebuilt from what is published.
 
-  tools/reproducibility-gate.py --tree                 -- clean + pushed
-  tools/reproducibility-gate.py --image <rootfs.ext4>  -- ... and the image names HEAD
+  tools/reproducibility-gate.py --image <rootfs.ext4>  -- clean + pushed, and the image names HEAD
 
 There is no override flag; see docs/image.md.
 """
@@ -33,37 +32,25 @@ def git(*args: str) -> tuple[int, str]:
     return done.returncode, text(done.stdout).rstrip("\n")
 
 
-def parse(argv: Sequence[str]) -> tuple[str, str]:
-    """Read the one mode flag and the image path.
+def parse(argv: Sequence[str]) -> str:
+    """Read the image path.
 
     Args:
         argv: The arguments after the program's name.
 
     Returns:
-        The mode, `tree`, `image` or `help`, and the image path, empty without `--image`.
+        The image path, empty when help was asked for.
 
     Raises:
-        RefusalError: An argument is unknown, two modes are given, or none is.
+        RefusalError: The arguments are not `--image` and one path, or the path is empty.
     """
-    mode = ""
-    image = ""
-    words = list(argv)
-    while words:
-        word = words.pop(0)
-        if word == "-h" or word == "--help":
-            return "help", ""
-        if word not in ("--tree", "--image"):
-            raise RefusalError([f"unknown argument: {word}", "", *USAGE], 2)
-        if mode:
-            raise RefusalError([f"two mode flags given: --{mode} and {word}", "", *USAGE], 2)
-        mode = word.removeprefix("--")
-        if word == "--image":
-            image = words.pop(0) if words else ""
-    if not mode:
-        raise RefusalError(["no mode given", "", *USAGE], 2)
-    if mode == "image" and not image:
+    if any(word in ("-h", "--help") for word in argv):
+        return ""
+    if len(argv) != 2 or argv[0] != "--image":
+        raise RefusalError([f"expected --image <rootfs.ext4>, got: {' '.join(argv) or 'nothing'}", "", *USAGE], 2)
+    if not argv[1]:
         raise RefusalError(["REFUSING: --image was given an empty path"])
-    return mode, image
+    return argv[1]
 
 
 def refuse(*lines: str) -> bool:
@@ -161,6 +148,11 @@ def check_image(image: str, head: str) -> bool:
             f"REFUSING: /etc/buildinfo in {image} has no meta-wisekiosk layer line -- "
             "the layer was renamed or is not in BBLAYERS"
         )
+    if layer[3:]:
+        return refuse(
+            f"REFUSING: {image} was built from an edited tree ({' '.join(layer[3:])}) -- a clean tree at the "
+            "same commit may keep the old image; delete build/tmp-<machine> and build again"
+        )
     if not SHA.fullmatch(commit):
         return refuse(
             f"REFUSING: the image records '{commit}', not a 40-character sha -- "
@@ -179,12 +171,11 @@ def check_image(image: str, head: str) -> bool:
     return False
 
 
-def gate(mode: str, image: str) -> int:
+def gate(image: str) -> int:
     """Run the gate from the repository root.
 
     Args:
-        mode: `tree` or `image`.
-        image: The rootfs.ext4 path, used by `image`.
+        image: The rootfs.ext4 path.
 
     Returns:
         0 when the gate passes, 1 when it refuses.
@@ -199,10 +190,8 @@ def gate(mode: str, image: str) -> int:
     code, head = git("rev-parse", "HEAD")
     if code != 0 or not head:
         raise RefusalError(["REFUSING: this repository has no HEAD commit"])
-    refused = check_tree(head)
-    if mode == "image":
-        refused = check_image(image, head) or refused
-    if refused:
+    tree_refused = check_tree(head)
+    if check_image(image, head) or tree_refused:
         print("\nreproducibility gate REFUSED", file=sys.stderr)
         return 1
     print("\nreproducibility gate passed")
@@ -219,11 +208,11 @@ def main(argv: Sequence[str]) -> int:
         The exit status: 0 passed, 2 bad usage, 1 refused.
     """
     try:
-        mode, image = parse(argv)
-        if mode == "help":
+        image = parse(argv)
+        if not image:
             print("\n".join(USAGE))
             return 0
-        return gate(mode, image)
+        return gate(image)
     except RefusalError as refusal:
         return refusal.emit()
 

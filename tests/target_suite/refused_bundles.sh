@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the two bundles the refused-update tests offer, inside the kas container.
+# Build the two bundles the refused-update tests offer, under `tools/kas-run.sh shell`.
 #
 # Usage: refused_bundles.sh <run-dir> <board-compatible>
 #   run-dir           holds foreign-key/signing.{key,cert}.pem; receives the two bundles

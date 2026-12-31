@@ -1,12 +1,11 @@
 """The rotation tool refuses what it should before it reaches a key, a build or a board.
 
-Each case runs the tool from a scratch checkout. `os.execvp`, which would replace the process with `uv run --locked
-bench exec`, is a mock that records its argv, so a call reaching it is seen and no bench or coordinator is reached;
-`kas-run.sh` is a mock that leaves a bundle where the tool looks for one, and debugfs is looked up through a mock of
-`shutil.which`. The keygen case runs the real openssl.
+Each case runs the tool from a scratch checkout. `kas-run.sh`, `kiosk-ssh.sh` and `debugfs` are mocks of the commands
+the tool runs, so no build and no board is reached: `kas-run.sh` leaves a bundle where the tool looks for one,
+`kiosk-ssh.sh` answers as a board that cannot be reached, and `debugfs` gives the keyring the case sets. debugfs is
+looked up through a mock of `shutil.which`. The keygen case and the case that builds both bundles run the real openssl.
 """
 
-import os
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -15,10 +14,6 @@ import pytest
 import rotate
 
 CERT = "-----BEGIN CERTIFICATE-----\nCERT-new\n-----END CERTIFICATE-----\n"
-
-
-class ReplacedError(Exception):
-    """Raised by the `os.execvp` mock, which like the real call never returns."""
 
 
 class TestRotate:
@@ -46,30 +41,16 @@ class TestRotate:
         monkeypatch.setenv("OLD_KEYDIR", str(tmp_path / "old"))
         monkeypatch.setenv("MACHINE", "m")
 
-        self.execs: list[tuple[str, list[str]]] = []
-        monkeypatch.setattr(os, "execvp", self.execvp)
-
         self.kas_calls: list[list[str]] = []
+        self.ssh_calls: list[list[str]] = []
+        self.keyring = b""
         self.deploy = self.root / "build" / "tmp-m" / "deploy" / "images" / "m"
         self.deploy.mkdir(parents=True)
         self.real_run = subprocess.run
-        monkeypatch.setattr(subprocess, "run", self.kas)
+        monkeypatch.setattr(subprocess, "run", self.command)
 
-    def execvp(self, file: str, argv: list[str]) -> None:
-        """Record the program and the whole argv, and stop the caller as a replaced process would be.
-
-        Args:
-            file: The program.
-            argv: Its argument vector.
-
-        Raises:
-            ReplacedError: Always.
-        """
-        self.execs.append((file, list(argv)))
-        raise ReplacedError
-
-    def kas(self, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[Any]:
-        """Leave a bundle where the tool looks for one; any other command runs as it is.
+    def command(self, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[Any]:
+        """Mock the build, the board and debugfs; any other command runs as it is.
 
         Args:
             argv: The command.
@@ -78,11 +59,17 @@ class TestRotate:
         Returns:
             The finished command.
         """
-        if argv[0] != "tools/kas-run.sh":
-            return self.real_run(argv, **cast("dict[str, Any]", kwargs))
-        self.kas_calls.append(list(argv))
-        (self.deploy / "update-bundle-m.raucb").write_text("")
-        return subprocess.CompletedProcess(argv, 0)
+        if argv[0] == "tools/kas-run.sh":
+            self.kas_calls.append(list(argv))
+            override = Path(argv[2].partition(":")[2])
+            (self.deploy / "update-bundle-m.raucb").write_text(override.read_text())
+            return subprocess.CompletedProcess(argv, 0)
+        if argv[0] == "tools/kiosk-ssh.sh":
+            self.ssh_calls.append(list(argv))
+            return subprocess.CompletedProcess(argv, 255, "", "")
+        if argv[0] == "debugfs":
+            return subprocess.CompletedProcess(argv, 0, self.keyring, b"")
+        return self.real_run(argv, **cast("dict[str, Any]", kwargs))
 
     def run(self, argv: list[str]) -> tuple[int, str]:
         """Run the tool and report how it ended.
@@ -95,6 +82,16 @@ class TestRotate:
         """
         code = rotate.main(argv)
         return code, self.capsys.readouterr().err
+
+    def has_debugfs(self) -> None:
+        """Put a `debugfs` on the path the tool looks it up through."""
+        self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
+
+    def built_tree(self) -> None:
+        """Make a new key pair in `../made` and a rootfs for the build to check; `debugfs` is on the path."""
+        self.run(["keygen", "../made"])
+        self.has_debugfs()
+        (self.deploy / "core-image-base-m.rootfs.ext4").write_text("")
 
     def test_the_usage_names_no_kas_config_argument(self) -> None:
         """The usage is printed without a kas-config argument."""
@@ -147,82 +144,92 @@ class TestRotate:
         assert code == 1
         assert "same directory" in err
 
-    def test_build_refuses_a_new_keydir_without_its_signing_key_before_the_exec(self) -> None:
-        """`bench exec` is never reached."""
+    def test_build_refuses_a_new_keydir_without_its_signing_key_before_building(self) -> None:
+        """No build starts."""
         (self.root.parent / "nokeys").mkdir()
 
         code, err = self.run(["build", str(self.root.parent / "nokeys")])
 
         assert code == 1
         assert "signing.key.pem" in err
-        assert self.execs == []
+        assert self.kas_calls == []
 
-    def test_run_refuses_a_new_keydir_without_its_certificate_before_the_exec(self) -> None:
-        """`bench exec` is never reached."""
+    def test_run_refuses_a_new_keydir_without_its_certificate_before_reaching_the_board(self) -> None:
+        """No command is sent to the board."""
         (self.root.parent / "nokeys").mkdir()
 
         code, err = self.run(["run", "some-board", str(self.root.parent / "nokeys")])
 
         assert code == 1
         assert "signing.cert.pem" in err
-        assert self.execs == []
+        assert self.ssh_calls == []
 
-    def test_build_with_a_relative_new_keydir_execs_bench_exec_build_with_absolute_paths(self) -> None:
-        """The new keydir and the output directory are absolute, whichever directory the new keydir was given from."""
-        with pytest.raises(ReplacedError):
-            self.run(["build", "../new"])
-
-        assert self.execs == [
-            (
-                "uv",
-                [
-                    *("uv", "run", "--locked", "bench", "exec", "build", "--"),
-                    *("tools/rotate.py", "build-held", str(self.root.parent / "new"), f"{self.root}/build/rotation"),
-                ],
-            )
-        ]
-
-    def test_run_with_a_relative_new_keydir_execs_bench_exec_on_the_board_with_absolute_paths(self) -> None:
-        """The new keydir and the bundles' directory are absolute."""
+    def test_run_with_its_inputs_in_place_reaches_the_named_board(self) -> None:
+        """The first command goes to the board it was given, and one that cannot be reached is refused."""
         (self.root / "build" / "rotation").mkdir(parents=True)
         for name in ("transition.raucb", "new-signed.raucb"):
             (self.root / "build" / "rotation" / name).write_text("")
 
-        with pytest.raises(ReplacedError):
-            self.run(["run", "some-board", "../new"])
+        code, err = self.run(["run", "some-board", "../new"])
 
-        assert self.execs == [
-            (
-                "uv",
-                [
-                    *("uv", "run", "--locked", "bench", "exec", "some-board", "--"),
-                    *("tools/rotate.py", "run-held", "some-board"),
-                    *(str(self.root.parent / "new"), f"{self.root}/build/rotation"),
-                ],
-            )
-        ]
+        assert self.ssh_calls == [["tools/kiosk-ssh.sh", "some-board", "true"]]
+        assert code == 1
+        assert "cannot reach some-board" in err
+
+    def test_build_leaves_both_bundles_once_the_rootfs_bakes_the_new_cert(self) -> None:
+        """Each build's bundle is in build/rotation, signed with the key its build was given."""
+        self.built_tree()
+        self.keyring = (self.root.parent / "made" / "signing.cert.pem").read_bytes()
+
+        code, err = self.run(["build", "../made"])
+
+        assert (code, err) == (0, "")
+        signed_with = {
+            name: (self.root / "build" / "rotation" / name).read_text()
+            for name in ("new-signed.raucb", "transition.raucb")
+        }
+        assert "signing.key.pem" in signed_with["new-signed.raucb"], (
+            "new-signed.raucb was not built signing with the new key"
+        )
+        assert "old.key.pem" in signed_with["transition.raucb"], (
+            "transition.raucb was not built signing with the old key"
+        )
+
+    def test_build_leaves_no_bundle_where_the_rootfs_bakes_another_cert(self) -> None:
+        """A build whose keyring is not the new cert leaves nothing for `run`, bundles of an earlier build included."""
+        rotation = self.root / "build" / "rotation"
+        rotation.mkdir(parents=True)
+        for name in ("new-signed.raucb", "transition.raucb"):
+            (rotation / name).write_text("from an earlier build")
+        self.built_tree()
+
+        code, err = self.run(["build", "../made"])
+
+        assert code == 1
+        assert "expected new cert" in err
+        assert list((self.root / "build" / "rotation").glob("*.raucb")) == []
 
     def test_a_missing_debugfs_fails_closed(self) -> None:
         """The baked keyring cannot be checked."""
         self.monkeypatch.setattr("shutil.which", lambda _name: None)
 
-        code, err = self.run(["build-held", str(self.root.parent / "new"), str(self.root.parent / "out")])
+        code, err = self.run(["build", str(self.root.parent / "new")])
 
         assert code == 1
         assert "debugfs missing" in err
 
     def test_with_a_debugfs_on_path_it_reaches_the_rootfs_check(self) -> None:
         """The next check is for the rootfs."""
-        self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
+        self.has_debugfs()
 
-        code, err = self.run(["build-held", str(self.root.parent / "new"), str(self.root.parent / "out")])
+        code, err = self.run(["build", str(self.root.parent / "new")])
 
         assert code == 1
         assert "no rootfs at" in err
 
     def test_with_machine_m_it_builds_both_bundles_from_kiosk_m_yaml(self) -> None:
         """Both builds name `kiosk-m.yaml`, and there are two."""
-        self.run(["build-held", str(self.root.parent / "new"), str(self.root.parent / "out")])
+        self.run(["build", str(self.root.parent / "new")])
 
         assert len(self.kas_calls) == 2
         assert all(call[2].startswith("kiosk-m.yaml:") for call in self.kas_calls)

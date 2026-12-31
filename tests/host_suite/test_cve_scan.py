@@ -5,5 +5,5 @@ import subprocess
 
 def test_cve_scan_runs() -> None:
     """The CVE scan of this build runs."""
-    result = subprocess.run(["just", "_audit"], check=False)
-    assert result.returncode == 0, f"just _audit exited {result.returncode}; the scan did not run, see its stderr above"
+    result = subprocess.run(["just", "audit"], check=False)
+    assert result.returncode == 0, f"just audit exited {result.returncode}; the scan did not run, see its stderr above"

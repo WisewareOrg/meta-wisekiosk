@@ -3,6 +3,11 @@ header:
   includes:
     - includes/rauc.yaml
 
+# The site's hash-equivalence server and sstate mirror, handed to bitbake when the environment sets them.
+env:
+  BB_HASHSERVE: null
+  SSTATE_MIRRORS: null
+
 defaults:
   repos:
     branch: scarthgap
@@ -74,9 +79,3 @@ repos:
     branch: scarthgap/go
     commit: 9d6bbf30ae47275db2adc427d08bb3bd6cd14fe5
     path: "sources/meta-lts-mixins-go"
-
-local_conf_header:
-  # The host's shared hash-equivalence server, mounted at /hashserv by tools/kas-run.sh
-  # (docs/image.md §"Setting up a build host").
-  bitbake-hashserv: |
-    BB_HASHSERVE = "unix:///hashserv/hashserv.sock"

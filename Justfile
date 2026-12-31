@@ -2,9 +2,6 @@ set dotenv-load := true
 
 export PATH := justfile_directory() / ".venv/bin" + ":" + env("PATH")
 
-# PATH without the venv's bin, so the host's bench runs rather than the venv's copy
-host-path := replace(env('PATH'), justfile_directory() / ".venv/bin:", "")
-
 machine := env('BENCH_MACHINE', 'raspberrypi0-wifi')
 
 config := "kiosk-" + machine + ".yaml"
@@ -33,12 +30,6 @@ kiosk-bundle-file := deploy-dir + "/update-bundle-" + machine + ".raucb"
 
 wic-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
 
-fetched-dir := justfile_directory() / "build/fetched"
-
-fetched-wic-file := fetched-dir / file_name(wic-file)
-
-fetched-rootfs-file := fetched-dir / file_name(rootfs-file)
-
 [private]
 default: help
 
@@ -53,69 +44,67 @@ install-hooks:
     @echo "core.hooksPath -> .githooks (pre-commit runs the identity scan)"
 
 [group('build')]
-[doc("Build the kiosk image using kas-container")]
+[doc("Build the kiosk image using kas")]
 build:
-    uv run --locked bench exec build -- tools/kas-run.sh build {{config}}
+    tools/kas-run.sh build {{config}}
 
 [group('build')]
 [doc("Open a shell in the build environment")]
 shell:
-    uv run --locked bench exec build -- tools/kas-run.sh shell {{config}}
+    tools/kas-run.sh shell {{config}}
 
 [group('build')]
 [doc("Clean the build environment")]
 clean:
-    uv run --locked bench exec build -- uv run --locked kas-container purge {{config}}
+    tools/kas-run.sh purge {{config}}
 
 [group('build')]
 [doc("Remove all build artifacts and sources, and start fresh")]
 spotless: clean
-    uv run --locked bench exec build -- rm -rf build/ sources/
-    rm -rf build/fetched build/rotation
+    rm -rf build/ sources/
 
 [group('build')]
 [doc("Build the RAUC update bundle, which `just build` does not")]
 kiosk-bundle:
-    uv run --locked bench exec build -- tools/kas-run.sh shell {{config}} -c "bitbake update-bundle"
+    tools/kas-run.sh shell {{config}} -c "bitbake update-bundle"
 
 [group('card')]
 [doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
-flash device:
-    uv run --locked bench exec build -- just _fetch-image {{fetched-dir}}
-    tools/flash.py "{{device}}" "{{fetched-wic-file}}" "{{fetched-rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
+flash device: build
+    tools/flash.py "{{device}}" "{{wic-file}}" "{{rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
 kiosk-install board bundle:
-    uv run --locked bench exec {{board}} -- tools/kiosk-install.py {{board}} {{absolute_path(bundle)}}
+    tools/kiosk-install.py {{board}} {{absolute_path(bundle)}}
 
 [group('board')]
 [doc("Roll back to the other slot; both slots mount the same /data, so it is unchanged")]
 kiosk-rollback board:
-    uv run --locked bench exec {{board}} -- tools/kiosk-ssh.sh {{board}} 'rauc status mark-bad booted; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
-    @echo "Marked booted slot bad. Now: uv run --locked bench exec {{board}} -- tools/kiosk-ssh.sh {{board}} 'systemctl reboot'"
+    tools/kiosk-ssh.sh {{board}} 'rauc status mark-bad booted; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
+    @echo "Marked booted slot bad. Now: tools/kiosk-ssh.sh {{board}} 'systemctl reboot'"
 
 [group('board')]
-[doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <board> <new-keydir>; run needs both arguments and holds the board's labgrid place")]
+[doc("Rotate the signing key: keygen <outdir> [cn], build <new-keydir>, or run <board> <new-keydir>; run needs both arguments")]
 [positional-arguments]
 rotate *args:
     OLD_KEYDIR="{{keys-root}}/{{fleet-key}}" MACHINE="{{machine}}" tools/rotate.py "$@"
 
 [group('board')]
-[doc("Run the diagnostics bank against the board as it is, never building: just kiosk-diagnose <board> [-k <name>] [-rP]")]
+[doc("Run the diagnostics bank against the board LG_ENV describes, as it is: just kiosk-diagnose [-k <name>] [-rP]")]
 [positional-arguments]
-kiosk-diagnose board *args:
-    shift; PATH={{quote(host-path)}} bench test --board {{quote(board)}} -C {{quote(justfile_directory())}} --skip-build HEAD -- tests/diagnostics --deselect tests/target_suite "$@"
+kiosk-diagnose *args:
+    uv run --locked pytest tests/diagnostics --lg-env "${LG_ENV:-/board/env.yaml}" "$@"
 
 [group('look')]
 [doc("Show whether the kiosk service is active, the booted slot and the boot-order counters")]
 kiosk-status board:
-    uv run --locked bench exec {{board}} -- tools/kiosk-ssh.sh {{board}} 'systemctl is-active kiosk; rauc status; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
+    tools/kiosk-ssh.sh {{board}} 'systemctl is-active kiosk; rauc status; fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT'
 
 [group('look')]
 [doc("Read the panel's buffer into a PNG, and fail if it is blank")]
 screenshot board out=(justfile_directory() / "local/kiosk-" + datetime("%Y%m%d-%H%M%S") + ".png"):
-    uv run --locked bench exec {{board}} -- python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{board}} {{absolute_path(out)}}
+    python3 meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot.py {{board}} {{absolute_path(out)}}
 
 [group('check')]
 [doc("Run every wise-ci check over this tree")]
@@ -123,15 +112,6 @@ check:
     uv run --locked wise-ci
 
 [group('audit')]
-[doc("Scan the last bench build's SBOM for CVEs: summary to stdout, full CSV beside the SBOM (needs network and git)")]
+[doc("Scan the last build's SBOM for CVEs: summary to stdout, full CSV beside the SBOM (needs network and git)")]
 audit:
-    uv run --locked bench exec build -- just _audit
-
-[private]
-_audit:
     mise exec -- uv run --locked sbom-cve-check --sbom-path {{spdx-archive}} --yocto-vex-manifest {{vex-manifest}} --export-type summary --export-path - --export-type csv --export-path {{cve-csv}}
-
-[private]
-_fetch-image dest: build
-    mkdir -p {{dest}}
-    cp -P {{wic-file}} {{rootfs-file}} "$(realpath {{wic-file}})" "$(realpath {{rootfs-file}})" {{dest}}

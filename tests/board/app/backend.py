@@ -16,6 +16,15 @@ _PROXY_CA_PATH = Path.home() / ".mitmproxy" / "mitmproxy-ca-cert.pem"
 _PROXY_CA_BOARD_PATH = "/tmp/replay-ca.pem"  # noqa: S108 -- a path on the board, whose /tmp the test owns
 
 
+def _proxy_ca() -> Path | None:
+    """Find the replay proxy's CA, which its first run on a host writes just after it starts to listen.
+
+    Returns:
+        The CA's path; None until it is written.
+    """
+    return _PROXY_CA_PATH if _PROXY_CA_PATH.is_file() and _PROXY_CA_PATH.stat().st_size else None
+
+
 class Backend(Unit):
     """wisekiosk.service on the board, which can run behind a replay proxy."""
 
@@ -35,7 +44,7 @@ class Backend(Unit):
         tunnel = contextlib.ExitStack()
         try:
             tunnel.enter_context(board.forward_remote_port(proxy.port, proxy.port))
-            board.put(str(_PROXY_CA_PATH), _PROXY_CA_BOARD_PATH)
+            board.put(str(board.wait_for(_proxy_ca)), _PROXY_CA_BOARD_PATH)
             tunnel.callback(board.run, f"rm -f {_PROXY_CA_BOARD_PATH}", check=True, timeout=None)
             self.drop_in(
                 f"[Service]\\nEnvironment=HTTPS_PROXY=http://127.0.0.1:{proxy.port}\\n"

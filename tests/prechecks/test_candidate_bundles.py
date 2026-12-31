@@ -1,4 +1,4 @@
-"""The image-update tests' bundles are derived from the bench's image the board was installed with."""
+"""The image-update tests' bundles are derived from the candidate image the board was installed with."""
 
 import contextlib
 import subprocess
@@ -14,7 +14,7 @@ class _Handed(NamedTuple):
     """What the bundle script was handed.
 
     Attributes:
-        run_dir: the run directory the container mounts.
+        run_dir: the run directory the script is given.
         image: the image path, the script's last argument.
         image_bytes: what the image held when the script ran.
     """
@@ -24,13 +24,13 @@ class _Handed(NamedTuple):
     image_bytes: bytes
 
 
-def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """The script's last argument is a copy of the bench's image, inside the run directory the container mounts.
+def test_the_bundle_script_is_handed_the_candidate_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The script's last argument is a copy of the candidate image, inside the run directory the script is given.
 
     The candidate bundle stays the original.
 
     Args:
-        monkeypatch: puts the suite's modules on the import path and stands in for the build container.
+        monkeypatch: puts the suite's modules on the import path and mocks the build script.
         tmp_path: where the run directory is made.
     """
     monkeypatch.syspath_prepend(str(ROOT / "tests"))
@@ -39,12 +39,12 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     bundle = tmp_path / "any-name.raucb"
-    bundle.write_bytes(b"bench image")
+    bundle.write_bytes(b"candidate image")
     real_run = subprocess.run
     handed: list[_Handed] = []
 
     def mock_run(command: list[str], **kwargs: object) -> object:
-        """Run `just` for real; take any other command as the build container's script and record what it sees.
+        """Run `just` for real; take any other command as the build script and record what it sees.
 
         Args:
             command: the command.
@@ -69,7 +69,7 @@ def test_the_bundle_script_is_handed_the_bench_image(monkeypatch: pytest.MonkeyP
     assert seen.image.parent == seen.run_dir, (
         f"the script was handed {seen.image}, outside the run directory {seen.run_dir}"
     )
-    assert seen.image_bytes == b"bench image", (
-        f"the script was handed a copy holding {seen.image_bytes!r}, not the bench image"
+    assert seen.image_bytes == b"candidate image", (
+        f"the script was handed a copy holding {seen.image_bytes!r}, not the candidate image"
     )
-    assert bundles.candidate == bundle, f"the candidate is {bundles.candidate}, not the bench's own bundle {bundle}"
+    assert bundles.candidate == bundle, f"the candidate is {bundles.candidate}, not the candidate's own bundle {bundle}"

@@ -117,13 +117,13 @@ class System(Part):
         """Restart the board, with the start that follows logging a marker before its journal is flushed.
 
         The next start is armed first (`_arm_marker`). The board is then restarted cleanly, or, for
-        `power_cut`, has its power cut through the bench's plug. Once the board answers, the wait is for
+        `power_cut`, has its power cut through the board's plug. Once the board answers, the wait is for
         the journal's live file to be ended by the first synchronisation (`kiosk-journal-rotate.service`).
         The check is invalid unless the board is in a new boot and the marker is proven logged in it, by
         the kernel log, before `kiosk-journal-flush.service` started; or if the rotate did not run.
 
         Args:
-            power_cut: cut the power instead of restarting; needs the bench's switched plug.
+            power_cut: cut the power instead of restarting; needs the board's switched plug.
 
         Returns:
             The marker and the boot it was logged in.

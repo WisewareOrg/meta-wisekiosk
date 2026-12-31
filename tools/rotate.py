@@ -7,19 +7,19 @@
 
 keygen   writes signing.key.pem and signing.cert.pem under <outdir>, refused if it already holds one.
          The CN is "WiseKiosk Signing Key <outdir's name without a leading kiosk->" unless given.
-build    holds the builder's place `build`, builds in its tree, and writes
+build    builds in this tree, and writes
          build/rotation/new-signed.raucb (new keyring, signed by the new key) and
          build/rotation/transition.raucb (the same rootfs, signed by the old key held in OLD_KEYDIR);
-         The kas file is kiosk-$MACHINE.yaml. It fails unless the built rootfs bakes the new cert.
+         The kas file is kiosk-$MACHINE.yaml. It fails, writing neither, unless the built rootfs
+         bakes the new cert.
 run      installs the transition bundle on the board's inactive slot and reboots, then the new-signed
          bundle on the other slot and reboots. After each phase the board must be on the other slot
-         and its keyring must be exactly the new certificate. <board> is the board's place; a device
+         and its keyring must be exactly the new certificate. <board> is the board's name; a device
          that already trusts the new key skips phase 1.
 
-build and run validate their arguments, then run `bench exec`, which holds the place for the
-whole step and runs the internal steps build-held and run-held there; `uv` must be on PATH. A run
-stopped by a signal (INT, TERM) stops the install it started and releases the place, which can leave
-the board mid-install; running `rotate run` again resumes.
+Before `run`, see docs/updates.md, "Rotating the key". A run stopped by a
+signal (INT, TERM) stops the install it started, which can leave the board mid-install; running
+`rotate run` again resumes.
 
 Exit: 0 done; 2 bad usage; 1 any refusal or failure.
 """
@@ -34,7 +34,7 @@ import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple, NoReturn
+from typing import NamedTuple
 
 import toolkit
 from toolkit import RefusalError
@@ -48,6 +48,7 @@ USAGE = [
 ]
 KEY = "signing.key.pem"
 CERT = "signing.cert.pem"
+BUNDLES = ("transition.raucb", "new-signed.raucb")
 REBOOT_WAIT_SECONDS = 300
 POLL_SECONDS = 5
 BOOTED_SLOT = re.compile(r"RAUC_SYSTEM_BOOTED_BOOTNAME='(.*)'")
@@ -178,33 +179,6 @@ def check_build_inputs(new_keydir: str) -> Path:
     return Path(real_old)
 
 
-def build(args: Sequence[str]) -> NoReturn:
-    """Validate the arguments, then become `bench exec` running the build on the builder's place.
-
-    Args:
-        args: The directory holding the new key pair.
-
-    Raises:
-        RefusalError: The arguments or the keys are wrong.
-    """
-    if len(args) != 1:
-        raise usage()
-    os.environ["OLD_KEYDIR"] = str(check_build_inputs(args[0]))
-    exec_held(
-        ["build", "--", "tools/rotate.py", "build-held", os.path.realpath(args[0]), f"{os.getcwd()}/build/rotation"]
-    )
-
-
-def exec_held(place_and_command: Sequence[str]) -> NoReturn:
-    """Replace this process with `bench exec`, which holds a place for as long as the command runs.
-
-    Args:
-        place_and_command: The place, `--`, and the command to run holding it.
-    """
-    argv = ["uv", "run", "--locked", "bench", "exec", *place_and_command]
-    os.execvp("uv", argv)  # noqa: S606 -- the exec is the point: bench exec replaces this process
-
-
 def build_bundle(kconfig: str, override: Path, link: Path, target: Path, label: str) -> None:
     """Build the update bundle with one override and keep it.
 
@@ -228,28 +202,32 @@ def build_bundle(kconfig: str, override: Path, link: Path, target: Path, label: 
     shutil.copyfile(link, target)
 
 
-def build_held(args: Sequence[str]) -> int:
-    """Build both bundles in the builder's tree and verify the baked keyring.
+def build(args: Sequence[str]) -> int:
+    """Build both bundles in this tree and verify the baked keyring.
 
-    The bundles reach the destination only once the baked keyring is verified.
+    The bundles reach build/rotation, where `run` takes them from, only once the baked keyring is verified.
 
     Args:
-        args: The new key directory and the destination, both absolute, the destination being the caller's
-            build/rotation.
+        args: The directory holding the new key pair.
 
     Returns:
         The exit status.
 
     Raises:
-        RefusalError: A build failed, or the rootfs does not bake the new cert.
+        RefusalError: The arguments or the keys are wrong, a build failed, or the rootfs does not bake the new cert.
     """
-    if len(args) != 2:
+    if len(args) != 1:
         raise usage()
-    new_keydir, dest = Path(args[0]), Path(args[1])
-    old_dir, machine = Path(os.environ["OLD_KEYDIR"]), os.environ["MACHINE"]
+    old_dir, new_keydir = check_build_inputs(args[0]), Path(args[0])
+    machine = os.environ["MACHINE"]
     deploy = Path(f"build/tmp-{machine}/deploy/images/{machine}")
     out, stage = Path("build/rotation"), Path("build/rotation/keydir")
-    stage.mkdir(parents=True, exist_ok=True)
+    unverified = out / "unverified"
+    shutil.rmtree(unverified, ignore_errors=True)
+    for name in BUNDLES:
+        (out / name).unlink(missing_ok=True)
+    unverified.mkdir(parents=True, exist_ok=True)
+    stage.mkdir(exist_ok=True)
     stage.chmod(0o700)
     for source, name, mode in (
         (new_keydir / KEY, KEY, 0o600),
@@ -274,15 +252,14 @@ def build_held(args: Sequence[str]) -> int:
         override = out / f"override-{name}.yaml"
         write_override(override, *pair)
         link = deploy / f"update-bundle-{machine}.raucb"
-        build_bundle(f"kiosk-{machine}.yaml", override, link, out / f"{bundle}.raucb", letter)
+        build_bundle(f"kiosk-{machine}.yaml", override, link, unverified / f"{bundle}.raucb", letter)
     verify_baked_keyring(fingerprint_of(stage / CERT), deploy / f"core-image-base-{machine}.rootfs.ext4")
-    dest.mkdir(parents=True, exist_ok=True)
-    for bundle in ("new-signed.raucb", "transition.raucb"):
-        shutil.copyfile(out / bundle, dest / bundle)
+    for name in BUNDLES:
+        (unverified / name).replace(out / name)
     print()
     print("built:")
-    print(f"  {dest}/new-signed.raucb   (NEW-signed; the end state)")
-    print(f"  {dest}/transition.raucb   (OLD-signed; install first on an old-key device)")
+    print(f"  {out}/new-signed.raucb   (NEW-signed; the end state)")
+    print(f"  {out}/transition.raucb   (OLD-signed; install first on an old-key device)")
     print(f"next: just rotate run <board> {new_keydir}")
     return 0
 
@@ -312,27 +289,6 @@ def verify_baked_keyring(new_fp: str, rootfs: Path) -> None:
     print(f"verified: rootfs keyring == new cert ({baked_fp})")
 
 
-def run(args: Sequence[str]) -> NoReturn:
-    """Validate the arguments, then become `bench exec` running the install on the board's place.
-
-    Args:
-        args: The board's place and the directory holding the new key pair.
-
-    Raises:
-        RefusalError: The arguments are wrong or an input is missing.
-    """
-    if len(args) != 2:
-        raise usage()
-    board, new_keydir = args
-    bundles = f"{os.getcwd()}/build/rotation"
-    if not Path(new_keydir, CERT).is_file():
-        raise RefusalError([f"no {CERT} in {new_keydir}"])
-    for name in ("transition.raucb", "new-signed.raucb"):
-        if not Path(bundles, name).is_file():
-            raise RefusalError([f"missing {bundles}/{name} -- run: just rotate build <new-keydir>"])
-    exec_held([board, "--", "tools/rotate.py", "run-held", board, os.path.realpath(new_keydir), bundles])
-
-
 class Keyring(NamedTuple):
     """The keyring baked into a board's booted slot.
 
@@ -345,30 +301,30 @@ class Keyring(NamedTuple):
     count: int
 
 
-class HeldRun:
-    """The install run on one board, in the board's tree under its hold.
+class BoardRun:
+    """The install run on one board.
 
     Attributes:
-        place: The board's place.
-        new_keydir: The directory holding the new key pair, absolute.
-        bundles: The directory holding the two bundles, absolute.
+        board: The board's name.
+        new_keydir: The directory holding the new key pair.
+        bundles: The directory holding the two bundles.
         child: The install in progress, if one is.
     """
 
-    place: str
+    board: str
     new_keydir: Path
     bundles: Path
     child: subprocess.Popen[bytes] | None
 
-    def __init__(self, place: str, new_keydir: Path, bundles: Path) -> None:
+    def __init__(self, board: str, new_keydir: Path, bundles: Path) -> None:
         """Name the board, the new key directory and the bundles.
 
         Args:
-            place: The board's place.
-            new_keydir: The directory holding the new key pair, absolute.
-            bundles: The directory holding the two bundles, absolute.
+            board: The board's name.
+            new_keydir: The directory holding the new key pair.
+            bundles: The directory holding the two bundles.
         """
-        self.place = place
+        self.board = board
         self.new_keydir = new_keydir
         self.bundles = bundles
         self.child: subprocess.Popen[bytes] | None = None
@@ -387,7 +343,7 @@ class HeldRun:
             The finished command.
         """
         return subprocess.run(
-            [SSH, self.place, command], stdout=stdout, stderr=stderr, text=True, errors="replace", check=False
+            [SSH, self.board, command], stdout=stdout, stderr=stderr, text=True, errors="replace", check=False
         )
 
     def keyring(self) -> Keyring:
@@ -452,7 +408,7 @@ class HeldRun:
             if now and now != before:
                 break
             if int(time.time()) - started > REBOOT_WAIT_SECONDS:
-                raise RefusalError([f"!! {self.place} did not come back in {REBOOT_WAIT_SECONDS}s"])
+                raise RefusalError([f"!! {self.board} did not come back in {REBOOT_WAIT_SECONDS}s"])
             time.sleep(POLL_SECONDS)
         print(f"back after {int(time.time()) - started}s")
 
@@ -468,7 +424,7 @@ class HeldRun:
         # process_group=0: the terminal's SIGINT reaches only this process, which stops the install
         # through terminate and stop_install, not the install and its ssh streams directly.
         self.child = subprocess.Popen(
-            ["tools/kiosk-install.py", self.place, bundle], stdin=subprocess.DEVNULL, process_group=0
+            ["tools/kiosk-install.py", self.board, bundle], stdin=subprocess.DEVNULL, process_group=0
         )
         code = self.child.wait()
         self.child = None
@@ -488,9 +444,9 @@ class HeldRun:
         if keyring.fingerprint != new_fp or keyring.count != 1:
             raise RefusalError(
                 [
-                    f"!! the keyring on {self.place} is {keyring.fingerprint} with {keyring.count} certificate(s); "
+                    f"!! the keyring on {self.board} is {keyring.fingerprint} with {keyring.count} certificate(s); "
                     f"want exactly {new_fp}.",
-                    f"!! recover with: just kiosk-rollback {self.place}, then {SSH} {self.place} 'systemctl reboot'",
+                    f"!! recover with: just kiosk-rollback {self.board}, then {SSH} {self.board} 'systemctl reboot'",
                 ]
             )
 
@@ -551,7 +507,7 @@ class HeldRun:
                 ]
             )
         self.require_new_keyring(new_fp)
-        print(f"rotation complete on {self.place}: booted slot {slot}, both slots trust the new key ({new_fp})")
+        print(f"rotation complete on {self.board}: booted slot {slot}, both slots trust the new key ({new_fp})")
         print("the old key is now retired on this device.")
 
     def run(self) -> int:
@@ -565,10 +521,10 @@ class HeldRun:
         """
         new_fp = fingerprint_of(self.new_keydir / CERT)
         if self.ssh("true", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            raise RefusalError([f"cannot reach {self.place} through {SSH}"])
+            raise RefusalError([f"cannot reach {self.board} through {SSH}"])
         current = self.keyring().fingerprint
         booted = self.boot_slot()
-        print(f"device {self.place}: booted slot {booted or '?'}, trusts {current}")
+        print(f"device {self.board}: booted slot {booted or '?'}, trusts {current}")
         print(f"target new fp    : {new_fp}")
         if current == new_fp:
             self.require_new_keyring(new_fp)
@@ -579,27 +535,33 @@ class HeldRun:
         return 0
 
 
-def run_held(args: Sequence[str]) -> int:
-    """Install both bundles on the board, in the board's tree under its hold.
+def run(args: Sequence[str]) -> int:
+    """Install both bundles on the board.
 
     Args:
-        args: The board's place, the new key directory and the bundle directory, the paths absolute.
+        args: The board's name and the directory holding the new key pair.
 
     Returns:
         The exit status.
 
     Raises:
-        RefusalError: The arguments are wrong, or the run refused.
+        RefusalError: The arguments are wrong, an input is missing, or the run refused.
     """
-    if len(args) != 3:
+    if len(args) != 2:
         raise usage()
-    held = HeldRun(args[0], Path(args[1]), Path(args[2]))
+    board, new_keydir, bundles = args[0], Path(args[1]), Path("build/rotation")
+    if not (new_keydir / CERT).is_file():
+        raise RefusalError([f"no {CERT} in {new_keydir}"])
+    for name in BUNDLES:
+        if not (bundles / name).is_file():
+            raise RefusalError([f"missing {bundles / name} -- run: just rotate build <new-keydir>"])
+    board_run = BoardRun(board, new_keydir, bundles)
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, toolkit.terminate)
     try:
-        return held.run()
+        return board_run.run()
     finally:
-        held.stop_install()
+        board_run.stop_install()
 
 
 def main(argv: Sequence[str]) -> int:
@@ -611,7 +573,7 @@ def main(argv: Sequence[str]) -> int:
     Returns:
         The exit status: 0 done, 2 bad usage, 1 any refusal or failure.
     """
-    steps = {"keygen": keygen, "build": build, "build-held": build_held, "run": run, "run-held": run_held}
+    steps = {"keygen": keygen, "build": build, "run": run}
     os.chdir(ROOT)
     try:
         if not argv or argv[0] not in steps:

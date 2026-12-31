@@ -14,19 +14,18 @@ def pytest_collection_finish(session: pytest.Session) -> None:
     """Refuse a session handed a build.
 
     Runs once collection ends and before any fixture, so it comes ahead of the target suite's install,
-    which the runner puts first. Reads the option with no default, so a renamed option raises instead of
+    which the plugin puts first. Reads the option with no default, so a renamed option raises instead of
     reading as "no build".
 
     Args:
         session: the pytest session.
 
     Raises:
-        pytest.UsageError: the runner handed this session a candidate build.
+        pytest.UsageError: the plugin handed this session a candidate build.
     """
     if session.config.getoption("--bench-candidate") is not None:
         raise pytest.UsageError(
-            "the diagnostics run against the board as it is, never on a build: "
-            "run them with `just kiosk-diagnose <board>`"
+            "the diagnostics run against the board as it is, never on a build: run them with `just kiosk-diagnose`"
         )
 
 

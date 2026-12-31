@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
-from container_dir import ContainerDir
+from work_dir import WorkDir
 
 _FOREIGN_KEY_CN = "Refused update test key"
 
@@ -46,13 +46,13 @@ class RefusedOffers(NamedTuple):
         Returns:
             The bundles.
         """
-        # it is passed to the build container as an argument
+        # it is passed to the script as an argument
         assert re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", board_compatible), (
             f"the board's compatible {board_compatible!r} is not a plain identifier"
         )
-        work = ContainerDir(cleanup, "refused-updates")
+        work = WorkDir(cleanup, "refused-updates")
         subprocess.run(
-            [str(ContainerDir.REPO / "tools" / "rotate.py"), "keygen", str(work.path / "foreign-key"), _FOREIGN_KEY_CN],
+            [str(WorkDir.REPO / "tools" / "rotate.py"), "keygen", str(work.path / "foreign-key"), _FOREIGN_KEY_CN],
             check=True,
         )
         work.run_script("refused_bundles.sh", board_compatible)

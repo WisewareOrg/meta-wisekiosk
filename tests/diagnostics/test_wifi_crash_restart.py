@@ -3,7 +3,7 @@
 Records the seconds until the instance was back and, for each boot after the crash, that boot's brcmf kernel lines
 and the recovery's (`kiosk-wifi-reload`) lines, as `journalctl -o short-monotonic` prints them. It judges nothing.
 
-    just kiosk-diagnose <board> -k wifi_crash_restart -rP
+    just kiosk-diagnose -k wifi_crash_restart -rP
 """
 
 import json

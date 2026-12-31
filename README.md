@@ -50,7 +50,7 @@ flowchart LR
   subgraph host["Build host"]
     kas["kas + BitBake<br/>kiosk-&lt;machine&gt;.yaml"] --> wic["card image .wic"]
     kas --> raucb["update bundle .raucb"]
-    raucb --> install["tools/kiosk-install.py<br/>nginx container"]
+    raucb --> install["tools/kiosk-install.py<br/>nginx"]
   end
   subgraph card["SD card on the board"]
     boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt"]
@@ -106,11 +106,11 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── lib/wisekiosk/             the layer's Python for bitbake
 │   └── recipes-*/
 ├── Justfile                       build, card, board and audit commands
+├── Jenkinsfile                    the pipeline: build, host suite, board suite
 ├── tools/                         flashing a card, bundle delivery, key
-│                                  rotation, the board lock and the
-│                                  reproducibility gate
+│                                  rotation and the reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
-├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;
+├── tests/                         the host and target suites; tests/prechecks/ needs no board;
 │                                  unit tests sit beside their units (docs/testing.md)
 └── sources/                       gitignored; everything kas fetches lands here
 ```
@@ -120,14 +120,14 @@ these files.
 
 ## Quick start
 
-Set up the build host once — Docker, the repository's Python tools (kas among them) and the shared
-hash-equivalence server — as [`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
+Set up the build host once — the repository's Python tools, `kas` among them, and the cache variables — as
+[`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
 
 ```sh
 just build                          # the image (docs/image.md)
 just flash /dev/sdX                 # a new card (docs/device.md); edit its /boot/config files before first boot
 just kiosk-install <board> <bundle> # an update to a running board (docs/updates.md)
-uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'
+tools/kiosk-ssh.sh <board> 'systemctl reboot'
 ```
 
 `just` alone lists every recipe beside what it does.
@@ -187,9 +187,9 @@ Issues block each other through GitHub's native dependency edges, never through 
 - Groups are setup, build, card, board, look, check and audit. `card` holds what writes a card; `board`
   holds whatever changes a running board; `look` holds the reads that leave it as they found it;
   `check` holds checks over the repository's own files.
-- A recipe or tool runs at the committed `HEAD` of the checkout it is called from; uncommitted edits
-  reach neither a build nor a board. How a recipe reaches a board, and what it holds while it does, is
-  [`docs/device.md`](docs/device.md) §"Reaching a board" and [`docs/image.md`](docs/image.md) §"Building".
+- A recipe or tool runs in the checkout it is called from, on its working tree. `just flash` refuses a tree
+  that is not clean and pushed ([`docs/image.md`](docs/image.md) §"The reproducibility gate"). How a recipe
+  reaches a board is [`docs/device.md`](docs/device.md) §"Reaching a board".
 - The Justfile puts `.venv/bin` first on `PATH`, so a recipe runs `python3` and every tool the dev
   environment pins from the repository's venv.
 - Names are kebab-case and say what the operator gets. Recipes for one board's state share the prefix
