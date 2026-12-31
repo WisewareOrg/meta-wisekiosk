@@ -6,7 +6,8 @@
 # with only its /data and /proc paths pointed into a scratch directory, and the board's
 # commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by mocks ahead of the applets on PATH.
 #
-# Each case runs the script under the board's shell and applets, with only the mocks on PATH
+# Each case runs the script under the pinned busybox's shell and applets, not the board's build (docs/departures.md,
+# "SH-8 in the bats tests of the busybox scripts"), with only the mocks on PATH
 # (recipes-core/testing/busybox.sh).
 #
 
@@ -21,6 +22,12 @@ setup() {
   sed -e "s|/data/|$scratch/data/|g" -e "s|/data |$scratch/data |g" \
     -e "s|/proc/uptime|$scratch/uptime|g" -e "s|/proc/mounts|$scratch/mounts|g" \
     "$shipped" >"$script"
+  # A path the script gains that the rewrite misses would reach the host's own /data or /proc.
+  if unrewritten=$(grep -n -E '(^|[^a-z])/(data|proc)[/ ]' "$script" | grep -v -F "$scratch"); then
+    echo "the script names a /data or /proc path the rewrite does not cover:"
+    echo "$unrewritten"
+    return 1
+  fi
   make_mocks
 }
 
@@ -167,4 +174,9 @@ expect_outcome() {
 @test "no-LAN, no default route, booted unproven, fallback proven: restart" {
   scenario none yes hA - good hB hB yes
   expect_outcome 1 yes -
+}
+
+@test "no-LAN, no default route, booted proven: withhold, no restart" {
+  scenario none yes hA hA good hB hB yes
+  expect_outcome 1 no hA
 }
