@@ -396,6 +396,15 @@ TEST_F(KioskBrowserWaitsForVt1, AfterTheWaitLoadsTheUrlWithDamagePropagationOff)
     EXPECT_STREQ(*kiosk_browser_url, "http://localhost:8080") << "url: the argument";
     EXPECT_STREQ(browser_mock.loaded_uri, "http://localhost:8080") << "the page the view was asked to load";
     EXPECT_TRUE(browser_mock.feature_disabled) << "whether PropagateDamagingInformation was switched off";
+    EXPECT_EQ(browser_mock.view_settings, &browser_mock.settings_object) << "the settings the view was made with";
+    EXPECT_EQ(browser_mock.view_settings, browser_mock.switched_settings)
+        << "the view's settings are the ones switched";
+}
+
+TEST_F(KioskBrowserWaitsForVt1, AfterTheWaitMakesTheViewOnAnEphemeralNetworkSession) {
+    (void)run_captured({"kiosk-browser", "http://localhost:8080"});
+
+    EXPECT_EQ(browser_mock.view_session, &browser_mock.session_object) << "the session the view was made with";
 }
 
 TEST_F(KioskBrowserWaitsForVt1, AfterTheWaitConnectsTheThreeHandlersInOrder) {

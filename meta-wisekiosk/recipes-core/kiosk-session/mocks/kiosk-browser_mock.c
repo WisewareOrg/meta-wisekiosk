@@ -124,8 +124,19 @@ gulong g_signal_connect(void* instance, const char* signal, void (*handler)(void
 }
 
 void* g_object_new(GType type, const char* first, ...) {
+    va_list properties;
+
     (void)type;
-    (void)first;
+    va_start(properties, first);
+    for (const char* name = first; name != NULL; name = va_arg(properties, const char*)) {
+        const void* value = va_arg(properties, const void*);
+
+        if (strcmp(name, "settings") == 0)
+            browser_mock.view_settings = value;
+        if (strcmp(name, "network-session") == 0)
+            browser_mock.view_session = value;
+    }
+    va_end(properties);
     return &browser_mock.view_object;
 }
 
@@ -185,10 +196,8 @@ JSCValue* webkit_web_view_evaluate_javascript_finish(WebKitWebView* view, GAsync
 }
 
 WebKitSettings* webkit_settings_new_with_settings(const char* first, ...) {
-    static WebKitSettings settings_object;
-
     (void)first;
-    return &settings_object;
+    return &browser_mock.settings_object;
 }
 
 WebKitFeatureList* webkit_settings_get_all_features(void) {
@@ -206,13 +215,11 @@ WebKitFeature* webkit_feature_list_find(WebKitFeatureList* features, const char*
 }
 
 void webkit_settings_set_feature_enabled(WebKitSettings* settings, WebKitFeature* feature, gboolean enabled) {
-    (void)settings;
     (void)feature;
+    browser_mock.switched_settings = settings;
     browser_mock.feature_disabled = !enabled;
 }
 
 WebKitNetworkSession* webkit_network_session_new_ephemeral(void) {
-    static WebKitNetworkSession session_object;
-
-    return &session_object;
+    return &browser_mock.session_object;
 }

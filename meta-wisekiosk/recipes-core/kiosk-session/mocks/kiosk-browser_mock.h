@@ -20,15 +20,20 @@ extern "C" {
 
 /** What the mocks answer, and what they record. */
 struct kiosk_browser_mock {
-    bool active_exists;         ///< The console switch file exists.
-    const char* active_path;    ///< The scratch file that stands for the console switch file.
-    size_t poll_calls;          ///< How many times poll was called.
-    size_t poll_switches_at;    ///< The poll call that switches the console to vt1, or 0.
-    char notices[LOG_SIZE];     ///< What was sent to the service manager, a line each.
-    WebKitWebView view_object;  ///< The view g_object_new makes.
-    const char* title;          ///< The page's title.
-    bool has_damage_feature;    ///< WebKit has the PropagateDamagingInformation feature.
-    bool answers;               ///< The page answers a script.
+    bool active_exists;                        ///< The console switch file exists.
+    const char* active_path;                   ///< The scratch file that stands for the console switch file.
+    size_t poll_calls;                         ///< How many times poll was called.
+    size_t poll_switches_at;                   ///< The poll call that switches the console to vt1, or 0.
+    char notices[LOG_SIZE];                    ///< What was sent to the service manager, a line each.
+    WebKitWebView view_object;                 ///< The view g_object_new makes.
+    WebKitSettings settings_object;            ///< The settings webkit_settings_new_with_settings makes.
+    WebKitNetworkSession session_object;       ///< The session webkit_network_session_new_ephemeral makes.
+    const WebKitSettings* switched_settings;   ///< The settings the feature was switched on or off on.
+    const WebKitSettings* view_settings;       ///< The "settings" property g_object_new was given.
+    const WebKitNetworkSession* view_session;  ///< The "network-session" property g_object_new was given.
+    const char* title;                         ///< The page's title.
+    bool has_damage_feature;                   ///< WebKit has the PropagateDamagingInformation feature.
+    bool answers;                              ///< The page answers a script.
     /** The handlers connected, in order. */
     void (*connected[4])(void);
     const char* connected_names[4];  ///< The signals they were connected to.
