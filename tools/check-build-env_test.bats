@@ -48,6 +48,13 @@ assert_refuses() {
   assert_refuses removed
 }
 
+@test "a changed file in a directory is refused, showing the lines that differ" {
+  mkdir "$checkout/build-env/files" "$BUILD_ENV_DEFINITION/files"
+  echo old >"$BUILD_ENV_DEFINITION/files/setting"
+  echo new >"$checkout/build-env/files/setting"
+  assert_refuses "+new"
+}
+
 @test "a machine that is no build environment is refused, naming the command that starts one" {
   unset BUILD_ENV_DEFINITION
   assert_refuses tools/build-env.sh

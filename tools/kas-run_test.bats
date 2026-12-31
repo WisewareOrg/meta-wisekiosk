@@ -241,12 +241,17 @@ run_keyed_call() {
 
 @test "outside a build environment the same call is made in one, and nothing runs here" {
   mkcheckout outside
-  run in_checkout outside env -u BUILD_ENV_DEFINITION -u SSTATE_DIR -u DL_DIR MOCK_BUILD_ENV_STATUS=9 \
-    tools/kas-run.sh shell o.yaml -c 'two words'
-  [ "$status" -eq 9 ]
+  run in_checkout outside env -u BUILD_ENV_DEFINITION tools/kas-run.sh shell o.yaml -c 'two words'
+  [ "$status" -eq 0 ]
   [ "$(cat "$log.build-env")" = "$(printf '%s\n' tools/kas-run.sh shell o.yaml -c 'two words')" ]
   [ ! -e "$log.writers" ]
   [ ! -e "$log" ]
+}
+
+@test "outside a build environment the status is that of the call made in one" {
+  mkcheckout outside
+  run in_checkout outside env -u BUILD_ENV_DEFINITION MOCK_BUILD_ENV_STATUS=9 tools/kas-run.sh build o.yaml
+  [ "$status" -eq 9 ]
 }
 
 @test "inside a build environment no other is started" {
