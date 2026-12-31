@@ -124,7 +124,7 @@ assert_run_has() {
   [ "$(grep -c '^type=bind' "$CALLS/run")" -eq 4 ]
 }
 
-@test "in a linked worktree the clone's own git directory is mounted too, at its own path" {
+@test "in a linked worktree the clone's own git directory is mounted too, read-only, at its own path" {
   local main=$scratch/main
   git init -q "$main"
   git -C "$main" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
@@ -135,7 +135,7 @@ assert_run_has() {
   [ "$status" -eq 0 ]
   local common
   common=$(git -C "$scratch/linked" rev-parse --path-format=absolute --git-common-dir)
-  grep -qE "^type=bind,src=$common,dst=$common(,|$)" "$CALLS/run"
+  grep -qxF "type=bind,src=$common,dst=$common,readonly" "$CALLS/run"
 }
 
 @test "the container is given no Docker socket" {

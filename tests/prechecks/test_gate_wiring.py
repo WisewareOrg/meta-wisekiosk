@@ -50,7 +50,9 @@ class TestGateWiring:
 
         assert body, "the Jenkinsfile has no `def source(` function"
         assert RUN_CHECKS_ENV.search(body.group(0)), "`source()` runs `tools/check-build-env.sh` on no non-comment line"
-        assert "source(run)" in jenkinsfile.split("step.action()")[0], "the lanes' turns do not call `source(run)` first"
+        assert "source(run)" in jenkinsfile.split("step.action()")[0], (
+            "the lanes' turns do not call `source(run)` first"
+        )
 
     def test_kiosk_diagnose_runs_the_bank_alone(self) -> None:
         """A diagnose run that also named the target suite would run its crash and power-cut cases on the board."""
