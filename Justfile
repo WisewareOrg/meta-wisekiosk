@@ -69,8 +69,8 @@ kiosk-bundle:
     tools/kas-run.sh shell {{config}} -c "bitbake update-bundle"
 
 [group('card')]
-[doc("Flash the WIC image to an SD card, once it is shown to bake the fleet keyring")]
-flash device: build
+[doc("Flash the built WIC image to an SD card, once it is shown to bake the fleet keyring")]
+flash device:
     tools/flash.py "{{device}}" "{{wic-file}}" "{{rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
 
 [group('board')]

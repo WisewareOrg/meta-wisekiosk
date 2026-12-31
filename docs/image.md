@@ -9,7 +9,7 @@ has not used Yocto: it assumes you know what a compiler and a package are, and n
 A board's file holds its `machine:` and only what that board needs (the Zero W's `kiosk-cpufreq`);
 the Justfile names it from `BENCH_MACHINE`, which defaults to `raspberrypi0-wifi`. The Jenkins pipeline sets
 `BENCH_MACHINE` for each board type it builds ([`testing.md`](testing.md) §"Running it"); by
-hand, set it in the environment: `BENCH_MACHINE=raspberrypi3-64 just build`.
+hand, set it in the environment: `BENCH_MACHINE=raspberrypi3-64 docker compose run --rm build just build`.
 
 ## Layers
 
@@ -146,16 +146,17 @@ So a build host is a machine with git and Docker, and the build needs a signing 
 then build:
 
 ```sh
-tools/build-env.sh tools/rotate.py keygen local/keys/<fleet-key>   # the name is fleet-key in the Justfile
-tools/kas-run.sh build kiosk-raspberrypi0-wifi.yaml
+docker compose run --rm build tools/rotate.py keygen local/keys/<fleet-key>   # the name is fleet-key in the Justfile
+docker compose run --rm build just build
 ```
 
 An image signed with your own key updates only boards flashed with it ([`updates.md`](updates.md) §"The signing key").
-`just build` runs the second command where `just` is installed.
+Every recipe or tool that builds runs this way: `docker compose run --rm build <command>`. A linked worktree does not work
+there, because its git directory is outside it.
 
-[`tools/build-env.sh`](../tools/build-env.sh) builds the container's image and runs one command in it, with the checkout mounted
-at its own path and `~/.cache/meta-wisekiosk` holding the container's home and the caches. [`tools/kas-run.sh`](../tools/kas-run.sh)
-goes through it unless it is in the container already. A Jenkins agent runs in this container too, so nothing there starts one.
+[`compose.yaml`](../compose.yaml) mounts the checkout and keeps the caches in Docker volumes. The variables below that it hands
+on, and `BUILDER_UID` and `BUILDER_GID` where your own user is not 1000 and 1000, come from the environment or from an untracked `.env`.
+A Jenkins agent is this container already, so nothing there starts one.
 BitBake runs on the container's own Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the
 system directories only, so neither the project's `.venv` nor mise's tools reach BitBake.
 
@@ -183,7 +184,7 @@ mise install
 
 | Variable | Meaning |
 |---|---|
-| `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads, each an existing directory. By hand, one left unset is made under `~/.cache/meta-wisekiosk`. In the container both are required: `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
+| `SSTATE_DIR`, `DL_DIR` | Required, each an existing directory: the build's shared sstate cache and downloads. `compose.yaml` sets both, to a volume or to the directory you name. `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
@@ -215,8 +216,8 @@ at build entry and it is gitignored. A pin is never regenerable, so a pin (a lay
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. `kas-run.sh` takes no lock, so two builds in one checkout are the caller's to keep apart;
-each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it"). `just flash` builds the image, then
-flashes it from `build/`.
+each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it"). `just flash` writes the last build
+from `build/`, on the machine that holds the card.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `includes/kiosk.yaml`, so builders that share an sstate

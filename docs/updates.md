@@ -234,7 +234,7 @@ keeps a queued job from installing over a board in mid-rotation.
 1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
    `rotate build` will not rotate a key to itself.
-2. **Build the two bundles** — `just rotate build local/keys/<name>` writes `transition.raucb` and
+2. **Build the two bundles** — `docker compose run --rm build just rotate build local/keys/<name>` writes `transition.raucb` and
    `new-signed.raucb` under the gitignored `build/rotation/`, and checks with `debugfs` that the
    keyring baked into the rootfs is the new certificate; it fails when `debugfs` or the rootfs is
    missing. A build whose keyring is not shown to be the new certificate leaves its bundles in

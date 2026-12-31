@@ -8,7 +8,7 @@
 # the replacement did not apply. A decoy `kas` on the caller's PATH and one in the checkout's `.venv/bin` fail and
 # record their calls. The mock `kas` records its arguments, whether the writers had run, whether `local/keys` is a link
 # to a directory holding a marker file, and the VIRTUAL_ENV and PATH it was given. Mocked besides are the build-input
-# writers. IN_BUILD_ENV is set, as in the container. HOME is a scratch directory; nothing touches a real build.
+# writers. HOME is a scratch directory; nothing touches a real build.
 #
 # A case fails when run as root, where the unwritable directory the failed-link case makes does not deny a write.
 
@@ -20,7 +20,6 @@ setup() {
   unset PIPELINE_KEYS_DIR
   export HOME=$scratch/home
   export SSTATE_DIR=$scratch/sstate DL_DIR=$scratch/downloads
-  export IN_BUILD_ENV=1
   mkdir -p "$HOME" "$scratch/bin" "$scratch/sysbin" "$SSTATE_DIR" "$DL_DIR"
   log=$scratch/log
   export LOG=$log
