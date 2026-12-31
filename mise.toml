@@ -18,7 +18,7 @@ mitmproxy = "12.3.2"
 "conda:gxx" = "16.2.0"
 # The unit-test framework the C unit tests link.
 "conda:gtest" = "1.18.0"
-# The bash that the bash scripts, their bats tests and bats itself run under (shell.md's LANG-3 row).
+# The bash that the bash scripts and bats itself run under (shell.md's LANG-3 row).
 "conda:bash" = "5.3"
 # The shell and applets the bats tests run the shipped busybox scripts under: upstream's build, not the board's
 # (departures.md, SH-8).
