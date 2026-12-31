@@ -28,7 +28,8 @@ setup() {
 
   cat >"$scratch/kas-mock" <<'MOCK'
 #!/bin/sh
-echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no) uv_ran_first=$([ -e "$LOG.uv" ] && echo yes || echo no)" >> "$LOG"
+seen() { [ -e "$1" ] && echo yes || echo no; }
+echo "begin writers_ran_first=$(seen "$LOG.writers") uv_ran_first=$(seen "$LOG.uv")" >> "$LOG"
 echo "keys=$([ -L local/keys ] && echo link || echo none) marker=$([ -e local/keys/marker ] && echo yes || echo no)" >> "$LOG.local"
 echo "venv=${VIRTUAL_ENV:-unset}" >> "$LOG.local"
 echo "path=$PATH" >> "$LOG.local"
@@ -39,7 +40,10 @@ MOCK
   printf '#!/bin/sh\necho "kas $*" >> "$DECOY_CALLS"\nexit 99\n' >"$scratch/bin/kas"
   cp "$scratch/bin/kas" "$scratch/sysbin/kas"
   # shellcheck disable=SC2016 # the mock expands its own variables
-  printf '#!/bin/sh\necho "uv $* writers_ran=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG.uv"\nexit "${MOCK_UV_STATUS:-0}"\n' >"$scratch/bin/uv"
+  printf '%s\n' '#!/bin/sh' \
+    'w=no; [ -e "$LOG.writers" ] && w=yes' \
+    'echo "uv $* writers_ran=$w" >> "$LOG.uv"' \
+    'exit "${MOCK_UV_STATUS:-0}"' >"$scratch/bin/uv"
   chmod +x "$scratch/bin/"* "$scratch/sysbin/"*
   export PATH=$scratch/bin:$PATH
   load ../meta-wisekiosk/recipes-core/testing/bash.sh
@@ -52,17 +56,19 @@ teardown() {
 
 # a scratch checkout of the script, its system directories replaced, and its mocked build-input writers
 mkcheckout() {
-  mkdir -p "$scratch/$1/.venv/bin" "$scratch/$1/tools" "$scratch/$1/meta-wisekiosk/classes" "$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
-  sed "s|^PATH=[^ ]* exec |PATH=$scratch/sysbin exec |" "$shipped" >"$scratch/$1/tools/kas-run.sh"
-  grep -q "^PATH=$scratch/sysbin exec " "$scratch/$1/tools/kas-run.sh" || {
+  local dir=$scratch/$1
+  mkdir -p "$dir/.venv/bin" "$dir/tools" "$dir/meta-wisekiosk/classes" "$dir/meta-wisekiosk/recipes-wisekiosk/wisekiosk"
+  sed "s|^PATH=[^ ]* exec |PATH=$scratch/sysbin exec |" "$shipped" >"$dir/tools/kas-run.sh"
+  grep -q "^PATH=$scratch/sysbin exec " "$dir/tools/kas-run.sh" || {
     echo "the script's final PATH=<directories> exec <kas> line was not found to replace"
     return 1
   }
-  cp "$scratch/kas-mock" "$scratch/$1/.venv/bin/kas"
+  cp "$scratch/kas-mock" "$dir/.venv/bin/kas"
   # shellcheck disable=SC2016 # the mock expands its own variable
-  printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' >"$scratch/$1/meta-wisekiosk/classes/write-build-rev.sh"
-  : >"$scratch/$1/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
-  chmod +x "$scratch/$1/.venv/bin/kas" "$scratch/$1/tools/"*.sh "$scratch/$1/meta-wisekiosk/classes/"*.sh
+  printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' \
+    >"$dir/meta-wisekiosk/classes/write-build-rev.sh"
+  : >"$dir/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
+  chmod +x "$dir/.venv/bin/kas" "$dir/tools/"*.sh "$dir/meta-wisekiosk/classes/"*.sh
 }
 
 # in_checkout NAME COMMAND... -- runs the command from inside the named scratch checkout
