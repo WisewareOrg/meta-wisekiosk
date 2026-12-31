@@ -9,7 +9,8 @@ FROM ghcr.io/siemens/kas/kas:5.5@sha256:4b210b0be3c887875973c4f4c35470b4ecf3edd2
 USER root
 # The day of the snapshot.debian.org archive that every Debian package here comes from, the kas image's own included.
 ARG DEBIAN_SNAPSHOT=20261218
-# The kas image names the archive in a comment beside each source, which this turns into the source.
+# The kas image names the archive in a comment beside each source, which this turns into the source. An upgrade of the
+# locales package removes the locale BitBake needs, so it is made again.
 RUN sed -i -E -e '/^URIs:/d' \
       -e "s|^# (http://snapshot[.].*/)[0-9]+T[0-9]+Z$|URIs: \1${DEBIAN_SNAPSHOT}T000000Z|" \
       /etc/apt/sources.list.d/debian.sources \
@@ -18,6 +19,7 @@ RUN sed -i -E -e '/^URIs:/d' \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       e2fsprogs golang-go iputils-ping nginx-light openssl procps systemd \
+ && localedef -i en_US -f UTF-8 en_US.UTF-8 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=mise /usr/local/bin/mise /usr/local/bin/mise
 # The user a container runs as: bind-mounted files stay that user's own.
