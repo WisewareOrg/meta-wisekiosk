@@ -3,8 +3,9 @@
 #   bats tools/flash_test.bats
 #
 # Runs the SHIPPED script (or the one named by FLASH_UNDER_TEST) in a scratch directory. Every outside command it calls
-# (`curl`, `sudo`, `lsblk`, `partx`, `dd`, `bzip2`, and the venv's python that runs bmaptool) is a mock in that
-# directory, first on PATH, that appends its argv to one log. No device is read or written.
+# (`curl`, `sudo`, `lsblk`, `bzip2`, and the venv's python that runs bmaptool) is a mock in that directory, first on
+# PATH, that appends its argv to one log. `partx` and `dd`, which it does not call, are mocks too, so that a call to
+# either could never reach a device. No device is read or written.
 
 setup() {
   local root name
