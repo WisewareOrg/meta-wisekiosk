@@ -22,7 +22,7 @@ MOCK
   chmod +x "$scratch/bin/bakery"
   export PATH=$scratch/bin:$PATH
   export BAKERY_ORG=an-org BAKERY_PROJECT=a-project SSTATE_DIR=$scratch/sstate
-  unset BAKERY_SERVER
+  unset BAKERY_SERVER DL_DIR
 }
 
 @test "a site with no cache server skips the upload and succeeds" {
