@@ -91,10 +91,11 @@ flowchart LR
 
 Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
 
-- **Build** and **Host tests** run on an agent labelled `yocto`, whose image supplies what BitBake needs from its host,
-  so `tools/kas-run.sh` runs the repository's pinned `kas` directly and no recipe starts a container. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
+- Every agent is the build environment ([`image.md`](image.md) §"The build environment"), so no step starts a container. A run
+  whose agent was built from another `build-env/` than its commit's stops before its first step, printing the difference.
+- **Build** and **Host tests** run on an agent labelled `yocto`. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
   never offered. `tools/cache-push.sh` uploads the build's sstate to the cache server
-  ([`image.md`](image.md) §"Setting up a build host").
+  ([`image.md`](image.md) §"The build environment").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
   `pytest tests/target_suite --lg-env /board/env.yaml --bench-candidate <HEAD> --bench-image <bundle>`
@@ -196,7 +197,7 @@ The two suites:
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles with `tools/kas-run.sh`, so a `--periodic` run needs, on the
-agent that runs the suite, the build environment of [`image.md`](image.md) §"Setting up a build host", the checkout's own build tree, and the signing
+agent that runs the suite, the build environment of [`image.md`](image.md) §"The build environment", the checkout's own build tree, and the signing
 keys. The refused-update tests' bundles are built under `build/`. The image-update
 tests' bundles are built in a directory under the host's `/tmp`: they are signed by the operator key and
 carry the fleet's `compatible`, so they are kept there for the run, never in the build tree's deploy output
@@ -279,6 +280,23 @@ run's JUnit record, with the case's id in its name and the missing driver in its
 The suites run in the project's own locked environment, which the pipeline syncs with `uv sync --locked`; what
 the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. `kasa` is not imported:
 labgrid runs it as the plug's command.
+
+## Changing the build environment
+
+A pull request that changes `build-env/` finds agents built from the old definition, so its queue entry would stop. Two
+steps stand in for that:
+
+1. **On the pull request**, the `build-env` workflow
+   ([`.github/workflows/build-env.yml`](../.github/workflows/build-env.yml)) builds both images from the pull request's
+   own definition and, in a clone with a throwaway key, builds one small recipe from source by the documented commands.
+   It runs only where the environment or the scripts that start it change, and weekly, which finds a source of the image that has gone.
+2. **Before it is queued**, the site's agents are redeployed from the pull request's head commit, while no run is in
+   progress. The agents' image is built from this repository's `build-env/` at the commit the site names, target `agent`,
+   and its tag carries that commit, since Compose keeps an image whose tag it already has. The entry then builds and tests
+   in the new environment. Until it merges, any other entry whose commit has the old definition stops; if it is
+   abandoned, the agents go back to the commit before.
+
+Renovate proposes the image's updates in one monthly pull request that never merges itself, since each needs that redeploy.
 
 ## What no test does
 

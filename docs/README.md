@@ -11,7 +11,7 @@ agent and for the commit hook, and are not indexed.
 | [`../README.md`](../README.md) | What the repository is, how its parts fit, and how to run its checks | Each document's own subject (the rows below); how a change is proposed (the organization guide) |
 | [`decisions/`](decisions/README.md) | Which choices took a trade study, what was rejected, and why: the decision records, their template and their index | What a document states about the image as built (`image.md`) |
 | [`../CLAUDE.md`](../CLAUDE.md) | The rules an AI agent works under here | What the repository is and how to run it (`../README.md`); how a change is proposed (the organization guide) |
-| [`image.md`](image.md) | How the image is built: kas, layers and pins, the build host, the build stamp and the reproducibility gate | How a board is updated (`updates.md`); what the image is made of (`security.md`) |
+| [`image.md`](image.md) | How the image is built: kas, layers and pins, the build environment, the build stamp and the reproducibility gate | How a board is updated (`updates.md`); what the image is made of (`security.md`) |
 | [`display.md`](display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles | How the image is built (`image.md`); the board hardware (`device.md`) |
 | [`updates.md`](updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation | How the image is built (`image.md`); how a card is configured (`device.md`) |
 | [`device.md`](device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in | How a board is updated (`updates.md`); how the page is drawn (`display.md`) |

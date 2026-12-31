@@ -138,41 +138,47 @@ build, and the Go module list and npm shrinkwrap are derived from the pin at bui
 Node.js the frontend build runs on is
 [`recipes-devtools/nodejs`](../meta-wisekiosk/recipes-devtools/nodejs/README.md).
 
-## Setting up a build host
+## The build environment
 
-[`tools/kas-run.sh`](../tools/kas-run.sh) runs the `kas` the repository pins (`uv.lock`), installed into `.venv/` by
-`uv sync`, and starts no container, so a build host is a machine with `uv` and what BitBake needs from its host.
-The Jenkins `yocto` agent's image supplies that, and its own `kas` is not used. `kas-run.sh` brings the `.venv` up to `uv.lock`
-itself (`uv sync --locked`) before any writer runs, so a stale `.venv` never runs an old `kas`. BitBake runs on the
-image's own Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the system directories only,
-so neither the project's `.venv` nor mise's tools reach BitBake. The flash and update paths also need `git`,
-`debugfs` (`e2fsprogs`), `openssl` and, for `just kiosk-install`, `nginx`. What the CVE scan
-needs is [`security.md`](security.md) §"What is scanned and where".
+[`build-env/Dockerfile`](../build-env/Dockerfile) defines everything a build uses from its host: `kas`, the compiler,
+Python, Go and the other tools BitBake and the build-input writers call. It is the kas project's image with a few
+packages added, and the one place that pins `kas`. Every image it is made from is named by digest. Its Debian packages come from the
+snapshot.debian.org archive of the day the kas image was built, so that digest pins them too: two builds of one
+definition hold the same tools.
 
-The repository's own Python tooling — `kas`, and PyYAML and pytest for the prechecks and the suites — installs with
-`uv sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and `uv.lock`. The Justfile uses
-that `.venv` when it exists, since `just` reads no shell startup file; each tool refuses rather than skips
-when its prerequisite is missing.
-
-The rest of the toolchain comes from mise, pinned in `mise.toml` and locked in `mise.lock`: `just`,
-`uv`, the prebuilt Python the `.venv` is built on, and the tools the checks run. CI installs the same
-versions through `jdx/mise-action`. `mise.toml` also hands uv the path of mise's Python, so `uv sync`
-and every `uv run` build the `.venv` on it and rebuild one left on another Python. A build host needs
-mise with its shims first on `PATH`, and installs the toolchain once per checkout:
+**A build by hand** needs a machine with git and Docker, and a signing key of its own. From a
+fresh clone, make the key once, then build:
 
 ```sh
-mise trust
-mise install
+tools/build-env.sh tools/rotate.py keygen local/keys/kiosk-2027
+tools/kas-run.sh build kiosk-raspberrypi0-wifi.yaml
 ```
 
-**The environment `tools/kas-run.sh` reads.**
+The key's directory is the one the `Justfile`'s `fleet-key` names ([`updates.md`](updates.md) §"The signing key"). An image built with
+your own key updates only boards flashed with it. `just build` is the same command where `just` is installed.
+
+[`tools/kas-run.sh`](../tools/kas-run.sh) runs `kas` directly when it is already in the build environment. Anywhere
+else it starts that environment first, through [`tools/build-env.sh`](../tools/build-env.sh), which builds the image for the
+calling user and runs the command in a container that has the checkout mounted at its own path. Rootless Docker maps user ids
+another way and is not supported. A Jenkins agent already is the build environment (the `agent` stage of the same Dockerfile adds the
+program that connects it to Jenkins, and the cache server's client), so nothing there starts a container or holds a Docker socket.
+
+**A run in another environment stops.** Each image carries a copy of the `build-env/` it was built from, and
+[`tools/check-build-env.sh`](../tools/check-build-env.sh) compares it with the checkout's, printing what differs. `kas-run.sh`
+runs it before anything else, and the pipeline runs it on every agent as soon as the commit is checked out. A pull request that
+changes `build-env/` is covered in [`testing.md`](testing.md) §"Changing the build environment".
+
+BitBake runs on the image's own Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the system
+directories only, so neither the project's `.venv` nor mise's tools reach BitBake.
+
+**The environment variables.**
 
 | Variable | Meaning |
 |---|---|
-| `SSTATE_DIR`, `DL_DIR` | Required, each an existing directory: the build's shared sstate cache and downloads. `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
+| `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads, each an existing directory. By hand, one left unset is made under `~/.cache/meta-wisekiosk`. In the build environment both are required: `kas-run.sh` refuses to start otherwise, so a build never falls back to an empty cache in its own checkout's `build/`. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
-| `PIPELINE_KEYS_DIR` | Optional: the signing keys. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
+| `PIPELINE_KEYS_DIR` | Optional: the signing keys, where they are outside the checkout. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
 A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
 `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's sstate to it
@@ -181,6 +187,26 @@ A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equiv
 **What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
 `BAKERY_ORG` and `BAKERY_PROJECT`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
 A failed upload is logged and does not fail the run, so a wrong setting shows only in the log.
+
+## The repository's tools
+
+The checks, the suites and the board recipes run outside BitBake, on tools of their own. The Python ones, PyYAML and
+pytest among them, install with `uv sync` into `.venv/` at the repository root, pinned in `pyproject.toml` and
+`uv.lock`. The Justfile uses that `.venv` when it exists, since `just` reads no shell startup file; each tool refuses
+rather than skips when its prerequisite is missing. The flash and update paths also need `git`, `debugfs` (`e2fsprogs`), `openssl` and,
+for `just kiosk-install`, `nginx`, which the build environment has. What the CVE scan needs is
+[`security.md`](security.md) §"What is scanned and where".
+
+The rest come from mise, pinned in `mise.toml` and locked in `mise.lock`: `just`, `uv`, the prebuilt Python the
+`.venv` is built on, and the tools the checks run. CI installs the same versions through `jdx/mise-action`.
+`mise.toml` also hands uv the path of mise's Python, so `uv sync` and every `uv run` build the `.venv` on it and
+rebuild one left on another Python. A machine that runs them needs mise with its shims first on `PATH`, and installs
+the toolchain once per checkout:
+
+```sh
+mise trust
+mise install
+```
 
 ## Building
 
