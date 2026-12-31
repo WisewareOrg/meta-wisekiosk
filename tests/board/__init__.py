@@ -499,7 +499,7 @@ class Board:
 
     @property
     def has_power_switch(self) -> bool:
-        """Whether the board has a switched plug for this board.
+        """Whether the board has a switched plug.
 
         Returns:
             True if the env file configures its driver.
