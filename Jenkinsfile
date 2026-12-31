@@ -2,8 +2,7 @@
 // merge-queue entry runs every board type and posts one `bench-pipeline (<machine>)` check for each.
 // The job parameters are in docs/testing.md, "Running it".
 def queued = (env.BRANCH_NAME ?: '').startsWith('gh-readonly-queue/')
-// `properties` replaces all of a job's properties, its parameters among them, so only the queue's job,
-// which takes none, sets its retention here; every other job sets its own beside its parameters.
+// Retention: docs/testing.md, "Running it".
 if (queued) {
     properties([buildDiscarder(logRotator(daysToKeepStr: '365', artifactDaysToKeepStr: '14'))])
 }

@@ -21,7 +21,7 @@ def pytest_collection_finish(session: pytest.Session) -> None:
         session: the pytest session.
 
     Raises:
-        pytest.UsageError: the runner handed this session a candidate build.
+        pytest.UsageError: the plugin handed this session a candidate build.
     """
     if session.config.getoption("--bench-candidate") is not None:
         raise pytest.UsageError(

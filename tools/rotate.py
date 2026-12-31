@@ -302,26 +302,26 @@ class BoardRun:
     """The install run on one board.
 
     Attributes:
-        place: The board's name.
+        board: The board's name.
         new_keydir: The directory holding the new key pair.
         bundles: The directory holding the two bundles.
         child: The install in progress, if one is.
     """
 
-    place: str
+    board: str
     new_keydir: Path
     bundles: Path
     child: subprocess.Popen[bytes] | None
 
-    def __init__(self, place: str, new_keydir: Path, bundles: Path) -> None:
+    def __init__(self, board: str, new_keydir: Path, bundles: Path) -> None:
         """Name the board, the new key directory and the bundles.
 
         Args:
-            place: The board's name.
+            board: The board's name.
             new_keydir: The directory holding the new key pair.
             bundles: The directory holding the two bundles.
         """
-        self.place = place
+        self.board = board
         self.new_keydir = new_keydir
         self.bundles = bundles
         self.child: subprocess.Popen[bytes] | None = None
@@ -340,7 +340,7 @@ class BoardRun:
             The finished command.
         """
         return subprocess.run(
-            [SSH, self.place, command], stdout=stdout, stderr=stderr, text=True, errors="replace", check=False
+            [SSH, self.board, command], stdout=stdout, stderr=stderr, text=True, errors="replace", check=False
         )
 
     def keyring(self) -> Keyring:
@@ -405,7 +405,7 @@ class BoardRun:
             if now and now != before:
                 break
             if int(time.time()) - started > REBOOT_WAIT_SECONDS:
-                raise RefusalError([f"!! {self.place} did not come back in {REBOOT_WAIT_SECONDS}s"])
+                raise RefusalError([f"!! {self.board} did not come back in {REBOOT_WAIT_SECONDS}s"])
             time.sleep(POLL_SECONDS)
         print(f"back after {int(time.time()) - started}s")
 
@@ -421,7 +421,7 @@ class BoardRun:
         # process_group=0: the terminal's SIGINT reaches only this process, which stops the install
         # through terminate and stop_install, not the install and its ssh streams directly.
         self.child = subprocess.Popen(
-            ["tools/kiosk-install.py", self.place, bundle], stdin=subprocess.DEVNULL, process_group=0
+            ["tools/kiosk-install.py", self.board, bundle], stdin=subprocess.DEVNULL, process_group=0
         )
         code = self.child.wait()
         self.child = None
@@ -441,9 +441,9 @@ class BoardRun:
         if keyring.fingerprint != new_fp or keyring.count != 1:
             raise RefusalError(
                 [
-                    f"!! the keyring on {self.place} is {keyring.fingerprint} with {keyring.count} certificate(s); "
+                    f"!! the keyring on {self.board} is {keyring.fingerprint} with {keyring.count} certificate(s); "
                     f"want exactly {new_fp}.",
-                    f"!! recover with: just kiosk-rollback {self.place}, then {SSH} {self.place} 'systemctl reboot'",
+                    f"!! recover with: just kiosk-rollback {self.board}, then {SSH} {self.board} 'systemctl reboot'",
                 ]
             )
 
@@ -504,7 +504,7 @@ class BoardRun:
                 ]
             )
         self.require_new_keyring(new_fp)
-        print(f"rotation complete on {self.place}: booted slot {slot}, both slots trust the new key ({new_fp})")
+        print(f"rotation complete on {self.board}: booted slot {slot}, both slots trust the new key ({new_fp})")
         print("the old key is now retired on this device.")
 
     def run(self) -> int:
@@ -518,10 +518,10 @@ class BoardRun:
         """
         new_fp = fingerprint_of(self.new_keydir / CERT)
         if self.ssh("true", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            raise RefusalError([f"cannot reach {self.place} through {SSH}"])
+            raise RefusalError([f"cannot reach {self.board} through {SSH}"])
         current = self.keyring().fingerprint
         booted = self.boot_slot()
-        print(f"device {self.place}: booted slot {booted or '?'}, trusts {current}")
+        print(f"device {self.board}: booted slot {booted or '?'}, trusts {current}")
         print(f"target new fp    : {new_fp}")
         if current == new_fp:
             self.require_new_keyring(new_fp)
