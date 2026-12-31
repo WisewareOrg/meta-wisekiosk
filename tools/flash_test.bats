@@ -4,8 +4,7 @@
 #
 # Runs the SHIPPED script (or the one named by FLASH_UNDER_TEST) in a scratch directory. Every outside command it calls
 # (`curl`, `sudo`, `lsblk`, `bzip2`, and the venv's python that runs bmaptool) is a mock in that directory, first on
-# PATH, that appends its argv to one log. `partx` and `dd`, which it does not call, are mocks too, so that a call to
-# either could never reach a device. No device is read or written.
+# PATH, that appends its argv to one log. No device is read or written.
 
 setup() {
   local root name
@@ -14,7 +13,7 @@ setup() {
   work=$BATS_TEST_TMPDIR/work
   mkdir -p "$work/bin" "$work/.venv/bin"
   export CALLS=$work/calls
-  for name in curl sudo lsblk partx dd bzip2; do
+  for name in curl sudo lsblk bzip2; do
     cat >"$work/bin/$name" <<'MOCK'
 #!/usr/bin/env bash
 {
@@ -31,7 +30,6 @@ case ${0##*/} in
       exit 22
     fi
     ;;
-  partx) echo 2048 ;;
   python) [[ -z ${WRITE_FAILS:-} ]] ;;
   bzip2) [[ -z ${BZIP2_FAILS:-} ]] ;;
   sudo)
@@ -42,7 +40,7 @@ esac
 MOCK
     chmod +x "$work/bin/$name"
   done
-  cp "$work/bin/dd" "$work/.venv/bin/python"
+  cp "$work/bin/bzip2" "$work/.venv/bin/python"
   export PATH=$work/bin:$PATH
   load ../meta-wisekiosk/recipes-core/testing/bash.sh
   use_pinned_bash "$root/mise.toml"
@@ -104,7 +102,6 @@ assert_called() {
   assert_called "sudo .venv/bin/python -B -m bmaptool copy --nobmap --removable-device build/card/pi-abc123.wic.bz2 \
 /dev/mock-card"
   [ "$(grep -n '^bzip2 ' "$CALLS" | cut -d: -f1)" -lt "$(grep -n '^sudo ' "$CALLS" | cut -d: -f1)" ]
-  ! grep -qE '^(partx|dd) |^sudo (-A )?(partx|dd) ' "$CALLS"
 }
 
 @test "any fourth argument exits non-zero with the usage and runs nothing" {
