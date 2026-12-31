@@ -1,7 +1,7 @@
 """Unit test for kiosk-screenshot.py: the tool turns a constructed buffer into the picture it holds, or refuses it.
 
 Host only, on the standard library. Each test runs the
-tool itself, with a stand-in `labgrid-client` that runs the capture command on this host and a stand-in
+tool itself, with a mock `ssh` that runs the capture command on this host and a mock
 `kiosk-drmgrab` that writes the buffer. The buffers and their pixels are worked out here, without the
 tool's decoder.
 """
@@ -35,19 +35,12 @@ def _load_pixels() -> Callable[[bytes], tuple[int, int, list[tuple[int, int, int
 
 
 pixels = _load_pixels()
-# hands what follows the word `labgrid-client` to the stand-in, so the launcher's own flags are not judged
-_UV = """\
-while [ "$#" -gt 0 ] && [ "$1" != labgrid-client ]; do shift; done
-[ "$#" -gt 0 ] || { echo "no labgrid-client in the arguments" >&2; exit 97; }
+# takes what tools/kiosk-ssh.sh passes ssh: `-o <option>` pairs, `root@<board>`, then the command words
+_SSH = """\
+while [ "$1" = -o ]; do shift 2; done
+[ "$1" = root@kiosk ] || { echo "no such board: $1" >&2; exit 255; }
 shift
-exec labgrid-client "$@"
-"""
-# takes what labgrid-client takes: `-p <place> ssh <command>`; labgrid's own driver adds the `--`, so one passed
-# here would reach the board as the first word of the command
-_LABGRID_CLIENT = """\
-[ "$1 $3" = "-p ssh" ] || { echo "unexpected arguments: $*" >&2; exit 97; }
-[ "$2" = kiosk ] || { echo "no such place: $2" >&2; exit 255; }
-exec sh -c "$4"
+exec sh -c "$1"
 """
 _SEND_CAPTURE = 'cat "${0%/*}/capture"'
 _NO_BUFFER = "echo 'kiosk-drmgrab: the panel is driven at no mode, or shows no buffer' >&2; exit 1"
@@ -107,13 +100,12 @@ class TestDecoder(unittest.TestCase):
     """The tool turns a constructed buffer into the picture it holds, or refuses it."""
 
     def setUp(self) -> None:
-        """Make a directory holding the stand-in `uv` and `labgrid-client` and a reader that sends, until replaced."""
+        """Make a directory holding the mock `ssh` and a reader that sends, until replaced."""
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
         self.panel = self.directory / "panel.png"
-        self._install("uv", _UV)
-        self._install("labgrid-client", _LABGRID_CLIENT)
+        self._install("ssh", _SSH)
         self._install("kiosk-drmgrab", _SEND_CAPTURE)
 
     def test_tiled_page(self) -> None:
@@ -213,7 +205,7 @@ class TestDecoder(unittest.TestCase):
         self.assertIn("capture failed on the device", shot.reason)
 
     def _install(self, name: str, body: str) -> None:
-        """Put a stand-in command on the tool's PATH.
+        """Put a mock command on the tool's PATH.
 
         Args:
             name: the command.

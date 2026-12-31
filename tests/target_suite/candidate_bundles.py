@@ -1,7 +1,6 @@
 """The image updates the image-update tests offer: copies of the candidate's bundle, edited and re-signed."""
 
 import contextlib
-import os
 import shutil
 import subprocess
 import tempfile
@@ -12,10 +11,9 @@ from typing import NamedTuple
 import just_values
 import pytest
 from board.app.inspector import Inspector
-from container_dir import BENCH_BUILD
 
 _REPO = Path(__file__).resolve().parents[2]
-_BUNDLES_SCRIPT = "/work/tests/target_suite/update_bundles.sh"
+_BUNDLES_SCRIPT = _REPO / "tests/target_suite/update_bundles.py"
 
 
 class CandidateBundles(NamedTuple):
@@ -28,7 +26,7 @@ class CandidateBundles(NamedTuple):
         no_network: a bundle whose image starts but cannot join the network.
         nonce: what the board's `/tmp` must hold for a test bundle's install-check hook to accept it.
         hash: the candidate bundle's hash, as RAUC records it for the slot it installs.
-        candidate: the bench's image the board was installed with, on the host.
+        candidate: the candidate image the board was installed with, on the host.
     """
 
     new_build: Path
@@ -43,21 +41,21 @@ class CandidateBundles(NamedTuple):
     def build(
         cls, cleanup: contextlib.ExitStack, bench_candidate: str | None, bench_image: Path | None
     ) -> "CandidateBundles":
-        """Build the test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
+        """Build the test bundles in a `/tmp` run directory through `kas`.
 
-        They are copies of the bench's image the start-of-run install used, which is copied into the run
-        directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
+        They are copies of the candidate image the start-of-run install used, which is copied into the run
+        directory. Skips the test outside a build, where there is no candidate bundle.
 
         Args:
             cleanup: removes the run directory when it unwinds.
             bench_candidate: the commit under test, or None outside a build.
-            bench_image: the bench's image for that commit, or None outside a build.
+            bench_image: the candidate image for that commit, or None outside a build.
 
         Returns:
             The bundles.
         """
         if bench_image is None:
-            pytest.skip("no bench_image: a plain pytest run, or bench test --skip-build")
+            pytest.skip("no bench_image: a plain pytest run, or a pipeline run with BUILD off")
         run_dir = Path(tempfile.mkdtemp(prefix="kiosk-update-bundles-", dir="/tmp"))
         cleanup.callback(shutil.rmtree, run_dir)
         nonce = uuid.uuid4().hex
@@ -67,15 +65,13 @@ class CandidateBundles(NamedTuple):
         shutil.copy(bench_image, staged)
         subprocess.run(
             [
-                *BENCH_BUILD,
-                str(_REPO / "tools" / "kas-run.sh"),
+                "kas",
                 "shell",
                 just_values.evaluate("config"),
                 "-c",
-                f"bash {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} {staged}",
+                f"python3 {_BUNDLES_SCRIPT} {run_dir} {nonce} {stamp} {Inspector.ENVIRONMENT} {staged}",
             ],
             cwd=_REPO,
-            env={**os.environ, "KAS_RUN_TMP_DIR": str(run_dir)},
             check=True,
         )
         return cls(

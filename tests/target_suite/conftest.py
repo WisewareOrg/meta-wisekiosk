@@ -53,7 +53,7 @@ def candidate_bundles(bench_candidate: str | None, bench_image: Path | None) -> 
 
     Args:
         bench_candidate: the commit under test, or None outside a build.
-        bench_image: the bench's image for that commit, or None outside a build.
+        bench_image: the candidate image for that commit, or None outside a build.
 
     Yields:
         CandidateBundles: the bundles, whose run directory is removed once the run ends.
@@ -140,7 +140,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         for marker in item.iter_markers("needs_driver"):
             (name,) = marker.args
             if name not in drivers:
-                reason = f"the bench has no {name}, which this case drives: its item is not verified on this board"
+                reason = f"the board has no {name}, which this case drives: its item is not verified on this board"
                 item.add_marker(pytest.mark.skip(reason=reason))
 
 

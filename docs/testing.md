@@ -4,64 +4,138 @@ What proves a change is good enough to ship, at each tier.
 
 | Tier | Guarantees | Runs |
 |---|---|---|
-| Static (CI; the identity scan also at commit) | The prechecks hold: no identity reaches a tracked file, Markdown links, requirements and ADRs resolve, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); every unit test passes (the `unit-tests` workflow, "Unit tests" below); the `lint` workflow's `check-python` job passes wise-ci's `check-python` over every tracked Python file. | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
-| Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally — never in CI, which does not build. |
-| Host (`tests/host_suite`) | Each check passes before any install: the rootfs is attributable to a clean, pushed commit, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | After the build, never under `bench test --skip-build`. |
-| Device smoke (`tests/target_suite`) | The candidate, installed on the bench board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a bench whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | `bench run`: one job per CI board per queue entry. |
-| Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule held on the bench host outside this tree; by hand with `bench test --board <board> <ref> -- --periodic`. Its result is the run's record, as for any run. |
+| Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (its README lists them); every unit test passes (the `python`, `shell` and `cpp` checks of the `wise-ci` job, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
+| Build (`docker compose run --rm build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally, and in Jenkins on every merge-queue entry; never in the GitHub Actions workflows, which do not build. |
+| Host (`tests/host_suite`) | Each check of `tests/host_suite`, listed under "Running it", passes before any install. | In Jenkins, on the build agent, after the build; a run started with `BUILD` off skips it. |
+| Device smoke (`tests/target_suite`) | The candidate, installed on the board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a board whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | Jenkins: one run on each board type per merge-queue entry. |
+| Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule the site's Jenkins holds, with `PYTEST_ARGS` set to `--periodic` ("Running it"). Its result is the run's record, as for any run. |
 
-A test on a board runs on the bench board through the bench runner, whose record names the board and
-the commit it ran: a recipe that parses is not a recipe that works.
+A test on a board runs on a real board through the Jenkins pipeline, whose record names the commit and
+the Jenkins agent it ran on: a recipe that parses is not a recipe that works.
 
 ## Running the static checks by hand
 
-`just install-hooks` points `core.hooksPath` at `.githooks`, once per clone. `just check-reqs` runs
-wise-ci's `check-reqs` over the requirements tree. The `lint` workflow's `check-python` runs as
-`uv sync --locked` then `uv run --locked check-python`; its tool versions are wise-ci's at the commit
-the workflow's `uses:` line names, the `check-python` dev dependency's `rev` in `pyproject.toml`
-names the same commit, and Renovate bumps the two together through the `wise-renovate` preset's wise-ci
-group. Any other check runs by hand with the command its workflow step gives.
+`just install-hooks` points `core.hooksPath` at `.githooks`, once per clone. `just check` runs the one
+entry, `uv run --locked wise-ci`: every wise-ci check over the tree, as the `wise-ci` workflow job does. Its
+tool versions are wise-ci's at the commit the `wise-ci` dev dependency's `rev` in `pyproject.toml` names,
+and Renovate bumps that `rev` and the lock together through the `wise-renovate` preset's wise-ci group.
+Any other check runs by hand with the command its workflow step gives.
 
 ## Unit tests
 
 A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts next to what it tests;
-integration tests live in `tests/`. A test that covers several units (`tools/host-refusals_test.sh`)
-sits beside them, in the directory they share. The `unit-tests` workflow
-finds them by name, with no list to maintain: pytest runs every tracked `*_test.py` and bash runs every
-tracked `*_test.sh`, wherever they are. Adding a unit test needs no CI edit. Nothing rejects a
-misplaced one, which runs wherever it is, and a unit test misnamed `test_*.py` is not run: both rest on
-review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
-(`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
-`test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `unit-tests` job cannot.
-A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
-`files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
-`unit-tests` workflow. `kiosk-netcheck_test.sh` is the
-exception in shell, tracked by #557 "Convert kiosk-netcheck_test.sh to a Python test".
+integration tests live in `tests/`. A test that covers several units
+sits beside them, in the directory they share. The `python` check of `wise-ci`
+finds the Python ones by name, with no list to maintain: pytest runs every tracked `*_test.py`, wherever
+they are. A shell test is a bats-core `.bats` file (`tools/kiosk-ssh_test.bats`,
+`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
+runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
+test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
+`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable.
+
+SH-8 asks a bats test of each shell script, and nothing fails when one is missing. The helpers of the test setup, such
+as `tests/just_values.py`, have no tests of their own.
+
+Which Python files are product code is `departures.md`'s LANG-17 entry. A Python test is written for the behaviour it
+checks, never for a coverage figure. A unit test of a shipped script is a Python `<script>_test.py` in its recipe's
+directory, beside `files/`, or a `.bats` file there, which runs the script under
+busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/testing/busybox.sh`; the busybox is
+pinned in `mise.toml`), at another build than the board's, a departure `departures.md` states with what it leaves
+unshown. Bats itself, and the bash scripts its tests start, run under the bash `mise.toml` pins, which must be first on
+`PATH`: mise-action puts it there in CI, and `mise activate` or mise's shims do so locally. A bash script's test fails
+its setup under any other (`meta-wisekiosk/recipes-core/testing/bash.sh`).
+
+A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
+framework cpp.md's LANG-9 row reads). It tests the file the image builds, whole, with the libraries and system calls the
+file uses mocked: `<unit>_test_exports.c` includes the shipped file and says how. A path that ends in `exit` or a failed
+assertion runs in a child process, so its status and its output are observed and not mocked
+(`meta-wisekiosk/recipes-core/testing/streams.hpp`). `make -C meta-wisekiosk/recipes-core check` builds and runs them
+all; `wise-ci.toml`'s `[cpp] test` names that command, so the `cpp` check of `wise-ci` runs them under the sanitizers
+and holds the shipped files to LANG-5's coverage.
 
 ## Running it
 
-[WiseBenchManager](https://github.com/WisewareOrg/WiseBenchManager) is a separate, generic
-hardware-in-the-loop runner, cloned and built outside this tree per its own README. Pointed at this
-checkout, it reads the tracked `bench.toml` here — which never names a machine or a board — runs its
-`build` and `bundle` hooks, a host suite before anything is installed, then a target suite against
-the booted board. Builds on one host take turns ([`image.md`](image.md) §"Building"). The
-runner never touches the board itself:
+The [`Jenkinsfile`](../Jenkinsfile) builds, checks and tests one board type per branch of its
+`parallel` step, in three stages, on two kinds of Jenkins agent:
 
-```sh
-bench test --board <board> <ref>               # by hand: build, run both suites; the target suite installs on that board
-bench test --board <board> --skip-build <ref>  # by hand: the target suite only, against the board as it is
-bench run                                      # on a timer: the CI tick, one job per CI board per merge-queue entry
+```mermaid
+flowchart LR
+  subgraph image["agent yocto"]
+    build["Build"] --> host["Host tests"]
+  end
+  subgraph board["agent board-&lt;machine&gt;"]
+    target["Board tests"]
+  end
+  host --> target
 ```
 
-`--periodic` (`bench test --board <board> <ref> -- --periodic`) adds the tests marked `periodic` to the selected run ("Ordering and selection"); `bench run` never passes it. `--soak` (`bench test --board <board> <ref> -- --soak`) adds a day-long run of TST014<!-- Memory over a long run --> to the selected run, and does not judge that run's growth bound; `bench run` never passes it. The two are independent.
+Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
 
-`bench.toml`'s `[hooks]` carries `precondition` (`true`: the bench requires the hook, and the suites need no setup), `build` (`just build`) and `bundle` (`just kiosk-bundle`).
-A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
-([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
-`[tests]` names the two suites:
+- An agent must hold what the build container holds ([`image.md`](image.md) §"Setting up a build host"): no step
+  starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
+- **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
+  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle for the
+  board, and Host tests archive the bundle and the card image once they pass, so an image that failed them is never offered. A card image is named `<machine>-<commit>.wic.bz2`, which `just flash` looks up
+  ([`device.md`](device.md) §"Configuring a card"). `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
+  ([`image.md`](image.md) §"Setting up a build host").
+- **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
+  `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
+  `pytest tests/target_suite --lg-env /board/env.yaml --bench-candidate <HEAD> --bench-image <bundle>`
+  followed by the run's `PYTEST_ARGS`. Both options come from the `wisebench` pytest plugin in the dev
+  dependency group; the candidate is the commit the agent checked out.
 
-- `tests/host_suite` — runs before anything is installed, against the build hook's own output. One
-  test runs `tools/reproducibility-gate.sh --image` on the rootfs, so a candidate the gate refuses
+Each suite publishes its results as a JUnit record, `records/suite.xml`, in its stage.
+
+A run prints one line, `bench-plan`, before it starts, because Jenkins says nothing of a stage before it
+starts. WiseBenchManager's web view of the runs (`souschef`) reads it to show the steps still to come. It is made
+from the same list the run is made from:
+
+`bench-plan {"v":2,"lanes":[{"lane":...,"steps":[{"id":...,"kind":...,"label":...,"runs_on":...}]}]}`
+
+- `lane`: the parallel branch's name, here the board type.
+- `steps`: in running order; each follows the one before it.
+- `id`: the step's name within its lane.
+- `kind`: `build` or `test`.
+- `label`: what a view calls the step.
+- `runs_on`: the label of the agent it needs.
+
+**A merge-queue entry** (a branch named `gh-readonly-queue/…`) runs both board types in parallel, always
+with the Build and Host tests steps. Each posts a `bench-pipeline (<machine>)` check on the entry's commit: in progress
+while it runs, then `success` or `failure`. On a pull request the `bench-pipeline` workflow
+([`.github/workflows/bench-pipeline.yml`](../.github/workflows/bench-pipeline.yml)) posts a passing
+`bench-pipeline (<machine>)` check for each board type, so the real result is the one in the queue.
+
+Each agent keeps one tree, `kiosk-tree` under the agent's root, whichever job or queue entry runs: a job's own
+workspace would leave a build tree for every queue entry.
+
+One run tests one commit: the newest its first agent found on the branch, which every later lane checks
+out; for a queue entry, the entry's commit.
+
+The queue's job takes no parameters, and the `Jenkinsfile` sets its build retention. Every other job
+defines its own parameters and retention in the site's Jenkins configuration: the `Jenkinsfile` sets
+neither, because its `properties` step would replace the job's parameters.
+
+**A run started by hand** takes these parameters and runs the board types `BENCH_MACHINE` names:
+
+| Parameter | Effect |
+|---|---|
+| `BENCH_MACHINE` | `raspberrypi0-wifi`, `raspberrypi3-64`, or `all` for both: what is built, and which `board-<machine>` agent tests it. |
+| `BUILD` | Off: no Build or Host tests step, no `--bench-candidate` or `--bench-image`, so the target suite tests the board as it is and installs nothing. |
+| `PYTEST_ARGS` | Added after `tests/target_suite`: `--periodic`, `--soak`, `-k <name>`. A queue entry passes none. |
+
+`--periodic` adds the tests marked `periodic` ("Ordering and selection"). `--soak` adds a day-long run of
+TST014<!-- Memory over a long run --> and does not judge that run's growth bound. The two are independent.
+
+A run's timeout counts the wait for an agent, and a soak holds its board for a day, so a queue entry waiting for that board can time out untested and posts its check as not passed.
+
+A by-hand build or recipe takes its machine from `BENCH_MACHINE` ([`image.md`](image.md)): for a 3A+, run
+`BENCH_MACHINE=raspberrypi3-64 docker compose run --rm build just kiosk-bundle`, or
+`BENCH_MACHINE=raspberrypi3-64 just <recipe>` for a recipe that builds nothing.
+
+The two suites:
+
+- `tests/host_suite` — runs before anything is installed, against the build's own output. One
+  test reads the commit the rootfs names, so an image built from another commit
   never reaches the board; another unpacks the rootfs tarball and runs `systemd-analyze verify`
   and `systemctl is-enabled`, both `--root=`-pointed at it, against every unit this layer's recipes
   ship that the build's package manifest lists, so a unit that would strand the board never reaches it either; a third runs the rootfs's
@@ -81,15 +155,15 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   Pi's watchdog driver ([`test_boot_loader.py`](../tests/host_suite/test_boot_loader.py)).
 - `tests/target_suite` — one autouse fixture (`conftest.py`) switches on `install_candidate`
   (`tests/conftest.py`'s shared setup, whose docstring gives its steps). It installs the candidate
-  through `just kiosk-install` of the bench's image (below) when there is one, and what it found
+  through `just kiosk-install` of the candidate's bundle (below) when there is one, and what it found
   before and after is the `Installed` that TST016<!-- Running the image update's build -->,
   TST019<!-- Configuration held across an image update --> and
   TST028<!-- Log kept across an image update --> judge, as `board.updates.installed`. It prints the
   board's meta-wisekiosk commit into the run's own record on every run — so the record carries the
   board's commit even under a `-k`-filtered run where TST016<!-- Running the image update's build -->
   itself would not execute. The commit under test
-  comes from the runner's own `bench_candidate` fixture, never an environment variable — `None`
-  outside `bench test`/`bench run`, in which case the setup fixture skips only its install, and the
+  comes from the `bench_candidate` fixture, set by `--bench-candidate`, never an environment variable — `None`
+  when the run is given none, in which case the setup fixture skips only its install, and the
   tests that judge it skip.
   What a test changes on the board, and how it is undone, is in the docstring of the `tests/board/`
   method that changes it. Apart from an image update's slots, which the test returns to the
@@ -98,105 +172,96 @@ A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from
   change that persists across reboots is undone as its method's docstring says.
   `Config.boot_without_config` (`tests/board/app/config.py`) sets the board's config aside, with a
   restore script and counter on `/data` and a boot unit in `/etc`, undone at the next boot and again by
-  the bench. `System.restart_logging_marker` (`tests/board/system/__init__.py`) puts a one-shot unit in
+  the suite's cleanup. `System.restart_logging_marker` (`tests/board/system/__init__.py`) puts a one-shot unit in
   `/etc` that removes itself in the start it arms, and `System.cleanup_order` hard-links the journal's
   archived files into a snapshot on `/data`; `install_candidate` removes what a dead run left of either.
   A unit a test puts in `/etc` goes through `Unit.install` (`tests/board/unit.py`), which registers its
   removal on the board's cleanup.
   While the keyboard test runs, the panel shows the board's text console.
 
-The `periodic` tests make their test bundles in the kas container through `tools/kas-run.sh`, so a
-`--periodic` run needs the checkout's own build tree, and the signing keys the bench host's
-environment file names. The refused-update tests' bundles are built under `build/`. The image-update
-tests' bundles are built in the host's `/tmp`, which `tools/kas-run.sh` mounts through
-`KAS_RUN_TMP_DIR`: they are signed by the operator key and carry the fleet's `compatible`, so they
-are kept only in memory (the host's `/tmp`, and the bundle server's memory for the length of an
-install), never in the build tree's deploy output (issue #252 image update behaviour). They are
-copies of the bench's image the start-of-run install used, staged in the run directory and handed to
-`update_bundles.sh`, never one read from a deploy directory. `update_bundles.sh` takes `rauc`, `debugfs` and `e2fsck`, and
+The `periodic` tests make their test bundles with `kas`, so a `--periodic` run needs, on the
+agent that runs the suite, the build environment of [`image.md`](image.md) §"Setting up a build host", the checkout's own build tree, and the signing
+keys. The refused-update tests' bundles are built under `build/`. The image-update
+tests' bundles are built in a directory under the host's `/tmp`: they are signed by the operator key and
+carry the fleet's `compatible`, so they are kept there for the run, never in the build tree's deploy output
+(issue #252 image update behaviour). They are copies of the image the start-of-run install used, staged in
+the run directory and handed to `update_bundles.py`, never one read from a deploy directory.
+`update_bundles.py` takes `rauc`, `debugfs` and `e2fsck`, and
 `refused_bundles.sh` takes `rauc`, from the native recipes' sysroots, staged by
 `bitbake <recipe> -c addto_recipe_sysroot` in the tree they run in. Before installing one, `Updates.allow_test_bundle` confirms the board refuses it
 without the run's nonce.
 
-The target suite builds no image: it installs the bench's image, the wisebench plugin's `bench_image` fixture, with
+The target suite builds no image: it installs the bundle `--bench-image` names, the `bench_image` fixture, with
 `just kiosk-install <board> <bench_image>`, which takes the file as given.
 
-Every install the target suite makes goes through [`tools/kiosk-install.sh`](../tools/kiosk-install.sh),
-so the bench host needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
-update"); an install that cannot reach the host's server fails to fetch the bundle.
+Every install the target suite makes goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py),
+so the agent needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
+update"); an install that cannot reach the agent's server fails to fetch the bundle.
 
-`--skip-build` runs the `precondition` hook and the target suite only — no `build`, no `bundle`, no
-host suite, and `bench_candidate` stays `None` — so it tests a running board without a build and
-installs nothing. Whether such a run counts as evidence for a review or an investigation is
-[WiseBenchManager's own rule](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md#two-commands),
-not this layer's.
-
-Every dedicated test on a board is a pytest case under `tests/`, run through the bench driver as
-`bench test --board <board> <ref> -- <suite> -k <name>` — never an ad hoc script, loop or ssh one-liner. A test
-driven outside the driver carries none of its provenance, and its result is not evidence for a
-review, an investigation or a PR. Outside the bench driver, a board is only inspected: its state is
+Every dedicated test on a board is a pytest case under `tests/`, run through the pipeline with
+`PYTEST_ARGS` set to `-k <name>` — never an ad hoc script, loop or ssh one-liner. A test
+driven outside the pipeline carries none of its provenance, and its result is not evidence for a
+review, an investigation or a PR. Outside the pipeline, a board is only inspected: its state is
 read, and nothing on it changes.
 
 `tests/diagnostics` is the bank of diagnostics for a running board: each case runs against the board as it is,
-without a build, and leaves it as it found it, so any case is safe to run with the rest. `just kiosk-diagnose <board>` runs the whole
-bank, and `just kiosk-diagnose <board> -k <name> -rP` one case; the recipe never builds, and leaves the
-target suite out. A session handed a build is refused before any test.
+without a build, records what it measured, and puts back what it changed. A run that counts is a Jenkins run with
+`BUILD` off and `PYTEST_ARGS` set to `tests/diagnostics -k <name> -rP`; the pipeline always names `tests/target_suite`
+too, so the `-k` is what leaves that suite out. A session handed a build is refused before any test.
 
-`just kiosk-diagnose <board> -k radio_under_load` reads the board's radio before and after the network load
+`just kiosk-diagnose -k <name> -rP` runs a case by hand, on the board `LG_ENV` describes, `/board/env.yaml` unless set.
+That is a look at a board, never evidence. `radio_under_load` alone changes nothing on the board, so it alone is run by
+hand. The others change it while they run: `card_frame_stutter`, `frame_cpu_profile`, `stall_timeline` and `update_cost`
+put it behind the replay and turn the inspector on, `boot_profile` installs a unit and reboots the
+board, and `wifi_crash_restart` crashes it.
+
+`-k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
-and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
-runs against a running board.
+and the counters' deltas across the load; it judges nothing.
 
 Four diagnostics take TST009<!-- Motion stutter measured -->'s window on the replayed page apart, and
 record what they find without judging it: `-k card_frame_stutter` counts the window's stalls with the
 park cards' frame as built and with it stripped; `-k frame_cpu_profile` records each process's CPU time
 across the window and the page's DOM change count; `-k stall_timeline` records when the page's long
 frames fall against when its DOM changes; and `-k update_cost` splits each long frame into the page's
-own script and the engine's style, layout and paint. Each puts the board behind the replay and turns the
-inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs
-against a running board.
+own script and the engine's style, layout and paint.
 
-`just kiosk-diagnose <board> -k wifi_crash_restart -rP` crash-restarts the board once and records what its
+`-k wifi_crash_restart` crash-restarts the board once and records what its
 WiFi chip did at the boots after; what it records is in the module docstring of
 `tests/diagnostics/test_wifi_crash_restart.py`.
 
 `tests/applications/screenshot` is the suite of the screenshot application, which runs on the board.
 It is separate from the image suite and the diagnostics, and the queue job does not run it.
 The tool's own unit test, `meta-wisekiosk/recipes-core/kiosk-drmgrab/kiosk-screenshot_test.py`, on
-constructed buffers and no board, runs in CI. `bench test
---board <board> <ref> -- tests/applications/screenshot -k on_board -rP` installs the candidate and runs
-`test_on_board.py`; without the `-k`, the runner also runs `tests/target_suite`.
+constructed buffers and no board, runs in CI. A run with `PYTEST_ARGS` set to
+`tests/applications/screenshot -k on_board -rP` installs the candidate and runs
+`test_on_board.py`; the pipeline always names `tests/target_suite` too, so without the `-k` it runs as well.
 
-The board comes from labgrid's own env file — a target named `main`, a `RemotePlace` resource naming the
-board's place, a `NetworkService` resource carrying its address, an `SSHDriver` — kept untracked, since this
-repository is public and the address is site-specific. On the bench host it is the board's own `env.yaml`,
-which each job hands the target suite with `--lg-env`; a plain `pytest` run points at one with `LG_ENV`.
-`bench.env` carries `PIPELINE_KEYS_DIR` for this layer.
+The board comes from labgrid's own env file — a target named `main`, a `NetworkService` resource carrying
+the board's address, an `SSHDriver` — kept untracked, since this repository is public and the address is
+site-specific. On a board's agent it is `/board/env.yaml`, which the Board tests step hands the target
+suite with `--lg-env`; a plain `pytest` run points at one with `LG_ENV`.
 
 The power-cut tests also need an `ExternalPowerDriver` in that file, whose commands run
 `uv run --locked --env-file <file> kasa --host <plug> on` and `off` from the checkout, with the
 plug's login in a `KEY=value` file outside the tree, passed by `--env-file` and never shell-sourced.
+TST047<!-- Power cut that damages the record of which image to start --> also needs `settings_may_be_spoiled: true` under the
+target's `options`, which only a board someone can reach should have.
 The `python-kasa` git pin in `pyproject.toml` is for that plug's login, and `renovate.json` records
 why it is pinned.
 
-The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a job starts, and a plug that powers a different board than its env file names cuts that board's power.
+The plug's driver block moves from one board's env file to another's only while both boards are idle: an env file is read when a run starts, and a plug that powers a different board than its env file names cuts that board's power.
 
-A bench without a switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
+A board whose env file has no switched plug omits the driver, and its power-cut cases (TST002<!-- Power cut while showing -->, TST003<!-- Power cut during an image update -->, TST012<!-- Cold boot to the panel -->,
 TST021<!-- Configuration held across a power cut -->, TST038<!-- Logs of a start after a power cut -->,
 TST043<!-- Power cut while starting -->,
 TST047<!-- Power cut that damages the record of which image to start --> and the case of TST023<!-- Image that cannot start --> whose
 update has no kernel, marked `needs_driver`) are skipped before setup. Each skip is a `skipped` setup line in the
-run's `report.jsonl`, with the case's id in its node id and the missing driver in its reason.
+run's JUnit record, with the case's id in its name and the missing driver in its reason.
 
-The suites run in the project's own locked environment, which the bench syncs from `uv.lock`; what
-the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. The host's
-`bench` runs every job; the `bench` this project pins is the CLI its recipes call (`bench exec`), not a
-second runner. `kasa` is not imported: labgrid runs it as the plug's command.
-
-A failure of the plug, or a board that answers in the same boot after the cut, ends the session as
-the bench's failure rather than the candidate's, as
-[WiseBenchManager's job](https://github.com/WisewareOrg/WiseBenchManager#the-job) tells the two
-apart.
+The suites run in the project's own locked environment, which the pipeline syncs with `uv sync --locked`; what
+the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. `kasa` is not imported:
+labgrid runs it as the plug's command.
 
 ## What no test does
 
@@ -294,4 +359,4 @@ goes.
 **Ordering and selection.** `@pytest.mark.sends_update` is the only ordering rule:
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
-`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. No queue entry runs a changed boot file, which reaches a board only by a card flash: before such a change merges, flash the bench board that has the switched plug and run on it, with `--periodic`, every case that starts the board through the boot files. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
+`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. No queue entry runs a changed boot file, which reaches a board only by a card flash: before such a change merges, flash the board that has the switched plug and run on it, with `--periodic`, every case that starts the board through the boot files. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a board whose env file configures no such driver.

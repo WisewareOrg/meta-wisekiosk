@@ -22,11 +22,11 @@ if TYPE_CHECKING:
     from target_suite.refused_offers import Offer, RefusedOffers
 
 
-_INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.sh"
+_INSTALL_TOOL = pathlib.Path(__file__).resolve().parents[2] / "tools" / "kiosk-install.py"
 # how long the install tool may take to clean up after a SIGTERM
 _CLEANUP_SECONDS = 120
-_NONCE_PATH = "/tmp/kiosk-update-nonce"
-# what a test bundle's install-check hook prints when it refuses (update_bundles.sh)
+_NONCE_PATH = "/tmp/kiosk-update-nonce"  # noqa: S108 -- a path on the board, whose /tmp the test owns
+# what a test bundle's install-check hook prints when it refuses (update_bundles.py)
 _NO_NONCE = "test bundle: no run nonce"
 # prints BOOT_ORDER and each slot's BOOT_x_LEFT as name=value lines
 _BOOT_VARIABLES_CMD = "fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT"
@@ -40,8 +40,7 @@ _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
 _SETTINGS_PATH = "/boot/uboot.env"
-# the only places whose settings a test may spoil: a board that did not recover from it would need a visit
-_MAY_SPOIL_SETTINGS = ("bench", "bench3a")
+_MAY_SPOIL_SETTINGS = "settings_may_be_spoiled"
 
 
 class Update(NamedTuple):
@@ -119,7 +118,7 @@ class Installed(NamedTuple):
 
 
 class Updates(Part):
-    """RAUC on the board, and the one install path `tools/kiosk-install.sh` takes to it.
+    """RAUC on the board, and the one install path `tools/kiosk-install.py` takes to it.
 
     Attributes:
         CANDIDATE_INSTALL_TIMEOUT_SECONDS: a hang backstop on one install, well past a slot's first adaptive
@@ -132,7 +131,7 @@ class Updates(Part):
     def bundles(self) -> "CandidateBundles":
         """This run's test bundles; the test is skipped outside a build.
 
-        The run's first read builds them, minutes of bitbake in the kas container, inside whichever test
+        The run's first read builds them, minutes of bitbake, inside whichever test
         reads them first: in a full run, TST003's fault.
 
         Returns:
@@ -158,25 +157,25 @@ class Updates(Part):
         """
         installed = cast("Installed | None", self._board.fixture("install_candidate"))
         if installed is None:
-            pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
+            pytest.skip("no bench_candidate: a plain pytest run, or a pipeline run with BUILD off")
         return installed
 
     def bench_image_install_command(self, bench_image: pathlib.Path) -> list[str]:
-        """The `just kiosk-install` command for the bench's image on this board.
+        """The `just kiosk-install` command for the candidate image on this board.
 
         Args:
-            bench_image: the bench's image, the `bench_image` fixture.
+            bench_image: the candidate image, the `bench_image` fixture.
 
         Returns:
             The command line.
         """
-        return ["just", "kiosk-install", self._board.place, str(bench_image)]
+        return ["just", "kiosk-install", self._board.address, str(bench_image)]
 
     def install_bench_image(self, bench_image: pathlib.Path) -> None:
-        """Install the bench's image on the board, through `just kiosk-install`.
+        """Install the candidate image on the board, through `just kiosk-install`.
 
         Args:
-            bench_image: the bench's image, the `bench_image` fixture.
+            bench_image: the candidate image, the `bench_image` fixture.
         """
         subprocess.run(self.bench_image_install_command(bench_image), check=True)
 
@@ -214,7 +213,7 @@ class Updates(Part):
         return line.split()[2].rsplit(":", 1)[-1]
 
     def install_bundle(self, bundle: pathlib.Path, timeout: float) -> tuple[int, str, float]:
-        """Install `bundle` through `tools/kiosk-install.sh`, the board's one install path.
+        """Install `bundle` through `tools/kiosk-install.py`, the board's one install path.
 
         An assertion fails the test if it is not marked `sends_update`, which runs it after every other.
 
@@ -232,7 +231,7 @@ class Updates(Part):
         assert test.get_closest_marker("sends_update"), f"{test.nodeid} sends an update but is not marked sends_update"
         started = time.monotonic()
         tool = subprocess.Popen(
-            [str(_INSTALL_TOOL), self._board.place, str(bundle)],
+            [str(_INSTALL_TOOL), self._board.address, str(bundle)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -333,15 +332,14 @@ class Updates(Part):
         """Leave the slot settings as a power cut during their writing can, cut the board's power, then restore it.
 
         One 512-byte sector of `/boot/uboot.env` is overwritten with random bytes. The check is
-        invalid, before anything is written, on any place but the bench's own, and if the settings still read the
+        invalid, before anything is written, unless the board's env file allows it, and if the settings still read the
         same. Nothing here restores the file: the boot script of the next start writes it whole.
 
         Returns:
             The host `time.monotonic()` at which power began to return.
         """
-        place = self._board.place
         with invalid_if("the settings were not spoiled"):
-            assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
+            assert self._board.option(_MAY_SPOIL_SETTINGS) is True, f"the env file does not set {_MAY_SPOIL_SETTINGS}"
         read_order = "fw_printenv BOOT_ORDER"
         order = self._board.run(read_order, check=True).text
         # the board's dd has no conv=notrunc, so the shell opens the file without truncating it
@@ -448,7 +446,7 @@ class Updates(Part):
         """Install `bundle` over the air, restart into it, and wait for the board to fall back from it.
 
         The board returns to the candidate when the test ends, brought back by the plug first where it stays dark
-        and the bench has one. The check is invalid if no attempt to start the update was used, or an update that
+        and the board has one. The check is invalid if no attempt to start the update was used, or an update that
         starts did not leave one boot in the journal for each failed attempt.
 
         Args:

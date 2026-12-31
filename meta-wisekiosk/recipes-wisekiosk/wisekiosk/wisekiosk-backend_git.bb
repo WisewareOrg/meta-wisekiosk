@@ -2,23 +2,9 @@ SUMMARY = "WiseKiosk backend: serves the frontend bundle and the API on :8080"
 DESCRIPTION = "The Go server that serves the frontend bundle from /srv/kiosk at request time, its configuration, and the API on :8080."
 
 require wisekiosk-src.inc
-require wisekiosk-backend-go-mods.inc
-
-# Fatal when the gitignored wisekiosk-backend-go-mods.inc, written by app-deps.py, is
-# missing or stale for this SRCREV.
-python () {
-    if d.getVar('WISEKIOSK_GOMODS_SRCREV') != d.getVar('SRCREV'):
-        bb.fatal("wisekiosk-backend-go-mods.inc is missing or stale for this "
-                 "SRCREV: run `just build`, or any other entry point that "
-                 "runs app-deps.py, before bitbake.")
-}
 
 # scarthgap unpacks file:// SRC_URI into WORKDIR; go.bbclass redirects only the git entry.
 SRC_URI += "file://wisekiosk.service"
-
-# The proxy tree wisekiosk-backend-go-mods.inc's SRC_URI entries unpack into; cleaned on each
-# unpack so it holds only this SRCREV's modules.
-do_unpack[cleandirs] += "${WORKDIR}/goproxy"
 
 GO_IMPORT = "github.com/WisewareOrg/WiseKiosk"
 
@@ -30,9 +16,10 @@ GO_INSTALL = "${GO_IMPORT}/backend/cmd"
 
 inherit go-mod
 
-# Compile reads modules only from the checksummed goproxy tree; any network fetch fails the task.
-export GOPROXY = "file://${WORKDIR}/goproxy"
-export GOSUMDB = "off"
+# The app's modules, each checked against its go.sum.
+do_compile[network] = "1"
+# Never a Go other than the recipe's, which a go.mod asking for a newer one would download.
+export GOTOOLCHAIN = "local"
 
 # Generates internal/boundary/boundary.gen.go with oapi-codegen (the app's go:generate directive)
 # before go_do_compile. ${GO} is go-cross's wrapper, which forces the target GOOS/GOARCH, so this

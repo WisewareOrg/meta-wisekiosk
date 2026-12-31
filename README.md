@@ -10,7 +10,7 @@ depends on no remote origin. Updates are RAUC A/B over U-Boot, delivered over th
 configuration is never in the image: it is plain text files in `/boot/config` on the card, which both
 slots share.
 
-Every document in the repository is listed in [Documentation](#documentation) below.
+Every document in the repository is listed in the [documentation index](docs/README.md).
 
 > ## Attribution
 >
@@ -50,13 +50,13 @@ flowchart LR
   subgraph host["Build host"]
     kas["kas + BitBake<br/>kiosk-&lt;machine&gt;.yaml"] --> wic["card image .wic"]
     kas --> raucb["update bundle .raucb"]
-    raucb --> install["tools/kiosk-install.sh<br/>nginx container"]
+    raucb --> install["tools/kiosk-install.py<br/>nginx"]
   end
   subgraph card["SD card on the board"]
-    boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt"]
+    boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt,<br/>network settings"]
     a["rootfs A"]
     b["rootfs B"]
-    data["/data: site config,<br/>app config, RAUC index"]
+    data["/data: app config,<br/>RAUC index"]
   end
   wic -- "just flash" --> card
   install -- "RAUC streams the bundle<br/>into the slot not booted" --> b
@@ -68,70 +68,20 @@ flowchart LR
   end
   a --- slot
   data -. "read at runtime" .-> backend
-  data -. "read at runtime" .-> wpa
+  boot -. "read at runtime" .-> wpa
   browser --> panel["the panel"]
 ```
 
 The image is built on a host from pinned upstream layers plus this repository's one layer,
 `meta-wisekiosk/`. A card is flashed once; afterwards each update is a signed RAUC bundle the board
-streams into the slot it is not running, and U-Boot boots that slot next. Everything site-specific
-lives on `/data`, which both slots share. On the running slot, `kiosk-browser` shows the WiseKiosk
+streams into the slot it is not running, and U-Boot boots that slot next. The network settings
+live on the boot partition and the app's on `/data`, and both slots share the two. On the running slot, `kiosk-browser` shows the WiseKiosk
 page that the board's own backend serves, and the slot is marked good only once the board has
 reached its network.
 
 ## Documentation
 
-This is the only index of the repository's documents.
-
-| Document | What it answers |
-|---|---|
-| [`.githooks/README.md`](.githooks/README.md) | The identity scan: what the public repository refuses, and the known values kept in `local/` |
-| [`CLAUDE.md`](CLAUDE.md) | The rules an AI agent works under here |
-| [`docs/image.md`](docs/image.md) | How the image is built: kas, layers and pins, the build host, the build stamp and the reproducibility gate |
-| [`docs/display.md`](docs/display.md) | How the page reaches the panel: WPE WebKit on DRM, the launcher, the consoles |
-| [`docs/updates.md`](docs/updates.md) | How a board is updated and falls back: RAUC A/B, bundles, the shared `/boot`, the signing key and its rotation |
-| [`docs/device.md`](docs/device.md) | The board: configuring a card, boot, network, time, logs, memory, getting in |
-| [`docs/security.md`](docs/security.md) | What the image is made of, which packages carry published vulnerabilities, and how findings are handled |
-| [`docs/testing.md`](docs/testing.md) | What each testing tier proves, how the bench runner runs it, and how a test is written |
-| [`docs/requirements/README.md`](docs/requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each |
-| [`docs/decisions/README.md`](docs/decisions/README.md) | Which choices took a trade study, what was rejected, and why |
-| [`tests/replay/README.md`](tests/replay/README.md) | What a replay set holds, and how one is re-recorded |
-| [`.claude/skills/measure-first/SKILL.md`](.claude/skills/measure-first/SKILL.md) | How a question about the board is measured and tested |
-| [`.claude/skills/find-board/SKILL.md`](.claude/skills/find-board/SKILL.md) | How a board's address is found when it is not known |
-| [`.claude/skills/commission-board/SKILL.md`](.claude/skills/commission-board/SKILL.md) | How a new board's card is flashed and configured, and the board joined to the bench |
-
-Each module of the layer has a README: what it puts on the image, how it fits, and its knobs.
-
-| Module | What it is |
-|---|---|
-| [`classes`](meta-wisekiosk/classes/README.md) | The build stamp's cache-safety class and the static `/etc/resolv.conf` |
-| [`lib/wisekiosk`](meta-wisekiosk/lib/wisekiosk/README.md) | How many compile jobs WebKit runs, from the build host's cores and memory |
-| [`recipes-browser/wpewebkit`](meta-wisekiosk/recipes-browser/wpewebkit/README.md) | The engine's CVE names, for the vulnerability scan |
-| [`recipes-bsp/bootfiles`](meta-wisekiosk/recipes-bsp/bootfiles/README.md) | Firmware HDMI settings in `config.txt` |
-| [`recipes-bsp/u-boot`](meta-wisekiosk/recipes-bsp/u-boot/README.md) | U-Boot: no boot delay, the hardware watchdog, the start counting and the backup of the slot settings |
-| [`recipes-connectivity/openssh`](meta-wisekiosk/recipes-connectivity/openssh/README.md) | One ssh host key instead of three |
-| [`recipes-connectivity/wpa-supplicant`](meta-wisekiosk/recipes-connectivity/wpa-supplicant/README.md) | The WiFi unit, reading its credentials from `/data` |
-| [`recipes-core/bundles`](meta-wisekiosk/recipes-core/bundles/README.md) | The adaptive update bundle and its post-install hook |
-| [`recipes-core/images`](meta-wisekiosk/recipes-core/images/README.md) | The rootfs image, sized to its content |
-| [`recipes-core/kiosk-bootprof`](meta-wisekiosk/recipes-core/kiosk-bootprof/README.md) | The boot profiler, and how a profile is taken and read |
-| [`recipes-core/kiosk-cpufreq`](meta-wisekiosk/recipes-core/kiosk-cpufreq/README.md) | The CPU frequency cap |
-| [`recipes-core/kiosk-drmgrab`](meta-wisekiosk/recipes-core/kiosk-drmgrab/README.md) | The screen reader behind screenshots |
-| [`recipes-core/kiosk-hardware`](meta-wisekiosk/recipes-core/kiosk-hardware/README.md) | Boot trims, the watchdog, panic and out-of-memory settings |
-| [`recipes-core/kiosk-journal`](meta-wisekiosk/recipes-core/kiosk-journal/README.md) | The persistent journal on `/data` |
-| [`recipes-core/kiosk-netcheck`](meta-wisekiosk/recipes-core/kiosk-netcheck/README.md) | The network check that gates marking a slot good |
-| [`recipes-core/kiosk-provision`](meta-wisekiosk/recipes-core/kiosk-provision/README.md) | Checking and applying the card's configuration at boot |
-| [`recipes-core/kiosk-recover`](meta-wisekiosk/recipes-core/kiosk-recover/README.md) | The script that reverses the boot trims for debugging |
-| [`recipes-core/kiosk-session`](meta-wisekiosk/recipes-core/kiosk-session/README.md) | The browser launcher and its unit |
-| [`recipes-core/kiosk-soak`](meta-wisekiosk/recipes-core/kiosk-soak/README.md) | The memory and load sampler, and how to read it |
-| [`recipes-core/kiosk-timesync-persist`](meta-wisekiosk/recipes-core/kiosk-timesync-persist/README.md) | The clock a boot starts at, saved across restarts and updates |
-| [`recipes-core/kiosk-wifi-reload`](meta-wisekiosk/recipes-core/kiosk-wifi-reload/README.md) | The WiFi driver reload when the chip fails to start at boot |
-| [`recipes-core/rauc`](meta-wisekiosk/recipes-core/rauc/README.md) | RAUC's slot table, compatible and keyring path |
-| [`recipes-core/udev`](meta-wisekiosk/recipes-core/udev/README.md) | The add-on-hardware udev rules removed |
-| [`recipes-devtools/nodejs`](meta-wisekiosk/recipes-devtools/nodejs/README.md) | The Node.js the app's frontend builds with |
-| [`recipes-extended/zram`](meta-wisekiosk/recipes-extended/zram/README.md) | Compressed swap in RAM |
-| [`recipes-kernel/linux`](meta-wisekiosk/recipes-kernel/linux/README.md) | The kernel's patches and configuration |
-| [`recipes-support/icu`](meta-wisekiosk/recipes-support/icu/README.md) | The trimmed ICU locale data |
-| [`recipes-wisekiosk/wisekiosk`](meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md) | The WiseKiosk application, built from source |
+The [documentation index](docs/README.md) is the only index of the repository's documents: one row each, with what it guarantees and what it leaves to another.
 
 ## Layout: scaffolding vs. layer
 
@@ -155,12 +105,12 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── classes/
 │   ├── lib/wisekiosk/             the layer's Python for bitbake
 │   └── recipes-*/
+├── build-env/, compose.yaml       the container the image is built in
 ├── Justfile                       build, card, board and audit commands
-├── tools/                         flashing a card, bundle delivery, key
-│                                  rotation, the board lock and the
-│                                  reproducibility gate
+├── Jenkinsfile                    the pipeline: build, host suite, board suite
+├── tools/                         flashing a card, bundle delivery and key rotation
 ├── docs/                          subsystem documents, decisions/, requirements/
-├── tests/                         the bench runner's suites; tests/prechecks/ needs no board;
+├── tests/                         the host and target suites; tests/prechecks/ needs no board;
 │                                  unit tests sit beside their units (docs/testing.md)
 └── sources/                       gitignored; everything kas fetches lands here
 ```
@@ -170,14 +120,17 @@ these files.
 
 ## Quick start
 
-Set up the build host once — Docker, the repository's Python tools (kas among them) and the shared
-hash-equivalence server — as [`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
+A build needs git, Docker and a signing key of your own: [`docs/image.md`](docs/image.md) §"Setting up a build host"
+gives the commands from a fresh clone. A recipe of the
+`build` group, and `just rotate build`, runs in the container: `docker compose run --rm build just <recipe>`. The others
+run on your own machine, with the tools that section names installed:
 
 ```sh
-just build                          # the image (docs/image.md)
-just flash /dev/sdX                 # a new card (docs/device.md); edit its /boot/config files before first boot
-just kiosk-install <board> <bundle> # an update to a running board (docs/updates.md)
-uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'
+docker compose run --rm build              # the image (docs/image.md)
+docker compose run --rm build just kiosk-bundle   # the update bundle (docs/updates.md)
+just flash <commit> /dev/sdX               # a card, from the commit's Jenkins build (docs/device.md); edit its /boot/config files before first boot
+just kiosk-install <board> <bundle>        # an update to a running board (docs/updates.md)
+tools/kiosk-ssh.sh <board> 'systemctl reboot'
 ```
 
 `just` alone lists every recipe beside what it does.
@@ -193,11 +146,12 @@ are this repository's own.
 ```sh
 just                # the recipe roster, each beside what it does
 just install-hooks  # once per clone: point core.hooksPath at .githooks
+just check          # every wise-ci check over the tree, as the wise-ci workflow job runs them
 ```
 
 The tools the checks run, gitleaks, shellcheck and actionlint among them, come from mise with the rest
-of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host"). Each CI workflow
-names its checks as steps, and any of them runs by hand with the command its step gives
+of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host"). `just check` is the one
+entry the `wise-ci` workflow runs; a step of another workflow runs by hand with the command it gives
 ([`docs/testing.md`](docs/testing.md) §"Running the static checks by hand"). The pre-commit hook runs
 the identity scan ([`.githooks/README.md`](.githooks/README.md)) and the global gitleaks hook. None of
 the static checks builds or boots anything; [`docs/testing.md`](docs/testing.md) covers the tiers that do.
@@ -205,7 +159,7 @@ the static checks builds or boots anything; [`docs/testing.md`](docs/testing.md)
 ### Documentation
 
 Documentation lives beside the code it explains, and each fact is stated in the one document that owns
-it and cited from everywhere else; the [index above](#documentation) says which document answers which
+it and cited from everywhere else; the [documentation index](docs/README.md) says which document answers which
 question. Each module of the layer has a README: what it puts on the image, how it plugs into the rest,
 and the knobs that matter, in plain language. A subsystem document under `docs/` says how the modules fit
 together and why, and links down to the module READMEs. A decision record in
@@ -215,10 +169,11 @@ it is on, its role, or what may be done to it; that lives only in the gitignored
 holds for every board, such as how a test reaches one, is not such a description.
 
 A section is cited as a link to the file, then `§`, then the heading in double quotes, as
-[`docs/image.md`](docs/image.md) §"Building" is cited above. Lychee checks the link and its `#fragment`
+[`docs/image.md`](docs/image.md) §"Setting up a build host" is cited above. Lychee checks the link and its `#fragment`
 offline and not the `§"Heading"` after it, so a cited heading is checked by reading. Links are
 relative and resolve from the citing file's directory, a leading `/` fails, and a directory link is
-never anchored: anchor its `README.md`. A new document gets a row in the index above.
+never anchored: anchor its `README.md`. A new document gets a row in the
+[documentation index](docs/README.md).
 
 ### Issues
 
@@ -228,16 +183,16 @@ Issues block each other through GitHub's native dependency edges, never through 
 
 - A listed recipe carries `[group()]`, then `[doc()]`, and a body that is a call to one tool or a
   short sequence of `just` and tool calls. No `if`, `case`, loop, `trap`, heredoc or `ssh` goes in the
-  Justfile: that is a `tools/<recipe>.sh` the recipe calls in one line.
+  Justfile: that is a script in `tools/`, named for the recipe, that it calls in one line.
 - The Justfile carries no comments: `[doc()]` is the documentation, and a fact a reader needs goes in
   the doc text or in the document that owns it. `help` stays ungrouped at the top of the list and
   `default` is `[private]`.
 - Groups are setup, build, card, board, look, check and audit. `card` holds what writes a card; `board`
   holds whatever changes a running board; `look` holds the reads that leave it as they found it;
   `check` holds checks over the repository's own files.
-- A recipe or tool runs at the committed `HEAD` of the checkout it is called from; uncommitted edits
-  reach neither a build nor a board. How a recipe reaches a board, and what it holds while it does, is
-  [`docs/device.md`](docs/device.md) §"Reaching a board" and [`docs/image.md`](docs/image.md) §"Building".
+- A recipe or tool runs in the checkout it is called from, on its working tree. `just flash` does not: it
+  writes an image Jenkins built ([`docs/device.md`](docs/device.md) §"Configuring a card"). How a recipe
+  reaches a board is [`docs/device.md`](docs/device.md) §"Reaching a board".
 - The Justfile puts `.venv/bin` first on `PATH`, so a recipe runs `python3` and every tool the dev
   environment pins from the repository's venv.
 - Names are kebab-case and say what the operator gets. Recipes for one board's state share the prefix

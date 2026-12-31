@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 
 # how long the cleanup of a snapshot of the whole journal may take on the board
 _CLEANUP_ORDER_TIMEOUT_SECONDS = 900
+# how long journald may take to move to the log put back
+_RESTORE_LOG_TIMEOUT_SECONDS = 60
 
 # how long before a power cut TST038 puts the last clock save, short of the period of kiosk-clock-epoch-save.timer
 _LAST_SAVE_BEHIND_SECONDS = 300
@@ -117,13 +119,13 @@ class System(Part):
         """Restart the board, with the start that follows logging a marker before its journal is flushed.
 
         The next start is armed first (`_arm_marker`). The board is then restarted cleanly, or, for
-        `power_cut`, has its power cut through the bench's plug. Once the board answers, the wait is for
+        `power_cut`, has its power cut through the board's plug. Once the board answers, the wait is for
         the journal's live file to be ended by the first synchronisation (`kiosk-journal-rotate.service`).
         The check is invalid unless the board is in a new boot and the marker is proven logged in it, by
         the kernel log, before `kiosk-journal-flush.service` started; or if the rotate did not run.
 
         Args:
-            power_cut: cut the power instead of restarting; needs the bench's switched plug.
+            power_cut: cut the power instead of restarting; needs the board's switched plug.
 
         Returns:
             The marker and the boot it was logged in.
@@ -132,28 +134,75 @@ class System(Part):
         marker = str(uuid.uuid4())
         old_boot = board.boot_id()
         board.cleanup.callback(self.remove_start_marker_files)
-        self._arm_marker(marker)
+        self._arm_marker(marker, before="kiosk-journal-flush.service")
         if power_cut:
             board.cut_power()
         else:
             board.restart()
         boot_id = board.boot_id()
-        lines = board.run(
-            f"cat {start_logs.MARKER_RECORD_PATH} 2>/dev/null; dmesg | grep -F {marker} | sed 's/^/kmsg /'; "
-            "systemctl show -p ExecMainStartTimestampMonotonic kiosk-journal-flush.service",
-            check=True,
-        ).stdout
-        logged_at = next((float(line.split()[1]) for line in lines if line.startswith("marker ")), None)
-        flush = next((int(line.split("=", 1)[1]) / 1e6 for line in lines if line.startswith("ExecMain")), 0.0)
-        with invalid_if(f"the start did not log the marker before the journal flush: {lines}"):
-            assert boot_id != old_boot, "the board is not in a new boot"
-            assert logged_at is not None, "the marker unit did not run"
-            assert any(line.startswith("kmsg ") for line in lines), "the marker is not in the kernel log"
-            assert flush > 0, "the journal flush did not run"
-            assert logged_at < flush, f"the marker was logged at {logged_at} s, the flush started at {flush} s"
+        with invalid_if("the board is not in a new boot"):
+            assert boot_id != old_boot
+        self._confirm_marker_logged_before("kiosk-journal-flush.service", marker)
         with invalid_if("the journal's live file was not ended after the clock was synchronised"):
             board.seconds_until(Unit(board, "kiosk-journal-rotate.service").is_active)
         return StartMarker(marker, boot_id)
+
+    def restart_with_log_storage_late(self) -> str:
+        """Restart the board, its log storage as flashing the card leaves it and mounted last, logging a marker first.
+
+        The log on `/data` is set aside, and what an earlier start made of it in the root file system, under the mount
+        point, is removed, so the start finds no log folder on either; `/var/log` is in memory and starts empty. The
+        rest of `/data` stays. A one-shot unit (`_arm_marker`) holds back both units that mount `/data`
+        (`start_logs.STORAGE_MOUNTERS`) until nothing else in the start is running, so all that is left waits for the
+        storage; then it logs the marker, lets the mount go and removes itself. If that removal failed, the unit is
+        removed before this returns, while the board still runs the slot the unit is in. The log is put back when the
+        test ends (`restore_log`). The check is invalid unless the start came to rest before the marker, and the marker
+        is proven logged before the storage was mounted.
+
+        Returns:
+            The marker, once the storage is mounted.
+        """
+        board = self._board
+        marker = str(uuid.uuid4())
+        board.cleanup.callback(self.restore_log)
+        board.cleanup.callback(self.remove_start_marker_files)
+        self._arm_marker(marker, before=start_logs.STORAGE_MOUNTERS, hold=start_logs.HOLD_UNTIL_QUIET)
+        root = "/run/test-root"
+        board.run(
+            f"mkdir -p {root} && mount --bind / {root} && "
+            f"(rm -rf {root}{start_logs.LOG_DIR}; removed=$?; umount {root} && exit $removed)",
+            check=True,
+        )
+        board.restart_with(
+            f"test ! -e {start_logs.LOG_ASIDE_DIR} && mv {start_logs.LOG_DIR} {start_logs.LOG_ASIDE_DIR} "
+            "&& systemctl reboot"
+        )
+        board.seconds_until(Unit(board, "data.mount").is_active)
+        lines = self._confirm_marker_logged_before("data.mount", marker)
+        with invalid_if(f"the log storage was not mounted after everything that does not wait for it: {lines}"):
+            assert f"quiet {start_logs.QUIET_READS}" in lines
+        self.remove_start_marker_files()
+        return marker
+
+    def log_folder_on_storage(self) -> bool:
+        """Whether the log's folder is on the mounted `/data`.
+
+        Returns:
+            True if it is.
+        """
+        return self._board.run(f"test -d {start_logs.LOG_DIR}/journal").returncode == 0
+
+    def restore_log(self) -> None:
+        """Put back the log `restart_with_log_storage_late` set aside, if there is one, and delete the log since then.
+
+        journald lets go of `/data` for the swap; only what it logs during the swap is added to the log put back.
+        """
+        self._board.run(
+            f"if [ -d {start_logs.LOG_ASIDE_DIR} ]; then journalctl --relinquish-var && rm -rf {start_logs.LOG_DIR} "
+            f"&& mv {start_logs.LOG_ASIDE_DIR} {start_logs.LOG_DIR} && journalctl --flush; fi",
+            check=True,
+            timeout=_RESTORE_LOG_TIMEOUT_SECONDS,
+        )
 
     def save_clock_behind_newest_log(self) -> None:
         """Leave the newest journal file newer than the last scheduled save of the clock.
@@ -203,30 +252,56 @@ class System(Part):
             f"rm -rf {start_logs.SNAPSHOT_DIR} {start_logs.SCRIPT_PATH} {start_logs.MARKER_RECORD_PATH}", check=True
         )
 
-    def _arm_marker(self, marker: str) -> None:
-        """Have the next start log `marker` before its journal is flushed, until the test ends.
+    def _confirm_marker_logged_before(self, unit: str, marker: str) -> list[str]:
+        """Fail the check as invalid unless this start logged `marker` before `unit` started.
+
+        Args:
+            unit: the unit the marker had to precede.
+            marker: the line `_arm_marker` had the start log.
+
+        Returns:
+            What was read: the marker unit's record, the marker's lines in the kernel log, and when `unit` started.
+        """
+        lines = self._board.run(
+            f"cat {start_logs.MARKER_RECORD_PATH} 2>/dev/null; dmesg | grep -F {marker} | sed 's/^/kmsg /'; "
+            f"systemctl show -p InactiveExitTimestampMonotonic {unit}",
+            check=True,
+        ).stdout
+        logged_at = next((float(line.split()[1]) for line in lines if line.startswith("marker ")), None)
+        started = next((int(line.split("=", 1)[1]) / 1e6 for line in lines if line.startswith("InactiveExit")), 0.0)
+        with invalid_if(f"the start did not log the marker before {unit}: {lines}"):
+            assert logged_at is not None, "the marker unit did not run"
+            assert any(line.startswith("kmsg ") for line in lines), "the marker is not in the kernel log"
+            assert started > 0, f"{unit} did not start"
+            assert logged_at < started, f"the marker was logged at {logged_at} s, {unit} started at {started} s"
+        return lines
+
+    def _arm_marker(self, marker: str, *, before: str, hold: str = "") -> None:
+        """Have the next start log `marker` before it starts `before`, until the test ends.
 
         Puts a one-shot unit in `/etc`, enabled for `sysinit.target`, ordered after journald and before
-        `kiosk-journal-flush.service`. It logs `marker` under `kiosk-log-marker` into the runtime journal,
+        `before`. It logs `marker` under `kiosk-log-marker` into the runtime journal,
         which the flush then moves to `/data`. It also writes it to the kernel log, which the journal's cleanup
         cannot delete, as proof the start logged it. It records its uptime in `/run`, and removes itself. It holds
-        nothing on `/data`. `restart_logging_marker` removes it when the test ends (`remove_start_marker_files`),
+        nothing on `/data`. The caller removes it when the test ends (`remove_start_marker_files`),
         and `install_candidate` removes what a dead run left.
 
         Args:
             marker: the line the start logs.
+            before: the unit, or units separated by spaces, that start only once the marker is logged.
+            hold: shell commands the unit runs before it logs the marker, each ended by `;`.
         """
         unit = Unit(self._board, start_logs.MARKER_UNIT)
         # `$$` is systemd's literal `$`
         command = (
-            f"echo {marker} | systemd-cat -t kiosk-log-marker; echo {marker} > /dev/kmsg; "
-            f'read up _ < /proc/uptime; echo "marker $$up" > {start_logs.MARKER_RECORD_PATH}'
+            f"{hold}echo {marker} | systemd-cat -t kiosk-log-marker; echo {marker} > /dev/kmsg; "
+            f'read up _ < /proc/uptime; echo "marker $$up" >> {start_logs.MARKER_RECORD_PATH}'
         )
         unit.install(
             "[Unit]\n"
             "DefaultDependencies=no\n"
             "After=systemd-journald.service\n"
-            "Before=kiosk-journal-flush.service\n"
+            f"Before={before}\n"
             "[Service]\n"
             "Type=oneshot\n"
             f"ExecStart=/bin/sh -c '{command}'\n"

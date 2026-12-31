@@ -8,8 +8,8 @@ into per-window CPU and I/O figures. The recipe installs the binary at `/usr/bin
 
 ## How it fits
 
-- `just kiosk-diagnose <board> -k boot_profile -rP` runs the whole cycle through
-  `tests/diagnostics/test_boot_profile.py` on that board: copy the unit onto
+- The `boot_profile` diagnostic, `tests/diagnostics/test_boot_profile.py`
+  ([`docs/testing.md`](../../../docs/testing.md) §"Running it"), runs the whole cycle: copy the unit onto
   the board (the image carries the binary), enable, reboot, wait out the observer window, pull the samples and the
   matching journal, run the analyzer. The unit's `ExecStopPost=` removes the unit
   when it stops.
@@ -18,6 +18,9 @@ into per-window CPU and I/O figures. The recipe installs the binary at `/usr/bin
 - The output header carries the sampler's own CPU cost (`self_cpu_us`) and the count of samples
   that missed their grid slot (`late`). `#M` lines list each kernel module with the time it first
   appeared in `/proc/modules`.
+
+`kiosk-bootprof_test.cpp`, beside the recipe, is the unit test of the C file;
+[the testing tiers](../../../docs/testing.md) §"Unit tests" say how it is built.
 
 Part of [the testing tiers](../../../docs/testing.md) §"Running it".
 

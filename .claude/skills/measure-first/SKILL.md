@@ -4,7 +4,7 @@ description: >-
   Look at and measure the board instead of inferring. Diagnose a running wisekiosk device that has
   no keyboard and a display whose correct state is a black screen: pick the cheapest instrument that
   can fail (a look through a `just` recipe, or a measurement as a diagnostic test under
-  tests/diagnostics run through the bench driver), pick a metric that tracks what a person sees on
+  tests/diagnostics), pick a metric that tracks what a person sees on
   the panel, A/B without the board's own drift faking the result, test a hypothesis with a cheap
   injection before paying for a build, and question the mechanism when tuning plateaus. Invoke when
   the kiosk is unreachable, blank, stale, slow to come up or suspected of leaking memory, when the
@@ -22,8 +22,8 @@ replaces looking at the panel with reading something definite. The ordered loop 
 ## A look, or a measurement
 
 A **look** reads state and changes nothing, so it is a `just` recipe. A **measurement** is a number
-something is acted on, so it is a pytest case under `tests/diagnostics` run with `just kiosk-diagnose`:
-outside the driver a board is only inspected, as [`docs/testing.md`](../../../docs/testing.md)
+something is acted on, so it is a pytest case under `tests/diagnostics` run through the pipeline:
+outside the pipeline a board is only inspected, as [`docs/testing.md`](../../../docs/testing.md)
 §"Running it" says.
 
 | Question | Instrument |
@@ -33,23 +33,22 @@ outside the driver a board is only inspected, as [`docs/testing.md`](../../../do
 | Is the browser fetching the page, and did its scripts run? | A new case under `tests/diagnostics` |
 | The board does not answer and its address is unknown | the [find-board](../find-board/SKILL.md) skill |
 | Is memory flat or climbing over hours? | TST014 in `tests/target_suite/test_memory.py`, run with `--periodic` for its 60 minutes and `--soak` for the day-long run |
-| Where is boot time going? | `just kiosk-diagnose <board> -k boot_profile -rP`, which runs [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
+| Where is boot time going? | The `boot_profile` diagnostic, [`tests/diagnostics/test_boot_profile.py`](../../../tests/diagnostics/test_boot_profile.py) |
 | Any other number | A new case under `tests/diagnostics` |
 
 Reach for the cheapest instrument that can *fail*: a look costs seconds, a boot profile costs a boot
 of the thing under diagnosis. Read the soak log before rebooting a degraded board, as a reboot
-destroys the only series that could say what was happening: `uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'kiosk-soak.sh --summary'`,
+destroys the only series that could say what was happening: `tools/kiosk-ssh.sh <board> 'kiosk-soak.sh --summary'`,
 read as [the kiosk-soak README](../../../meta-wisekiosk/recipes-core/kiosk-soak/README.md) says.
 
 ## A measurement is a diagnostic test
 
 A number taken through an ad hoc script or an ssh one-liner carries no provenance and is not
-evidence; the runner's record names the board and the commit. The test reaches the board through
+evidence; the pipeline's record names the commit and the Jenkins agent. The test reaches the board through
 `tests/board/`: `board.app.turn_the_inspector_on` and `board.app.inspector.evaluate` run script in the
 page, and the board's cleanup undoes every change a part makes.
 
-A measurement is a case in the diagnostics bank, run with `just kiosk-diagnose`;
-[`docs/testing.md`](../../../docs/testing.md) §"Running it" defines the bank.
+[`docs/testing.md`](../../../docs/testing.md) §"Running it" defines the diagnostics bank and gives the run that counts.
 
 A diagnostic records what it measured and judges nothing unless a bound already exists; a check
 against a requirement's bound belongs in the target suite under that requirement

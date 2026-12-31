@@ -20,7 +20,7 @@ because a non-zero exit aborts the install.
   the slot's rootfs; this hook is the point where the new slot is writable and the old system still knows
   the identity. A new identity per update would give each slot its own journal namespace, and
   `SystemMaxUse` is enforced per machine-id.
-- Every install goes through [`tools/kiosk-install.sh`](../../../tools/kiosk-install.sh), which serves
+- Every install goes through [`tools/kiosk-install.py`](../../../tools/kiosk-install.py), which serves
   the bundle to the board over HTTP; why it is streamed and adaptive is
   [`docs/updates.md`](../../../docs/updates.md) §"Delivering an update".
 - The rootfs is sized to its content by [`core-image-base.bbappend`](../images/README.md); `resize=true`

@@ -50,7 +50,7 @@ PHASES = [
 ]
 
 
-def journal_windows(sample_path: str):
+def journal_windows(sample_path: str) -> tuple[list[tuple[str, float, float]], dict[str, float] | None]:
     """Derive per-boot phase edges from the matching -o short-monotonic journal.
 
     Args:
@@ -80,7 +80,7 @@ def journal_windows(sample_path: str):
     return windows, marks
 
 
-def load_meta(path: str):
+def load_meta(path: str) -> dict[str, str]:
     """Header key=value pairs.
 
     kiosk-bootprof emits its own CPU cost here, so the instrument's overhead is always visible rather
@@ -103,7 +103,7 @@ def load_meta(path: str):
     return meta
 
 
-def load(path: str):
+def load(path: str) -> list[dict[str, float]]:
     """The sample file's rows, as FIELDS-keyed dicts.
 
     Args:
@@ -126,7 +126,7 @@ def load(path: str):
     return rows
 
 
-def delta(a: dict[str, float], b: dict[str, float], key: str):
+def delta(a: dict[str, float], b: dict[str, float], key: str) -> float:
     """How much one counter moved between two samples.
 
     Args:
@@ -140,7 +140,7 @@ def delta(a: dict[str, float], b: dict[str, float], key: str):
     return b[key] - a[key]
 
 
-def summarize(a: dict[str, float], b: dict[str, float]):
+def summarize(a: dict[str, float], b: dict[str, float]) -> dict[str, float] | None:
     """CPU and I/O between two samples, as fractions of wall time.
 
     Args:
@@ -173,7 +173,7 @@ def summarize(a: dict[str, float], b: dict[str, float]):
     }
 
 
-def bracket(rows: list[dict[str, float]], t0: float, t1: float):
+def bracket(rows: list[dict[str, float]], t0: float, t1: float) -> tuple[dict[str, float], dict[str, float]] | None:
     """Samples straddling [t0, t1); None if the window is not covered.
 
     Args:
@@ -182,7 +182,7 @@ def bracket(rows: list[dict[str, float]], t0: float, t1: float):
         t1: the window's end, in uptime seconds.
 
     Returns:
-        The (earlier, later) samples, or (None, None).
+        The (earlier, later) samples, or None.
     """
     lo = max((r for r in rows if r["up"] <= t0), key=lambda r: r["up"], default=None)
     hi = min((r for r in rows if r["up"] >= t1), key=lambda r: r["up"], default=None)
@@ -190,10 +190,10 @@ def bracket(rows: list[dict[str, float]], t0: float, t1: float):
         lo = min(rows, key=lambda r: r["up"])
     if hi is None:
         hi = max(rows, key=lambda r: r["up"])
-    return (lo, hi) if hi["up"] > lo["up"] else (None, None)
+    return (lo, hi) if hi["up"] > lo["up"] else None
 
 
-def report(path: str, rows: list[dict[str, float]]):
+def report(path: str, rows: list[dict[str, float]]) -> None:
     """Print one sample file's per-window figures and its boot totals.
 
     Args:
@@ -220,10 +220,10 @@ def report(path: str, rows: list[dict[str, float]]):
         f"{'idle_s':>8}{'rd_ios':>8}{'rd_ms':>8}{'wr_ios':>8}"
     )
     for name, t0, t1 in windows:
-        a, b = bracket(rows, t0, t1)
-        if a is None:
+        edges = bracket(rows, t0, t1)
+        if edges is None:
             continue
-        s = summarize(a, b)
+        s = summarize(*edges)
         if not s:
             continue
         print(
@@ -240,6 +240,9 @@ def report(path: str, rows: list[dict[str, float]]):
     first, last = rows[0], rows[-1]
     boot_end = min((r for r in rows if r["up"] >= 60.0), key=lambda r: r["up"], default=last)
     s = summarize(first, boot_end)
+    if s is None:
+        print("no boot totals: no wall or CPU time passed between the first sample and the 60 s mark", file=sys.stderr)
+        return
     print(f"{'-' * 77}")
     print(
         f"{'BOOT (to 60s)':<22}{s['wall']:>7.1f}{s['busy_pct']:>8.1f}"
@@ -263,7 +266,7 @@ def report(path: str, rows: list[dict[str, float]]):
     )
 
 
-def main():
+def main() -> None:
     """Report each sample file named on the command line; one with fewer than three samples is skipped."""
     for path in sys.argv[1:]:
         rows = load(path)

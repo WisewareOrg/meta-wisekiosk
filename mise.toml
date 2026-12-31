@@ -12,7 +12,18 @@ shellcheck = "0.12.0"
 mitmproxy = "12.3.2"
 "conda:zstd" = "1.6.0"
 7zip = "26.06"
+# Serves a bundle to the board that installs it. A mainline release: conda-forge's stable branch stops at 1.30.0.
+"conda:nginx" = "1.31.11"
+# The C compiler of the unit tests wise-ci builds; conda-forge ships one prebuilt for every host.
+"conda:gxx" = "16.2.0"
+# The unit-test framework the C unit tests link.
+"conda:gtest" = "1.18.0"
+# The bash that the bash scripts, their bats tests and bats itself run under (shell.md's LANG-3 row).
+"conda:bash" = "5.3"
+# The shell and applets the bats tests run the shipped busybox scripts under: upstream's build, not the board's
+# (departures.md, SH-8).
+"http:busybox" = { version = "1.35.0", url = "https://busybox.net/downloads/binaries/{{ version }}-x86_64-linux-musl/busybox" }
 
 [env]
-# Without it, uv builds the .venv on a Python it finds itself, and keeps one built on another, around the pin.
+# The Python uv builds the .venv on: docs/image.md, "Setting up a build host".
 UV_PYTHON = { value = "{{ exec(command='command -v python3') }}", tools = true }

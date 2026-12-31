@@ -3,6 +3,18 @@ header:
   includes:
     - includes/rauc.yaml
 
+# docs/image.md §"Setting up a build host" says what each is.
+env:
+  BB_HASHSERVE: null
+  SSTATE_MIRRORS: null
+  SOURCE_MIRROR_URL: null
+
+local_conf_header:
+  source-mirror: |
+    INHERIT += "${@'own-mirrors' if d.getVar('SOURCE_MIRROR_URL') else ''}"
+    BB_GIT_SHALLOW = "${@'1' if d.getVar('SOURCE_MIRROR_URL') else '0'}"
+    BB_GENERATE_SHALLOW_TARBALLS = "${@'1' if d.getVar('SOURCE_MIRROR_URL') else '0'}"
+
 defaults:
   repos:
     branch: scarthgap
@@ -74,9 +86,3 @@ repos:
     branch: scarthgap/go
     commit: 9d6bbf30ae47275db2adc427d08bb3bd6cd14fe5
     path: "sources/meta-lts-mixins-go"
-
-local_conf_header:
-  # The host's shared hash-equivalence server, mounted at /hashserv by tools/kas-run.sh
-  # (docs/image.md §"Setting up a build host").
-  bitbake-hashserv: |
-    BB_HASHSERVE = "unix:///hashserv/hashserv.sock"

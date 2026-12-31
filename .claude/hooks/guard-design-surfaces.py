@@ -36,9 +36,9 @@ def relative(path: str) -> str:
 
 # Generated or fetched paths, each with the command that regenerates it.
 GENERATED = [
-    (r"^build/|/build/", "just build (bitbake writes this tree)"),
+    (r"^build/|/build/", "docker compose run --rm build (bitbake writes this tree)"),
     (r"^sources/|/sources/", "kas, from the commit pinned in includes/base.yaml"),
-    (r"meta-wisekiosk/conf/build-rev\.inc$", "meta-wisekiosk/classes/write-build-rev.sh, before every build"),
+    (r"meta-wisekiosk/conf/build-rev\.inc$", 'the writer docs/image.md, "Building", names, before every build'),
 ]
 
 # Gitignored operator state.
@@ -56,7 +56,7 @@ DESIGN = [
 ]
 
 
-def reminder(path: str):
+def reminder(path: str) -> str | None:
     """The self-check reminder for an edited path, if it is a generated artifact or a design surface.
 
     Args:
@@ -105,7 +105,7 @@ def reminder(path: str):
     return None
 
 
-def main():
+def main() -> int:
     """Read the hook's input from stdin and inject the reminder for the edited path, if any.
 
     Returns:

@@ -4,10 +4,7 @@ Reads the board's radio, applies TST008's load with `Network.load`, and reads th
 records the load's rate and `Radio.properties` of the two reads: the signal at each edge and the
 counters' deltas across the window, or why there are none. It judges nothing.
 
-Outside the regression suite: it reads the board and loads its network, and changes nothing on it, so
-it runs by hand on a running board, through the bench driver:
-
-    just kiosk-diagnose <board> -k radio_under_load -rP
+Outside the regression suite: it reads the board and loads its network, and changes nothing on it.
 """
 
 from collections.abc import Callable

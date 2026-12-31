@@ -25,7 +25,7 @@ This set is recorded while all four configured parks are open.
 
 ## Re-recording an existing set by hand
 
-There is no recording command in the runner or this layer — mitmproxy's own `mitmdump` is the
+There is no recording command in the plugin or this layer — mitmproxy's own `mitmdump` is the
 whole tool, the version `mise.toml` pins. After a one-time `mise trust` in the checkout, point it at a
 scratch HAR path:
 
@@ -37,7 +37,7 @@ mitmproxy writes its CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first start.
 
 The URLs to record are the ones the instance itself requested in a run of the set's test, served
 and killed alike — after an app change, the failing run. That run's flow file,
-`proxy-<test>-<n>.flows` beside its `report.jsonl` (WiseBenchManager's README, "The record"),
+`proxy-<test>-<n>.flows` under pytest's temporary folder on the board's agent,
 holds every one of them, and mitmproxy lists them with full URLs:
 
 ```sh

@@ -3,7 +3,8 @@
 systemd-analyze verify and systemctl is-enabled read the unpacked rootfs directly.
 --recursive-errors=no is load-bearing: without it, verify fails a unit over a
 generator-produced dependency (data.mount, from /etc/fstab) that a static extracted tree
-never has, even though the named unit itself is fine.
+never has, even though the named unit itself is fine. --man=no: a unit's man pages would be looked up on the
+machine running the test, not in the image.
 """
 
 import configparser
@@ -66,7 +67,7 @@ def verify(rootfs: Path, unit: str) -> subprocess.CompletedProcess[str]:
         How it ended.
     """
     return subprocess.run(
-        ["systemd-analyze", "verify", f"--root={rootfs}", "--recursive-errors=no", unit],
+        ["systemd-analyze", "verify", "--man=no", f"--root={rootfs}", "--recursive-errors=no", unit],
         capture_output=True,
         text=True,
         check=False,

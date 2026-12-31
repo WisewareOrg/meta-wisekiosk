@@ -5,35 +5,17 @@ require wisekiosk-src.inc
 
 LIC_FILES_CHKSUM = "file://LICENSE;md5=ff8f37ef1b2dd140232b20d67501377f"
 
-# `;dev=1`: every package in the shrinkwrap is a devDependency, so the closure is empty without it.
-# The npmsw path is literal, not searched through FILESPATH. destsuffix puts node_modules beside
-# the app's package.json, where node resolves imports by walking up.
-SRC_URI += "npmsw://${THISDIR}/${BPN}/npm-shrinkwrap.json;dev=1;destsuffix=git/frontend"
-
-# Fatal when the gitignored npm-shrinkwrap.json, written by app-deps.py, or its .srcrev
-# stamp is missing or stale for this SRCREV. mark_dependency makes a changed mtime on either file
-# invalidate the cached parse, since neither is `require`d.
-python () {
-    import os
-    shrinkwrap = os.path.join(d.getVar('THISDIR'), d.getVar('BPN'),
-                               'npm-shrinkwrap.json')
-    stamp = shrinkwrap + '.srcrev'
-    bb.parse.mark_dependency(d, shrinkwrap)
-    bb.parse.mark_dependency(d, stamp)
-    recorded = open(stamp).read().strip() if os.path.exists(stamp) else None
-    if not os.path.exists(shrinkwrap) or recorded != d.getVar('SRCREV'):
-        bb.fatal("npm-shrinkwrap.json is missing or stale for this SRCREV: "
-                 "run `just build`, or any other entry point that runs "
-                 "app-deps.py, before bitbake.")
-}
-
-# Build-host only, no `inherit npm`: npmsw places the closure and the output is the vite bundle.
+# Build-host only, no `inherit npm`: the output is the vite bundle, never a node package.
 DEPENDS = "nodejs-binary-native"
 
 S = "${WORKDIR}/git"
 
+# The app's packages, each checked against its package-lock.json.
+do_compile[network] = "1"
+
 do_compile() {
     cd ${S}/frontend
+    npm ci --ignore-scripts --no-audit --no-fund --cache ${WORKDIR}/npm-cache
     # orval emits through prettier; fail when it does not resolve.
     node --input-type=module -e "await import('prettier')" || bbfatal "prettier not importable; orval would emit unformatted code"
     node node_modules/orval/dist/bin/orval.mjs

@@ -8,9 +8,7 @@ be matched to the update that preceded it. The window's stall count is taken wit
 and its overhead unmeasured, so it is not comparable to TST009's bound.
 
 Outside the regression suite: it puts the board behind the replay and turns the inspector on for the run, as
-TST009 does, and its cleanup undoes both, so it runs by hand on a running board, through the bench driver:
-
-    just kiosk-diagnose <board> -k stall_timeline -rP
+TST009 does, and its cleanup undoes both.
 """
 
 import json

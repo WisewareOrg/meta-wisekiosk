@@ -1,8 +1,0 @@
-[hooks]
-precondition = "true"
-build        = "just build"
-bundle       = "just kiosk-bundle"
-
-[tests]
-host_suite   = "tests/host_suite"
-target_suite = "tests/target_suite"

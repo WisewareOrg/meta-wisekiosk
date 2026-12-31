@@ -1,12 +1,19 @@
-"""Host suite: the rootfs the build hook produced is attributable to this commit."""
+"""Host suite: the built rootfs names the commit it was built from."""
 
 import subprocess
+from pathlib import Path
 
-import just_values
 
+def test_the_image_names_the_commit_it_was_built_from(rootfs: Path) -> None:
+    """The rootfs's /etc/buildinfo line for this layer ends with the checkout's HEAD; an edited tree's ends with a note.
 
-def test_reproducibility_gate():
-    """The build hook's rootfs names a clean, pushed HEAD (reproducibility-gate.sh)."""
-    image = just_values.evaluate("rootfs-file")
-    result = subprocess.run(["tools/reproducibility-gate.sh", "--image", image], check=False)
-    assert result.returncode == 0
+    Args:
+        rootfs: the unpacked root filesystem.
+    """
+    head = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    lines = (rootfs / "etc/buildinfo").read_text().splitlines()
+
+    layers = [line for line in lines if line.startswith("meta-wisekiosk ")]
+    assert len(layers) == 1, f"/etc/buildinfo names this layer {len(layers)} times, not once: {lines!r}"
+    assert layers[0].endswith(f":{head}"), f"/etc/buildinfo says {layers[0]!r}, not commit {head}"

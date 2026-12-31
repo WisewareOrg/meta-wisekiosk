@@ -4,24 +4,20 @@ sources/
 .kas_shell_history
 secrets.yaml
 
+# This machine's settings for compose.yaml and the Justfile, the Jenkins login among them.
+.env
+
 # Operator notes and local/keys, the RAUC key the fleet trusts.
 local/
 
 # Agent scratch space: drafts, seeded-defect fixtures, tool output.
 scratchpad/
 
-# Written by the WiseBenchManager runner: report.jsonl and run.json per run.
+# Written by the Jenkinsfile: each suite's JUnit report, and the archive of what Yocto recorded.
 records/
 
-# Written by meta-wisekiosk/classes/write-build-rev.sh before every build.
+# The build stamp, written before every build.
 meta-wisekiosk/conf/build-rev.inc
-
-# Written by meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py before every build.
-meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-backend-go-mods.inc
-
-# Written by meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py before every build; the .srcrev stamp records the pinned commit it matches.
-meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-frontend/npm-shrinkwrap.json
-meta-wisekiosk/recipes-wisekiosk/wisekiosk/wisekiosk-frontend/npm-shrinkwrap.json.srcrev
 
 # Per-checkout state under .claude/.
 .claude/settings.local.json

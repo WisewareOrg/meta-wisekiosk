@@ -9,6 +9,9 @@ RequiresMountsFor=/data
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# The log folder is made here, after the mount, because the tmpfiles run at boot may precede it and
+# leave the folder hidden under /data.
+ExecStartPre=/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/99-kiosk-journal.conf
 ExecStart=/usr/bin/journalctl --flush
 
 [Install]

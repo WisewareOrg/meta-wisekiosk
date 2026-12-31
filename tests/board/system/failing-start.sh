@@ -21,7 +21,7 @@
 #   rc=N                            the exit status of removing brcmfmac_wcc
 #   wlan0_after=0|1                 whether wlan0 was still there after it
 #   gave_up=1                       GIVE_UP_UNIT restarted this start
-set -u
+set -eu
 record=$1
 give_up_s=$2
 give_up_unit=$3
@@ -29,42 +29,51 @@ fault=$4
 starts=$5
 
 log() {
-    echo "$*" >> "$record"
+  echo "$*" >>"$record"
 }
 
 touch "$record"
-[ "$(grep -c '^boot=' "$record")" -lt "$starts" ] || exit 0
-log "boot=$(cat /proc/sys/kernel/random/boot_id)"
+boots=$(grep -c '^boot=' "$record") || true
+[ "$boots" -lt "$starts" ] || exit 0
+boot_id=$(cat /proc/sys/kernel/random/boot_id)
+log "boot=$boot_id"
 log "fault=$fault"
 if ! systemd-run --unit="$give_up_unit" --on-boot="$give_up_s" --timer-property=AccuracySec=1s /bin/sh -c \
-    "ip -4 addr show dev wlan0 | grep -q inet || { echo gave_up=1 >> $record; sync; systemctl reboot; }"; then
-    log give_up=0
-    exit 0
+  "ip -4 addr show dev wlan0 | grep -q inet || { echo gave_up=1 >> $record; sync; systemctl reboot; }"; then
+  log give_up=0
+  exit 0
 fi
 log give_up=1
 if [ "$fault" = crash ]; then
-    sync
-    echo c > /proc/sysrq-trigger
-    log survived=1
-    sync
-    exit 0
+  sync
+  echo c >/proc/sysrq-trigger || true
+  log survived=1
+  sync
+  exit 0
 fi
-if ! udevadm wait --timeout="$give_up_s" /sys/class/net/wlan0; then log wlan0=0; exit 0; fi
+if ! udevadm wait --timeout="$give_up_s" /sys/class/net/wlan0; then
+  log wlan0=0; exit 0
+fi
 log wlan0=1
-started=$(systemctl show -p InactiveExitTimestampMonotonic --value kiosk-wifi-reload.service)
+started=$(systemctl show -p InactiveExitTimestampMonotonic --value kiosk-wifi-reload.service) || started=
 case "$started" in
-0) log recovery=none ;;
-"" | *[!0-9]*) log recovery=unknown; exit 0 ;;
-*) log recovery=started; exit 0 ;;
+  0) log recovery=none ;;
+  "" | *[!0-9]*)
+    log recovery=unknown; exit 0
+    ;;
+  *)
+    log recovery=started; exit 0
+    ;;
 esac
 if [ "$fault" = wifi ]; then
-    if mkdir -p /run/modprobe.d && echo "install brcmfmac /bin/false" > /run/modprobe.d/test-failing-start.conf; then
-        log rule=ok
-    else
-        log rule=failed
-        exit 0
-    fi
+  if mkdir -p /run/modprobe.d && echo "install brcmfmac /bin/false" >/run/modprobe.d/test-failing-start.conf; then
+    log rule=ok
+  else
+    log rule=failed
+    exit 0
+  fi
 fi
-modprobe -r brcmfmac_wcc
-log "rc=$?"
+rc=0
+modprobe -r brcmfmac_wcc || rc=$?
+log "rc=$rc"
 if [ -e /sys/class/net/wlan0 ]; then log wlan0_after=1; else log wlan0_after=0; fi
