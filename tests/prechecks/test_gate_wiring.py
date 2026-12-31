@@ -150,7 +150,7 @@ class TestInSuiteBuildsRunKasRun:
 def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_the_image(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`Updates.bench_image_install_command` gives `just kiosk-install` the place as `board` and the image as `bundle`.
+    """`Updates.bench_image_install_command` gives `just kiosk-install` the board as `board` and the image as `bundle`.
 
     Args:
         monkeypatch: puts the suite's modules on the import path.
@@ -160,11 +160,11 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
     from board.updates import Updates
     from just_values import recipe_parameters
 
-    mock_board = SimpleNamespace(place="a-place")
+    mock_board = SimpleNamespace(board="a-board")
     command = Updates(cast("Board", mock_board)).bench_image_install_command(Path("/bench/image.raucb"))
 
     assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
     given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))
-    assert given == {"board": "a-place", "bundle": "/bench/image.raucb"}, (
-        f"the recipe's parameters get {given}; board is the place and bundle is the image"
+    assert given == {"board": "a-board", "bundle": "/bench/image.raucb"}, (
+        f"the recipe's parameters get {given}; board is the board and bundle is the image"
     )

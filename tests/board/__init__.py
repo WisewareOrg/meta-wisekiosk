@@ -69,12 +69,12 @@ class Board:
 
     Attributes:
         app: the WiseKiosk app on the board.
+        board: the board's name on the network, as the `just kiosk-*` recipes take it.
         cleanup: undoes, last first, what the test changed on the board.
         console: the board's consoles.
         host: `user@address` of the board, for `fresh_ssh_argv` only.
         mouse: a mouse attached to the board.
         network: the board's network.
-        place: the board's name on the network, as the `just kiosk-*` recipes take it.
         screen: the board's screen.
         system: the board's operating system.
         updates: RAUC and the board's install path.
@@ -91,12 +91,12 @@ class Board:
     """
 
     app: App
+    board: str
     cleanup: contextlib.ExitStack
     console: Console
     host: str
     mouse: Mouse
     network: Network
-    place: str
     screen: Screen
     system: System
     updates: Updates
@@ -129,7 +129,7 @@ class Board:
         self._ssh = target.get_driver("SSHDriver")
         service = target.get_resource("NetworkService")
         self.host = f"{service.username}@{service.address}"
-        self.place = service.address
+        self.board = service.address
         self.cleanup = contextlib.ExitStack()
         self.app = App(self)
         self.screen = Screen(self)

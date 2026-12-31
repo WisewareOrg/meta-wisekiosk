@@ -171,7 +171,7 @@ class Updates(Part):
         Returns:
             The command line.
         """
-        return ["just", "kiosk-install", self._board.place, str(bench_image)]
+        return ["just", "kiosk-install", self._board.board, str(bench_image)]
 
     def install_bench_image(self, bench_image: pathlib.Path) -> None:
         """Install the bench's image on the board, through `just kiosk-install`.
@@ -233,7 +233,7 @@ class Updates(Part):
         assert test.get_closest_marker("sends_update"), f"{test.nodeid} sends an update but is not marked sends_update"
         started = time.monotonic()
         tool = subprocess.Popen(
-            [str(_INSTALL_TOOL), self._board.place, str(bundle)],
+            [str(_INSTALL_TOOL), self._board.board, str(bundle)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
