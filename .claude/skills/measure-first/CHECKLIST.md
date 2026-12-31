@@ -9,8 +9,8 @@ list to check a number against before trusting it.
    arms interleaved `W,A,B,A,B,A`, an in-band landing check on the computed value.
 3. **Prove the parser both ways** on constructed payloads, landed and not landed, before it sees a
    board number.
-4. **Write the measurement as a diagnostic test** under `tests/diagnostics` and run it with
-   `just kiosk-diagnose` ([`docs/testing.md`](../../../docs/testing.md) §"Running it").
+4. **Write the measurement as a diagnostic test** under `tests/diagnostics` and run it
+   through the pipeline ([`docs/testing.md`](../../../docs/testing.md) §"Running it").
 5. **Inside the test, confirm the intended page loaded** before trusting the capture.
 6. **Capture** long enough that the warm-up block is a discard rather than a fraction of an arm.
 7. **Assert the payload is non-empty**, so an empty read fails the run and never scores as a null.

@@ -3,7 +3,8 @@
 The board is updated over the LAN and never needs its card pulled for one. Its card holds two
 complete root filesystems, slot A and slot B; it runs one, an update is written into the other, and
 U-Boot boots the new slot next. If the new slot does not come up, the board falls back to the old
-one by itself. Everything site-specific lives on `/data`, which both slots share, so an update
+one by itself. The network settings live on the boot partition and the app's on
+`/data`, and both slots share the two, so an update
 replaces the software and keeps the site.
 
 ```mermaid
@@ -115,7 +116,7 @@ What follows from that design (and from `resize=true`, as
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md) says):
 
 - A slot's first adaptive install hashes the slot to build its index, so it is the slowest.
-- The installing host needs Python 3.12 or later (the standard library alone), `nginx`, and a port the
+- The installing host needs Python 3.12 or later (the standard library alone), `nginx`, `curl`, and a port the
   board can reach at the address the host's ssh session comes from: `KIOSK_SERVE_PORT`, 8099 unless set,
   and in a container that port published under the same number. NAT or an ssh jump between the two breaks
   the install.
@@ -199,9 +200,8 @@ every copy ends updates for every board, leaving a card flash as the only way ba
 A clone without the key cannot build: recipe parsing stops on the missing `signing.cert.pem` rather
 than falling back to another key and producing an image the boards reject. Before a first build the
 key is restored from the backup, or, for a new fleet, made as in step 1 of "Rotating the signing key".
-A fresh key buys no access to boards that trust another; that takes a rotation, below. A Jenkins
-agent's workspace holds no key of its own: its environment names `PIPELINE_KEYS_DIR`, which
-the `Jenkinsfile` links at `local/keys`.
+A fresh key buys no access to boards that trust another; that takes a rotation, below. Where a
+Jenkins agent's keys come from is [`image.md`](image.md) §"Setting up a build host".
 
 A card holds the keyring of the key its image was built with; one written with the wrong keyring is repaired only by
 another flash.

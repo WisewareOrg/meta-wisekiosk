@@ -6,12 +6,12 @@ What proves a change is good enough to ship, at each tier.
 |---|---|---|
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (its README lists them); every unit test passes (the `python`, `shell` and `cpp` checks of the `wise-ci` job, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
 | Build (`docker compose run --rm build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally, and in Jenkins on every merge-queue entry; never in the GitHub Actions workflows, which do not build. |
-| Host (`tests/host_suite`) | Each check passes before any install: the rootfs names the commit the build started from, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | In Jenkins, on the build agent, after the build; a run started with `BUILD` off skips it. |
+| Host (`tests/host_suite`) | Each check of `tests/host_suite`, listed under "Running it", passes before any install. | In Jenkins, on the build agent, after the build; a run started with `BUILD` off skips it. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a board whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | Jenkins: one run on each board type per merge-queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule the site's Jenkins holds, with `PYTEST_ARGS` set to `--periodic` ("Running it"). Its result is the run's record, as for any run. |
 
 A test on a board runs on a real board through the Jenkins pipeline, whose record names the commit and
-the board runner it ran on: a recipe that parses is not a recipe that works.
+the Jenkins agent it ran on: a recipe that parses is not a recipe that works.
 
 ## Running the static checks by hand
 
@@ -36,13 +36,9 @@ test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it i
 SH-8 asks a bats test of each shell script, and nothing fails when one is missing. The helpers of the test setup, such
 as `tests/just_values.py`, have no tests of their own.
 
-No Python file here is product code, a departure from LANG-17 that `departures.md` states, with its reason and
-what reopens it. `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
-names no test word. A Python test is written for the behaviour it checks, never for a coverage figure.
-A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
-`files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
-`python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
-(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, under
+Which Python files are product code is `departures.md`'s LANG-17 entry. A Python test is written for the behaviour it
+checks, never for a coverage figure. A unit test of a shipped script is a Python `<script>_test.py` in its recipe's
+directory, beside `files/`, or a `.bats` file there, which runs the script under
 busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/testing/busybox.sh`; the busybox is
 pinned in `mise.toml`), at another build than the board's, a departure `departures.md` states with what it leaves
 unshown. Bats itself, and the bash scripts its tests start, run under the bash `mise.toml` pins, which must be first on
@@ -203,9 +199,6 @@ Every install the target suite makes goes through [`tools/kiosk-install.py`](../
 so the agent needs what any installing host needs ([`updates.md`](updates.md) §"Delivering an
 update"); an install that cannot reach the agent's server fails to fetch the bundle.
 
-A run with `BUILD` off runs the target suite only: no Build or Host tests step, and `bench_candidate` stays
-`None`, so it tests a running board without a build and installs nothing.
-
 Every dedicated test on a board is a pytest case under `tests/`, run through the pipeline with
 `PYTEST_ARGS` set to `-k <name>` — never an ad hoc script, loop or ssh one-liner. A test
 driven outside the pipeline carries none of its provenance, and its result is not evidence for a
@@ -213,25 +206,28 @@ review, an investigation or a PR. Outside the pipeline, a board is only inspecte
 read, and nothing on it changes.
 
 `tests/diagnostics` is the bank of diagnostics for a running board: each case runs against the board as it is,
-without a build, and leaves it as it found it, so any case is safe to run with the rest. `just kiosk-diagnose` runs the whole
-bank, and `just kiosk-diagnose -k <name> -rP` one case; the recipe never builds, and leaves the
-target suite out. It reaches the board `LG_ENV` describes, `/board/env.yaml` unless set. A session handed a build is refused before any test.
+without a build, records what it measured, and puts back what it changed. A run that counts is a Jenkins run with
+`BUILD` off and `PYTEST_ARGS` set to `tests/diagnostics -k <name> -rP`; the pipeline always names `tests/target_suite`
+too, so the `-k` is what leaves that suite out. A session handed a build is refused before any test.
 
-`just kiosk-diagnose -k radio_under_load` reads the board's radio before and after the network load
+`just kiosk-diagnose -k <name> -rP` runs a case by hand, on the board `LG_ENV` describes, `/board/env.yaml` unless set.
+That is a look at a board, never evidence. `radio_under_load` alone changes nothing on the board, so it alone is run by
+hand. The others change it while they run: `card_frame_stutter`, `frame_cpu_profile`, `stall_timeline` and `update_cost`
+put it behind the replay and turn the inspector on, `boot_profile` installs a unit and restarts it, and
+`wifi_crash_restart` crashes it.
+
+`-k radio_under_load` reads the board's radio before and after the network load
 TST008<!-- Sustained network load --> applies, and records the load's rate, the signal at each edge
-and the counters' deltas across the load; it judges nothing. It changes nothing on the board, so it
-runs against a running board.
+and the counters' deltas across the load; it judges nothing.
 
 Four diagnostics take TST009<!-- Motion stutter measured -->'s window on the replayed page apart, and
 record what they find without judging it: `-k card_frame_stutter` counts the window's stalls with the
 park cards' frame as built and with it stripped; `-k frame_cpu_profile` records each process's CPU time
 across the window and the page's DOM change count; `-k stall_timeline` records when the page's long
 frames fall against when its DOM changes; and `-k update_cost` splits each long frame into the page's
-own script and the engine's style, layout and paint. Each puts the board behind the replay and turns the
-inspector on for the run, as TST009<!-- Motion stutter measured --> does, and its cleanup undoes both, so each runs
-against a running board.
+own script and the engine's style, layout and paint.
 
-`just kiosk-diagnose -k wifi_crash_restart -rP` crash-restarts the board once and records what its
+`-k wifi_crash_restart` crash-restarts the board once and records what its
 WiFi chip did at the boots after; what it records is in the module docstring of
 `tests/diagnostics/test_wifi_crash_restart.py`.
 
@@ -244,9 +240,8 @@ constructed buffers and no board, runs in CI. A run with `PYTEST_ARGS` set to
 
 The board comes from labgrid's own env file — a target named `main`, a `NetworkService` resource carrying
 the board's address, an `SSHDriver` — kept untracked, since this repository is public and the address is
-site-specific. On a board runner it is the agent's `/board/env.yaml`, which the Board tests step hands the target
-suite with `--lg-env`; a plain `pytest` run points at one with `LG_ENV`. The agent's environment carries
-`PIPELINE_KEYS_DIR` for this layer.
+site-specific. On a board's agent it is `/board/env.yaml`, which the Board tests step hands the target
+suite with `--lg-env`; a plain `pytest` run points at one with `LG_ENV`.
 
 The power-cut tests also need an `ExternalPowerDriver` in that file, whose commands run
 `uv run --locked --env-file <file> kasa --host <plug> on` and `off` from the checkout, with the

@@ -2,7 +2,7 @@
 name: commission-board
 description: >-
   Commission a new wisekiosk board for testing: flash and configure its card from a Windows host
-  running the tree in WSL, find it on the LAN, give it a board runner, and run the target suite
+  running the tree in WSL, find it on the LAN, give it a Jenkins agent, and run the target suite
   on it. Invoke when a new board or a new card joins the test boards, when a card is re-flashed, or when a
   card's site configuration has to be written or fixed.
 ---
@@ -86,7 +86,7 @@ Get-NetNeighbor -AddressFamily IPv4 | ? { $_.LinkLayerAddress -match '^(B8-27-EB
 Run it once before power-on and once after. The new board is the address that was not there before.
 Confirm it in step 4.
 
-## 4. Give it a board runner, then confirm
+## 4. Give it a Jenkins agent, then confirm
 
 A board is tested by a Jenkins agent labelled `board-<machine>`, which holds the board's labgrid `env.yaml` at
 `/board/env.yaml` ([`docs/testing.md`](../../../docs/testing.md) §"Running it"). The env file names a target

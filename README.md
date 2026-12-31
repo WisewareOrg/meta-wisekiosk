@@ -53,10 +53,10 @@ flowchart LR
     raucb --> install["tools/kiosk-install.py<br/>nginx"]
   end
   subgraph card["SD card on the board"]
-    boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt"]
+    boot["boot: FAT, shared<br/>U-Boot, kernel cmdline, config.txt,<br/>network settings"]
     a["rootfs A"]
     b["rootfs B"]
-    data["/data: site config,<br/>app config, RAUC index"]
+    data["/data: app config,<br/>RAUC index"]
   end
   wic -- "just flash" --> card
   install -- "RAUC streams the bundle<br/>into the slot not booted" --> b
@@ -68,14 +68,14 @@ flowchart LR
   end
   a --- slot
   data -. "read at runtime" .-> backend
-  data -. "read at runtime" .-> wpa
+  boot -. "read at runtime" .-> wpa
   browser --> panel["the panel"]
 ```
 
 The image is built on a host from pinned upstream layers plus this repository's one layer,
 `meta-wisekiosk/`. A card is flashed once; afterwards each update is a signed RAUC bundle the board
-streams into the slot it is not running, and U-Boot boots that slot next. Everything site-specific
-lives on `/data`, which both slots share. On the running slot, `kiosk-browser` shows the WiseKiosk
+streams into the slot it is not running, and U-Boot boots that slot next. The network settings
+live on the boot partition and the app's on `/data`, and both slots share the two. On the running slot, `kiosk-browser` shows the WiseKiosk
 page that the board's own backend serves, and the slot is marked good only once the board has
 reached its network.
 
@@ -169,7 +169,7 @@ it is on, its role, or what may be done to it; that lives only in the gitignored
 holds for every board, such as how a test reaches one, is not such a description.
 
 A section is cited as a link to the file, then `§`, then the heading in double quotes, as
-[`docs/image.md`](docs/image.md) §"Building" is cited above. Lychee checks the link and its `#fragment`
+[`docs/image.md`](docs/image.md) §"Setting up a build host" is cited above. Lychee checks the link and its `#fragment`
 offline and not the `§"Heading"` after it, so a cited heading is checked by reading. Links are
 relative and resolve from the citing file's directory, a leading `/` fails, and a directory link is
 never anchored: anchor its `README.md`. A new document gets a row in the
@@ -183,7 +183,7 @@ Issues block each other through GitHub's native dependency edges, never through 
 
 - A listed recipe carries `[group()]`, then `[doc()]`, and a body that is a call to one tool or a
   short sequence of `just` and tool calls. No `if`, `case`, loop, `trap`, heredoc or `ssh` goes in the
-  Justfile: that is a `tools/<recipe>.sh` the recipe calls in one line.
+  Justfile: that is a script in `tools/`, named for the recipe, that it calls in one line.
 - The Justfile carries no comments: `[doc()]` is the documentation, and a fact a reader needs goes in
   the doc text or in the document that owns it. `help` stays ungrouped at the top of the list and
   `default` is `[private]`.

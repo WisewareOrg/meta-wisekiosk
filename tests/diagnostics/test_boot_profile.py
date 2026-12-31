@@ -1,7 +1,6 @@
 """Diagnostics: one boot profile, captured end to end through labgrid and the host analyzer.
 
-Reached through `just kiosk-diagnose -k boot_profile -rP`. It
-reports what it measures and gives no verdict on it --
+It reports what it measures and gives no verdict on it --
 meta-wisekiosk/recipes-core/kiosk-bootprof/README.md covers the limits of the data and why a
 connection during the observer window below contaminates the measurement.
 

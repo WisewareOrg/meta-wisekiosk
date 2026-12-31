@@ -25,5 +25,5 @@ mitmproxy = "12.3.2"
 "http:busybox" = { version = "1.35.0", url = "https://busybox.net/downloads/binaries/{{ version }}-x86_64-linux-musl/busybox" }
 
 [env]
-# Without it, uv builds the .venv on a Python it finds itself, and keeps one built on another, around the pin.
+# The Python uv builds the .venv on: docs/image.md, "Setting up a build host".
 UV_PYTHON = { value = "{{ exec(command='command -v python3') }}", tools = true }

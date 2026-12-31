@@ -369,7 +369,7 @@ class Install:
         out(f"== clock: device epoch {device_epoch}, host {host_epoch}, skew {skew}s")
         if abs(skew) > CLOCK_SKEW_LIMIT_SECONDS:
             out(f"   WARNING: device clock off by {skew}s -- if rauc rejects the cert below,")
-            out("            this is why: clock persistence may have failed (see #31).")
+            out("            this is why: clock persistence may have failed.")
         self.serve(bundle)
         boot_id = self.read(BOOT_ID_COMMAND)
         out("== installing")

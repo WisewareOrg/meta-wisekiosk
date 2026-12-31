@@ -1,8 +1,8 @@
 /* The unit kiosk-bootprof_test.cpp tests: files/kiosk-bootprof.c, the file the recipe compiles, included whole, with
- * the OS calls it makes redirected by the macros
- * before the include to the mocks of mocks/kiosk-bootprof_mock.c, and main renamed kiosk_bootprof_main. Below the
- * include, each static the test reaches is exported as kiosk-bootprof_test_exports.h declares. The headers the file
- * includes come first, so the macros rename only the file's own calls.
+ * the OS calls it makes redirected by the macros before the include to the mocks of mocks/kiosk-bootprof_mock.c, and
+ * main renamed kiosk_bootprof_main. Below the include, each static the test reaches is exported as
+ * kiosk-bootprof_test_exports.h declares. The headers the file includes come first, so the macros rename only the
+ * file's own calls.
  */
 #define _GNU_SOURCE
 #include <assert.h>
