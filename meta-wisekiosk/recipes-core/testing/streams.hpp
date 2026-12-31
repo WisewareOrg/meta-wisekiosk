@@ -4,10 +4,10 @@
  *
  * A call that may end the process goes through `capture_in_child`: a sanitizer's report then shows in the child's
  * stderr even where its exit status is the code's own. GoogleTest's death-test macros are not used, since their
- * expansion holds a `goto` (JPL Rule 11), an unchecked `fprintf` and `fflush` (Rule 14) and conditions with side effects (Rule 19). A
- * suite that forks is named with GoogleTest's `DeathTest` suffix, whose suites run first, so every fork comes before a
- * later test could start a thread. An `exit` reached in process would end the binary as a pass, which the Makefile's
- * `check` finds through GoogleTest's `TEST_PREMATURE_EXIT_FILE`.
+ * expansion holds a `goto` (JPL Rule 11), an unchecked `fprintf` and `fflush` (Rule 14) and conditions with side
+ * effects (Rule 19). A suite that forks is named with GoogleTest's `DeathTest` suffix, whose suites run first, so every
+ * fork comes before a later test could start a thread. An `exit` reached in process would end the binary as a pass,
+ * which the Makefile's `check` finds through GoogleTest's `TEST_PREMATURE_EXIT_FILE`.
  */
 #ifndef TESTING_STREAMS_HPP
 #define TESTING_STREAMS_HPP
