@@ -102,9 +102,9 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 
 - **Rule:** SH-3, when to use shell (`standards/shell.md`): a script of more than 100 lines is rewritten in another
   language.
-- **Applies to:** `tests/target_suite/keyboard.sh` (123 lines on `main`), split into `keyboard.sh`,
+- **Applies to:** `tests/target_suite/keyboard.sh`, over the count as one script and split into `keyboard.sh`,
   `keyboard-wait.sh` and the sourced `keyboard-lib.sh`; and
-  `meta-wisekiosk/recipes-core/kiosk-soak/files/kiosk-soak.sh` (107 lines on `main`), split into `kiosk-soak.sh`
+  `meta-wisekiosk/recipes-core/kiosk-soak/files/kiosk-soak.sh`, likewise split into `kiosk-soak.sh`
   and `kiosk-soak-summary.sh`. No other script.
 - **Instead:** each is split into shell scripts within the count, not rewritten in another language.
 - **Why:** both run on the board, which has busybox's `sh` and `awk` and no other interpreter; the only other
@@ -121,8 +121,8 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Applies to:** every `.bats` file that loads `meta-wisekiosk/recipes-core/testing/busybox.sh`
   (`kiosk-netcheck_test.bats`, `kiosk-soak-summary_test.bats`), and no other test.
 - **Instead:** the scripts run under busybox.net's 1.35.0 x86_64 musl build of upstream's defconfig. The board runs
-  poky's 1.36.1, built from poky's defconfig, its fragments and 31 patches, on glibc. Measured against that config:
-  `sleep` is an ash builtin on the board and a command on `PATH` under the pin; the pin carries 203 applets the
+  poky's later release, built from poky's defconfig, its fragments and patches, on glibc. Against that config:
+  `sleep` is an ash builtin on the board and a command on `PATH` under the pin; the pin carries applets the
   board's config does not (`timeout` and `base64` among them), and `$RANDOM` and fractional `read -t`.
 - **Why:** no route through a mise backend gives a busybox built as the board's is. busybox.net's newest x86_64
   binary is 1.35.0; Arch's 1.36.1 runs its applets before `PATH`; mise cannot unpack Alpine's apk; conda and aqua
@@ -146,9 +146,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Why:** no route gives a patched bash with a checksum `mise.lock` holds and a release Renovate reads.
   conda-forge's only 5.3 build applies no patch; aqua's registry has no bash; the GitHub release builds stop at
   5.2. A bash built here would meet the version and leave nothing that sees GNU's next patch.
-- **Holder:** Renovate's conda lookup, through `renovate.json`'s conda-forge registry rule, unproven: no Renovate
-  run has read the rule, since Renovate reads a repository's `renovate.json` from its default branch, and every
-  conda lookup before it failed. It is shown once a run lists the conda pins with a resolved version; until then
-  nothing sees a later bash.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Holder:** Renovate's conda lookup, through `renovate.json`'s conda-forge registry rule.
+- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry). On 2026-12-31 the Holder is
+  unproven: no Renovate run has read the rule yet.
 - **Reopen if:** conda-forge publishes bash at 5.3's latest patch; the entry is deleted with that bump.

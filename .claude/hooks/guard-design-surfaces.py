@@ -36,9 +36,9 @@ def relative(path: str) -> str:
 
 # Generated or fetched paths, each with the command that regenerates it.
 GENERATED = [
-    (r"^build/|/build/", "just build (bitbake writes this tree)"),
+    (r"^build/|/build/", "docker compose run --rm build (bitbake writes this tree)"),
     (r"^sources/|/sources/", "kas, from the commit pinned in includes/base.yaml"),
-    (r"meta-wisekiosk/conf/build-rev\.inc$", "compose.yaml or the Jenkinsfile, before every build"),
+    (r"meta-wisekiosk/conf/build-rev\.inc$", 'the writer docs/image.md, "Building", names, before every build'),
 ]
 
 # Gitignored operator state.

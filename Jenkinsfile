@@ -120,7 +120,7 @@ timestamps {
                                     source(run)
                                     sh 'mkdir -p local && ln -sfnT "$PIPELINE_KEYS_DIR" local/keys'
                                     sh 'mise trust -q && mise exec -- uv sync --locked'
-                                    // The commit being built, which compose.yaml writes for a build by hand
+                                    // The commit being built: docs/image.md, "Building"
                                     writeFile file: 'meta-wisekiosk/conf/build-rev.inc', text: "KIOSK_BUILDINFO_REV = '${run.commit}'\n"
                                     turn.steps.each { step -> stage("${step.label} (${machine})") { step.action() } }
                                 }

@@ -42,36 +42,18 @@ A unit test of a shipped script is a Python `<script>_test.py` in its recipe's d
 `python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
 (`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, under
 busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/testing/busybox.sh`; the busybox is
-pinned in `mise.toml`), at another build, a departure `departures.md` states. The no-LAN cases of
-`kiosk-netcheck_test.bats` are shown under the pinned busybox only: their `sleep` mock on `PATH` advances the
-simulated uptime, and the board's busybox runs `sleep` as an ash builtin, so under a build of the board's config the
-mock is never called and those cases hang. The bats tests, bats itself and the bash scripts they start run under the
-bash `mise.toml` pins, found first on `PATH`: mise-action puts it there in CI, and `mise activate` or mise's shims do
-so locally. Each bash `.bats` file's `setup` fails every case unless both its own shell and the `bash` its cases
-start are that pin (`meta-wisekiosk/recipes-core/testing/bash.sh`).
+pinned in `mise.toml`), at another build than the board's, a departure `departures.md` states with what it leaves
+unshown. Bats itself, and the bash scripts its tests start, run under the bash `mise.toml` pins, which must be first on
+`PATH`: mise-action puts it there in CI, and `mise activate` or mise's shims do so locally. A bash script's test fails
+its setup under any other (`meta-wisekiosk/recipes-core/testing/bash.sh`).
+
 A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
-framework cpp.md's LANG-9 row reads). The shipped file is C, which a C++ unit cannot include, so a C unit beside it,
-`<unit>_test_exports.c`, includes the recipe's own source file whole, so the code under test is the code the image
-builds, and gives the test external names for the static functions and state it calls; `<unit>_test_exports.h`
-declares them for both sides. Libraries the file calls (libdrm, GLib, WPE WebKit, systemd) are mocks under the
-recipe's `mocks/`, and the system calls it makes are redirected by macros before the include to the mocks of
-`mocks/<unit>_mock.c`, a separate unit no redirection reaches. A path that ends in `exit` runs in a child process
-(`streams::capture_in_child`), which gives the status the child exited with, or the signal that ended it, or neither
-where the call returned, and what it wrote to each stream: the case compares the status, its stderr exactly and its
-stdout, so the code's own `exit` is observed rather than mocked and a sanitizer's report fails the case even where its
-status is the code's own. A failed assertion runs the same way, the case expecting the signal `SIGABRT`, with stderr
-matched on the function's name and the assertion's text (`streams::failed_assertion_in`), since glibc's message
-carries the file's path and line too; the text is a literal copied from the shipped line, so an assertion reworded
-fails its case. GoogleTest's death-test macros are not used, since their expansion holds a `goto` (JPL Rule 11), an
-unchecked `fprintf` and `fflush` (Rule 14) and conditions with side effects (Rule 19) in the test's own body. The
-suites that fork keep GoogleTest's `DeathTest` suffix, whose suites GoogleTest runs first, so every fork comes before
-any later test could start a thread. A path that returns runs in process with both streams captured
-(`meta-wisekiosk/recipes-core/testing/streams.hpp`). An `exit` reached in process would end the binary as a pass, so
-`check` runs each binary with GoogleTest's `TEST_PREMATURE_EXIT_FILE` and fails when the file is left behind.
-`meta-wisekiosk/recipes-core/Makefile` builds and runs the three
-(`make -C meta-wisekiosk/recipes-core check`), against GoogleTest from `mise.toml`; `wise-ci.toml`'s `[cpp] test`
-names that command, so the `wise-ci` check's `cpp` job runs them under the sanitizers and coverage and holds the
-shipped files to 100% of lines and branches.
+framework cpp.md's LANG-9 row reads). It tests the file the image builds, whole, with the libraries and system calls the
+file uses mocked: `<unit>_test_exports.c` includes the shipped file and says how. A path that ends in `exit` or a failed
+assertion runs in a child process, so its status and its output are observed and not mocked
+(`meta-wisekiosk/recipes-core/testing/streams.hpp`). `make -C meta-wisekiosk/recipes-core check` builds and runs them
+all; `wise-ci.toml`'s `[cpp] test` names that command, so the `cpp` check of `wise-ci` runs them under the sanitizers
+and holds the shipped files to LANG-5's coverage.
 
 ## Running it
 
@@ -91,7 +73,7 @@ flowchart LR
 
 Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
 
-- Every agent runs in the container this repository defines ([`image.md`](image.md) §"Setting up a build host"), so no recipe
+- An agent must hold what the build container holds ([`image.md`](image.md) §"Setting up a build host"): no step
   starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
   build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is

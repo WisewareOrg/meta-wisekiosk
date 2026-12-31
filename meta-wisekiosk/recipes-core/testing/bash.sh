@@ -6,9 +6,6 @@
 # banner, never by PATH order: BASH_VERSION starts with `<X.Y>.` and the machine type, BASH_VERSINFO[5], carries
 # `-conda-` (conda-forge's `<arch>-conda-linux-gnu`; a distribution's reports `<arch>-pc-linux-gnu`). A pin that
 # cannot be read fails the setup; there is no fallback.
-#
-# Residual: a bash that is not a conda build cannot pass; a different conda bash of the same version would, and
-# mise.lock's sha256 pins the one build.
 
 use_pinned_bash() {
   local pin_file=$1 pin banner child

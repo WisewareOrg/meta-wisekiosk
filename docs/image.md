@@ -132,9 +132,8 @@ debugfs -R "cat /etc/systemd/system/wpa_supplicant.service" \
 ## The WiseKiosk application
 
 The image builds the application from source, both halves at one pinned commit, with nothing generated
-committed: the API client and types are generated from the pinned commit on every build. Each half's
-compile downloads the dependencies the app's own lock file names, so building a new app commit needs
-the internet. How is [`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md); the
+committed: the API client and types are generated from the pinned commit on every build. How, and what
+the compile downloads, is [`recipes-wisekiosk/wisekiosk`](../meta-wisekiosk/recipes-wisekiosk/wisekiosk/README.md); the
 Node.js the frontend build runs on is
 [`recipes-devtools/nodejs`](../meta-wisekiosk/recipes-devtools/nodejs/README.md).
 
@@ -146,18 +145,18 @@ So a build host is a machine with git and Docker, and the build needs a signing 
 then build:
 
 ```sh
-docker compose run --rm build tools/rotate.py keygen local/keys/<fleet-key>   # the name is fleet-key in the Justfile
+docker compose run --rm build just rotate keygen local/keys/<name>
 docker compose run --rm build
 ```
 
-An image signed with your own key updates only boards flashed with it ([`updates.md`](updates.md) §"The signing key").
+What `<name>` is, and which boards take an image signed with your key, is [`updates.md`](updates.md) §"The signing key".
 The service runs `just build` unless it is given another command, and every recipe or tool that builds is one:
 `docker compose run --rm build <command>`. A linked worktree does not work
 there, because its git directory is outside it.
 
 [`compose.yaml`](../compose.yaml) mounts the checkout and keeps the caches in Docker volumes. The variables below that it hands
 on, and `BUILDER_UID` and `BUILDER_GID` where your own user is not 1000 and 1000, come from the environment or from an untracked `.env`.
-A Jenkins agent is this container already, so nothing there starts one.
+A Jenkins run starts no container: its agent must already hold what this one does.
 kas gives BitBake a `PATH` of the system directories only, so neither the project's `.venv` nor mise's tools reach it.
 
 The flash and update paths run on the machine they are called on, and also need `git`, `debugfs` (`e2fsprogs`) and `openssl`.
@@ -184,7 +183,7 @@ mise install
 
 | Variable | Meaning |
 |---|---|
-| `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads. `compose.yaml` sets both, to a volume or to the directory you name; the site sets them on a Jenkins agent. |
+| `SSTATE_DIR`, `DL_DIR` | The build's shared sstate cache and downloads. `compose.yaml` sets both, to a volume or to the directory you name; the site sets them on a Jenkins agent. Unset there, a build uses BitBake's own, `sstate-cache` and `downloads` under `build/`. |
 | `SSTATE_MIRRORS` | Optional: the site's sstate mirror. [`includes/base.yaml`](../includes/base.yaml) lists it under kas's `env:`, which hands it to BitBake when it is set. |
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `SOURCE_MIRROR_URL` | Optional: the site's source mirror, an HTTP directory. A build looks there for each source by its file name, then upstream. Handed to BitBake the same way. |
@@ -311,9 +310,8 @@ only docs or tooling would replay the previous build's stamp.
 [`kiosk-buildinfo-cachesafe`](../meta-wisekiosk/classes/README.md) puts the commit in
 `do_image[vardeps]`: a moved HEAD gives `do_image` a new signature, so `do_image`,
 `do_image_ext4` and `do_image_complete` regenerate while `do_rootfs`, where the hours are, stays
-cached. The commit is resolved on the host by
-`compose.yaml` or the `Jenkinsfile` before a build, and read as a plain assignment from the gitignored
-`meta-wisekiosk/conf/build-rev.inc`. Nothing is computed at parse
+cached. The commit is read as a plain assignment from the gitignored
+`meta-wisekiosk/conf/build-rev.inc`, written before the build ("Building", above). Nothing is computed at parse
 time, so every parse in every context reads the same bytes, and a build with no stamp fails the parse
 with the class's own message. The class is reached through `IMAGE_CLASSES`, a deferred inherit, so
 its append lands after `image.bbclass`'s on the same flag; `bitbake-dumpsig` on `do_image` shows

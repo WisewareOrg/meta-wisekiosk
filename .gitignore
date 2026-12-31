@@ -16,7 +16,7 @@ scratchpad/
 # Written by the Jenkinsfile: each suite's JUnit report.
 records/
 
-# Written by compose.yaml and the Jenkinsfile before every build.
+# The build stamp, written before every build.
 meta-wisekiosk/conf/build-rev.inc
 
 # Per-checkout state under .claude/.

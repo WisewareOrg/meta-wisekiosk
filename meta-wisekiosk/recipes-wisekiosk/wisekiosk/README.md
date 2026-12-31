@@ -18,8 +18,8 @@ on `:8080`. Both recipes require `wisekiosk-src.inc`, which holds the one `SRCRE
   app's OpenAPI document and JSON schema before vite; the backend's `do_compile` runs
   `go tool oapi-codegen` against the same document before `go_do_compile`.
 - Each `do_compile` has the network and downloads what the app's own lock file names: Go checks every
-  module against `backend/go.sum`, and `npm ci` every package against `frontend/package-lock.json`. A
-  build at an unchanged pin is restored from sstate and downloads neither.
+  module against `backend/go.sum`, and `npm ci` every package against `frontend/package-lock.json`. The first
+  build at a new pin therefore needs the internet; one at an unchanged pin is restored from sstate and downloads neither.
 - `nodejs-binary-native` supplies node at build time ([`recipes-devtools/nodejs`](../../recipes-devtools/nodejs/README.md)).
 - `SRCREV` follows the app's `main` through Renovate; see
   [`docs/image.md`](../../../docs/image.md) §"The pinned repositories".
@@ -28,8 +28,7 @@ Part of [the image](../../../docs/image.md).
 
 ## Knobs
 
-- **Bumping the pin:** move `SRCREV` in `wisekiosk-src.inc`; nothing else is edited. The first build at a
-  new pin needs the internet.
+- **Bumping the pin:** move `SRCREV` in `wisekiosk-src.inc`; nothing else is edited.
 - **What a bump can break:** a changed `LICENSE` fails `LIC_FILES_CHKSUM` in both recipes, and a removed
   `deploy/config.example.json` fails the frontend's `do_install`; both fail at build time. So does a
   `go.mod` that asks for a newer Go than the pinned `meta-lts-mixins-go` supplies.
