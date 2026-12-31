@@ -9,7 +9,9 @@ behind. It installs:
   `SystemMaxFileSize=8M`.
 - `kiosk-journal-flush.service`: a oneshot that runs `journalctl --flush` after
   `systemd-tmpfiles-setup.service` and journald, with `/data` mounted, to move the volatile journal
-  into the persistent one.
+  into the persistent one. It first runs `systemd-tmpfiles --create` on `99-kiosk-journal.conf`, so
+  the log folder exists on the mounted `/data` whichever unit mounted it and however early the boot's
+  tmpfiles run came.
 - `kiosk-journal-rotate.path` and `kiosk-journal-rotate.service`: the path unit waits for timesyncd's
   `/run/systemd/timesync/synchronized`, then starts a oneshot that runs `journalctl --rotate` once,
   after the flush.
