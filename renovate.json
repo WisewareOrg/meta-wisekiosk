@@ -17,6 +17,7 @@
       "description": "A change to the build environment needs the Jenkins agents redeployed before it is queued (docs/testing.md, \"Changing the build environment\"), so its updates come together, monthly, and none merges itself. Not every registry gives a release timestamp, so the preset's release-age wait would hold some forever.",
       "matchFileNames": ["build-env/**"],
       "groupName": "build environment",
+      "separateMajorMinor": false,
       "schedule": ["on the first day of the month"],
       "automerge": false,
       "minimumReleaseAge": null
@@ -25,6 +26,7 @@
       "description": "The build environment's image and each workflow's mise-action step pin a mise of their own; they move in one pull request, after the same release-age wait, so to the same version.",
       "matchDepNames": ["jdx/mise", "jdxcode/mise"],
       "groupName": "build environment",
+      "separateMajorMinor": false,
       "schedule": ["on the first day of the month"],
       "automerge": false,
       "minimumReleaseAge": "3 days"

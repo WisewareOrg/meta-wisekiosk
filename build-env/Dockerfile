@@ -38,4 +38,4 @@ FROM build-env AS agent
 COPY --from=jenkins /opt/java/openjdk /opt/java/openjdk
 COPY --from=jenkins /usr/share/jenkins/agent.jar /usr/share/jenkins/agent.jar
 COPY --from=bakery /bakery /usr/local/bin/bakery
-CMD ["sh", "-c", "[ -s /agent-secret/secret ] || { echo 'no agent secret in /agent-secret/secret' >&2; exit 1; }; exec /opt/java/openjdk/bin/java -jar /usr/share/jenkins/agent.jar -url \"$JENKINS_URL\" -webSocket -name \"$AGENT_NAME\" -secret @/agent-secret/secret -workDir /builder/agent"]
+CMD ["/usr/share/build-env/agent.sh"]
