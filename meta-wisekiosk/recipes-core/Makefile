@@ -6,14 +6,13 @@
 # binary, and fails if one fails or exits before its tests finish.
 #   make -C meta-wisekiosk/recipes-core check
 
-# g++ as a C compiler: the shared C check puts only g++ of its pinned toolchain on the PATH, and reads the coverage
-# counts with that toolchain's gcov, which cannot read the counts of another compiler's version, such as the cc of
-# the host. Each source compiles alone with -c, since g++ given two sources compiles the second as C++.
+# g++ as a C compiler: docs/departures.md, "LANG-3 in the unit tests' Makefile". Each source compiles alone with -c,
+# since g++ given two sources compiles the second as C++.
 ifeq ($(origin CC),default)
 CC := g++ -x c
 endif
 
-# The board's dialect: poky's GCC 13 compiles the recipes at its default, which they do not state.
+# The board's dialect: docs/departures.md, "CXX-2 and JPL Rule 1 in the recipes' compile".
 std := -std=gnu17
 
 gtest := $(shell mise where conda:gtest)

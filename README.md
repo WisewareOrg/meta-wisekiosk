@@ -121,7 +121,9 @@ these files.
 ## Quick start
 
 A build needs git, Docker and a signing key of your own: [`docs/image.md`](docs/image.md) §"Setting up a build host"
-gives the commands from a fresh clone. The other recipes run on your own machine, with the tools it names installed:
+gives the commands from a fresh clone. A recipe of the
+`build` group, and `just rotate build`, runs in the container: `docker compose run --rm build just <recipe>`. The others
+run on your own machine, with the tools that section names installed:
 
 ```sh
 docker compose run --rm build              # the image (docs/image.md)

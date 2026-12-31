@@ -10,7 +10,7 @@ services:
     pull_policy: build
     init: true
     working_dir: /work
-    # The commit being built, then the command. The Jenkinsfile writes the same.
+    # The commit being built (docs/image.md, "Building"), then the command.
     entrypoint:
       - sh
       - -c

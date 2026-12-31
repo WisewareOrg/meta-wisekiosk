@@ -42,27 +42,27 @@ install-hooks:
     @echo "core.hooksPath -> .githooks (pre-commit runs the identity scan)"
 
 [group('build')]
-[doc("Build the kiosk image using kas")]
+[doc("Build the kiosk image using kas, in the build container: docker compose run --rm build")]
 build:
     kas build {{config}}
 
 [group('build')]
-[doc("Open a shell in the build environment")]
+[doc("Open a shell in the build environment, in the build container")]
 shell:
     kas shell {{config}}
 
 [group('build')]
-[doc("Clean the build environment")]
+[doc("Clean the build environment, in the build container")]
 clean:
     kas purge {{config}}
 
 [group('build')]
-[doc("Remove all build artifacts and sources, and start fresh")]
+[doc("Remove all build artifacts and sources, and start fresh, in the build container")]
 spotless: clean
     rm -rf build/ sources/
 
 [group('build')]
-[doc("Build the RAUC update bundle, which `just build` does not")]
+[doc("Build the RAUC update bundle, which `just build` does not, in the build container")]
 kiosk-bundle:
     kas shell {{config}} -c "bitbake update-bundle"
 

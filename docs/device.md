@@ -41,7 +41,7 @@ clears the gap before the first partition, which holds the boot script's backup 
 choose the new card's first slot ([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md)
 §"The backup sector").
 
-Without Jenkins, write the `.wic.bz2` your own build leaves in `deploy/images/<machine>` with any tool that writes a whole
+Without Jenkins, write the `.wic.bz2` your own build leaves in `build/tmp-<machine>/deploy/images/<machine>/` with any tool that writes a whole
 card image.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the

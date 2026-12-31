@@ -7,8 +7,8 @@ include conf/build-rev.inc
 # keeps the tokens apart.
 python () {
     if not d.getVar('KIOSK_BUILDINFO_REV'):
-        bb.fatal("KIOSK_BUILDINFO_REV is unset: `docker compose run --rm build` and "
-                 "the Jenkinsfile write it before bitbake. Without it the image "
+        bb.fatal("KIOSK_BUILDINFO_REV is unset; docs/image.md, \"Building\", says "
+                 "what writes it before bitbake. Without it the image "
                  "cannot be kept in step with the commit it was built from.")
     d.appendVarFlag('do_image', 'vardeps', ' KIOSK_BUILDINFO_REV')
 }

@@ -198,7 +198,7 @@ every copy ends updates for every board, leaving a card flash as the only way ba
 
 A clone without the key cannot build: recipe parsing stops on the missing `signing.cert.pem` rather
 than falling back to another key and producing an image the boards reject. Before a first build the
-key is restored from the backup, or, for a new fleet, made with `just rotate keygen local/keys/<name>`.
+key is restored from the backup, or, for a new fleet, made as in step 1 of "Rotating the signing key".
 A fresh key buys no access to boards that trust another; that takes a rotation, below. A Jenkins
 agent's workspace holds no key of its own: its environment names `PIPELINE_KEYS_DIR`, which
 the `Jenkinsfile` links at `local/keys`.
@@ -230,7 +230,7 @@ the keyring is one self-signed certificate, a match already means old-signed bun
 Take the board's agent offline in Jenkins before `rotate run` and bring it back afterwards: nothing else
 keeps a queued job from installing over a board in mid-rotation.
 
-1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
+1. **Make the new key** — `docker compose run --rm build just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
    `rotate build` will not rotate a key to itself.
 2. **Build the two bundles** — `docker compose run --rm build just rotate build local/keys/<name>` writes `transition.raucb` and

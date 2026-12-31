@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def test_the_image_names_the_commit_it_was_built_from(rootfs: Path) -> None:
-    """The rootfs's /etc/buildinfo gives this layer's commit as the checkout's HEAD, with no edit noted after it.
+    """The rootfs's /etc/buildinfo line for this layer ends with the checkout's HEAD; an edited tree's ends with a note.
 
     Args:
         rootfs: the unpacked root filesystem.

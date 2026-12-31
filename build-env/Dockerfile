@@ -5,7 +5,7 @@ USER root
 # debugfs and e2fsck read the built image; systemd-analyze and systemctl check its units.
 RUN apt-get update && apt-get install -y --no-install-recommends e2fsprogs systemd && rm -rf /var/lib/apt/lists/*
 COPY --from=mise /usr/local/bin/mise /usr/local/bin/mise
-# The user it runs as: bind-mounted files stay that user's own.
+# The user it runs as
 ARG BUILDER_UID=1000
 ARG BUILDER_GID=1000
 RUN groupmod -o -g "$BUILDER_GID" builder && usermod -o -u "$BUILDER_UID" -g "$BUILDER_GID" builder \

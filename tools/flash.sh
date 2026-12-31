@@ -34,7 +34,6 @@ echo "Writing $IMAGE to:"
 lsblk --nodeps --output PATH,SIZE,MODEL "$DEVICE"
 "${SUDO[@]}" .venv/bin/python -B -m bmaptool copy --removable-device "$CARD/$IMAGE.bz2" "$DEVICE"
 
-# bmaptool skips the blocks the image leaves empty. The gap before the first partition is one of them, and holds the
-# slot settings of the card's last use (meta-wisekiosk/recipes-bsp/u-boot/README.md, "The backup sector").
+# Clears the gap before the first partition: docs/device.md, "Configuring a card".
 first=$("${SUDO[@]}" partx --raw --noheadings --nr 1 --output START "$DEVICE")
 "${SUDO[@]}" dd if=/dev/zero of="$DEVICE" bs=512 seek=1 count=$((first - 1)) conv=fsync status=none
