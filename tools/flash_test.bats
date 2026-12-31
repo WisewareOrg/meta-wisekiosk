@@ -24,12 +24,14 @@ setup() {
 case ${0##*/} in
   curl)
     if [[ " $* " == *" --get "* ]]; then
+      [[ -n ${QUERY_FAILS:-} ]] && exit 22
       printf '%s' "${JENKINS_REPLY:-<run>https://ci.invalid/job/a/5/</run>}"
     elif [[ -n ${DOWNLOAD_FAILS:-} ]]; then
       exit 22
     fi
     ;;
   partx) echo 2048 ;;
+  python) [[ -z ${WRITE_FAILS:-} ]] ;;
   sudo)
     [[ $1 == -A ]] && shift
     exec "$@"
@@ -38,21 +40,31 @@ esac
 MOCK
     chmod +x "$work/bin/$name"
   done
-  cat >"$work/.venv/bin/python" <<'MOCK'
-#!/usr/bin/env bash
-{
-  printf 'python'
-  printf ' %s' "$@"
-  echo
-} >>"$CALLS"
-MOCK
-  chmod +x "$work/.venv/bin/python"
+  cp "$work/bin/dd" "$work/.venv/bin/python"
   export PATH=$work/bin:$PATH
   load ../meta-wisekiosk/recipes-core/testing/bash.sh
   use_pinned_bash "$root/mise.toml"
   export JENKINS_FOLDER_URL=https://ci.invalid/job/folder JENKINS_LOGIN=made-up-user:made-up-token
   unset SUDO_ASKPASS
   cd "$work"
+}
+
+# flash -- a successful run of the shipped script for a made-up machine, commit and device
+flash() {
+  run bash "$shipped" pi abc123 /dev/mock-card
+  [ "$status" -eq 0 ] || {
+    echo "$output"
+    return 1
+  }
+}
+
+# assert_called TEXT -- some mock was called with TEXT in its line
+assert_called() {
+  grep -qF -- "$1" "$CALLS" || {
+    echo "not called: $1"
+    cat "$CALLS"
+    return 1
+  }
 }
 
 @test "a missing device exits non-zero with the usage and runs nothing" {
@@ -70,53 +82,43 @@ MOCK
   [[ $(cat "$CALLS") != *--remote-name* ]]
 }
 
-@test "Jenkins is asked for the run that kept this machine's image of this commit" {
-  run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -eq 0 ]
-  grep -qF "https://ci.invalid/job/folder/api/xml" "$CALLS"
-  grep -qF "fileName='pi-abc123.wic.bz2'" "$CALLS"
-}
-
-@test "the image and its block map are downloaded from that run into build/card" {
-  run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -eq 0 ]
-  grep -qF -- "--output-dir build/card" "$CALLS"
-  grep -qF "https://ci.invalid/job/a/5/artifact/build/out/pi-abc123.wic.{bz2,bmap}" "$CALLS"
-}
-
-@test "the login reaches no command line" {
-  run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -eq 0 ]
+@test "Jenkins is asked, logged in, for the run that kept this machine's image of this commit" {
+  flash
+  assert_called "--expand-user {{JENKINS_LOGIN}} --silent --get https://ci.invalid/job/folder/api/xml"
+  assert_called "fileName='pi-abc123.wic.bz2'"
   ! grep -qF "made-up-token" "$CALLS"
 }
 
-@test "the downloaded image is written to the device by bmaptool as root" {
-  run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -eq 0 ]
-  grep -qxF "sudo .venv/bin/python -B -m bmaptool copy --removable-device build/card/pi-abc123.wic.bz2 \
-/dev/mock-card" "$CALLS"
-  grep -qxF "python -B -m bmaptool copy --removable-device build/card/pi-abc123.wic.bz2 /dev/mock-card" "$CALLS"
+@test "the image and its block map are downloaded, logged in, from that run into build/card" {
+  flash
+  assert_called "--expand-user {{JENKINS_LOGIN}} --fail-early --create-dirs --output-dir build/card"
+  assert_called "https://ci.invalid/job/a/5/artifact/build/out/pi-abc123.wic.{bz2,bmap}"
 }
 
-@test "the gap before the first partition is zeroed after the image is written" {
-  run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -eq 0 ]
-  local dd_line write_line
-  dd_line=$(grep -n "^dd " "$CALLS" | cut -d: -f1)
-  write_line=$(grep -n "^python " "$CALLS" | cut -d: -f1)
-  grep -qxF "dd if=/dev/zero of=/dev/mock-card bs=512 seek=1 count=2047 conv=fsync status=none" "$CALLS"
-  [ "$dd_line" -gt "$write_line" ]
+@test "the image is written, and the gap before the first partition zeroed after it, all as root" {
+  local image=build/card/pi-abc123.wic.bz2
+  flash
+  assert_called "sudo .venv/bin/python -B -m bmaptool copy --removable-device $image /dev/mock-card"
+  assert_called "sudo partx --raw --noheadings --nr 1 --output START /dev/mock-card"
+  assert_called "sudo dd if=/dev/zero of=/dev/mock-card bs=512 seek=1 count=2047 conv=fsync status=none"
+  [ "$(grep -n '^python ' "$CALLS" | cut -d: -f1)" -lt "$(grep -n '^dd ' "$CALLS" | cut -d: -f1)" ]
 }
 
 @test "sudo asks through the askpass program when one is set" {
-  SUDO_ASKPASS=/askpass run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -eq 0 ]
-  grep -qxF "sudo -A .venv/bin/python -B -m bmaptool copy --removable-device build/card/pi-abc123.wic.bz2 \
-/dev/mock-card" "$CALLS"
+  SUDO_ASKPASS=/askpass flash
+  assert_called "sudo -A .venv/bin/python"
+  assert_called "sudo -A partx"
+  assert_called "sudo -A dd"
 }
 
-@test "a failed download exits non-zero and writes nothing to the device" {
-  DOWNLOAD_FAILS=1 run bash "$shipped" pi abc123 /dev/mock-card
-  [ "$status" -ne 0 ]
-  [[ $(cat "$CALLS") != *sudo* ]]
+@test "a failed query, download or write exits non-zero and leaves the device's first sectors alone" {
+  local failure
+  for failure in QUERY_FAILS DOWNLOAD_FAILS WRITE_FAILS; do
+    rm -f "$CALLS"
+    env "$failure=1" bash "$shipped" pi abc123 /dev/mock-card && return 1
+    ! grep -q '^dd ' "$CALLS" || {
+      echo "$failure: dd ran"
+      return 1
+    }
+  done
 }
