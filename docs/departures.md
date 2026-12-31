@@ -20,7 +20,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   failed command after the pin ends the script before its un-pin and its give-up reboot, and the board stays off
   the network until it is power-cycled, since the link the host would repair it over is the one cut.
 - **Holder:** the shared checks do not run SH-5, so review alone limits this departure to these two files.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** the hook is ruled to fail closed, which then needs a board `rauc install` with `/data/etc`
   unwritable showing the install refused and the booted slot good; or `outage.sh` arms its give-up reboot before
   the cut, so that recovery does not depend on the script running to its end.
@@ -36,7 +36,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   host tooling, build-time BitBake code or a test.
 - **Holder:** a Python file a recipe installs is product code and leaves `test-code` in the same change; review
   alone holds that, since no check reads what a recipe installs.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** a recipe installs a Python file or pulls in `python3`.
 
 ## LANG-3 in the unit tests' Makefile
@@ -49,7 +49,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Why:** the shared C check puts only the pinned `g++` on `PATH` and reads the counts with that toolchain's
   `gcov`, which cannot read another compiler's; no form inside this repository holds LANG-3 at the pin.
 - **Holder:** the Makefile line names no version, so it follows the `conda:gxx` pin in `mise.toml`.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** the shared checks export the pinned `gcc` and `g++` as `CC` and `CXX`; the line is then deleted.
 
 ## CXX-2 and JPL Rule 1 in the recipes' compile
@@ -60,7 +60,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Instead:** the unit tests compile the same files at `-std=gnu17`, the board compiler's default.
 - **Why:** stating `-std=c99` changes the board's compile, which needs a board build first.
 - **Holder:** review alone.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** a board build at a stated `-std=` passes; one definition is then read by the recipes and the tests.
 
 ## JPL Rule 3 in `kiosk-browser.c`'s wait for vt1 (CodeQL alert 1348)
@@ -94,7 +94,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   build's exports unit, passes the wrapper's own parameter, which carries no external value, so no argument, call or
   comparison exempts it.
 - **Holder:** CodeQL's `cpp/fprime/jpl-c/basic-int-types`; each alert is dismissed "won't fix" with its comment.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** the organization's C standard names a sized spelling for `main`'s return and a handler's
   parameter.
 
@@ -112,7 +112,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   scripts' own seams.
 - **Holder:** the shared checks' line count holds each part within 100 lines; review alone holds that a split is not
   used to keep a script in shell elsewhere.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** the image gains an interpreter the scripts could be written in, or a part grows past the count.
 
 ## SH-8 in the bats tests of the busybox scripts
@@ -131,7 +131,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   builtin as a command, passes here. `kiosk-netcheck_test.bats` is such a test: its `sleep` mock, which advances the
   simulated uptime, is never called under the board's shell, where its no-LAN cases hang (measured once under
   a busybox built from poky's recipe inputs), so those cases are shown under the pinned busybox only.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry).
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`).
 - **Reopen if:** a busybox built from poky's recipe inputs is published with a checksum `mise.lock` can hold.
 
 ## LANG-12 for the pinned bash
@@ -146,6 +146,6 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   conda-forge's only 5.3 build applies no patch; aqua's registry has no bash; the GitHub release builds stop at
   5.2. A bash built here would meet the version and leave nothing that sees GNU's next patch.
 - **Holder:** Renovate's conda lookup, through `renovate.json`'s conda-forge registry rule.
-- **Accepted:** proposed in pull request 573 (bring meta-wisekiosk onto the wise-ci entry). On 2026-12-31 the Holder is
+- **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`). On 2026-12-31 the Holder is
   unproven: no Renovate run has read the rule yet.
 - **Reopen if:** conda-forge publishes bash at 5.3's latest patch; the entry is deleted with that bump.
