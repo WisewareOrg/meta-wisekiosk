@@ -22,3 +22,6 @@ A refusal prints each finding's file, line and remedy, and neither gitleaks's al
 ```sh
 .githooks/identity-scan.sh local/identity.toml
 ```
+
+[`identity-scan_test.bats`](identity-scan_test.bats) tests the scan with bats-core, over the index of a throwaway
+repository, with every identity-shaped value made up and assembled at run time.

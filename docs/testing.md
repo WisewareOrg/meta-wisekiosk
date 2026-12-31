@@ -31,16 +31,14 @@ they are. A shell test is a bats-core `.bats` file (`tools/kiosk-ssh_test.bats`,
 `meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
 runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
 test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
-`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. A helper that lives under `tests/`
-(`tests/just_values.py`, for example) is unit-tested from `tests/prechecks/`, in a file named
-`test_<helper>…py`: a `*_test.py` under `tests/` loads `tests/conftest.py`, which the `python` check cannot.
-No Python file here is product code, a departure from LANG-17 that `departures.md` states, with its reason and
-what reopens it. `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
-names no test word. A Python test is written for the behaviour it checks, never for a coverage figure.
-A unit test of a shipped script is a Python `<script>_test.py` in its recipe's directory, beside
-`files/` (`meta-wisekiosk/recipes-core/kiosk-wifi-reload/kiosk-wifi-reload_test.py`), run by the
-`python` check of `wise-ci`. A shell script that stays shell is tested by a `.bats` file beside it
-(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, under
+`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable.
+
+SH-8 asks a bats test of each shell script, and nothing fails when one is missing. The helpers of the test setup, such
+as `tests/just_values.py`, have no tests of their own.
+
+Which Python files are product code is `departures.md`'s LANG-17 entry. A Python test is written for the behaviour it
+checks, never for a coverage figure. A unit test of a shipped script is a Python `<script>_test.py` in its recipe's
+directory, beside `files/`, or a `.bats` file there, which runs the script under
 busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/testing/busybox.sh`; the busybox is
 pinned in `mise.toml`), at another build than the board's, a departure `departures.md` states with what it leaves
 unshown. Bats itself, and the bash scripts its tests start, run under the bash `mise.toml` pins, which must be first on
@@ -76,8 +74,9 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 - An agent must hold what the build container holds ([`image.md`](image.md) §"Setting up a build host"): no step
   starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
-  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
-  never offered. `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
+  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle for the
+  board, and Host tests archive the bundle and the card image once they pass, so an image that failed them is never offered. A card image is named `<machine>-<commit>.wic.bz2`, which `just flash` looks up
+  ([`device.md`](device.md) §"Configuring a card"). `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs

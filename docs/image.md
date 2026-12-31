@@ -159,7 +159,8 @@ on, and `BUILDER_UID` and `BUILDER_GID` where your own user is not 1000 and 1000
 A Jenkins run starts no container: its agent must already hold what this one does.
 kas gives BitBake a `PATH` of the system directories only, so neither the project's `.venv` nor mise's tools reach it.
 
-The flash and update paths run on the machine they are called on, and also need `git`, `debugfs` (`e2fsprogs`) and `openssl`.
+Writing a card and updating a board run on your own machine, outside the container. There, `just flash`
+needs `curl` 8.3 or later, `bzip2` and the `.venv` below, which holds `bmaptool`, and `just rotate run` needs `openssl`.
 What the CVE scan needs is [`security.md`](security.md) §"What is scanned and where".
 
 The Python tools the recipes, the prechecks and the suites use install with
@@ -214,7 +215,7 @@ docker compose run --rm build    # kas fetches sources/, applies the patches, bu
 Before its command, the compose service writes the build stamp below, the one build input derived from the tree. On a
 Jenkins agent the [`Jenkinsfile`](../Jenkinsfile) writes the same after its checkout. A `kas` run
 without it is wrong: on a fresh clone BitBake refuses to parse, and on a tree that has built before it builds
-against the previous run's commit, which the reproducibility gate then refuses.
+against the previous run's commit.
 
 Nothing this tree can regenerate from what is already pinned is committed: it is written before the build
 and gitignored. A pin is never regenerable, so a pin (a layer commit,
@@ -222,8 +223,7 @@ and gitignored. A pin is never regenerable, so a pin (a layer commit,
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. Nothing takes a lock, so two builds in one checkout are the caller's to keep apart;
-each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it"). `just flash` writes the last build
-from `build/`, on the machine that holds the card.
+each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it").
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,
 bounded per recipe by `CCACHE_MAXSIZE` in `includes/kiosk.yaml`, so builders that share an sstate
@@ -316,18 +316,6 @@ with the class's own message. The class is reached through `IMAGE_CLASSES`, a de
 its append lands after `image.bbclass`'s on the same flag; `bitbake-dumpsig` on `do_image` shows
 `KIOSK_BUILDINFO_REV` as its own entry with the host's commit as its value.
 
-## The reproducibility gate
-
-The stamp is a record: the class never fails a build, and writes `<unknown>` when git errors. The
-guarantee is [`tools/reproducibility-gate.py`](../tools/reproducibility-gate.py), which
-`just flash` calls, and which refuses, with no override, unless:
-
-- the working tree is clean by `git status --porcelain`, untracked files included — an untracked `.bb`
-  is picked up by `BBFILES` and ships while the layer reads clean;
-- HEAD is reachable from some ref on `origin`. It never fetches, and an unreachable `origin` refuses,
-  because offline cannot be told from never pushed;
-- the rootfs's `/etc/buildinfo` names a 40-hex commit equal to HEAD.
-
-`just kiosk-install` and `just rotate run` run no gate. Jenkins installs only what it built from a checkout of
-GitHub, where the host suite checks that the rootfs names that commit ([`testing.md`](testing.md)); a bundle
-installed by hand from someone's own checkout is on that person to have committed and pushed.
+The stamp is a record: the class never fails a build, and writes `<unknown>` when git errors. The host suite checks
+that the rootfs names the commit Jenkins checked out ([`testing.md`](testing.md)). A bundle installed by hand from someone's own checkout is on that person to have
+committed and pushed.

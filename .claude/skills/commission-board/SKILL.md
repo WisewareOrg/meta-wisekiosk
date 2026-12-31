@@ -12,7 +12,7 @@ description: >-
 The steps a new board takes from a blank card to a pipeline run. The owner's parts are:
 
 - a one-time `usbipd bind` of the card reader, as a Windows administrator;
-- answering the one `sudo` prompt of the flash;
+- answering the `sudo` prompt of the flash;
 - moving the card into the board and powering it.
 
 No step names a board, an address or a bus id in a tracked file. Those go in the gitignored `local/`
@@ -21,28 +21,26 @@ No step names a board, an address or a bus id in a tracked file. Those go in the
 ## 1. Flash the card
 
 [`docs/device.md`](../../../docs/device.md) §"Configuring a card" owns what `just flash` checks and
-writes. On a host that runs the tree in WSL, the card reader is a Windows USB device. WSL sees it only
-while it is attached with [usbipd-win](https://github.com/dorssel/usbipd-win), so the reader goes to WSL
-for the flash and back to Windows for the configuration:
+writes, and the Jenkins settings it needs. On a host that runs the tree in WSL, the card reader is a
+Windows USB device. WSL sees it only while it is attached with
+[usbipd-win](https://github.com/dorssel/usbipd-win), so the reader goes to WSL for the flash and back to
+Windows for the configuration:
 
 ```sh
 usbipd.exe list                          # the reader is the "USB Mass Storage Device" row; note its BUSID
 usbipd.exe attach --wsl --busid <busid>  # needs the row to be Shared: the owner's one-time `usbipd bind`
 lsblk -o NAME,SIZE,TRAN,RM,LABEL         # the card is the usb disk with RM=1
-BENCH_MACHINE=<machine> docker compose run --rm build
-BENCH_MACHINE=<machine> just flash /dev/sdX
+BENCH_MACHINE=<machine> just flash <commit> /dev/sdX
 ```
 
 `<machine>` is the board's Yocto machine; [`docs/image.md`](../../../docs/image.md) lists them.
 
-The build comes first:
+`<commit>` is the full hash of a commit Jenkins has built for that machine. When it has none, start the pipeline on that
+commit first ([`docs/testing.md`](../../../docs/testing.md) §"Running it").
 
-- a machine already built at this commit takes minutes;
-- a machine's first, cold build takes hours.
-
-`just flash` asks before writing, and makes one `sudo` call. With `SUDO_ASKPASS` set, that call is a prompt
-on the desktop, which the owner answers. Tell them when the build is done, not before. Writing and
-reading back a full card takes about 15 minutes through a USB 2 reader.
+`just flash` does not ask before writing. Once the image is fetched it prints the device with its size and model, and
+then `sudo` prompts, on the desktop where `SUDO_ASKPASS` is set. The prompt names no device: tell the owner which device
+you will pass before you run it. Another prompt can follow the write, if the first authorization has expired.
 
 ## 2. Configure the card, with no `sudo`
 

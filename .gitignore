@@ -4,7 +4,7 @@ sources/
 .kas_shell_history
 secrets.yaml
 
-# This machine's settings for compose.yaml.
+# This machine's settings for compose.yaml and the Justfile, the Jenkins login among them.
 .env
 
 # Operator notes and local/keys, the RAUC key the fleet trusts.

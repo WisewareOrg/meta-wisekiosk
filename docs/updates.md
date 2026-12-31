@@ -203,9 +203,8 @@ key is restored from the backup, or, for a new fleet, made as in step 1 of "Rota
 A fresh key buys no access to boards that trust another; that takes a rotation, below. Where a
 Jenkins agent's keys come from is [`image.md`](image.md) §"Setting up a build host".
 
-`just flash` checks the keyring baked into the image against this key and refuses a card that
-differs, or one whose image and rootfs come from different builds: a card written with the wrong
-keyring is repaired only by another flash.
+A card holds the keyring of the key its image was built with; one written with the wrong keyring is repaired only by
+another flash.
 
 The development key upstream ships, `development.key.pem`, is public, and no board here trusts it.
 `.gitleaksignore` records the finding of the copy in this repository's git history, which the secret
@@ -250,7 +249,7 @@ earlier, and the build signs with a key the boards do not trust:
 
 | Site | What to change |
 |---|---|
-| `Justfile` — `fleet-key` | The key name: the `flash` keyring check and the `rotate` recipe's old-key default. |
+| `Justfile` — `fleet-key` | The key name: the `rotate` recipe's old-key default. |
 | `includes/kiosk.yaml` — `AUTONOMOS_RAUC_KEY_DIR` | The same name; BitBake cannot read a `just` variable. |
 
 `build/rotation/keydir` is scratch: `rotate build` copies both keys there, mode `700` and `600`, so

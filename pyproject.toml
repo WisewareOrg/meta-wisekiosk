@@ -10,6 +10,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "bmaptool",
     "coverage>=7.18.0",
     "pytest>=9.2.0",
     "python-kasa",
@@ -21,10 +22,11 @@ dev = [
 ]
 
 [tool.uv.sources]
+bmaptool = { git = "https://github.com/yoctoproject/bmaptool", tag = "v3.9.0" }
 python-kasa = { git = "https://github.com/python-kasa/python-kasa", rev = "a1a6c3854ace705b21357b357354d4ae8b6307b4" }
 wise-ci = { git = "https://github.com/WisewareOrg/wise-ci", rev = "6920b0aa4d204307aa4463e596ac2e9474867756" }
 wisebench = { git = "https://github.com/WisewareOrg/WiseBenchManager", tag = "v0.10.0" }
 
 [tool.pytest.ini_options]
-# pytest's default norecursedirs holds ".*", which skips .claude and .githooks, where tracked tests live.
-norecursedirs = [".git", ".venv", ".mise", "*.egg", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}"]
+# pytest's default norecursedirs holds ".*", which skips .claude, where tracked tests live.
+norecursedirs = [".git", ".venv", ".mise", "*.egg", "_darcs", "build", "CVS", "dist", "node_modules", "sources", "venv", "{arch}"]

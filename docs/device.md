@@ -17,13 +17,33 @@ lives outside this repository, on the card, and none becomes something bitbake r
 one image per site, with that site's wireless credentials inside every update bundle.
 
 ```sh
-just flash /dev/sdX   # write the card image and read it back; refuses a wrong keyring or a dirty tree
+just flash <commit> /dev/sdX   # the full commit hash, and the whole card, not a partition
 ```
 
-`just flash` refuses any device whose sysfs `removable` is not 1, with no override, so a built-in card
-slot that reports 0 cannot be written; use a USB card reader. It writes with one privileged call (one
-`sudo` prompt) and reads the card back past the page cache, comparing it byte for byte with the
-decompressed image over its whole length; it ends by saying the card matches, or exits nonzero.
+`just flash` writes the card image Jenkins built from that commit, for the board type `BENCH_MACHINE` names
+([`image.md`](image.md) lists them). It asks Jenkins for the build, and stops with nothing written when there is none.
+Which images Jenkins offers is [`testing.md`](testing.md) §"Running it". Where Jenkins is, and a login that can read there, come from the environment
+or the untracked `.env`:
+
+```sh
+JENKINS_FOLDER_URL=https://jenkins.example.com/job/<folder>   # the folder that holds this repository's jobs
+JENKINS_LOGIN='<user>:<password or API token>'
+```
+
+[`bmaptool`](https://github.com/yoctoproject/bmaptool) does the writing, as root through `sudo`. It refuses a device that
+is in use, and one whose sysfs `removable` is not 1, so a built-in card slot that reports 0 cannot be written; use a USB
+card reader.
+
+It writes the whole image, empty space included, so it takes minutes. That writes over every partition an earlier kiosk
+had on the card: `/data` keeps the size it was built with, since this layer leaves meta-autonomos's `grow-data` feature
+off. A card that held something other than a kiosk can still hold that beyond the image's end, so overwrite the whole of
+it before giving it away.
+
+The image is tested with `bzip2 --test` before anything is written, which finds a damaged or incomplete download. The
+card is not read back.
+
+Without Jenkins, write the `.wic.bz2` your own build leaves in `build/tmp-<machine>/deploy/images/<machine>/` with any tool that writes a whole
+card image.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
 files are missing, makes cleaned copies of the four files in `/run/kiosk`, applies the hostname from the copy, keeps the machine-id on `/data`, and
