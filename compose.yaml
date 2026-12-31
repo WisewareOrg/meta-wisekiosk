@@ -30,6 +30,7 @@ services:
       DL_DIR: /cache/downloads
       # Handed on where they are set
       SSTATE_MIRRORS:
+      SOURCE_MIRROR_URL:
       BB_HASHSERVE:
       BENCH_MACHINE:
       BB_NUMBER_THREADS:
