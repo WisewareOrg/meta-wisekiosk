@@ -7,9 +7,9 @@
 # system directories as its PATH. Each scratch copy has that directory list replaced by one scratch directory, and the
 # case fails if the replacement did not apply. A decoy `kas` on the caller's PATH and one in that scratch directory
 # fail and record their calls. The mock `kas`, in each checkout's `.venv/bin`, records its arguments, whether the
-# writers had run, whether `local/keys` is a link to a directory holding a marker file, and the VIRTUAL_ENV and PATH
-# it was given. Mocked besides are the build-input writers. HOME is a
-# scratch directory; nothing touches a real build.
+# writers and `uv` had run, whether `local/keys` is a link to a directory holding a marker file, and the VIRTUAL_ENV and
+# PATH it was given. A mock `uv` on the caller's PATH records its arguments and whether the writers had run. Mocked
+# besides are the build-input writers. HOME is a scratch directory; nothing touches a real build.
 #
 # A case fails when run as root, where the unwritable directory the failed-link case makes does not deny a write.
 
@@ -28,7 +28,7 @@ setup() {
 
   cat >"$scratch/kas-mock" <<'MOCK'
 #!/bin/sh
-echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG"
+echo "begin writers_ran_first=$([ -e "$LOG.writers" ] && echo yes || echo no) uv_ran_first=$([ -e "$LOG.uv" ] && echo yes || echo no)" >> "$LOG"
 echo "keys=$([ -L local/keys ] && echo link || echo none) marker=$([ -e local/keys/marker ] && echo yes || echo no)" >> "$LOG.local"
 echo "venv=${VIRTUAL_ENV:-unset}" >> "$LOG.local"
 echo "path=$PATH" >> "$LOG.local"
@@ -38,6 +38,8 @@ MOCK
   # shellcheck disable=SC2016 # the decoy expands its own arguments
   printf '#!/bin/sh\necho "kas $*" >> "$DECOY_CALLS"\nexit 99\n' >"$scratch/bin/kas"
   cp "$scratch/bin/kas" "$scratch/sysbin/kas"
+  # shellcheck disable=SC2016 # the mock expands its own variables
+  printf '#!/bin/sh\necho "uv $* writers_ran=$([ -e "$LOG.writers" ] && echo yes || echo no)" >> "$LOG.uv"\nexit "${MOCK_UV_STATUS:-0}"\n' >"$scratch/bin/uv"
   chmod +x "$scratch/bin/"* "$scratch/sysbin/"*
   export PATH=$scratch/bin:$PATH
   load ../meta-wisekiosk/recipes-core/testing/bash.sh
@@ -111,7 +113,7 @@ run_keyed_call() {
   seed_keyed_checkout
   run_keyed_call
   [ "$status" -eq 0 ]
-  grep -qx "begin writers_ran_first=yes" "$log"
+  grep -q "^begin writers_ran_first=yes " "$log"
 }
 
 @test "kas gets the arguments as given" {
@@ -143,14 +145,20 @@ run_keyed_call() {
   grep -qx "path=$scratch/sysbin" "$log.local"
 }
 
-@test "a checkout without .venv/bin/kas stops before the writers with status 1, naming uv sync" {
-  mkcheckout novenv
-  rm "$scratch/novenv/.venv/bin/kas"
-  run in_checkout novenv tools/kas-run.sh build c.yaml
-  [ "$status" -eq 1 ]
-  [[ $output == *"uv sync"* ]]
+@test "uv syncs the locked environment, quietly, before the writers and kas" {
+  seed_keyed_checkout
+  run_keyed_call
+  [ "$status" -eq 0 ]
+  grep -qx "uv sync --locked --quiet writers_ran=no" "$log.uv"
+  grep -qx "begin writers_ran_first=yes uv_ran_first=yes" "$log"
+}
+
+@test "a failing uv ends the run with its status, and neither the writers nor kas run" {
+  mkcheckout failing-uv
+  run in_checkout failing-uv env MOCK_UV_STATUS=5 tools/kas-run.sh build f.yaml
+  [ "$status" -eq 5 ]
   [ ! -e "$log.writers" ]
-  [ ! -e "$DECOY_CALLS" ]
+  [ ! -e "$log" ]
 }
 
 # 2. an unkeyed call makes nothing
@@ -225,7 +233,7 @@ run_keyed_call() {
   mkcheckout failing
   run in_checkout failing env MOCK_KAS_STATUS=7 tools/kas-run.sh build f.yaml
   [ "$status" -eq 7 ]
-  grep -qx "begin writers_ran_first=yes" "$log"
+  grep -q "^begin writers_ran_first=yes " "$log"
 }
 
 @test "a failing writer ends the run with a non-zero status and kas is not run" {
