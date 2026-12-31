@@ -168,7 +168,8 @@ class System(Part):
         self._arm_marker(marker, before="data.mount", hold=start_logs.HOLD_UNTIL_QUIET)
         root = "/run/test-root"
         board.run(
-            f"mkdir -p {root} && mount --bind / {root} && {{ rm -rf {root}{start_logs.LOG_DIR}; umount {root}; }}",
+            f"mkdir -p {root} && mount --bind / {root} && "
+            f"(rm -rf {root}{start_logs.LOG_DIR}; removed=$?; umount {root} && exit $removed)",
             check=True,
         )
         board.restart_with(
