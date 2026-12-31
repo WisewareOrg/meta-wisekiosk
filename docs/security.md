@@ -18,10 +18,8 @@ inherited. It also names `create-spdx`, which the distro inherits, so a bump of 
 inheriting it would not silently drop the SBOM.
 
 `just audit` scans the build of the board named by `BENCH_MACHINE` with `sbom-cve-check`, pinned in
-`uv.lock`. It runs in the bench's builder checkout, so it scans that checkout's build, and it takes
-the build place like any other build recipe. The bench's host suite runs the recipe's body,
-`just _audit`, on every build ([`testing.md`](testing.md)). `_audit` does not take the build place,
-so do not run it by hand while a bench job may hold it. The summary goes to stdout; the full CSV is
+`uv.lock`. It scans the build in the checkout it is called from. The host suite runs the recipe's body,
+`just _audit`, on every build ([`testing.md`](testing.md)). The summary goes to stdout; the full CSV is
 written beside the SBOM as `.rootfs.cve.csv`.
 
 The tool matches the SBOM against two git mirrors, the FKIE NVD mirror and cvelistV5. Read from its

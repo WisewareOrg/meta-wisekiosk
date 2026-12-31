@@ -139,17 +139,14 @@ core below it, at a tenth of peak CPU.
 
 ## Reaching a board
 
-Every recipe that talks to a board takes the board's name as its first argument, which is the name of
-its labgrid place; there is no default board, and a recipe called without one is refused. A recipe runs
-`uv run --locked bench exec <board> --`, which holds the place and runs the tool in the board's tree at the committed
-`HEAD` of the checkout it was called from: uncommitted edits do not reach a board. A tool reaches the board
-through `labgrid-client` on the held place, so no address is in the tree, and a tool run outside a hold is
-refused by labgrid. A path a recipe passes to a tool is absolute, because a relative one would resolve in
-the board's tree. A recipe that builds runs under `uv run --locked bench exec build --`. The place
-name is the first argument, after the subcommand for `rotate`, and has no default because a default
-would let the environment pick the board for a keyring change. Only
-[`tools/kiosk-ssh.sh`](../tools/kiosk-ssh.sh) opens a connection to a board; a recipe reaches one
-through it or through a `tools/` script that uses it. The [find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
+Every recipe that talks to a board takes the board's name as its first argument; there is no default
+board, and a recipe called without one is refused. The name is the one `ssh` connects to as `root`, and
+it is kept in the gitignored `local/`, since no address is in the tree. The name is the first argument,
+after the subcommand for `rotate`, and has no default because a default would let the environment pick
+the board for a keyring change. Only [`tools/kiosk-ssh.sh`](../tools/kiosk-ssh.sh) opens a connection to a
+board; a recipe reaches one through it or through a `tools/` script that uses it. It does not check the board's
+host key, because each slot generates its own and a board's key changes with its image. The
+[find-board](../.claude/skills/find-board/SKILL.md) skill learns a board's address on the LAN.
 
 ## Getting in
 

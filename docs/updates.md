@@ -90,20 +90,19 @@ it again. The login on the second console, used when only the network is gone, h
 
 ```sh
 just kiosk-install <board> <bundle>                              # install the bundle into the slot not booted
-uv run --locked bench exec <board> -- tools/kiosk-ssh.sh <board> 'systemctl reboot'   # reboot into it
+tools/kiosk-ssh.sh <board> 'systemctl reboot'                    # reboot into it
 just kiosk-rollback <board>                                      # if the new slot comes up wrong
 ```
 
 `just build` builds the image only; `just kiosk-bundle` builds the
 signed RAUC bundle around it, for the machine `BENCH_MACHINE` names ([`image.md`](image.md)).
 It leaves the bundle at `build/tmp-<machine>/deploy/images/<machine>/update-bundle-<machine>.raucb`,
-the file `just kiosk-install` is given. The install refuses a
-tree the reproducibility gate refuses ([`image.md`](image.md) §"The reproducibility gate"), and RAUC
+the file `just kiosk-install` is given. RAUC
 refuses a bundle whose image does not fit the slot. Every install, by hand, by the key rotation or
 by a test, goes through [`tools/kiosk-install.py`](../tools/kiosk-install.py), whose docstring says
 what it does and what it records while the slot is written.
 
-The board streams the bundle over HTTP from a short-lived server on the installing host, and the
+The board streams the bundle over HTTP from a short-lived nginx on the installing host, serving that one file, and the
 bundle is adaptive (`block-hash-index`): RAUC hashes both slots and fetches and writes only the
 blocks neither already holds, keeping each slot's index in `/data/rauc`. RAUC documents adaptive
 updates as an optimisation for HTTP streaming, and streaming is what lets it fetch by range instead
@@ -116,11 +115,13 @@ What follows from that design (and from `resize=true`, as
 [`recipes-core/rauc`](../meta-wisekiosk/recipes-core/rauc/README.md) says):
 
 - A slot's first adaptive install hashes the slot to build its index, so it is the slowest.
-- The installing host needs Python 3.12 or later (the standard library alone), Docker, a port the
-  board can reach at the address the host's ssh session comes from, and memory for one copy of the
-  bundle; NAT or an ssh jump between the two breaks the install.
-- One install per board at a time: a second install's set-up would clear the first's crash records,
-  and the hold on the board's labgrid place, which `bench exec <board> --` takes, keeps a second one off.
+- The installing host needs Python 3.12 or later (the standard library alone), `nginx`, and a port the
+  board can reach at the address the host's ssh session comes from: `KIOSK_SERVE_PORT`, 8099 unless set,
+  and in a container that port published under the same number. NAT or an ssh jump between the two breaks
+  the install.
+- One install per board at a time: a second install's set-up would clear the first's crash records.
+  Nothing in the script stops one; the board's one Jenkins runner does for a pipeline run, and a hand
+  install is the operator's to keep apart from it.
 
 Which board these recipes reach is [`device.md`](device.md) §"Reaching a board".
 
@@ -189,7 +190,7 @@ keyring, and both read the same `AUTONOMOS_RAUC_*` variables, set in `includes/k
 signer and the trusted keyring cannot drift apart. Every board type trusts the same fleet key and keyring. They name the project's key in
 `local/keys/<name>/`, where `<name>` is the key the `Justfile`'s `fleet-key` names: gitignored, so it
 is never committed and no clone contains it.
-`kas-container` mounts the repository root, which is how the build reads it.
+The build reads it from the checkout's `local/keys`.
 
 Not committing the key is the whole protection, and the cost is that git cannot give it back:
 `git clean -xfd` deletes it and no checkout restores it, so it is backed up outside the tree. Losing
@@ -198,9 +199,9 @@ every copy ends updates for every board, leaving a card flash as the only way ba
 A clone without the key cannot build: recipe parsing stops on the missing `signing.cert.pem` rather
 than falling back to another key and producing an image the boards reject. Before a first build the
 key is restored from the backup, or, for a new fleet, made with `just rotate keygen local/keys/<name>`.
-A fresh key buys no access to boards that trust another; that takes a rotation, below. The bench
-host's checkout holds no key of its own: its environment file names `PIPELINE_KEYS_DIR`, which
-[`tools/kas-run.sh`](../tools/kas-run.sh) mounts read-only over `local/keys`.
+A fresh key buys no access to boards that trust another; that takes a rotation, below. A Jenkins
+agent's workspace holds no key of its own: its environment names `PIPELINE_KEYS_DIR`, which
+[`tools/kas-run.sh`](../tools/kas-run.sh) links at `local/keys`.
 
 `just flash` checks the keyring baked into the image against this key and refuses a card that
 differs, or one whose image and rootfs come from different builds: a card written with the wrong
@@ -227,9 +228,8 @@ each reboot that the board switched slots and that the booted keyring is exactly
 (its fingerprint, and one certificate), and stops with recovery guidance if either fails. Because
 the keyring is one self-signed certificate, a match already means old-signed bundles are refused.
 
-`rotate build` holds the builder's place `build`, and `rotate run` holds the board's place, each for the
-whole step through `bench exec`, so both need a reachable labgrid coordinator and `uv` on PATH; the
-place is released however the step ends.
+Take the board's agent offline in Jenkins before `rotate run` and bring it back afterwards: nothing else
+keeps a queued job from installing over a board in mid-rotation.
 
 1. **Make the new key** — `just rotate keygen local/keys/<name>`, named for its year (`kiosk-<year>`;
    the certificate's CN drops the prefix). `keygen` will not overwrite an existing pair, and
@@ -237,8 +237,8 @@ place is released however the step ends.
 2. **Build the two bundles** — `just rotate build local/keys/<name>` writes `transition.raucb` and
    `new-signed.raucb` under the gitignored `build/rotation/`, and checks with `debugfs` that the
    keyring baked into the rootfs is the new certificate; it fails when `debugfs` or the rootfs is
-   missing. Each install passes the reproducibility gate, so the tree is committed and pushed before
-   this step, which takes two full builds.
+   missing. A build whose keyring is not shown to be the new certificate leaves its bundles in
+   `build/rotation/unverified/`, where `rotate run` does not look. This step takes two full builds.
 3. **Rotate one board and prove it** — `just rotate run <board> local/keys/<name>`. The board
    and the new key directory are both required, so no default can choose the board.
 4. **Rotate every other board** the same way, once per board type: `rotate build` builds the bundles

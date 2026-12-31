@@ -1,15 +1,15 @@
 ---
 name: commission-board
 description: >-
-  Commission a new wisekiosk board onto the bench: flash and configure its card from a Windows host
-  running the tree in WSL, find it on the LAN, register it as a labgrid place, and run the bench suite
-  on it. Invoke when a new board or a new card joins the bench, when a card is re-flashed, or when a
+  Commission a new wisekiosk board for testing: flash and configure its card from a Windows host
+  running the tree in WSL, find it on the LAN, give it a board runner, and run the target suite
+  on it. Invoke when a new board or a new card joins the test boards, when a card is re-flashed, or when a
   card's site configuration has to be written or fixed.
 ---
 
 # Commission a board
 
-The steps a new board takes from a blank card to a bench run. The owner's parts are:
+The steps a new board takes from a blank card to a pipeline run. The owner's parts are:
 
 - a one-time `usbipd bind` of the card reader, as a Windows administrator;
 - answering the one `sudo` prompt of the flash;
@@ -34,7 +34,7 @@ BENCH_MACHINE=<machine> just flash /dev/sdX
 
 `<machine>` is the board's Yocto machine; [`docs/image.md`](../../../docs/image.md) lists them.
 
-`just flash` builds the image first, under the bench's build hold:
+`just flash` builds the image first:
 
 - a machine already built at this commit takes minutes;
 - a machine's first, cold build takes hours.
@@ -58,11 +58,11 @@ Prepare the four files in the session's scratchpad, never in the checkout, which
 repository:
 
 - **`wpa_supplicant.conf`** — the site's network. The simplest source is a running board's own file.
-  Read it under a hold, redirect it into the scratchpad and never print it:
-  `uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'cat /boot/config/wpa_supplicant.conf' > <scratchpad>/wpa_supplicant.conf`.
+  Redirect it into the scratchpad and never print it:
+  `tools/kiosk-ssh.sh <board> 'cat /boot/config/wpa_supplicant.conf' > <scratchpad>/wpa_supplicant.conf`.
 - **`hostname`** — a name no other board on the LAN uses.
 - **`resolv.conf`** — `nameserver <the router>`.
-- **`kiosk.conf`** — as the other bench boards have it.
+- **`kiosk.conf`** — as the other test boards have it.
 
 Copy the files to `<X>:\config\` with PowerShell's `Copy-Item`, from the scratchpad's Windows path
 (`wslpath -w <dir>`). `Copy-Item` copies bytes, so the files keep LF line endings. Compare `Get-FileHash`
@@ -85,39 +85,36 @@ Get-NetNeighbor -AddressFamily IPv4 | ? { $_.LinkLayerAddress -match '^(B8-27-EB
 ```
 
 Run it once before power-on and once after. The new board is the address that was not there before.
-Confirm it in step 4: until the board is registered, the bench cannot reach it.
+Confirm it in step 4.
 
-## 4. Register it with the bench, then confirm
+## 4. Give it a board runner, then confirm
 
-[WiseBenchManager's README](https://github.com/WisewareOrg/WiseBenchManager/blob/main/README.md),
-"More than one board", owns the place, the exporter config and the env file. A new board takes all
-three. Give the env file an `ExternalPowerDriver` only when the board has a switched plug; without
-one, the cases that need it are skipped on that board ([`docs/testing.md`](../../../docs/testing.md)).
+A board is tested by a Jenkins agent labelled `board-<machine>`, which holds the board's labgrid `env.yaml` at
+`/board/env.yaml` ([`docs/testing.md`](../../../docs/testing.md) §"Running it"). The env file names a target
+`main` with a `NetworkService` resource carrying the board's address and an `SSHDriver`. It gets an
+`ExternalPowerDriver` only when the board has a switched plug; without one, the cases that need it are skipped
+on that board. Neither the address nor the env file goes in a tracked file. The site's Jenkins
+configuration, which is not in this repository, creates the agent and gives it the label.
 
-Restart the exporter unit after adding the address, once no place is held. Then confirm the board,
-which is find-board's step 3:
+Then confirm the board, which is find-board's step 3:
 
 ```sh
-uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'cat /proc/device-tree/model'
+tools/kiosk-ssh.sh <board> 'cat /proc/device-tree/model'
 ```
 
 The board is the expected one when this prints its model.
 
-Give the board the same `/data/config/config.json` as the other bench boards. A board that still
+Give the board the same `/data/config/config.json` as the other test boards. A board that still
 holds the image's seeded config makes the config-held checks report INVALID, because a loss of the
 config could not show. Copy the file from a board that has it, through the scratchpad:
 
 ```sh
-uv run --locked bench exec <from> -- tools/kiosk-ssh.sh <from> 'cat /data/config/config.json' > <scratchpad>/config.json
-uv run --locked bench exec <place> -- bash -c "tools/kiosk-ssh.sh <place> 'cat > /data/config/config.json && systemctl restart wisekiosk' < <scratchpad>/config.json"
+tools/kiosk-ssh.sh <from> 'cat /data/config/config.json' > <scratchpad>/config.json
+tools/kiosk-ssh.sh <board> 'cat > /data/config/config.json && systemctl restart wisekiosk' < <scratchpad>/config.json
 ```
 
-## 5. Run the bench suite
+## 5. Run the target suite
 
-```sh
-bench test --board <place> <ref>
-```
-
-[`docs/testing.md`](../../../docs/testing.md) §"Running it" covers what this runs. `bench test` returns
-once the job has started. The run's progress is in the board's
-`records/<timestamp>/bench.log` under the bench's state folder.
+Start the Jenkins pipeline with `BENCH_MACHINE` set to the board's machine and `BUILD` off, so the suite tests
+the board as the card was flashed ([`docs/testing.md`](../../../docs/testing.md) §"Running it" covers the
+parameters and what the suite runs). The run's result is its `records/target.xml` in the Jenkins build.
