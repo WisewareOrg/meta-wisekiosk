@@ -122,6 +122,8 @@ neither, because its `properties` step would replace the job's parameters.
 `--periodic` adds the tests marked `periodic` ("Ordering and selection"). `--soak` adds a day-long run of
 TST014<!-- Memory over a long run --> and does not judge that run's growth bound. The two are independent.
 
+A run's timeout counts the wait for an agent, and a soak holds its board for a day, so a queue entry waiting for that board can time out untested and posts its check as not passed.
+
 A by-hand recipe (`just kiosk-bundle`, `just screenshot`) takes its machine from `BENCH_MACHINE`
 ([`image.md`](image.md)): for a 3A+, run `BENCH_MACHINE=raspberrypi3-64 just <recipe>`.
 

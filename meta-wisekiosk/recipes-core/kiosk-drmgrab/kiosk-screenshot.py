@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture the buffer the kiosk's panel is scanning out, whoever drew it, as a PNG.
 
-    kiosk-screenshot.py <place> [out.png]
+    kiosk-screenshot.py <board> [out.png]
 
 Exits 0 with a PNG; 1 with a PNG and BLANK if every pixel is the same; any other failure is 1 with the
 reason on stderr.
@@ -126,13 +126,13 @@ def png(width: int, height: int, rgb: bytes) -> bytes:
 
 
 def main() -> int:
-    """Capture the panel of the place named on the command line.
+    """Capture the panel of the board named on the command line.
 
     Returns:
         The exit status.
     """
     if len(sys.argv) < 2:
-        sys.exit("usage: kiosk-screenshot.py <place> [out.png]")
+        sys.exit("usage: kiosk-screenshot.py <board> [out.png]")
     out = Path(sys.argv[2] if len(sys.argv) > 2 else time.strftime("local/kiosk-%Y%m%d-%H%M%S.png"))
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():

@@ -35,11 +35,11 @@ def image(String machine) {
     node('yocto') {
         commit = source('')
         try {
-            sh 'mise trust -q && mise exec -- uv sync --locked'
+            sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
             sh 'mise exec -- uv run --locked just build'
             sh 'mise exec -- uv run --locked just kiosk-bundle'
             sh 'cache-push'
-            sh 'rm -rf records && mise exec -- uv run --locked pytest tests/host_suite -v --capture=tee-sys --junitxml=records/host.xml'
+            sh 'mise exec -- uv run --locked pytest tests/host_suite -v --capture=tee-sys --junitxml=records/host.xml'
             sh '''
                 rm -rf build/out && mkdir build/out
                 cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
@@ -93,7 +93,7 @@ timestamps {
                     } finally {
                         check(queued, machine, passed
                             ? [status: 'COMPLETED', conclusion: 'SUCCESS', title: 'the board passed']
-                            : [status: 'COMPLETED', conclusion: 'FAILURE', title: 'the build or the board tests failed'])
+                            : [status: 'COMPLETED', conclusion: 'FAILURE', title: 'did not pass; see the run'])
                     }
                 }
             }]
