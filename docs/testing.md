@@ -91,8 +91,8 @@ flowchart LR
 
 Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
 
-- **Build** and **Host tests** run on an agent labelled `yocto`, whose image is the kas image, so
-  `tools/kas-run.sh` runs `kas` directly and no recipe starts a container. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
+- **Build** and **Host tests** run on an agent labelled `yocto`, whose image supplies what BitBake needs from its host,
+  so `tools/kas-run.sh` runs the repository's pinned `kas` directly and no recipe starts a container. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
   never offered. `tools/cache-push.sh` uploads the build's sstate to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid

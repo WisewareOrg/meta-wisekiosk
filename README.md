@@ -120,7 +120,7 @@ these files.
 
 ## Quick start
 
-Set up the build host once — `kas`, the repository's Python tools and the cache variables — as
+Set up the build host once — the repository's Python tools, `kas` among them, and the cache variables — as
 [`docs/image.md`](docs/image.md) §"Setting up a build host" says. Then:
 
 ```sh

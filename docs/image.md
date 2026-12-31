@@ -140,10 +140,11 @@ Node.js the frontend build runs on is
 
 ## Setting up a build host
 
-[`tools/kas-run.sh`](../tools/kas-run.sh) runs the `kas` on the system `PATH` and starts no container, so
-a build host is a machine with `kas` and what BitBake needs from its host. The Jenkins `yocto` agent's image
-is the kas image. BitBake runs on the image's own Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a
-`PATH` of the system directories only, so neither the project's `.venv` nor mise's tools reach BitBake. The flash and update paths also need `git`,
+[`tools/kas-run.sh`](../tools/kas-run.sh) runs the `kas` the repository pins (`uv.lock`), installed into `.venv/` by
+`uv sync`, and starts no container, so a build host is a machine with `uv` and what BitBake needs from its host.
+The Jenkins `yocto` agent's image supplies that, and its own `kas` is not used. BitBake runs on the image's own
+Python: `kas-run.sh` unsets `VIRTUAL_ENV` and runs `kas` with a `PATH` of the system directories only, so neither the
+project's `.venv` nor mise's tools reach BitBake. It refuses, before any writer runs, when `.venv/bin/kas` is missing. The flash and update paths also need `git`,
 `debugfs` (`e2fsprogs`), `openssl` and, for `just kiosk-install`, `nginx`. What the CVE scan
 needs is [`security.md`](security.md) §"What is scanned and where".
 
