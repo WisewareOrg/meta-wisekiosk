@@ -1,6 +1,5 @@
-# On a pull request, posts a passing `bench-pipeline (<machine>)` check run per board, as the WiseBench
-# App; `bench run` posts the real result on the merge-group commit under the same name, which is
-# bench.toml's `check` suffixed with the board's machine.
+# On a pull request, posts a passing `bench-pipeline (<machine>)` check run per board type, as the WiseBench
+# App; the Jenkins pipeline posts the real result on the merge-group commit under the same names.
 name: bench-pipeline
 on:
   pull_request:
@@ -36,5 +35,5 @@ jobs:
               -f status='completed' \
               -f conclusion='success' \
               -f 'output[title]=runs in the merge queue' \
-              -f 'output[summary]=bench run posts the real result against the merge-group commit.'
+              -f 'output[summary]=The Jenkins pipeline posts the real result against the merge-group commit.'
           done
