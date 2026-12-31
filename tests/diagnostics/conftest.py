@@ -14,7 +14,7 @@ def pytest_collection_finish(session: pytest.Session) -> None:
     """Refuse a session handed a build.
 
     Runs once collection ends and before any fixture, so it comes ahead of the target suite's install,
-    which the runner puts first. Reads the option with no default, so a renamed option raises instead of
+    which the plugin puts first. Reads the option with no default, so a renamed option raises instead of
     reading as "no build".
 
     Args:

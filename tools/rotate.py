@@ -17,7 +17,7 @@ run      installs the transition bundle on the board's inactive slot and reboots
          and its keyring must be exactly the new certificate. <board> is the board's name; a device
          that already trusts the new key skips phase 1.
 
-Take the board's agent offline in Jenkins before `run`, so no job starts on it. A run stopped by a
+Before `run`, see docs/updates.md, "Rotating the key". A run stopped by a
 signal (INT, TERM) stops the install it started, which can leave the board mid-install; running
 `rotate run` again resumes.
 

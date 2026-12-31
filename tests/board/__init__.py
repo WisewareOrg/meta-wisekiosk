@@ -68,8 +68,8 @@ class Board:
     the undo on `cleanup`, which the target suite's conftest closes when the test ends.
 
     Attributes:
+        address: the board's name on the network, as the `just kiosk-*` recipes take it as `board`.
         app: the WiseKiosk app on the board.
-        board: the board's name on the network, as the `just kiosk-*` recipes take it.
         cleanup: undoes, last first, what the test changed on the board.
         console: the board's consoles.
         host: `user@address` of the board, for `fresh_ssh_argv` only.
@@ -85,13 +85,13 @@ class Board:
             down, so it gives up soon once the board stops answering.
         GIVE_UP_SECONDS: how long a wait for the board lasts; past every bound, so a slow board fails on
             its bound rather than on the wait.
-        POWER_SWITCH: the labgrid driver class of the bench's switched plug, which `cut_power` drives; a
+        POWER_SWITCH: the labgrid driver class of the board's switched plug, which `cut_power` drives; a
             bench without a plug has none in its env file.
         READ_RETRY_SECONDS: how long a read passed it as `retry_for` keeps reconnecting and retrying.
     """
 
+    address: str
     app: App
-    board: str
     cleanup: contextlib.ExitStack
     console: Console
     host: str
@@ -119,7 +119,7 @@ class Board:
 
         Args:
             target: names the board's SSHDriver and NetworkService, and its ExternalPowerDriver
-                when the bench has a switched plug.
+                when the board has a switched plug.
             fixtures: returns a pytest fixture's value by name, for what a part reaches on demand; the
                 target suite's test boards and the diagnostics' board have it, a board a fixture opens for
                 itself does not.
@@ -129,7 +129,7 @@ class Board:
         self._ssh = target.get_driver("SSHDriver")
         service = target.get_resource("NetworkService")
         self.host = f"{service.username}@{service.address}"
-        self.board = service.address
+        self.address = service.address
         self.cleanup = contextlib.ExitStack()
         self.app = App(self)
         self.screen = Screen(self)
@@ -453,7 +453,7 @@ class Board:
         return self.restart_with("echo c > /proc/sysrq-trigger")
 
     def cut_power(self, *, starts_cut_short: Sequence[float] = ()) -> float:
-        """Cut the board's power through the bench's switched plug, restore it, and reconnect in a new boot.
+        """Cut the board's power through the board's switched plug, restore it, and reconnect in a new boot.
 
         Power is switched back on when the test ends. The run exits if the plug fails, or if the board
         answers in the same boot after the power was off.
@@ -482,7 +482,7 @@ class Board:
         return on_began
 
     def _switch_off_and_on(self) -> float:
-        """Switch the bench's plug off, wait, and switch it on again; the run exits if the plug fails.
+        """Switch the board's plug off, wait, and switch it on again; the run exits if the plug fails.
 
         Returns:
             The host `time.monotonic()` at which the `on` command started.
@@ -494,12 +494,12 @@ class Board:
             on_began = time.monotonic()
             power.on()
         except (subprocess.CalledProcessError, OSError) as error:
-            pytest.exit(f"the bench's power switch failed: {error}", returncode=2)
+            pytest.exit(f"the board's power switch failed: {error}", returncode=2)
         return on_began
 
     @property
     def has_power_switch(self) -> bool:
-        """Whether the bench has a switched plug for this board.
+        """Whether the board has a switched plug for this board.
 
         Returns:
             True if the env file configures its driver.
@@ -511,7 +511,7 @@ class Board:
         return True
 
     def recover_by_plug_after_test(self) -> None:
-        """When the test ends, bring a board that does not answer back by the bench's switched plug.
+        """When the test ends, bring a board that does not answer back by the board's switched plug.
 
         An update that never starts loses one of its tries at every power-on until the board leaves it. The test
         fails if the board does not answer after `_RECOVERY_POWER_CUTS` power cuts.

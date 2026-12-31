@@ -27,7 +27,7 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
 
     Args:
         bench_candidate: the commit under test, or None outside a build.
-        bench_image: the bench's image for that commit, or None outside a build.
+        bench_image: the candidate image for that commit, or None outside a build.
         target: the board's labgrid target.
 
     Returns:
@@ -48,7 +48,7 @@ def install_candidate(bench_candidate: str | None, bench_image: Path | None, tar
             with contextlib.suppress(AssertionError):
                 board.seconds_until(lambda: marker in board.system.log_markers())
                 marker_logged = True
-            assert bench_image is not None, "a build gives the bench's image with its candidate"
+            assert bench_image is not None, "a build gives the candidate image with its candidate"
             board.updates.install_bench_image(bench_image)
             board.restart()
             config = board.app.config

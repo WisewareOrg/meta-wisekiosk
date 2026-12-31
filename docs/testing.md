@@ -90,10 +90,9 @@ flowchart LR
 ```
 
 - **The image stage** runs on an agent labelled `yocto`, whose image is the kas image, so
-  `tools/kas-run.sh` runs `kas` directly and no recipe starts a container. It runs `just build`,
-  `just kiosk-bundle`, `cache-push` (which uploads the build's sstate to the cache server,
-  [`image.md`](image.md) §"Setting up a build host"), then `pytest tests/host_suite`, and archives and
-  stashes the `.raucb`.
+  `tools/kas-run.sh` runs `kas` directly and no recipe starts a container. Its steps are in the
+  [`Jenkinsfile`](../Jenkinsfile); `cache-push` uploads the build's sstate to the cache server
+  ([`image.md`](image.md) §"Setting up a build host").
 - **The board stage** runs on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
   `pytest tests/target_suite --lg-env /board/env.yaml --bench-candidate <HEAD> --bench-image <bundle>`
@@ -108,12 +107,16 @@ while it runs, then `success` or `failure`. On a pull request the `bench-pipelin
 ([`.github/workflows/bench-pipeline.yml`](../.github/workflows/bench-pipeline.yml)) posts a passing
 `bench-pipeline (<machine>)` check for each board type, so the real result is the one in the queue.
 
+The queue's job takes no parameters, and the `Jenkinsfile` sets its build retention. Every other job
+defines its own parameters and retention in the site's Jenkins configuration: the `Jenkinsfile` sets
+neither, because its `properties` step would replace the job's parameters.
+
 **A run started by hand** takes these parameters and runs the board types `BENCH_MACHINE` names:
 
 | Parameter | Effect |
 |---|---|
 | `BENCH_MACHINE` | `raspberrypi0-wifi`, `raspberrypi3-64`, or `all` for both: what is built, and which `board-<machine>` agent tests it. |
-| `BUILD` | On by default. Off: no image stage, no `--bench-candidate` or `--bench-image`, so the target suite tests the board as it is and installs nothing. |
+| `BUILD` | Off: no image stage, no `--bench-candidate` or `--bench-image`, so the target suite tests the board as it is and installs nothing. |
 | `PYTEST_ARGS` | Added after `tests/target_suite`: `--periodic`, `--soak`, `-k <name>`. A queue entry passes none. |
 
 `--periodic` adds the tests marked `periodic` ("Ordering and selection"). `--soak` adds a day-long run of
@@ -170,8 +173,8 @@ The two suites:
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles with `tools/kas-run.sh`, so a `--periodic` run needs, on the
-agent that runs the suite, `kas`, `SSTATE_DIR` and `DL_DIR`, the checkout's own build tree, and the signing
-keys `PIPELINE_KEYS_DIR` names. The refused-update tests' bundles are built under `build/`. The image-update
+agent that runs the suite, the build environment of [`image.md`](image.md) §"Setting up a build host", the checkout's own build tree, and the signing
+keys. The refused-update tests' bundles are built under `build/`. The image-update
 tests' bundles are built in a directory under the host's `/tmp`: they are signed by the operator key and
 carry the fleet's `compatible`, so they are kept there for the run, never in the build tree's deploy output
 (issue #252 image update behaviour). They are copies of the image the start-of-run install used, staged in
@@ -350,4 +353,4 @@ goes.
 **Ordering and selection.** `@pytest.mark.sends_update` is the only ordering rule:
 `pytest_collection_modifyitems` runs the marked tests after every other, and an install from a test
 without the mark fails it. A case marked
-`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. No queue entry runs a changed boot file, which reaches a board only by a card flash: before such a change merges, flash the bench board that has the switched plug and run on it, with `--periodic`, every case that starts the board through the boot files. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a bench whose env file configures no such driver.
+`@pytest.mark.soak` is deselected unless the run passes `--soak`, and one marked `@pytest.mark.periodic`, which builds an image or changes the one on the board, unless it passes `--periodic`. No queue entry runs a changed boot file, which reaches a board only by a card flash: before such a change merges, flash the board that has the switched plug and run on it, with `--periodic`, every case that starts the board through the boot files. A case marked `@pytest.mark.needs_driver(<driver>)` is skipped on a board whose env file configures no such driver.

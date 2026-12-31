@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Install a RAUC bundle on a board and show slot state, without rebooting.
 
-Inspect `rauc status` first, then `tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
+Inspect `rauc status` first, then `tools/kiosk-ssh.sh <board> 'systemctl reboot'`.
 
-  tools/kiosk-install.py <place> <bundle>
+  tools/kiosk-install.py <board> <bundle>
 
-<place> is the board's name on the network. Nothing here keeps a second install off the board: the
-board's one Jenkins agent does for a pipeline run, and a hand install is the caller's to keep apart.
+<board> is the board's name on the network. Keeping a second install off the board is the caller's:
+docs/updates.md says how.
 
 The board streams BUNDLE: for the length of the install, nginx serves it, and only it, on
 KIOSK_SERVE_PORT (default 8099), and the board runs `rauc install` on its URL at the address its own
@@ -24,7 +24,7 @@ The install's session ends once the board stops answering its keepalives. If
 it ends that way and the board answers again with a new boot_id, the board's
 pstore is printed into the same capture.
 
-Exit: 0 installed and the target slot activated; 2 no place or no bundle given; an ssh or rauc
+Exit: 0 installed and the target slot activated; 2 no board or no bundle given; an ssh or rauc
 command that fails outright, its own status (e.g. 255); 1 any other failure.
 """
 
@@ -203,22 +203,22 @@ class Install:
     """One install on one board: the board's commands, the bundle server and the capture.
 
     Attributes:
-        place: the board's name on the network.
+        board: the board's name on the network.
         url: where the board fetches the bundle.
     """
 
-    place: str
+    board: str
     url: str
 
-    def __init__(self, ssh: Path, place: str) -> None:
+    def __init__(self, ssh: Path, board: str) -> None:
         """Name the board and the command that reaches it.
 
         Args:
             ssh: `kiosk-ssh.sh`.
-            place: the board's name on the network.
+            board: the board's name on the network.
         """
-        self._ssh = [str(ssh), place]
-        self.place = place
+        self._ssh = [str(ssh), board]
+        self.board = board
         self.url = ""
         self._scratch = tempfile.TemporaryDirectory(prefix="kiosk-install-")
         self._server: subprocess.Popen[bytes] | None = None
@@ -387,7 +387,7 @@ class Install:
         out(after)
         if not target_activated(before, after):
             raise RefusalError(["REFUSING: install did not activate the target slot"])
-        out(f"Now: tools/kiosk-ssh.sh {self.place} 'systemctl reboot'   (fallback slot stays bootable if it fails)")
+        out(f"Now: tools/kiosk-ssh.sh {self.board} 'systemctl reboot'   (fallback slot stays bootable if it fails)")
         return 0
 
     def _run_stamped(self, tag: str, command: str) -> None:
@@ -457,7 +457,7 @@ def main(argv: list[str]) -> int:
     """Install the bundle on the board.
 
     Args:
-        argv: the place and the bundle, after the program name.
+        argv: the board and the bundle, after the program name.
 
     Returns:
         The exit status.
@@ -465,8 +465,8 @@ def main(argv: list[str]) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         sys.stdout.write(usage())
         return 0
-    place, bundle = ([*argv, "", ""])[:2]
-    if not place or not bundle:
+    board, bundle = ([*argv, "", ""])[:2]
+    if not board or not bundle:
         sys.stderr.write(usage())
         return 2
     if not Path(bundle).is_file():
@@ -474,7 +474,7 @@ def main(argv: list[str]) -> int:
         return 1
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, toolkit.terminate)
-    install = Install(TOOLS / "kiosk-ssh.sh", place)
+    install = Install(TOOLS / "kiosk-ssh.sh", board)
     try:
         return install.install(Path(bundle).resolve())
     except RefusalError as refusal:

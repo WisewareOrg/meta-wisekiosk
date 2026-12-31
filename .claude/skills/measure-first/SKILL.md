@@ -23,7 +23,7 @@ replaces looking at the panel with reading something definite. The ordered loop 
 
 A **look** reads state and changes nothing, so it is a `just` recipe. A **measurement** is a number
 something is acted on, so it is a pytest case under `tests/diagnostics` run with `just kiosk-diagnose`:
-outside the driver a board is only inspected, as [`docs/testing.md`](../../../docs/testing.md)
+outside the pipeline a board is only inspected, as [`docs/testing.md`](../../../docs/testing.md)
 §"Running it" says.
 
 | Question | Instrument |

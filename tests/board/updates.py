@@ -40,8 +40,6 @@ _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
 _SETTINGS_PATH = "/boot/uboot.env"
-# the option a target's env file sets when a test may spoil its settings: a board that did not recover from it
-# would need a visit
 _MAY_SPOIL_SETTINGS = "settings_may_be_spoiled"
 
 
@@ -163,21 +161,21 @@ class Updates(Part):
         return installed
 
     def bench_image_install_command(self, bench_image: pathlib.Path) -> list[str]:
-        """The `just kiosk-install` command for the bench's image on this board.
+        """The `just kiosk-install` command for the candidate image on this board.
 
         Args:
-            bench_image: the bench's image, the `bench_image` fixture.
+            bench_image: the candidate image, the `bench_image` fixture.
 
         Returns:
             The command line.
         """
-        return ["just", "kiosk-install", self._board.board, str(bench_image)]
+        return ["just", "kiosk-install", self._board.address, str(bench_image)]
 
     def install_bench_image(self, bench_image: pathlib.Path) -> None:
-        """Install the bench's image on the board, through `just kiosk-install`.
+        """Install the candidate image on the board, through `just kiosk-install`.
 
         Args:
-            bench_image: the bench's image, the `bench_image` fixture.
+            bench_image: the candidate image, the `bench_image` fixture.
         """
         subprocess.run(self.bench_image_install_command(bench_image), check=True)
 
@@ -233,7 +231,7 @@ class Updates(Part):
         assert test.get_closest_marker("sends_update"), f"{test.nodeid} sends an update but is not marked sends_update"
         started = time.monotonic()
         tool = subprocess.Popen(
-            [str(_INSTALL_TOOL), self._board.board, str(bundle)],
+            [str(_INSTALL_TOOL), self._board.address, str(bundle)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -448,7 +446,7 @@ class Updates(Part):
         """Install `bundle` over the air, restart into it, and wait for the board to fall back from it.
 
         The board returns to the candidate when the test ends, brought back by the plug first where it stays dark
-        and the bench has one. The check is invalid if no attempt to start the update was used, or an update that
+        and the board has one. The check is invalid if no attempt to start the update was used, or an update that
         starts did not leave one boot in the journal for each failed attempt.
 
         Args:

@@ -101,7 +101,6 @@ serves HTTP and HTTPS only and refuses the `git://` port.
 3. Regenerate such a patch against the new upstream commit with `git format-patch` into
    `patches/<repo>/`, keeping its header's reason and upstream status.
 
-
 ## Changes to upstream
 
 One change cannot be expressed from a downstream layer and is a patch,

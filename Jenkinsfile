@@ -1,13 +1,12 @@
 // Builds the image for each board type, checks it, and tests it on that type's bench board. A
-// merge-queue entry runs every board type and posts one `bench-pipeline (<machine>)` check for each;
-// any other run takes its job's parameters:
-//   BENCH_MACHINE  a board type, or `all`
-//   BUILD          off: test the board as it is, installing nothing
-//   PYTEST_ARGS    further arguments for the target suite
-// The jobs define the parameters, so each keeps its own defaults.
-properties([buildDiscarder(logRotator(daysToKeepStr: '365', artifactDaysToKeepStr: '14'))])
-
+// merge-queue entry runs every board type and posts one `bench-pipeline (<machine>)` check for each.
+// The job parameters are in docs/testing.md, "Running it".
 def queued = (env.BRANCH_NAME ?: '').startsWith('gh-readonly-queue/')
+// `properties` replaces all of a job's properties, its parameters among them, so only the queue's job,
+// which takes none, sets its retention here; every other job sets its own beside its parameters.
+if (queued) {
+    properties([buildDiscarder(logRotator(daysToKeepStr: '365', artifactDaysToKeepStr: '14'))])
+}
 def boardTypes = ['raspberrypi0-wifi', 'raspberrypi3-64']
 def machines = queued || params.BENCH_MACHINE == 'all' ? boardTypes : [params.BENCH_MACHINE]
 def build = queued || params.BUILD

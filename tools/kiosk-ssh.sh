@@ -23,6 +23,6 @@ shift
 }
 
 [[ -t 0 ]] && exec </dev/null
-# Each slot makes its own host key, so a board's key changes with its image.
+# No host-key check; docs/device.md, "Reaching a board", gives the reason.
 exec ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
   -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "root@$BOARD" "$@"

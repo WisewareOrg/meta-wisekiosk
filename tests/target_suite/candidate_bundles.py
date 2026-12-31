@@ -26,7 +26,7 @@ class CandidateBundles(NamedTuple):
         no_network: a bundle whose image starts but cannot join the network.
         nonce: what the board's `/tmp` must hold for a test bundle's install-check hook to accept it.
         hash: the candidate bundle's hash, as RAUC records it for the slot it installs.
-        candidate: the bench's image the board was installed with, on the host.
+        candidate: the candidate image the board was installed with, on the host.
     """
 
     new_build: Path
@@ -43,13 +43,13 @@ class CandidateBundles(NamedTuple):
     ) -> "CandidateBundles":
         """Build the test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
 
-        They are copies of the bench's image the start-of-run install used, which is copied into the run
+        They are copies of the candidate image the start-of-run install used, which is copied into the run
         directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
 
         Args:
             cleanup: removes the run directory when it unwinds.
             bench_candidate: the commit under test, or None outside a build.
-            bench_image: the bench's image for that commit, or None outside a build.
+            bench_image: the candidate image for that commit, or None outside a build.
 
         Returns:
             The bundles.

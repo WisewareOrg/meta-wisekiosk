@@ -120,7 +120,7 @@ What follows from that design (and from `resize=true`, as
   and in a container that port published under the same number. NAT or an ssh jump between the two breaks
   the install.
 - One install per board at a time: a second install's set-up would clear the first's crash records.
-  Nothing in the script stops one; the board's one Jenkins runner does for a pipeline run, and a hand
+  Nothing in the script stops one; the board's one Jenkins agent does for a pipeline run, and a hand
   install is the operator's to keep apart from it.
 
 Which board these recipes reach is [`device.md`](device.md) §"Reaching a board".

@@ -25,7 +25,7 @@ This set is recorded while all four configured parks are open.
 
 ## Re-recording an existing set by hand
 
-There is no recording command in the runner or this layer — mitmproxy's own `mitmdump` is the
+There is no recording command in the plugin or this layer — mitmproxy's own `mitmdump` is the
 whole tool, the version `mise.toml` pins. After a one-time `mise trust` in the checkout, point it at a
 scratch HAR path:
 
