@@ -15,7 +15,7 @@ services:
       - sh
       - -c
       - >-
-        meta-wisekiosk/classes/write-build-rev.sh &&
+        echo "KIOSK_BUILDINFO_REV = '$$(git rev-parse HEAD)'" > meta-wisekiosk/conf/build-rev.inc &&
         mise exec -- python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py &&
         exec mise exec -- "$$@"
       - build

@@ -16,7 +16,7 @@ scratchpad/
 # Written by the Jenkinsfile: each suite's JUnit report.
 records/
 
-# Written by meta-wisekiosk/classes/write-build-rev.sh before every build.
+# Written by compose.yaml and the Jenkinsfile before every build.
 meta-wisekiosk/conf/build-rev.inc
 
 # Written by meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py before every build.

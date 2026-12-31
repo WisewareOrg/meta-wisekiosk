@@ -104,7 +104,7 @@ timestamps {
                                     sh 'mkdir -p local && ln -sfnT "$PIPELINE_KEYS_DIR" local/keys'
                                     sh 'mise trust -q && mise exec -- uv sync --locked'
                                     // The build's two generated inputs, which compose.yaml writes for a build by hand
-                                    sh 'meta-wisekiosk/classes/write-build-rev.sh'
+                                    writeFile file: 'meta-wisekiosk/conf/build-rev.inc', text: "KIOSK_BUILDINFO_REV = '${run.commit}'\n"
                                     sh 'mise exec -- python3 meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py'
                                     turn.steps.each { step -> stage("${step.label} (${machine})") { step.action() } }
                                 }

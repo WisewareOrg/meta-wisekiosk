@@ -9,7 +9,7 @@ Two bbclasses, both enabled from `includes/kiosk.yaml`.
   `/boot/config`; the image bakes none. On a card without the file the symlink dangles and DNS fails;
   timesyncd is the only consumer.
 - `kiosk-buildinfo-cachesafe.bbclass` (`IMAGE_CLASSES`): requires `KIOSK_BUILDINFO_REV` (from
-  `conf/build-rev.inc`, written by `write-build-rev.sh` beside it), fails the parse when it is unset, and adds
+  `conf/build-rev.inc`), fails the parse when it is unset, and adds
   it to `do_image[vardeps]`. `image-buildinfo` reads git inside `do_image` but hashes nothing, so without
   the entry bitbake replays a stale `/etc/buildinfo`.
 
@@ -22,7 +22,7 @@ Two bbclasses, both enabled from `includes/kiosk.yaml`.
 - `ROOTFS_POSTPROCESS_COMMAND` takes the bare function name, never `name;`: `image.bbclass` splits the
   raw value on whitespace into vardeps, so a glued `;` names no function and the body reaches no task
   hash.
-- `compose.yaml` and the `Jenkinsfile` run `write-build-rev.sh` before a build, which supplies `KIOSK_BUILDINFO_REV`. How the commit
+- `compose.yaml` and the `Jenkinsfile` write `KIOSK_BUILDINFO_REV` before a build. How the commit
   reaches the image is in [`docs/image.md`](../../docs/image.md) §"What commit an image was built from".
 
 Part of [the image](../../docs/image.md).
