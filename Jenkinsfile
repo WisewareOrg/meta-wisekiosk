@@ -33,7 +33,7 @@ def source(Map run) {
 
 def image(Map run, String machine) {
     node('yocto') {
-        ws('kiosk-tree') {
+        ws('kiosk-tree') {  // docs/testing.md, "Running it"
             source(run)
             try {
                 sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
@@ -56,7 +56,7 @@ def image(Map run, String machine) {
 
 def board(Map run, String machine, boolean build, String pytestArgs) {
     node("board-${machine}") {
-        ws('kiosk-tree') {
+        ws('kiosk-tree') {  // docs/testing.md, "Running it"
             source(run)
             try {
                 sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'

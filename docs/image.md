@@ -172,13 +172,13 @@ mise install
 | `BB_HASHSERVE` | Optional: the site's hash-equivalence server, handed to BitBake the same way. |
 | `PIPELINE_KEYS_DIR` | Optional: the signing keys. `kas-run.sh` links it at `local/keys` ([`updates.md`](updates.md) §"The signing key"). |
 
-**What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
-`BAKERY_ORG` and `BAKERY_PROJECT`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
-A failed upload is logged and does not fail the run, so a wrong setting shows only in the log.
-
 A cache server therefore supplies sstate through `SSTATE_MIRRORS` and hash equivalence through
 `BB_HASHSERVE`. On the Jenkins `yocto` agent, `tools/cache-push.sh` uploads the finished build's sstate to it
 ([`testing.md`](testing.md) §"Running it"). With neither variable set, a build uses `SSTATE_DIR` alone.
+
+**What `tools/cache-push.sh` reads.** It skips the upload when `BAKERY_SERVER` is unset. Otherwise it needs
+`BAKERY_ORG` and `BAKERY_PROJECT`, the write key in `/bakery-secrets/write-key`, and `bakery` on `PATH`.
+A failed upload is logged and does not fail the run, so a wrong setting shows only in the log.
 
 ## Building
 
@@ -199,7 +199,7 @@ at build entry and it is gitignored. A pin is never regenerable, so a pin (a lay
 
 The first build clones every repository in the chain into `sources/`, several GB, before any
 compiling starts. `kas-run.sh` takes no lock, so two builds in one checkout are the caller's to keep apart;
-each Jenkins agent builds in its own workspace. `just flash` builds the image, then
+each Jenkins agent builds in its one `kiosk-tree` ([`testing.md`](testing.md) §"Running it"). `just flash` builds the image, then
 flashes it from `build/`.
 
 Every target recipe compiles through poky's `ccache` class and keeps its cache under `SSTATE_DIR`,

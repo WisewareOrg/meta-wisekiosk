@@ -107,6 +107,9 @@ while it runs, then `success` or `failure`. On a pull request the `bench-pipelin
 ([`.github/workflows/bench-pipeline.yml`](../.github/workflows/bench-pipeline.yml)) posts a passing
 `bench-pipeline (<machine>)` check for each board type, so the real result is the one in the queue.
 
+Each agent keeps one tree, `kiosk-tree` under the agent's root, whichever job or queue entry runs: a job's own
+workspace would leave a build tree for every queue entry.
+
 One run tests one commit: the newest its first agent found on the branch, which every later lane checks
 out; for a queue entry, the entry's commit.
 
