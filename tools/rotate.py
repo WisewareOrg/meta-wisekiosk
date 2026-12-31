@@ -223,6 +223,9 @@ def build(args: Sequence[str]) -> int:
     deploy = Path(f"build/tmp-{machine}/deploy/images/{machine}")
     out, stage = Path("build/rotation"), Path("build/rotation/keydir")
     unverified = out / "unverified"
+    shutil.rmtree(unverified, ignore_errors=True)
+    for name in BUNDLES:
+        (out / name).unlink(missing_ok=True)
     unverified.mkdir(parents=True, exist_ok=True)
     stage.mkdir(exist_ok=True)
     stage.chmod(0o700)
