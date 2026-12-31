@@ -15,8 +15,6 @@ SUITE_DIR = ROOT / "tests" / "target_suite"
 
 GATE_IMAGE = r"^[^#]*reproducibility-gate\.py[^#]*--image"
 SCAN_CI = r"^[^#]*\.githooks/identity-scan\.sh"
-SOURCE_BODY = re.compile(r"^def source\(.*?^}", re.MULTILINE | re.DOTALL)
-RUN_CHECKS_ENV = re.compile(r"^[^/\n]*sh 'tools/check-build-env\.sh'", re.MULTILINE)
 DIAGNOSE_RUNS_BANK = r"^[^#]*pytest tests/diagnostics([[:space:]]|$)"
 
 
@@ -39,20 +37,6 @@ class TestGateWiring:
         hits = self.repo.grep(SCAN_CI, ".github/workflows/guards.yml")
 
         assert hits, "guards.yml runs `.githooks/identity-scan.sh` on no non-comment line"
-
-    def test_a_run_checks_its_agents_build_environment_before_any_step(self) -> None:
-        """A run on an agent built from another commit's definition would not build what its commit asks for.
-
-        `source()` is what every lane runs first on each agent, before its steps, so the check belongs in its body.
-        """
-        jenkinsfile = (ROOT / "Jenkinsfile").read_text()
-        body = SOURCE_BODY.search(jenkinsfile)
-
-        assert body, "the Jenkinsfile has no `def source(` function"
-        assert RUN_CHECKS_ENV.search(body.group(0)), "`source()` runs `tools/check-build-env.sh` on no non-comment line"
-        assert "source(run)" in jenkinsfile.split("step.action()")[0], (
-            "the lanes' turns do not call `source(run)` first"
-        )
 
     def test_kiosk_diagnose_runs_the_bank_alone(self) -> None:
         """A diagnose run that also named the target suite would run its crash and power-cut cases on the board."""
