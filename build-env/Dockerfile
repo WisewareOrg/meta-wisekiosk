@@ -7,11 +7,15 @@ FROM ghcr.io/jsmith212/bakery:v0.4.0@sha256:4cde03b531c93ded54ca14ad40c5f899588c
 
 FROM ghcr.io/siemens/kas/kas:5.5@sha256:4b210b0be3c887875973c4f4c35470b4ecf3edd2346c9de1bdd33feae5b86e94 AS build-env
 USER root
-# The kas image comments the snapshot.debian.org archive of its own build date beside each source; reading that one
-# makes the image's digest the pin of these packages too.
-RUN sed -i -e '/^URIs:/d' -e 's|^# http://snapshot|URIs: http://snapshot|' /etc/apt/sources.list.d/debian.sources \
+# The day of the snapshot.debian.org archive that every Debian package here comes from, the kas image's own included.
+ARG DEBIAN_SNAPSHOT=20261218
+# The kas image names the archive in a comment beside each source, which this turns into the source.
+RUN sed -i -E -e '/^URIs:/d' \
+      -e "s|^# (http://snapshot[.].*/)[0-9]+T[0-9]+Z$|URIs: \1${DEBIAN_SNAPSHOT}T000000Z|" \
+      /etc/apt/sources.list.d/debian.sources \
  && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/snapshot \
  && apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       e2fsprogs golang-go iputils-ping nginx-light openssl procps systemd \
  && rm -rf /var/lib/apt/lists/*

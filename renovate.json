@@ -30,6 +30,12 @@
       "minimumReleaseAge": "3 days"
     },
     {
+      "description": "The build environment's Debian archive is pinned by its day, which has no digest: the preset's digest pinning would look for one and drop the update.",
+      "matchFileNames": ["build-env/**"],
+      "matchDepNames": ["debian"],
+      "pinDigests": false
+    },
+    {
       "description": "mise's conda backend names a package without its channel; the conda datasource takes the channel from the registry URL, and every conda pin here is conda-forge's.",
       "matchManagers": ["mise"],
       "matchDatasources": ["conda"],
@@ -63,6 +69,16 @@
     }
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The day of the Debian archive the build environment's packages come from, moved to the date of Debian's newest image.",
+      "managerFilePatterns": ["/^build-env/Dockerfile$/"],
+      "matchStrings": ["ARG DEBIAN_SNAPSHOT=(?<currentValue>[0-9]{8})\\n"],
+      "depNameTemplate": "debian",
+      "datasourceTemplate": "docker",
+      "extractVersionTemplate": "^trixie-(?<version>[0-9]{8})-slim$",
+      "versioningTemplate": "regex:^(?<major>[0-9]{4})(?<minor>[0-9]{2})(?<patch>[0-9]{2})$"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^\\.github/workflows/.*\\.ya?ml$/"],

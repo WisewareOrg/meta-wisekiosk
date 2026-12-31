@@ -142,9 +142,10 @@ Node.js the frontend build runs on is
 
 [`build-env/Dockerfile`](../build-env/Dockerfile) defines everything a build uses from its host: `kas`, the compiler,
 Python, Go and the other tools BitBake and the build-input writers call. It is the kas project's image with a few
-packages added, and the one place that pins `kas`. Every image it is made from is named by digest. Its Debian packages come from the
-snapshot.debian.org archive of the day the kas image was built, so that digest pins them too: two builds of one
-definition hold the same tools.
+packages added, and the one place that pins `kas`. Every image it is made from is named by digest. Its Debian packages, the
+kas image's own included, come from the snapshot.debian.org archive of the one day `DEBIAN_SNAPSHOT` names, so two builds of
+one definition hold the same tools. Renovate moves that day to the date of Debian's newest image, which brings Debian's
+security updates.
 
 **A build by hand** needs a machine with git and Docker, and a signing key of its own. From a
 fresh clone, make the key once, then build:
