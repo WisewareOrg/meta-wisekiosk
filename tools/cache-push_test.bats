@@ -34,7 +34,8 @@ MOCK
 @test "the sstate and the downloads are uploaded to the organisation's project" {
   BAKERY_SERVER=cache.invalid run sh "$shipped"
   [ "$status" -eq 0 ]
-  [ "$(cat "$CALLS")" = "$(printf '%s\n' "sstate push an-org a-project $SSTATE_DIR" "downloads push an-org a-project $DL_DIR")" ]
+  [ "$(cat "$CALLS")" = "sstate push an-org a-project $SSTATE_DIR
+downloads push an-org a-project $DL_DIR" ]
 }
 
 @test "the npm packages and the uninative tarball, which BitBake keeps in directories of their own, are uploaded too" {

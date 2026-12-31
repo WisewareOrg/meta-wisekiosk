@@ -75,7 +75,10 @@ class TestBuildInputs:
         expressions = dict(re.findall(r'^(\w+) \+?= "\$\{@(.*)\}"$', block, re.MULTILINE))
         datastore = SimpleNamespace(getVar={"SOURCE_MIRROR_URL": mirror}.get)
 
-        values = {name: eval(text, {"d": datastore}) for name, text in expressions.items()}  # noqa: S307 - the tracked expression
+        values = {
+            name: eval(text, {"d": datastore})  # noqa: S307 - the tracked expression
+            for name, text in expressions.items()
+        }
 
         assert base["env"]["SOURCE_MIRROR_URL"] is None
         assert values == expected
