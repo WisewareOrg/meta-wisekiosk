@@ -37,7 +37,7 @@ mitmproxy writes its CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first start.
 
 The URLs to record are the ones the instance itself requested in a run of the set's test, served
 and killed alike — after an app change, the failing run. That run's flow file,
-`proxy-<test>-<n>.flows` beside its `report.jsonl` (WiseBenchManager's README, "The record"),
+`proxy-<test>-<n>.flows` under pytest's temporary folder on the board's agent,
 holds every one of them, and mitmproxy lists them with full URLs:
 
 ```sh

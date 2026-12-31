@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreCompact -- fires before the context is summarized.
 #
-# Reports uncommitted changes, worktrees and a running kas build, writes the full
+# Reports uncommitted changes and worktrees, writes the full
 # report to a snapshot file and prints a one-line systemMessage pointing at it.
 # Never blocks; every external call is bounded by `timeout`.
 set -euo pipefail
@@ -44,14 +44,6 @@ if git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1; then
 else
   add "NOT A GIT CHECKOUT: $REPO -- nothing here can report what is uncommitted."
 fi
-
-# A running kas container: the build tree must not be edited.
-builds=$(timeout 5 docker ps --format '{{.Names}} {{.Status}} {{.Image}}' 2>/dev/null | grep -i kas) || builds=
-[[ -n "$builds" ]] && {
-  add ""
-  add "BUILD RUNNING (do not edit the build tree):"
-  add "    $builds"
-}
 
 add ""
 add "Where the state lives, in reading order:"

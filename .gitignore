@@ -10,7 +10,7 @@ local/
 # Agent scratch space: drafts, seeded-defect fixtures, tool output.
 scratchpad/
 
-# Written by the WiseBenchManager runner: report.jsonl and run.json per run.
+# Written by the Jenkinsfile: each suite's JUnit report.
 records/
 
 # Written by meta-wisekiosk/classes/write-build-rev.sh before every build.
