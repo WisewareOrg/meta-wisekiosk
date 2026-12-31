@@ -107,6 +107,9 @@ while it runs, then `success` or `failure`. On a pull request the `bench-pipelin
 ([`.github/workflows/bench-pipeline.yml`](../.github/workflows/bench-pipeline.yml)) posts a passing
 `bench-pipeline (<machine>)` check for each board type, so the real result is the one in the queue.
 
+One run tests one commit: the newest its first agent found on the branch, which every later lane checks
+out; for a queue entry, the entry's commit.
+
 The queue's job takes no parameters, and the `Jenkinsfile` sets its build retention. Every other job
 defines its own parameters and retention in the site's Jenkins configuration: the `Jenkinsfile` sets
 neither, because its `properties` step would replace the job's parameters.

@@ -9,6 +9,7 @@ if (queued) {
 def boardTypes = ['raspberrypi0-wifi', 'raspberrypi3-64']
 def machines = queued || params.BENCH_MACHINE == 'all' ? boardTypes : [params.BENCH_MACHINE]
 def build = queued || params.BUILD
+def run = [commit: '']
 def pytestArgs = queued ? '' : params.PYTEST_ARGS
 // a soak holds the board for a day
 def hours = pytestArgs.contains('--soak') ? 30 : 5
@@ -19,22 +20,21 @@ def check(boolean queued, String machine, Map result) {
     }
 }
 
-// Checks out `commit`, or the branch's newest when it is empty, with no file the commit does not hold; an
-// ignored one stays. Returns the commit.
-def source(String commit) {
+// Checks out the run's commit, which the first lane to get an agent fixes, with no file the commit does not
+// hold; an ignored one stays.
+def source(Map run) {
     def found = checkout(scm).GIT_COMMIT
-    if (commit && commit != found) {
-        sh "git checkout -q --detach ${commit}"
+    if (!run.commit) { run.commit = found }
+    if (run.commit != found) {
+        sh "git checkout -q --detach ${run.commit}"
     }
     sh 'git clean -ffdq'
-    return commit ?: found
 }
 
-def image(String machine) {
-    def commit = ''
+def image(Map run, String machine) {
     node('yocto') {
         ws('workspace/kiosk') {
-            commit = source('')
+            source(run)
             try {
                 sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
                 sh 'mise exec -- uv run --locked just build'
@@ -52,16 +52,15 @@ def image(String machine) {
             }
         }
     }
-    return commit
 }
 
-def board(String machine, String built, String pytestArgs) {
+def board(Map run, String machine, boolean build, String pytestArgs) {
     node("board-${machine}") {
-        source(built)
+        source(run)
         try {
             sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
             def candidate = ''
-            if (built) {
+            if (build) {
                 sh 'rm -rf build/out'
                 unstash "bundle-${machine}"
                 candidate = '--bench-candidate "$(git rev-parse HEAD)" --bench-image "$(realpath build/out/*.raucb)"'
@@ -84,13 +83,12 @@ timestamps {
             [(machine): {
                 withEnv(["BENCH_MACHINE=${machine}", 'PYTHONUNBUFFERED=1']) {
                     def passed = false
-                    def built = ''
                     check(queued, machine, [status: 'IN_PROGRESS', title: 'building and testing'])
                     try {
                         if (build) {
-                            stage("image (${machine})") { built = image(machine) }
+                            stage("image (${machine})") { image(run, machine) }
                         }
-                        stage("board (${machine})") { board(machine, built, pytestArgs) }
+                        stage("board (${machine})") { board(run, machine, build, pytestArgs) }
                         passed = true
                     } finally {
                         check(queued, machine, passed
