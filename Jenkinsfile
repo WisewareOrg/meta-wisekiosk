@@ -69,7 +69,7 @@ def check(boolean queued, String machine, Map result) {
 }
 
 // Checks out the run's commit, which the first lane to get an agent fixes, with no file the commit does not
-// hold; an ignored one stays.
+// hold; an ignored one stays. A run whose agent is not the build environment of that commit stops here.
 def source(Map run) {
     def found = checkout(scm).GIT_COMMIT
     if (!run.commit) { run.commit = found }
@@ -77,6 +77,7 @@ def source(Map run) {
         sh "git checkout -q --detach ${run.commit}"
     }
     sh 'git clean -ffdq'
+    sh 'tools/check-build-env.sh'
 }
 
 def lanes = machines.collectEntries { machine -> [(machine): turns(machine, build, pytestArgs)] }
