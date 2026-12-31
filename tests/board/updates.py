@@ -40,8 +40,9 @@ _COPY_STEP = "Copying image to "
 # the sectors-written field of /sys/class/block/<dev>/stat
 _STAT_SECTORS_WRITTEN = 6
 _SETTINGS_PATH = "/boot/uboot.env"
-# the only places whose settings a test may spoil: a board that did not recover from it would need a visit
-_MAY_SPOIL_SETTINGS = ("bench", "bench3a")
+# the option a target's env file sets when a test may spoil its settings: a board that did not recover from it
+# would need a visit
+_MAY_SPOIL_SETTINGS = "settings_may_be_spoiled"
 
 
 class Update(NamedTuple):
@@ -158,7 +159,7 @@ class Updates(Part):
         """
         installed = cast("Installed | None", self._board.fixture("install_candidate"))
         if installed is None:
-            pytest.skip("no bench_candidate: a plain pytest run, or bench test --skip-build")
+            pytest.skip("no bench_candidate: a plain pytest run, or a pipeline run with BUILD off")
         return installed
 
     def bench_image_install_command(self, bench_image: pathlib.Path) -> list[str]:
@@ -333,15 +334,14 @@ class Updates(Part):
         """Leave the slot settings as a power cut during their writing can, cut the board's power, then restore it.
 
         One 512-byte sector of `/boot/uboot.env` is overwritten with random bytes. The check is
-        invalid, before anything is written, on any place but the bench's own, and if the settings still read the
+        invalid, before anything is written, unless the board's env file allows it, and if the settings still read the
         same. Nothing here restores the file: the boot script of the next start writes it whole.
 
         Returns:
             The host `time.monotonic()` at which power began to return.
         """
-        place = self._board.place
         with invalid_if("the settings were not spoiled"):
-            assert place in _MAY_SPOIL_SETTINGS, f"{place} is not a board whose settings a test may spoil"
+            assert self._board.option(_MAY_SPOIL_SETTINGS) is True, f"the env file does not set {_MAY_SPOIL_SETTINGS}"
         read_order = "fw_printenv BOOT_ORDER"
         order = self._board.run(read_order, check=True).text
         # the board's dd has no conv=notrunc, so the shell opens the file without truncating it

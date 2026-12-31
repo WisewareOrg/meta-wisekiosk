@@ -74,7 +74,7 @@ class Board:
         host: `user@address` of the board, for `fresh_ssh_argv` only.
         mouse: a mouse attached to the board.
         network: the board's network.
-        place: the name of the board's labgrid place, as the `just kiosk-*` recipes take it.
+        place: the board's name on the network, as the `just kiosk-*` recipes take it.
         screen: the board's screen.
         system: the board's operating system.
         updates: RAUC and the board's install path.
@@ -115,10 +115,10 @@ class Board:
     _RECOVERY_POWER_CUTS = 4
 
     def __init__(self, target: Target, fixtures: Callable[[str], object] | None = None) -> None:
-        """Bind to the target's SSHDriver, NetworkService and RemotePlace, and build the board's parts.
+        """Bind to the target's SSHDriver and NetworkService, and build the board's parts.
 
         Args:
-            target: names the board's SSHDriver, NetworkService and RemotePlace, and its ExternalPowerDriver
+            target: names the board's SSHDriver and NetworkService, and its ExternalPowerDriver
                 when the bench has a switched plug.
             fixtures: returns a pytest fixture's value by name, for what a part reaches on demand; the
                 target suite's test boards and the diagnostics' board have it, a board a fixture opens for
@@ -129,7 +129,7 @@ class Board:
         self._ssh = target.get_driver("SSHDriver")
         service = target.get_resource("NetworkService")
         self.host = f"{service.username}@{service.address}"
-        self.place = target.get_resource("RemotePlace").name
+        self.place = service.address
         self.cleanup = contextlib.ExitStack()
         self.app = App(self)
         self.screen = Screen(self)
@@ -138,6 +138,17 @@ class Board:
         self.system = System(self)
         self.network = Network(self)
         self.updates = Updates(self)
+
+    def option(self, name: str) -> object:
+        """Read an option of the target's env file.
+
+        Args:
+            name: the option's name.
+
+        Returns:
+            Its value; None if the file does not set it.
+        """
+        return self._target.options.get(name)
 
     def __enter__(self) -> "Board":
         """Use the board for a span other than one test.
