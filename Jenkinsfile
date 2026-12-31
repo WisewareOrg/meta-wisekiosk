@@ -28,14 +28,31 @@ def turns(String machine, boolean build, String pytestArgs) {
 }
 
 def buildImage(String machine) {
-    sh 'mise exec -- uv run --locked just build'
-    sh 'mise exec -- uv run --locked just kiosk-bundle'
+    try {
+        sh 'mise exec -- uv run --locked just build'
+        sh 'mise exec -- uv run --locked just kiosk-bundle'
+    } finally {
+        keepRecords(machine)
+    }
     sh 'tools/cache-push.sh'
     sh '''
         rm -rf build/out && mkdir build/out
         cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
     '''
     stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
+}
+
+// Archives what Yocto wrote about the build. Its own failure is logged and changes no result.
+def keepRecords(String machine) {
+    catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', catchInterruptions: false) {
+        sh '''
+            mkdir -p records
+            cd build
+            { ls -d "tmp-$BENCH_MACHINE/buildstats" buildhistory/images || true; find buildhistory/packages -name latest; } |
+                tar czf "../records/$BENCH_MACHINE.tar.gz" -T -
+        '''
+        archiveArtifacts artifacts: "records/${machine}.tar.gz", allowEmptyArchive: true
+    }
 }
 
 def hostTests() {
