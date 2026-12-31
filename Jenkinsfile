@@ -38,10 +38,8 @@ def buildImage(String machine) {
     sh '''
         rm -rf build/out && mkdir build/out
         cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
-        card="$(mise exec -- uv run --locked just --evaluate wic-file)"
-        image="build/out/$BENCH_MACHINE-$(git rev-parse HEAD).wic"
-        cp -L "$card" "$image.bz2"
-        cp -L "${card%.bz2}.bmap" "$image.bmap"
+        cp -L "$(mise exec -- uv run --locked just --evaluate wic-file)" \
+            "build/out/$BENCH_MACHINE-$(git rev-parse HEAD).wic.bz2"
     '''
     stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
 }

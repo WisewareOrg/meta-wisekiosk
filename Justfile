@@ -71,11 +71,6 @@ kiosk-bundle:
 flash commit device:
     tools/flash.sh "{{machine}}" "{{commit}}" "{{device}}"
 
-[group('card')]
-[doc("As flash, but overwrite all the image covers: for a used kiosk card that goes to someone else")]
-flash-clean commit device:
-    tools/flash.sh "{{machine}}" "{{commit}}" "{{device}}" --clean
-
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
 kiosk-install board bundle:

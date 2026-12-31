@@ -129,7 +129,6 @@ run on your own machine, with the tools that section names installed:
 docker compose run --rm build              # the image (docs/image.md)
 docker compose run --rm build just kiosk-bundle   # the update bundle (docs/updates.md)
 just flash <commit> /dev/sdX               # a new card, from the commit's Jenkins build (docs/device.md); edit its /boot/config files before first boot
-just flash-clean <commit> /dev/sdX         # a used kiosk card that goes to someone else
 just kiosk-install <board> <bundle>        # an update to a running board (docs/updates.md)
 tools/kiosk-ssh.sh <board> 'systemctl reboot'
 ```
@@ -191,8 +190,8 @@ Issues block each other through GitHub's native dependency edges, never through 
 - Groups are setup, build, card, board, look, check and audit. `card` holds what writes a card; `board`
   holds whatever changes a running board; `look` holds the reads that leave it as they found it;
   `check` holds checks over the repository's own files.
-- A recipe or tool runs in the checkout it is called from, on its working tree. `just flash` and `just flash-clean` do
-  not: they write an image Jenkins built ([`docs/device.md`](docs/device.md) §"Configuring a card"). How a recipe
+- A recipe or tool runs in the checkout it is called from, on its working tree. `just flash` does not: it
+  writes an image Jenkins built ([`docs/device.md`](docs/device.md) §"Configuring a card"). How a recipe
   reaches a board is [`docs/device.md`](docs/device.md) §"Reaching a board".
 - The Justfile puts `.venv/bin` first on `PATH`, so a recipe runs `python3` and every tool the dev
   environment pins from the repository's venv.
