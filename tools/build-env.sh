@@ -42,8 +42,10 @@ if [[ -z "${DL_DIR:-}" ]]; then
 fi
 
 image=meta-wisekiosk-build-env
+uid=$(id -u)
+gid=$(id -g)
 docker build --target build-env --tag "$image" \
-  --build-arg "BUILDER_UID=$(id -u)" --build-arg "BUILDER_GID=$(id -g)" "$PWD/build-env" >&2
+  --build-arg "BUILDER_UID=$uid" --build-arg "BUILDER_GID=$gid" "$PWD/build-env" >&2
 
 options=(--rm --init "--workdir=$PWD")
 if [[ -t 0 && -t 1 ]]; then
