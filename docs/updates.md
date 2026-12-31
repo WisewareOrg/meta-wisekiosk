@@ -245,15 +245,13 @@ keeps a queued job from installing over a board in mid-rotation.
    for the machine `BENCH_MACHINE` names, so a second board type takes its own pass. Flashing a card with the new keyring is the fallback,
    never a step ahead of the first board's proof.
 
-Once every board is rotated, four sites that name the key by hand change together —
+Once every board is rotated, two sites that name the key by hand change together —
 earlier, and the build signs with a key the boards do not trust:
 
 | Site | What to change |
 |---|---|
 | `Justfile` — `fleet-key` | The key name: the `flash` keyring check and the `rotate` recipe's old-key default. |
 | `includes/kiosk.yaml` — `AUTONOMOS_RAUC_KEY_DIR` | The same name; BitBake cannot read a `just` variable. |
-| [`image.md`](image.md) — the `keygen` command of §"The build environment" | The same name. |
-| `.github/workflows/build-env.yml` — the `keygen` step | The same name. |
 
 `build/rotation/keydir` is scratch: `rotate build` copies both keys there, mode `700` and `600`, so
 the rotation build can sign with the old key while baking the new keyring. The tool is

@@ -6,16 +6,16 @@ usage() {
   cat <<'USAGE'
 Usage: tools/kas-run.sh [--help] <kas args...>
 
-Runs in the build environment, whose image holds the kas it runs; anywhere else it starts that environment
+Runs the container's kas, in the container build-env/Dockerfile describes; anywhere else, starts that container
 through tools/build-env.sh and runs there.
 
-Environment, in the build environment:
+Environment, in the container:
   SSTATE_DIR, DL_DIR  required, each an existing directory
   BB_HASHSERVE, SSTATE_MIRRORS, SOURCE_MIRROR_URL, PIPELINE_KEYS_DIR  optional
-  Each is described in docs/image.md, "The build environment".
+  Each is described in docs/image.md, "Setting up a build host".
 
-Exits with kas's status, a failing writer's status, 1 if the build environment is not the checkout's, SSTATE_DIR
-or DL_DIR is unset or not a directory or local/keys cannot be linked, or 2 on bad usage.
+Exits with kas's status, a failing writer's status, 1 if SSTATE_DIR or DL_DIR is unset or
+not a directory or local/keys cannot be linked, or 2 on bad usage.
 USAGE
 }
 
@@ -31,10 +31,9 @@ fi
 
 cd "$(dirname "$0")/.."
 
-if [[ -z "${BUILD_ENV_DEFINITION:-}" ]]; then
+if [[ -z "${IN_BUILD_ENV:-}" ]]; then
   exec tools/build-env.sh tools/kas-run.sh "$@"
 fi
-tools/check-build-env.sh
 
 for var in SSTATE_DIR DL_DIR; do
   if [[ ! -d "${!var:-}" ]]; then

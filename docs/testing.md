@@ -5,7 +5,7 @@ What proves a change is good enough to ship, at each tier.
 | Tier | Guarantees | Runs |
 |---|---|---|
 | Static (CI; the identity scan also at commit) | The prechecks hold: no identity or Markdown link breaks, every repository-tree row passes (the set is the `Run the prechecks` step of `guards.yml`, every test file in `tests/prechecks/`); the `wise-ci` job passes every [wise-ci](https://github.com/WisewareOrg/wise-ci) check over the tree (its README lists them); every unit test passes (the `python`, `shell` and `cpp` checks of the `wise-ci` job, "Unit tests" below). | Every PR and merge-group commit (CI); the identity scan at every commit (pre-commit hook). |
-| Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally, and in Jenkins on every merge-queue entry; the full image build never in the GitHub Actions workflows (§"Changing the build environment" has the one recipe the `build-env` workflow builds). |
+| Build (`just build`) | The kas config resolves and bitbake completes: an image artifact exists. | On demand, locally, and in Jenkins on every merge-queue entry; never in the GitHub Actions workflows, which do not build. |
 | Host (`tests/host_suite`) | Each check passes before any install: the rootfs names the commit the build started from, `systemd-analyze verify`/`systemctl is-enabled`, run against the unpacked rootfs, are clean for every unit this layer's recipes ship, the emergency shell and a start that never finishes each carry the limit that restarts the board, the installed `kiosk-seed-config` seeds a non-empty `config.json` into it, the image carries an executable `kiosk-bootprof`, the build's SBOM names the engine under both NVD products, the kernel's SBOM lists no x86 source, lists assembler sources, and lists a source in every directory the image ships kernel modules from, the built card image's first partition is a FAT that Windows reads, with the site files, and starts after the boot script's backup sector, the built U-Boot contains the Raspberry Pi's watchdog driver, and the build's CVE scan can run ([`security.md`](security.md) §"Measured nothing"). | In Jenkins, on the build agent, after the build; a run started with `BUILD` off skips it. |
 | Device smoke (`tests/target_suite`) | The candidate, installed on the board by an image update, passes every active `TST` item whose check is in `tests/target_suite` and not marked `periodic`, except a case marked `needs_driver` on a board whose env file lacks that driver: it is skipped, and the run's record says so (see "Running it"). Each item in the [requirements tree](requirements/README.md) states its own stimulus and pass condition. | Jenkins: one run on each board type per merge-queue entry. |
 | Weekly run (`tests/target_suite --periodic`) | The whole suite: the Device smoke row's items and the items marked `periodic` ("Ordering and selection"). | Weekly, on a schedule the site's Jenkins holds, with `PYTEST_ARGS` set to `--periodic` ("Running it"). Its result is the run's record, as for any run. |
@@ -91,11 +91,11 @@ flowchart LR
 
 Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](../Jenkinsfile).
 
-- Every agent is the build environment ([`image.md`](image.md) §"The build environment"), so no step starts a container. A run
-  whose agent was built from another `build-env/` than its commit's stops before its first step, printing the difference.
+- Every agent runs in the container this repository defines ([`image.md`](image.md) §"Setting up a build host"), so no recipe
+  starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
   never offered. `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
-  ([`image.md`](image.md) §"The build environment").
+  ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
   `pytest tests/target_suite --lg-env /board/env.yaml --bench-candidate <HEAD> --bench-image <bundle>`
@@ -197,7 +197,7 @@ The two suites:
   While the keyboard test runs, the panel shows the board's text console.
 
 The `periodic` tests make their test bundles with `tools/kas-run.sh`, so a `--periodic` run needs, on the
-agent that runs the suite, the build environment of [`image.md`](image.md) §"The build environment", the checkout's own build tree, and the signing
+agent that runs the suite, the build environment of [`image.md`](image.md) §"Setting up a build host", the checkout's own build tree, and the signing
 keys. The refused-update tests' bundles are built under `build/`. The image-update
 tests' bundles are built in a directory under the host's `/tmp`: they are signed by the operator key and
 carry the fleet's `compatible`, so they are kept there for the run, never in the build tree's deploy output
@@ -280,22 +280,6 @@ run's JUnit record, with the case's id in its name and the missing driver in its
 The suites run in the project's own locked environment, which the pipeline syncs with `uv sync --locked`; what
 the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. `kasa` is not imported:
 labgrid runs it as the plug's command.
-
-## Changing the build environment
-
-A pull request that changes `build-env/` finds agents built from the base branch's definition, so its queue entry would stop. Two
-steps stand in for that:
-
-1. **On the pull request**, the `build-env` workflow
-   ([`.github/workflows/build-env.yml`](../.github/workflows/build-env.yml)) builds both images from the pull request's
-   own definition and, in a clone with a throwaway key, builds one small recipe from source by the documented commands.
-   It runs only where the environment or the scripts that start it change, and weekly, which finds a source of the image that has gone.
-2. **Before it is queued**, the site's agents are redeployed from the pull request's head commit, while no run is in
-   progress. The agents' image is built from this repository's `build-env/` at the commit the site names, target `agent`,
-   and its tag carries that commit, since Compose keeps an image whose tag it already has. The entry then builds and tests
-   in the new environment. Until it merges, any other entry whose commit has the base branch's definition stops; if it is
-   abandoned, the agents go back to the base branch's commit.
-
 
 ## What no test does
 

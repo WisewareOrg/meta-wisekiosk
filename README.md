@@ -105,12 +105,11 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 │   ├── classes/
 │   ├── lib/wisekiosk/             the layer's Python for bitbake
 │   └── recipes-*/
-├── build-env/Dockerfile           the build environment, by hand and on Jenkins alike
+├── build-env/Dockerfile           the container the image is built in
 ├── Justfile                       build, card, board and audit commands
 ├── Jenkinsfile                    the pipeline: build, host suite, board suite
 ├── tools/                         flashing a card, bundle delivery, key
-│                                  rotation, the reproducibility gate and
-│                                  the build environment's launcher and check
+│                                  rotation and the reproducibility gate
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the host and target suites; tests/prechecks/ needs no board;
 │                                  unit tests sit beside their units (docs/testing.md)
@@ -122,9 +121,8 @@ these files.
 
 ## Quick start
 
-A build needs git, Docker and a signing key of your own; [`docs/image.md`](docs/image.md) §"The build environment" gives
-the two commands from a fresh clone. The recipes below also need `just`, which comes from mise with the rest of the
-repository's tools (§"The repository's tools" there).
+A build needs git, Docker and a signing key of your own: [`docs/image.md`](docs/image.md) §"Setting up a build host"
+gives the two commands from a fresh clone. With `just` and the rest of the tools it names installed:
 
 ```sh
 just build                          # the image (docs/image.md)
@@ -150,7 +148,7 @@ just check          # every wise-ci check over the tree, as the wise-ci workflow
 ```
 
 The tools the checks run, gitleaks, shellcheck and actionlint among them, come from mise with the rest
-of the toolchain ([`docs/image.md`](docs/image.md) §"The repository's tools"). `just check` is the one
+of the toolchain ([`docs/image.md`](docs/image.md) §"Setting up a build host"). `just check` is the one
 entry the `wise-ci` workflow runs; a step of another workflow runs by hand with the command it gives
 ([`docs/testing.md`](docs/testing.md) §"Running the static checks by hand"). The pre-commit hook runs
 the identity scan ([`.githooks/README.md`](.githooks/README.md)) and the global gitleaks hook. None of
