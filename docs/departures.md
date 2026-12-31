@@ -73,10 +73,10 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
   browser. Moving the wait onto GLib's main loop changes a valid run (the watchdog pet at the switch back to vt1,
   the pet timing, the 5 s re-read of the switch file), and builds the page in a GLib callback no test here shows
   safe.
-- **Holder:** CodeQL's `cpp/fprime/jpl-c/loop-bounds`, whose alert 1348 stays open until it is dismissed.
+- **Holder:** CodeQL's `cpp/fprime/jpl-c/loop-bounds`; alert 1348 is dismissed "won't fix" with its comment, and another
+  unbounded loop raises an alert of its own.
 - **Accepted:** in pull request 625 (Jenkins and the one wise-ci entry onto `main`), without the waiver a shall needs
-  from reviewers independent of the project (JPL D-60411, Conventions). The alert is not dismissed before that waiver;
-  issue 626 (disposition every departure) holds it.
+  from reviewers independent of the project (JPL D-60411, Conventions); issue 626 (disposition every departure) holds it.
 - **Reopen if:** the GLib main-loop form is shown on a board with the watchdog's pets unchanged.
 
 ## JPL Rule 17 for the shipped C's `main`s and signal handler
