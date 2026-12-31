@@ -1,5 +1,4 @@
-# Unit test for tools/kas-run.sh: the build environment, the keys link, the cache check, the writers and the one `kas`
-# it runs.
+# Unit test for tools/kas-run.sh: the keys link, the cache check, the writers and the one `kas` it runs.
 #
 #   bats tools/kas-run_test.bats
 #
@@ -9,8 +8,7 @@
 # the replacement did not apply. A decoy `kas` on the caller's PATH and one in the checkout's `.venv/bin` fail and
 # record their calls. The mock `kas` records its arguments, whether the writers had run, whether `local/keys` is a link
 # to a directory holding a marker file, and the VIRTUAL_ENV and PATH it was given. Mocked besides are the build-input
-# writers, `check-build-env.sh` and `build-env.sh`. BUILD_ENV_DEFINITION is set, as in the build environment's image,
-# except where a case unsets it. HOME is a scratch directory; nothing touches a real build.
+# writers and `check-build-env.sh`. BUILD_ENV_DEFINITION is set, as in the build environment's image. HOME is a scratch directory; nothing touches a real build.
 #
 # A case fails when run as root, where the unwritable directory the failed-link case makes does not deny a write.
 
@@ -66,11 +64,7 @@ mkcheckout() {
   printf '#!/bin/sh\necho writer >> "$LOG.writers"\nexit "${MOCK_WRITER_STATUS:-0}"\n' \
     >"$dir/meta-wisekiosk/classes/write-build-rev.sh"
   : >"$dir/meta-wisekiosk/recipes-wisekiosk/wisekiosk/app-deps.py"
-  # shellcheck disable=SC2016 # the mock expands its own variable
-  printf '#!/bin/sh\nexit "${MOCK_CHECK_STATUS:-0}"\n' >"$dir/tools/check-build-env.sh"
-  # shellcheck disable=SC2016 # the mock expands its own variables
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >>"$LOG.build-env"\nexit "${MOCK_BUILD_ENV_STATUS:-0}"\n' \
-    >"$dir/tools/build-env.sh"
+  printf '#!/bin/sh\n' >"$dir/tools/check-build-env.sh"
   chmod +x "$dir/.venv/bin/kas" "$dir/tools/"*.sh "$dir/meta-wisekiosk/classes/"*.sh
 }
 
@@ -234,35 +228,4 @@ run_keyed_call() {
   run in_checkout failing-writer env MOCK_WRITER_STATUS=3 tools/kas-run.sh build f.yaml
   [ "$status" -ne 0 ]
   [ ! -e "$log" ]
-}
-
-# 7. the build environment
-@test "in a build environment that is not the checkout's, neither the writers nor kas run" {
-  mkcheckout stale
-  run in_checkout stale env MOCK_CHECK_STATUS=1 tools/kas-run.sh build s.yaml
-  [ "$status" -eq 1 ]
-  [ ! -e "$log.writers" ]
-  [ ! -e "$log" ]
-}
-
-@test "outside a build environment the same call is made in one, and nothing runs here" {
-  mkcheckout outside
-  run in_checkout outside env -u BUILD_ENV_DEFINITION tools/kas-run.sh shell o.yaml -c 'two words'
-  [ "$status" -eq 0 ]
-  [ "$(cat "$log.build-env")" = "$(printf '%s\n' tools/kas-run.sh shell o.yaml -c 'two words')" ]
-  [ ! -e "$log.writers" ]
-  [ ! -e "$log" ]
-}
-
-@test "outside a build environment the status is that of the call made in one" {
-  mkcheckout outside
-  run in_checkout outside env -u BUILD_ENV_DEFINITION MOCK_BUILD_ENV_STATUS=9 tools/kas-run.sh build o.yaml
-  [ "$status" -eq 9 ]
-}
-
-@test "inside a build environment no other is started" {
-  mkcheckout inside
-  run in_checkout inside tools/kas-run.sh build i.yaml
-  [ "$status" -eq 0 ]
-  [ ! -e "$log.build-env" ]
 }
