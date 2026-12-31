@@ -27,12 +27,12 @@ A unit test is named `<unit>_test.<ext>` and sits beside its unit, so it sorts n
 integration tests live in `tests/`. A test that covers several units
 sits beside them, in the directory they share. The `python` check of `wise-ci`
 finds the Python ones by name, with no list to maintain: pytest runs every tracked `*_test.py`, wherever
-they are. A shell test is a bats-core `.bats` file
-(`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
+they are. A shell test is a bats-core `.bats` file (`tools/kiosk-ssh_test.bats`,
+`meta-wisekiosk/recipes-core/kiosk-netcheck/kiosk-netcheck_test.bats`), run by the `wise-ci` shell check, which
 runs `bats` over every tracked `.bats` file, so a shell test in a file named otherwise never runs. Adding a unit
 test needs no CI edit. Nothing rejects a misplaced one, which runs wherever it is, and a unit test misnamed
-`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. Test helpers, gates and small
-host scripts have no permanent tests.
+`test_*.py` is not run: both rest on review. Every Python unit test is pytest-collectable. Test helpers and gates have no permanent
+tests.
 No Python file here is product code, a departure from LANG-17 that `departures.md` states, with its reason and
 what reopens it. `wise-ci.toml`'s `[tests] test-code` names the top-level directories holding Python whose path
 names no test word. A Python test is written for the behaviour it checks, never for a coverage figure.
@@ -44,9 +44,10 @@ busybox's `sh` and applets, as the board runs it (`meta-wisekiosk/recipes-core/t
 pinned in `mise.toml`), at another build, a departure `departures.md` states. The no-LAN cases of
 `kiosk-netcheck_test.bats` are shown under the pinned busybox only: their `sleep` mock on `PATH` advances the
 simulated uptime, and the board's busybox runs `sleep` as an ash builtin, so under a build of the board's config the
-mock is never called and those cases hang. Bats itself runs under the
+mock is never called and those cases hang. The bats tests, bats itself and the bash scripts they start run under the
 bash `mise.toml` pins, found first on `PATH`: mise-action puts it there in CI, and `mise activate` or mise's shims do
-so locally.
+so locally. Each bash `.bats` file's `setup` fails every case unless both its own shell and the `bash` its cases
+start are that pin (`meta-wisekiosk/recipes-core/testing/bash.sh`).
 A unit test of a shipped C file is a GoogleTest `<unit>_test.cpp` in its recipe's directory (GoogleTest is the
 framework cpp.md's LANG-9 row reads). The shipped file is C, which a C++ unit cannot include, so a C unit beside it,
 `<unit>_test_exports.c`, includes the recipe's own source file whole, so the code under test is the code the image
