@@ -154,10 +154,10 @@ class System(Part):
         point, is removed, so the start finds no log folder on either; `/var/log` is in memory and starts empty. The
         rest of `/data` stays. A one-shot unit (`_arm_marker`) holds back both units that mount `/data`
         (`start_logs.STORAGE_MOUNTERS`) until nothing else in the start is running, so all that is left waits for the
-        storage; then it logs the marker and lets the mount go. The unit is removed before this returns, because an
-        image update leaves it behind in the other slot. The log is put back when the test ends (`restore_log`). The
-        check is invalid unless the start came to rest before the marker, and the marker is proven logged before the
-        storage was mounted.
+        storage; then it logs the marker, lets the mount go and removes itself. If that removal failed, the unit is
+        removed before this returns, while the board still runs the slot the unit is in. The log is put back when the
+        test ends (`restore_log`). The check is invalid unless the start came to rest before the marker, and the marker
+        is proven logged before the storage was mounted.
 
         Returns:
             The marker, once the storage is mounted.
@@ -193,9 +193,9 @@ class System(Part):
         return self._board.run(f"test -d {start_logs.LOG_DIR}/journal").returncode == 0
 
     def restore_log(self) -> None:
-        """Put back the log `restart_with_log_storage_late` set aside, if there is one, in place of the log since.
+        """Put back the log `restart_with_log_storage_late` set aside, if there is one, and delete the log since then.
 
-        journald lets go of `/data` first, and takes up the log put back, with what it logged in between.
+        journald lets go of `/data` for the swap; only what it logs during the swap is added to the log put back.
         """
         self._board.run(
             f"if [ -d {start_logs.LOG_ASIDE_DIR} ]; then journalctl --relinquish-var && rm -rf {start_logs.LOG_DIR} "
