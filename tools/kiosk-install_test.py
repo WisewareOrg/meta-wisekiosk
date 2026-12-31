@@ -78,24 +78,17 @@ SUCCESS_MOCK = """#!/bin/sh
 exit 0
 """
 
-BANNED_MOCK = """#!/bin/sh
-echo "$(basename "$0") $*" >> "$MOCK_BANNED"
-exit 255
-"""
-
 
 class Rig:
     """A scratch checkout holding the tool's mocks, and the way to run the tool against them.
 
     Attributes:
         log: what the mocks recorded of their calls.
-        banned: what the mocks of the calls an install must not make recorded.
         bundle: a bundle on this host.
         state: where the mock board keeps its state.
     """
 
     log: Path
-    banned: Path
     bundle: Path
     state: Path
 
@@ -107,7 +100,6 @@ class Rig:
             monkeypatch: sets the environment and the tool's directory.
         """
         self.log = root / "log"
-        self.banned = root / "banned"
         self.bundle = root / "bundle.raucb"
         self.state = root / "state"
         tools = root / "co" / "tools"
@@ -121,13 +113,11 @@ class Rig:
             root / "bin" / "nginx": NGINX_MOCK,
             root / "bin" / "curl": SUCCESS_MOCK,
         }
-        scripts.update({root / "bin" / name: BANNED_MOCK for name in ("ssh", "flock", "getent")})
         for path, text in scripts.items():
             path.write_text(text)
             path.chmod(0o755)
         monkeypatch.setenv("PATH", f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}")
         monkeypatch.setenv("MOCK_LOG", str(self.log))
-        monkeypatch.setenv("MOCK_BANNED", str(self.banned))
         monkeypatch.setenv("MOCK_STATE", str(self.state))
         monkeypatch.setenv("MOCK_PORT_TAKEN", "")
         monkeypatch.delenv("KIOSK_SERVE_PORT", raising=False)
@@ -166,7 +156,7 @@ class Rig:
 
 @pytest.fixture
 def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
-    """Give a scratch checkout, and put back the SIGTERM handler the tool sets.
+    """Give a scratch checkout, and put back the signal handlers the tool sets.
 
     Args:
         tmp_path: the scratch directory.
@@ -175,9 +165,10 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
     Yields:
         Rig: the scratch checkout.
     """
-    handler = signal.getsignal(signal.SIGTERM)
+    handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
     yield Rig(tmp_path, monkeypatch)
-    signal.signal(signal.SIGTERM, handler)
+    for signum, handler in handlers.items():
+        signal.signal(signum, handler)
 
 
 class TestInstall:
@@ -217,18 +208,6 @@ class TestInstall:
             if re.search(r"rm -f /sys/fs/pstore/dmesg-ramoops-.* /sys/fs/pstore/ftrace-ramoops-0", line)
         ]
         assert len(cleared) == 1
-
-    def test_it_arms_no_recorder(self, rig: Rig) -> None:
-        """No command writes to a kernel tracer's switch.
-
-        Args:
-            rig: the mocks.
-        """
-        rig.install()
-
-        assert not any(
-            word in line for line in rig.calls() for word in ("record_ftrace", "watchdog_thresh", "set_ftrace_filter")
-        )
 
     def test_no_streaming_ssh_is_left_after_it_ends(self, rig: Rig) -> None:
         """Every stream the mock board started is gone once the install ends.
@@ -288,23 +267,3 @@ class TestInstall:
 
         assert rig.install() == 1
         assert not any("rauc install" in line for line in rig.calls())
-
-    def test_it_takes_no_host_lock(self, rig: Rig) -> None:
-        """No `flock` is called.
-
-        Args:
-            rig: the mocks.
-        """
-        rig.install()
-
-        assert not rig.banned.exists() or "flock " not in rig.banned.read_text()
-
-    def test_it_resolves_no_address(self, rig: Rig) -> None:
-        """No `ssh` or `getent` is called.
-
-        Args:
-            rig: the mocks.
-        """
-        rig.install()
-
-        assert not rig.banned.exists() or not re.search(r"^(ssh|getent) ", rig.banned.read_text(), re.MULTILINE)

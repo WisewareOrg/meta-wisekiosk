@@ -6,8 +6,8 @@
 # order kiosk-soak.sh writes. Each case states only the fields it varies; the expected lines are derived by hand
 # from the script's header and the recipe README's "Reading a long run".
 #
-# The board runs busybox sh and awk, so each case runs the script as `env -i PATH=<applets> <applets>/sh <script>`
-# under the pinned busybox's `sh` and applets (recipes-core/testing/busybox.sh), with no host command on PATH.
+# Each case runs the script under the board's shell and applets, with no host command on PATH
+# (recipes-core/testing/busybox.sh).
 
 bats_require_minimum_version 1.5.0
 

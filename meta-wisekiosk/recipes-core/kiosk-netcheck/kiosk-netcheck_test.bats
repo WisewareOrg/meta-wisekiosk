@@ -6,18 +6,9 @@
 # with only its /data and /proc paths pointed into a scratch directory, and the board's
 # commands (rauc, ip, ping, sleep, fw_printenv, systemctl) replaced by mocks ahead of the applets on PATH.
 #
-# The board runs busybox sh, so each case runs the script as `env -i PATH=<mocks>:<applets> <applets>/sh <script>`
-# under the pinned busybox's `sh` and applets (recipes-core/testing/busybox.sh), with no host directory on PATH.
+# Each case runs the script under the board's shell and applets, with only the mocks on PATH
+# (recipes-core/testing/busybox.sh).
 #
-# TO WATCH THIS FAIL -- before trusting a green run: point $shipped at a scratch copy of the
-# script with one condition removed. Seeds, each run once:
-#   * drop `! proven "$booted_name" "$booted_hash"` from the restart: "no-LAN, booted proven"
-#   * replace `proven "$fallback" "$fallback_hash"` with `true`: "no-LAN, fallback unproven"
-#     and "no-LAN, fallback proof stale"
-#   * replace the /proc/mounts check with `true`: "LAN, /data not mounted"
-#   * change the awk `$3` to `$2`: every "LAN" row, since the ping mock answers only the route's gateway
-#   * add `[ -n "$gw" ] || exit 0` after the route read: "no-LAN, no default route"
-#   * set `IFACE=eth0`: every "LAN" row, since the ip mock answers only for wlan0
 
 setup() {
   load ../testing/busybox.sh

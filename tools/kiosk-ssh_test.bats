@@ -42,8 +42,7 @@ assert_argv_ends() {
   assert_argv_ends root@board-b bash -s
 }
 
-# 2. the options: never prompt, keep no host key (each slot makes its own, so a board's key changes with its image),
-# give up connecting after 10 s, and drop a session whose board misses 4 keepalives 15 s apart
+# 2. the options: docs/device.md, "Reaching a board", gives the reasons
 @test "ssh is given each connection option as -o SETTING" {
   bash "$shipped" board-a true </dev/null >/dev/null 2>&1
   local setting missing=()
