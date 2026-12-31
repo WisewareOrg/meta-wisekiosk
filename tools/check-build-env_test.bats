@@ -39,12 +39,21 @@ assert_refuses() {
   [ "$status" -eq 0 ]
 }
 
-# each row: a mutation of the two copies, then the text the refusal must show
+mutate_changed_file() { echo "FROM b" >"$checkout/build-env/Dockerfile"; }
+mutate_added_file() { : >"$checkout/build-env/added"; }
+mutate_removed_file() { : >"$BUILD_ENV_DEFINITION/removed"; }
+mutate_nested_change() {
+  mkdir "$checkout/build-env/files" "$BUILD_ENV_DEFINITION/files"
+  echo old >"$BUILD_ENV_DEFINITION/files/setting"
+  echo new >"$checkout/build-env/files/setting"
+}
+
+# each row: the mutation of the two copies, then two texts the refusal must show
 mutations=(
-  "echo 'FROM b' >\"\$checkout/build-env/Dockerfile\"|FROM b|FROM a"
-  ": >\"\$checkout/build-env/added\"|added|added"
-  ": >\"\$BUILD_ENV_DEFINITION/removed\"|removed|removed"
-  "mkdir \"\$checkout/build-env/files\" \"\$BUILD_ENV_DEFINITION/files\"; echo old >\"\$BUILD_ENV_DEFINITION/files/setting\"; echo new >\"\$checkout/build-env/files/setting\"|+new|-old"
+  "mutate_changed_file|FROM b|FROM a"
+  "mutate_added_file|added|added"
+  "mutate_removed_file|removed|removed"
+  "mutate_nested_change|+new|-old"
 )
 
 @test "a changed, added, removed or nested-changed file is refused, naming or showing the difference" {
@@ -52,9 +61,15 @@ mutations=(
   for row in "${mutations[@]}"; do
     IFS='|' read -r mutation first second <<<"$row"
     make_definitions
-    eval "$mutation"
-    assert_refuses "$first"
-    [[ $output == *"$second"* ]]
+    "$mutation" || return 1
+    assert_refuses "$first" || {
+      echo "row $mutation"
+      return 1
+    }
+    [[ $output == *"$second"* ]] || {
+      echo "row $mutation: output lacks $second"
+      return 1
+    }
   done
 }
 
