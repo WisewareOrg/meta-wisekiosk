@@ -1,0 +1,45 @@
+# Builds the images build-env/ describes and, from a clone, one recipe by the commands docs/image.md gives. Jenkins
+# cannot: its agents are the environment before the change (docs/testing.md, "Changing the build environment").
+name: build-env
+
+on:
+  pull_request:
+    paths:
+      - build-env/**
+      - tools/build-env.sh
+      - tools/check-build-env.sh
+      - tools/kas-run.sh
+      - .github/workflows/build-env.yml
+  schedule:
+    - cron: '0 5 * * 1'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# A superseded pull-request run is cancelled; a scheduled run never is.
+concurrency:
+  group: build-env-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-env:
+    name: build-env
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the Jenkins agent's image
+        run: docker build --target agent build-env
+
+      - name: Make a throwaway signing key
+        run: tools/build-env.sh tools/rotate.py keygen local/keys/kiosk-2027
+
+      - name: Build one recipe from source
+        run: tools/kas-run.sh shell kiosk-raspberrypi0-wifi.yaml -c 'bitbake zlib-native'
