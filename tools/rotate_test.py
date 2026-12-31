@@ -83,6 +83,16 @@ class TestRotate:
         code = rotate.main(argv)
         return code, self.capsys.readouterr().err
 
+    def has_debugfs(self) -> None:
+        """Put a `debugfs` on the path the tool looks it up through."""
+        self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
+
+    def built_tree(self) -> None:
+        """Make a new key pair in `../made` and a rootfs for the build to check; `debugfs` is on the path."""
+        self.run(["keygen", "../made"])
+        self.has_debugfs()
+        (self.deploy / "core-image-base-m.rootfs.ext4").write_text("")
+
     def test_the_usage_names_no_kas_config_argument(self) -> None:
         """The usage is printed without a kas-config argument."""
         _code, err = self.run([])
@@ -168,10 +178,8 @@ class TestRotate:
 
     def test_build_leaves_both_bundles_once_the_rootfs_bakes_the_new_cert(self) -> None:
         """Each build's bundle is in build/rotation, signed with the key its build was given."""
-        self.run(["keygen", "../made"])
+        self.built_tree()
         self.keyring = (self.root.parent / "made" / "signing.cert.pem").read_bytes()
-        self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
-        (self.deploy / "core-image-base-m.rootfs.ext4").write_text("")
 
         code, err = self.run(["build", "../made"])
 
@@ -193,9 +201,7 @@ class TestRotate:
         rotation.mkdir(parents=True)
         for name in ("new-signed.raucb", "transition.raucb"):
             (rotation / name).write_text("from an earlier build")
-        self.run(["keygen", "../made"])
-        self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
-        (self.deploy / "core-image-base-m.rootfs.ext4").write_text("")
+        self.built_tree()
 
         code, err = self.run(["build", "../made"])
 
@@ -214,7 +220,7 @@ class TestRotate:
 
     def test_with_a_debugfs_on_path_it_reaches_the_rootfs_check(self) -> None:
         """The next check is for the rootfs."""
-        self.monkeypatch.setattr("shutil.which", lambda name: f"/mock/{name}")
+        self.has_debugfs()
 
         code, err = self.run(["build", str(self.root.parent / "new")])
 

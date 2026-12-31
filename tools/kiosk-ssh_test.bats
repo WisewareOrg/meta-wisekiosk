@@ -3,7 +3,8 @@
 #   bats tools/kiosk-ssh_test.bats
 #
 # Runs the SHIPPED script (or the one named by KIOSK_SSH_UNDER_TEST) with a mock `ssh` on PATH that records its
-# argv, whether its stdin is a terminal and what it read, and exits with $STATUS.
+# argv, whether its stdin is a terminal and what it read, and exits with $STATUS. The options are pinned by string; no
+# real client was asked to parse them.
 
 setup() {
   local root
