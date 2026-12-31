@@ -26,8 +26,7 @@ ARG BUILDER_UID=1000
 ARG BUILDER_GID=1000
 RUN groupmod -o -g "$BUILDER_GID" builder && usermod -o -u "$BUILDER_UID" -g "$BUILDER_GID" builder
 COPY . /usr/share/build-env/
-# One commit of each layer is fetched, not its history.
-ENV BUILD_ENV_DEFINITION=/usr/share/build-env KAS_CLONE_DEPTH=1
+ENV BUILD_ENV_DEFINITION=/usr/share/build-env
 USER builder
 WORKDIR /builder
 ENTRYPOINT []
