@@ -44,6 +44,7 @@ assert_run_has() {
 @test "the image is the checkout's own definition, for the caller's user" {
   run "$checkout/tools/build-env.sh" true
   [ "$status" -eq 0 ]
+  [ "$(grep -x -A1 -- --target "$CALLS/build" | tail -n 1)" = build-env ]
   grep -qx "BUILDER_UID=$(id -u)" "$CALLS/build"
   grep -qx "BUILDER_GID=$(id -g)" "$CALLS/build"
   [ "$(tail -n 1 "$CALLS/build")" = "$checkout/build-env" ]
@@ -54,6 +55,12 @@ assert_run_has() {
   [ "$status" -eq 0 ]
   [ "$(tail -n 3 "$CALLS/run")" = "$(printf '%s\n' some-command --flag 'two words')" ]
   assert_run_has "type=bind,src=$checkout,dst=$checkout" "--workdir=$checkout"
+}
+
+@test "with no terminal on stdin, the container is given neither --tty nor --interactive" {
+  run "$checkout/tools/build-env.sh" true </dev/null
+  [ "$status" -eq 0 ]
+  [ "$(grep -cxE -- '--(tty|interactive)' "$CALLS/run")" -eq 0 ]
 }
 
 @test "with no cache named, the caches are made under the user's cache directory" {
