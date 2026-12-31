@@ -1,4 +1,4 @@
-"""What the tools touching signing keys, cards and boards share: refusals, signal exits, commands, fingerprints."""
+"""What the tools touching signing keys and boards share: refusals, signal exits, commands, fingerprints."""
 
 import subprocess
 import sys
@@ -82,21 +82,6 @@ def text(data: bytes) -> str:
     return data.decode(errors="replace")
 
 
-def fingerprint_run(extra: Sequence[str], pem: bytes = b"") -> tuple[str, str]:
-    """Read the SHA-256 fingerprint of the certificate openssl is given.
-
-    Args:
-        extra: The arguments after `openssl x509`'s fixed ones, such as `-in <file>`.
-        pem: What openssl reads from standard input.
-
-    Returns:
-        The fingerprint, empty when openssl read no certificate, and openssl's complaint.
-    """
-    done = run_tool(["openssl", "x509", "-noout", "-fingerprint", "-sha256", *extra], pem)
-    lines = [line.rpartition("=")[2] for line in text(done.stdout).splitlines()]
-    return "\n".join(lines), text(done.stderr)
-
-
 def fingerprint(pem: bytes) -> str:
     """Read the SHA-256 fingerprint of a certificate in PEM form.
 
@@ -106,7 +91,8 @@ def fingerprint(pem: bytes) -> str:
     Returns:
         The fingerprint, empty when no certificate could be read.
     """
-    return fingerprint_run([], pem)[0]
+    done = run_tool(["openssl", "x509", "-noout", "-fingerprint", "-sha256"], pem)
+    return "\n".join(line.rpartition("=")[2] for line in text(done.stdout).splitlines())
 
 
 def baked_keyring(rootfs: Path | str) -> subprocess.CompletedProcess[bytes]:

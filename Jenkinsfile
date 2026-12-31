@@ -38,6 +38,10 @@ def buildImage(String machine) {
     sh '''
         rm -rf build/out && mkdir build/out
         cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
+        card="$(mise exec -- uv run --locked just --evaluate wic-file)"
+        image="build/out/$BENCH_MACHINE-$(git rev-parse HEAD).wic"
+        cp -L "$card" "$image.bz2"
+        cp -L "${card%.bz2}.bmap" "$image.bmap"
     '''
     stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
 }
@@ -57,7 +61,7 @@ def keepRecords(String machine) {
 
 def hostTests() {
     suite('tests/host_suite', '')
-    archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
+    archiveArtifacts artifacts: 'build/out/*', fingerprint: true
 }
 
 def boardTests(String machine, boolean build, String pytestArgs) {

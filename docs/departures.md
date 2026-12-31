@@ -30,7 +30,7 @@ it names. An entry is "proposed" until it is accepted, and its pull request list
 - **Rule:** LANG-17, test code (`standards/README.md`): a file whose path names no test word is product code, held
   to LANG-5's coverage.
 - **Applies to:** the Python files under `.claude`, `docs`, `meta-wisekiosk` and `tools`, which `wise-ci.toml`'s
-  `[tests] test-code` names (`tools/rotate.py` and `tools/flash.py`, for example). No other language's files.
+  `[tests] test-code` names (`tools/rotate.py`, for example). No other language's files.
 - **Instead:** no Python file here is product code; none is measured for coverage.
 - **Why:** the image holds no Python. No recipe installs a `.py` file or pulls in `python3`, so every Python file is
   host tooling, build-time BitBake code or a test.

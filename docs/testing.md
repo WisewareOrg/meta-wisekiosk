@@ -91,8 +91,9 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 - Every agent runs in the container this repository defines ([`image.md`](image.md) §"Setting up a build host"), so no recipe
   starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
-  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
-  never offered. `tools/cache-push.sh` uploads the build's sstate to the cache server
+  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle for the board, and Host tests archive the bundle and the card image
+  with its block map once they pass, so an image that failed them is never offered. A card image is named
+  `<machine>-<commit>.wic.bz2`, which `just flash` looks up ([`device.md`](device.md) §"Configuring a card"). `tools/cache-push.sh` uploads the build's sstate to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs

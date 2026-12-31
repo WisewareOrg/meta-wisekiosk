@@ -10,8 +10,6 @@ image-name := "core-image-base"
 
 deploy-dir := "build/tmp-" + machine + "/deploy/images/" + machine
 
-rootfs-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.ext4"
-
 rootfs-tarball := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.tar.bz2"
 
 rootfs-manifest := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.manifest"
@@ -29,6 +27,8 @@ keys-root := justfile_directory() / "local/keys"
 kiosk-bundle-file := deploy-dir + "/update-bundle-" + machine + ".raucb"
 
 wic-file := deploy-dir + "/" + image-name + "-" + machine + ".rootfs.wic.bz2"
+
+jenkins-get := "curl --fail --show-error --variable %JENKINS_LOGIN --expand-user '{{JENKINS_LOGIN}}'"
 
 [private]
 default: help
@@ -69,9 +69,17 @@ kiosk-bundle:
     kas shell {{config}} -c "bitbake update-bundle"
 
 [group('card')]
-[doc("Flash the built WIC image to an SD card, once it is shown to bake the fleet keyring")]
-flash device:
-    tools/flash.py "{{device}}" "{{wic-file}}" "{{rootfs-file}}" "{{keys-root}}/{{fleet-key}}/signing.cert.pem"
+[doc("Write the card image Jenkins built from a commit: the full commit hash, then the card's device")]
+flash commit device:
+    #!/bin/sh
+    set -eu
+    image="{{machine}}-{{commit}}.wic"
+    run="$({{jenkins-get}} --silent --globoff --get "${JENKINS_FOLDER_URL:?}/api/xml?tree=jobs[builds[url,artifacts[fileName]],jobs[builds[url,artifacts[fileName]]]]&wrapper=run" --data-urlencode "xpath=(//build[artifact/fileName='$image.bz2'])[1]/url/text()")"
+    [ "$run" != "<run/>" ] || { echo "Jenkins has no {{machine}} card image of commit {{commit}}" >&2; exit 1; }
+    run="${run#<run>}"
+    rm -rf build/card
+    {{jenkins-get}} --fail-early --create-dirs --output-dir build/card --remote-name "${run%</run>}artifact/build/out/$image.{bz2,bmap}"
+    sudo ${SUDO_ASKPASS:+-A} .venv/bin/python -B -m bmaptool copy --removable-device "build/card/$image.bz2" "{{device}}"
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
