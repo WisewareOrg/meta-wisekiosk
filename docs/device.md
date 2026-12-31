@@ -38,10 +38,10 @@ reader. An image from your own build is written with the same command, given the
 `deploy/images/<machine>`:
 `sudo .venv/bin/python -B -m bmaptool copy --removable-device <image> /dev/sdX`.
 
-`bmaptool` writes only the blocks the image uses, and leaves the rest of a used card as it was. So `just flash` then clears the
-boot script's backup sector, whose old settings would otherwise choose the new card's first slot
-([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md) §"The backup sector"). On a used card written by
-hand, clear it by hand: `sudo dd if=/dev/zero of=/dev/sdX bs=512 seek=2048 count=1 conv=fsync`.
+`bmaptool` writes only the blocks the image uses, and leaves the rest of a used card as it was. So `just flash` then
+clears the gap before the first partition, which holds the boot script's backup sector: its old settings would otherwise
+choose the new card's first slot ([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md)
+§"The backup sector"). A used card written by hand keeps them, unless `--nobmap` writes the whole image.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
 files are missing, makes cleaned copies of the four files in `/run/kiosk`, applies the hostname from the copy, keeps the machine-id on `/data`, and

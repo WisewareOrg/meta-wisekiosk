@@ -108,7 +108,7 @@ meta-wisekiosk/                    <- the repository (project scaffolding)
 ├── build-env/, compose.yaml       the container the image is built in
 ├── Justfile                       build, card, board and audit commands
 ├── Jenkinsfile                    the pipeline: build, host suite, board suite
-├── tools/                         bundle delivery and key rotation
+├── tools/                         flashing a card, bundle delivery and key rotation
 ├── docs/                          subsystem documents, decisions/, requirements/
 ├── tests/                         the host and target suites; tests/prechecks/ needs no board;
 │                                  unit tests sit beside their units (docs/testing.md)

@@ -37,9 +37,9 @@ BENCH_MACHINE=<machine> just flash <commit> /dev/sdX
 `<commit>` is the full hash of a commit Jenkins has built for that machine. When it has none, start the pipeline on that
 commit first ([`docs/testing.md`](../../../docs/testing.md) §"Running it").
 
-`just flash` does not ask before writing, and its `sudo` prompt names no device: tell the owner which device you will
-pass before you run it. The prompt comes once the image is fetched, and with `SUDO_ASKPASS` set it is on the desktop,
-which the owner answers. A second one can follow the write, if the first authorization has expired.
+`just flash` does not ask before writing. Once the image is fetched it prints the device with its size and model, and
+then `sudo` prompts, on the desktop where `SUDO_ASKPASS` is set. The prompt names no device: tell the owner which device
+you will pass before you run it. Another prompt can follow the write, if the first authorization has expired.
 
 ## 2. Configure the card, with no `sudo`
 
