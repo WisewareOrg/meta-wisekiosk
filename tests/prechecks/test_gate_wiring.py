@@ -32,17 +32,13 @@ class TestGateWiring:
         """A flash that skips the image check can write a stale or foreign image to a card."""
         hits = self.repo.grep(GATE_IMAGE, "tools/flash.py")
 
-        assert hits, (
-            "tools/flash.py no longer runs reproducibility-gate.py --image on a non-comment line"
-        )
+        assert hits, "tools/flash.py no longer runs reproducibility-gate.py --image on a non-comment line"
 
     def test_ci_runs_the_identity_scan(self) -> None:
         """CI's identity scan is the only one a `--no-verify` commit meets."""
         hits = self.repo.grep(SCAN_CI, ".github/workflows/guards.yml")
 
-        assert hits, (
-            "guards.yml runs `.githooks/identity-scan.sh` on no non-comment line"
-        )
+        assert hits, "guards.yml runs `.githooks/identity-scan.sh` on no non-comment line"
 
     def test_a_run_checks_its_agents_build_environment_before_any_step(self) -> None:
         """A run on an agent built from another commit's definition would not build what its commit asks for.
@@ -53,9 +49,7 @@ class TestGateWiring:
         body = SOURCE_BODY.search(jenkinsfile)
 
         assert body, "the Jenkinsfile has no `def source(` function"
-        assert RUN_CHECKS_ENV.search(body.group(0)), (
-            "`source()` runs `tools/check-build-env.sh` on no non-comment line"
-        )
+        assert RUN_CHECKS_ENV.search(body.group(0)), "`source()` runs `tools/check-build-env.sh` on no non-comment line"
         assert "source(run)" in jenkinsfile.split("step.action()")[0], (
             "the lanes' turns do not call `source(run)` first"
         )
@@ -65,11 +59,9 @@ class TestGateWiring:
         hits = self.repo.grep(DIAGNOSE_RUNS_BANK, "Justfile")
 
         assert hits, "the Justfile has no non-comment `pytest tests/diagnostics` line"
-        assert not [
-            hit
-            for hit in hits
-            if "tests/target_suite" in hit or "--bench-candidate" in hit
-        ], f"a diagnose line names the target suite or a candidate to build: {hits}"
+        assert not [hit for hit in hits if "tests/target_suite" in hit or "--bench-candidate" in hit], (
+            f"a diagnose line names the target suite or a candidate to build: {hits}"
+        )
 
 
 class _BuildStartedError(Exception):
@@ -116,9 +108,7 @@ class TestInSuiteBuildsRunKasRun:
                 The mock kas file name.
             """
             answers = {"config": "kiosk-wiring.yaml"}
-            assert name in answers, (
-                f"the build asked for {name!r}, which no wiring test provides"
-            )
+            assert name in answers, f"the build asked for {name!r}, which no wiring test provides"
             return answers[name]
 
         monkeypatch.setattr(just_values, "evaluate", evaluate)
@@ -134,18 +124,14 @@ class TestInSuiteBuildsRunKasRun:
         Returns:
             The module.
         """
-        spec = importlib.util.spec_from_file_location(
-            f"wiring_{name}", SUITE_DIR / f"{name}.py"
-        )
+        spec = importlib.util.spec_from_file_location(f"wiring_{name}", SUITE_DIR / f"{name}.py")
         assert spec is not None
         assert spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
 
-    def test_work_dir_runs_kas_run(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
+    def test_work_dir_runs_kas_run(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """A script run through the work directory goes through the checkout's `tools/kas-run.sh shell`.
 
         Args:
@@ -160,11 +146,7 @@ class TestInSuiteBuildsRunKasRun:
             with pytest.raises(_BuildStartedError):
                 directory.run_script("any.sh")
 
-        assert self.argv[:3] == [
-            str(tmp_path / "tools" / "kas-run.sh"),
-            "shell",
-            "kiosk-wiring.yaml",
-        ]
+        assert self.argv[:3] == [str(tmp_path / "tools" / "kas-run.sh"), "shell", "kiosk-wiring.yaml"]
 
     def test_candidate_bundles_runs_kas_run(self, tmp_path: Path) -> None:
         """The candidate bundles are built through the repository's `tools/kas-run.sh shell`.
@@ -196,13 +178,9 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
     from just_values import recipe_parameters
 
     mock_board = SimpleNamespace(address="a-board")
-    command = Updates(cast("Board", mock_board)).bench_image_install_command(
-        Path("/bench/image.raucb")
-    )
+    command = Updates(cast("Board", mock_board)).bench_image_install_command(Path("/bench/image.raucb"))
 
-    assert command[:2] == ["just", "kiosk-install"], (
-        f"the command runs {command[:2]}, not the kiosk-install recipe"
-    )
+    assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
     given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))
     assert given == {"board": "a-board", "bundle": "/bench/image.raucb"}, (
         f"the recipe's parameters get {given}; `board` gets the board's address and `bundle` gets the image"
@@ -212,9 +190,7 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
 class TestBoardTypes:
     """The board types are listed in two files that nothing else ties together."""
 
-    def test_the_pipeline_and_the_merge_queue_check_name_the_same_board_types(
-        self,
-    ) -> None:
+    def test_the_pipeline_and_the_merge_queue_check_name_the_same_board_types(self) -> None:
         """Both post `bench-pipeline (<machine>)`; a board type in one list only leaves the other's check unposted."""
         jenkinsfile = (ROOT / "Jenkinsfile").read_text()
         workflow = (ROOT / ".github" / "workflows" / "bench-pipeline.yml").read_text()
