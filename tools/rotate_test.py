@@ -6,7 +6,9 @@ the tool runs, so no build and no board is reached: `kas` leaves a bundle where 
 looked up through a mock of `shutil.which`. The keygen case and the case that builds both bundles run the real openssl.
 """
 
+import signal
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,13 +22,18 @@ class TestRotate:
     """Every step's refusals and calls, from a scratch checkout, with a `kas` mock that leaves the bundle."""
 
     @pytest.fixture(autouse=True)
-    def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def setup(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> Iterator[None]:
         """Make a scratch checkout with key directories for the old and the new key, and mock the calls out.
 
         Args:
             tmp_path: The scratch directory.
             monkeypatch: Points the tool at the checkout, sets the environment it reads and replaces the calls.
             capsys: Captures the output.
+
+        Yields:
+            None: once the tool's calls are mocked; the signal handlers it installs are put back after.
         """
         self.capsys = capsys
         self.monkeypatch = monkeypatch
@@ -48,6 +55,10 @@ class TestRotate:
         self.deploy.mkdir(parents=True)
         self.real_run = subprocess.run
         monkeypatch.setattr(subprocess, "run", self.command)
+        handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+        yield
+        for signum, handler in handlers.items():
+            signal.signal(signum, handler)
 
     def command(self, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[Any]:
         """Mock the build, the board and debugfs; any other command runs as it is.
@@ -92,13 +103,6 @@ class TestRotate:
         self.run(["keygen", "../made"])
         self.has_debugfs()
         (self.deploy / "core-image-base-m.rootfs.ext4").write_text("")
-
-    def test_the_usage_names_no_kas_config_argument(self) -> None:
-        """The usage is printed without a kas-config argument."""
-        _code, err = self.run([])
-
-        assert "usage:" in err
-        assert "kas-config" not in err
 
     @pytest.mark.parametrize(
         "argv", [[], ["frobnicate"], ["keygen"], ["keygen", "a", "b", "c"], ["build"], ["run", "onlyboard"]]

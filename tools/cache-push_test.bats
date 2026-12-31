@@ -48,7 +48,9 @@ MOCK
 }
 
 @test "a failed upload is reported with its status and the run still succeeds" {
-  BAKERY_SERVER=cache.invalid BAKERY_STATUS=3 run sh "$shipped"
+  mkdir "$scratch/dl"
+  BAKERY_SERVER=cache.invalid BAKERY_STATUS=3 DL_DIR=$scratch/dl run sh "$shipped"
   [ "$status" -eq 0 ]
-  [[ $output == *"failed with status 3"* ]]
+  [[ $output == *"sstate upload of $SSTATE_DIR failed with status 3"* ]]
+  [[ $output == *"downloads upload of $scratch/dl failed with status 3"* ]]
 }
