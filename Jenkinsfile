@@ -35,12 +35,12 @@ def buildImage(String machine) {
         rm -rf build/out && mkdir build/out
         cp -L "$(mise exec -- uv run --locked just --evaluate kiosk-bundle-file)" build/out/
     '''
-    archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
     stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
 }
 
 def hostTests() {
     suite('tests/host_suite', '')
+    archiveArtifacts artifacts: 'build/out/*.raucb', fingerprint: true
 }
 
 def boardTests(String machine, boolean build, String pytestArgs) {
