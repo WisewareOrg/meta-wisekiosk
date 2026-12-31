@@ -93,7 +93,8 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 
 - Every agent runs in the container this repository defines ([`image.md`](image.md) §"Setting up a build host"), so no recipe
   starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
-- **Build** and **Host tests** run on an agent labelled `yocto`. Build stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
+- **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
+  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle and Host tests archive it once they pass, so a bundle that failed them is
   never offered. `tools/cache-push.sh` uploads the build's sstate to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
