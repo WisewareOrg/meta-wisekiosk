@@ -14,17 +14,17 @@ def pytestArgs = queued ? '' : params.PYTEST_ARGS
 // a soak holds the board for a day
 def hours = pytestArgs.contains('--soak') ? 30 : 5
 
-// A board type's steps, in order. The run is made from this list, and so is the plan it prints.
-def steps(String machine, boolean build, String pytestArgs) {
-    def image = [
-        [id: 'build', kind: 'build', label: 'Build', runs_on: 'yocto', run: { buildImage(machine) }],
-        [id: 'host', kind: 'test', label: 'Host tests', runs_on: 'yocto', run: { hostTests() }]
-    ]
-    def board = [
-        [id: 'board', kind: 'test', label: 'Board tests', runs_on: "board-${machine}".toString(),
-            run: { boardTests(machine, build, pytestArgs) }]
-    ]
-    return build ? image + board : board
+// A board type's turns on an agent, in order, each holding its steps. The run is made from this list, and
+// so is the plan it prints.
+def turns(String machine, boolean build, String pytestArgs) {
+    def image = [runs_on: 'yocto', steps: [
+        [id: 'build', kind: 'build', label: 'Build', action: { buildImage(machine) }],
+        [id: 'host', kind: 'test', label: 'Host tests', action: { hostTests() }]
+    ]]
+    def board = [runs_on: "board-${machine}".toString(), steps: [
+        [id: 'board', kind: 'test', label: 'Board tests', action: { boardTests(machine, build, pytestArgs) }]
+    ]]
+    return build ? [image, board] : [board]
 }
 
 def buildImage(String machine) {
@@ -79,28 +79,30 @@ def source(Map run) {
     sh 'git clean -ffdq'
 }
 
-def lanes = machines.collectEntries { machine -> [(machine): steps(machine, build, pytestArgs)] }
+def lanes = machines.collectEntries { machine -> [(machine): turns(machine, build, pytestArgs)] }
 
 // Jenkins says nothing of a stage before it starts. docs/testing.md, "Running it", gives the fields.
-echo 'bench-plan ' + groovy.json.JsonOutput.toJson([v: 2, lanes: lanes.collect { machine, steps ->
-    [lane: machine, steps: steps.collect { [id: it.id, kind: it.kind, label: it.label, runs_on: it.runs_on] }]
+echo 'bench-plan ' + groovy.json.JsonOutput.toJson([v: 2, lanes: lanes.collect { machine, turns ->
+    [lane: machine, steps: turns.collectMany { turn ->
+        turn.steps.collect { [id: it.id, kind: it.kind, label: it.label, runs_on: turn.runs_on] }
+    }]
 }])
 
 timestamps {
     timeout(time: hours, unit: 'HOURS') {
-        parallel lanes.collectEntries { machine, steps ->
+        parallel lanes.collectEntries { machine, turns ->
             [(machine): {
                 withEnv(["BENCH_MACHINE=${machine}", 'PYTHONUNBUFFERED=1']) {
                     def passed = false
                     check(queued, machine, [status: 'IN_PROGRESS', title: 'building and testing'])
                     try {
-                        // Steps on one agent share its turn, so nothing rebuilds the tree between them.
-                        steps.groupBy { it.runs_on }.each { agent, group ->
-                            node(agent) {
+                        // Steps in one turn share the agent, so nothing rebuilds the tree between them.
+                        turns.each { turn ->
+                            node(turn.runs_on) {
                                 ws('kiosk-tree') {  // docs/testing.md, "Running it"
                                     source(run)
                                     sh 'mise trust -q && mise exec -- uv sync --locked'
-                                    group.each { step -> stage("${step.label} (${machine})") { step.run() } }
+                                    turn.steps.each { step -> stage("${step.label} (${machine})") { step.action() } }
                                 }
                             }
                         }
