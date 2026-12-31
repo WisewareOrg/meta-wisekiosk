@@ -33,7 +33,7 @@ def source(Map run) {
 
 def image(Map run, String machine) {
     node('yocto') {
-        ws('workspace/kiosk') {
+        ws('kiosk-tree') {
             source(run)
             try {
                 sh 'rm -rf records && mise trust -q && mise exec -- uv sync --locked'
