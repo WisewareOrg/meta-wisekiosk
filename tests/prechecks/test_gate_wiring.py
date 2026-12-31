@@ -114,17 +114,17 @@ class TestInSuiteBuildsRunKasRun:
         spec.loader.exec_module(module)
         return module
 
-    def test_container_dir_runs_kas_run(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-        """A script run in the build container goes through the checkout's `tools/kas-run.sh shell`.
+    def test_work_dir_runs_kas_run(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        """A script run through the work directory goes through the checkout's `tools/kas-run.sh shell`.
 
         Args:
-            monkeypatch: points `ContainerDir.REPO` at the scratch directory.
+            monkeypatch: points `WorkDir.REPO` at the scratch directory.
             tmp_path: the scratch repository root.
         """
-        container_dir = self.load("container_dir")
-        monkeypatch.setattr(container_dir.ContainerDir, "REPO", tmp_path)
+        work_dir = self.load("work_dir")
+        monkeypatch.setattr(work_dir.WorkDir, "REPO", tmp_path)
         with contextlib.ExitStack() as cleanup:
-            directory = container_dir.ContainerDir(cleanup, "wiring")
+            directory = work_dir.WorkDir(cleanup, "wiring")
 
             with pytest.raises(_BuildStartedError):
                 directory.run_script("any.sh")
@@ -150,7 +150,7 @@ class TestInSuiteBuildsRunKasRun:
 def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_the_image(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`Updates.bench_image_install_command` gives `just kiosk-install` the board's address as `board` and the image as `bundle`.
+    """`Updates.bench_image_install_command` gives `just kiosk-install` the board's address and the image.
 
     Args:
         monkeypatch: puts the suite's modules on the import path.
@@ -166,5 +166,5 @@ def test_the_install_command_is_the_kiosk_install_recipe_given_the_board_then_th
     assert command[:2] == ["just", "kiosk-install"], f"the command runs {command[:2]}, not the kiosk-install recipe"
     given = dict(zip(recipe_parameters("kiosk-install"), command[2:], strict=True))
     assert given == {"board": "a-board", "bundle": "/bench/image.raucb"}, (
-        f"the recipe's parameters get {given}; the recipe's `board` parameter gets the board's address and `bundle` gets the image"
+        f"the recipe's parameters get {given}; `board` gets the board's address and `bundle` gets the image"
     )

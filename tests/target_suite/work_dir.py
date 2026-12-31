@@ -1,4 +1,4 @@
-"""A work directory under the repository's `build/`, which a script in the kas build container writes into."""
+"""A work directory under the repository's `build/`, which a script run through `tools/kas-run.sh shell` writes into."""
 
 import contextlib
 import shutil
@@ -9,18 +9,16 @@ from pathlib import Path
 import just_values
 
 
-class ContainerDir:
-    """A fresh directory under `build/<name>/`, removed when the cleanup unwinds, that a container script writes into.
+class WorkDir:
+    """A fresh directory under `build/<name>/`, removed when the cleanup unwinds, that a script writes into.
 
     Attributes:
         REPO: the repository root, from which `tools/kas-run.sh` runs.
-        path: the directory on the host.
-        container_path: the same directory, as the script's argument.
+        path: the directory.
     """
 
     REPO = Path(__file__).resolve().parents[2]
     path: Path
-    container_path: str
 
     def __init__(self, cleanup: contextlib.ExitStack, name: str) -> None:
         """Make the directory and register its removal.
@@ -33,16 +31,15 @@ class ContainerDir:
         self.path = self.REPO / "build" / name / run
         self.path.mkdir(parents=True)
         cleanup.callback(shutil.rmtree, self.path)
-        self.container_path = str(self.path)
 
     def run_script(self, script: str, *args: str) -> None:
-        """Run `tests/target_suite/<script>` in the kas build container with `container_path` as its first argument.
+        """Run `tests/target_suite/<script>` through `tools/kas-run.sh shell` with `path` as its first argument.
 
         Args:
             script: the script's file name.
             *args: its further arguments.
         """
-        words = " ".join((self.container_path, *args))
+        words = " ".join((str(self.path), *args))
         subprocess.run(
             [
                 str(self.REPO / "tools" / "kas-run.sh"),

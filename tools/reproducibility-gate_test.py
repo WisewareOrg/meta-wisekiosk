@@ -51,39 +51,18 @@ def git(cwd: Path, *args: str) -> str:
         "GIT_COMMITTER_NAME": "t",
         "GIT_COMMITTER_EMAIL": "t@example.invalid",
     }
-    done = subprocess.run(
-        ["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True
-    )
+    done = subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True)
     return done.stdout.rstrip("\n")
 
 
 @pytest.mark.parametrize(
     ("argv", "code", "message"),
     [
-        pytest.param(
-            [], 2, "expected --image <rootfs.ext4>, got: nothing", id="no-arguments"
-        ),
-        pytest.param(
-            ["--tree"],
-            2,
-            "expected --image <rootfs.ext4>, got: --tree",
-            id="removed-tree-flag",
-        ),
-        pytest.param(
-            ["--image"],
-            2,
-            "expected --image <rootfs.ext4>, got: --image",
-            id="image-without-path",
-        ),
-        pytest.param(
-            ["--image", "a", "b"],
-            2,
-            "expected --image <rootfs.ext4>, got: --image a b",
-            id="two-paths",
-        ),
-        pytest.param(
-            ["--image", ""], 1, "--image was given an empty path", id="empty-path"
-        ),
+        pytest.param([], 2, "expected --image <rootfs.ext4>, got: nothing", id="no-arguments"),
+        pytest.param(["--tree"], 2, "expected --image <rootfs.ext4>, got: --tree", id="removed-tree-flag"),
+        pytest.param(["--image"], 2, "expected --image <rootfs.ext4>, got: --image", id="image-without-path"),
+        pytest.param(["--image", "a", "b"], 2, "expected --image <rootfs.ext4>, got: --image a b", id="two-paths"),
+        pytest.param(["--image", ""], 1, "--image was given an empty path", id="empty-path"),
         pytest.param(["--help"], 0, "--image <rootfs.ext4>", id="help"),
     ],
 )
@@ -108,12 +87,7 @@ class TestTree:
     """The tree check against a scratch clone: clean and pushed passes, a dirty tree or an unpushed HEAD refuses."""
 
     @pytest.fixture(autouse=True)
-    def setup(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
+    def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
         """Make a clone of a scratch origin with one pushed commit.
 
         Args:
@@ -123,15 +97,9 @@ class TestTree:
         """
         self.capsys = capsys
         origin = tmp_path / "origin.git"
-        subprocess.run(
-            ["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True
-        )
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
         self.repo = tmp_path / "clone"
-        subprocess.run(
-            ["git", "clone", "-q", str(origin), str(self.repo)],
-            check=True,
-            capture_output=True,
-        )
+        subprocess.run(["git", "clone", "-q", str(origin), str(self.repo)], check=True, capture_output=True)
         (self.repo / "f").write_text("1")
         git(self.repo, "add", "f")
         git(self.repo, "commit", "-q", "-m", "one")
@@ -176,12 +144,7 @@ class TestImage:
     """The image check, with a `debugfs` mock that prints the build record the case sets."""
 
     @pytest.fixture(autouse=True)
-    def setup(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
+    def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
         """Put a `debugfs` mock first on `PATH` and an image file to name.
 
         Args:
@@ -202,25 +165,13 @@ class TestImage:
     @pytest.mark.parametrize(
         ("record", "message"),
         [
-            pytest.param(
-                f"meta-wisekiosk = main:{OTHER_SHA}\n",
-                "the image was not built from HEAD",
-                id="another-sha",
-            ),
-            pytest.param(
-                "meta-wisekiosk = main:dirty\n", "not a 40-character sha", id="no-sha"
-            ),
-            pytest.param(
-                "meta-other = main:" + OTHER_SHA + "\n",
-                "no meta-wisekiosk layer line",
-                id="no-layer",
-            ),
+            pytest.param(f"meta-wisekiosk = main:{OTHER_SHA}\n", "the image was not built from HEAD", id="another-sha"),
+            pytest.param("meta-wisekiosk = main:dirty\n", "not a 40-character sha", id="no-sha"),
+            pytest.param("meta-other = main:" + OTHER_SHA + "\n", "no meta-wisekiosk layer line", id="no-layer"),
             pytest.param("", "no /etc/buildinfo", id="no-record"),
         ],
     )
-    def test_an_image_that_does_not_name_head_is_refused(
-        self, record: str, message: str
-    ) -> None:
+    def test_an_image_that_does_not_name_head_is_refused(self, record: str, message: str) -> None:
         """The refusal says why.
 
         Args:

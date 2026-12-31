@@ -4,8 +4,8 @@ The mock board is a `kiosk-ssh.sh` beside the tool, called as `kiosk-ssh.sh <boa
 reads and leaves the streaming commands sleeping. `nginx` and `curl` are mocks too: the nginx mock records the port
 and the files its configuration serves, writes its pid file as nginx does once it holds the port, and stays up until it
 is stopped; the curl mock always gets an answer. Each mock records its calls in a log the cases read. A `flock`, an
-`ssh` and a `getent` on `PATH` record their calls, since an install takes no host lock and resolves no address; keeping a second install
-off the board is the caller's, as docs/updates.md says.
+`ssh` and a `getent` on `PATH` record their calls, since an install takes no host lock and resolves no address;
+keeping a second install off the board is the caller's, as docs/updates.md says.
 """
 
 import importlib.util
@@ -19,7 +19,7 @@ from types import ModuleType
 import pytest
 
 TOOL = Path(__file__).with_name("kiosk-install.py")
-PLACE = "board-one"
+BOARD = "board-one"
 
 
 def _load() -> ModuleType:
@@ -141,7 +141,7 @@ class Rig:
         Returns:
             Its exit status.
         """
-        return kiosk_install.main([PLACE, str(self.bundle)])
+        return kiosk_install.main([BOARD, str(self.bundle)])
 
     def calls(self) -> list[str]:
         """Read the mocks' log.
@@ -201,7 +201,7 @@ class TestInstall:
 
         board_calls = [line for line in rig.calls() if line.startswith("kiosk-ssh ")]
         assert board_calls
-        assert all(line.startswith(f"kiosk-ssh {PLACE} ") for line in board_calls)
+        assert all(line.startswith(f"kiosk-ssh {BOARD} ") for line in board_calls)
 
     def test_it_clears_the_boards_pstore_once(self, rig: Rig) -> None:
         """Both records are removed, in one call.
@@ -261,7 +261,7 @@ class TestInstall:
         rig.install()
 
         assert f"nginx port={port} served=bundle.raucb" in rig.calls()
-        assert f"kiosk-ssh {PLACE} rauc install http://local:{port}/bundle.raucb" in rig.calls()
+        assert f"kiosk-ssh {BOARD} rauc install http://local:{port}/bundle.raucb" in rig.calls()
 
     def test_no_nginx_is_left_after_it_ends(self, rig: Rig) -> None:
         """The bundle server is gone once the install ends.

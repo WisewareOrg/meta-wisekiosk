@@ -20,12 +20,7 @@ class TestRotate:
     """Every step's refusals and calls, from a scratch checkout, with a `kas-run.sh` mock that leaves the bundle."""
 
     @pytest.fixture(autouse=True)
-    def setup(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
+    def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
         """Make a scratch checkout with key directories for the old and the new key, and mock the calls out.
 
         Args:
@@ -54,9 +49,7 @@ class TestRotate:
         self.real_run = subprocess.run
         monkeypatch.setattr(subprocess, "run", self.command)
 
-    def command(
-        self, argv: list[str], **kwargs: object
-    ) -> subprocess.CompletedProcess[Any]:
+    def command(self, argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[Any]:
         """Mock the build, the board and debugfs; any other command runs as it is.
 
         Args:
@@ -98,19 +91,9 @@ class TestRotate:
         assert "kas-config" not in err
 
     @pytest.mark.parametrize(
-        "argv",
-        [
-            [],
-            ["frobnicate"],
-            ["keygen"],
-            ["keygen", "a", "b", "c"],
-            ["build"],
-            ["run", "onlyboard"],
-        ],
+        "argv", [[], ["frobnicate"], ["keygen"], ["keygen", "a", "b", "c"], ["build"], ["run", "onlyboard"]]
     )
-    def test_a_bad_argument_count_or_unknown_step_exits_two_with_the_usage(
-        self, argv: list[str]
-    ) -> None:
+    def test_a_bad_argument_count_or_unknown_step_exits_two_with_the_usage(self, argv: list[str]) -> None:
         """Exit 2 with the usage.
 
         Args:
@@ -151,9 +134,7 @@ class TestRotate:
         assert code == 1
         assert "same directory" in err
 
-    def test_build_refuses_a_new_keydir_without_its_signing_key_before_building(
-        self,
-    ) -> None:
+    def test_build_refuses_a_new_keydir_without_its_signing_key_before_building(self) -> None:
         """No build starts."""
         (self.root.parent / "nokeys").mkdir()
 
@@ -163,9 +144,7 @@ class TestRotate:
         assert "signing.key.pem" in err
         assert self.kas_calls == []
 
-    def test_run_refuses_a_new_keydir_without_its_certificate_before_reaching_the_board(
-        self,
-    ) -> None:
+    def test_run_refuses_a_new_keydir_without_its_certificate_before_reaching_the_board(self) -> None:
         """No command is sent to the board."""
         (self.root.parent / "nokeys").mkdir()
 
@@ -209,7 +188,7 @@ class TestRotate:
         )
 
     def test_build_leaves_no_bundle_where_the_rootfs_bakes_another_cert(self) -> None:
-        """`run` finds nothing to install after a build whose keyring is not the new cert, even after an earlier build."""
+        """A build whose keyring is not the new cert leaves nothing for `run`, bundles of an earlier build included."""
         rotation = self.root / "build" / "rotation"
         rotation.mkdir(parents=True)
         for name in ("new-signed.raucb", "transition.raucb"):

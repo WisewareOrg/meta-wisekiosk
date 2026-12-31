@@ -44,7 +44,7 @@ class CandidateBundles(NamedTuple):
         """Build the test bundles in a `/tmp` run directory through `tools/kas-run.sh`.
 
         They are copies of the candidate image the start-of-run install used, which is copied into the run
-        directory the container mounts. Skips the test outside a build, where there is no candidate bundle.
+        directory. Skips the test outside a build, where there is no candidate bundle.
 
         Args:
             cleanup: removes the run directory when it unwinds.
