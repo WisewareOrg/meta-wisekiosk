@@ -11,14 +11,22 @@ setup() {
   scratch=$BATS_TEST_TMPDIR
   checkout=$scratch/checkout
   unset SSTATE_DIR DL_DIR SSTATE_MIRRORS BB_HASHSERVE PIPELINE_KEYS_DIR BENCH_MACHINE XDG_CACHE_HOME
-  export HOME=$scratch/home CALLS=$scratch/calls
+  export HOME=$scratch/home CALLS=$scratch/calls MOCK_IMAGE_ID=sha256:0123abcd
   mkdir -p "$HOME" "$CALLS" "$scratch/bin" "$checkout/tools" "$checkout/build-env"
+  git init -q "$checkout"
   cp "$root/tools/build-env.sh" "$checkout/tools/"
   cat >"$scratch/bin/docker" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$@" >"$CALLS/$1"
 case $1 in
-  build) exit "${MOCK_BUILD_STATUS:-0}" ;;
+  build)
+    [ "${MOCK_BUILD_STATUS:-0}" -eq 0 ] || exit "$MOCK_BUILD_STATUS"
+    while [ $# -gt 0 ]; do
+      [ "$1" = --iidfile ] && printf '%s' "$MOCK_IMAGE_ID" >"$2"
+      shift
+    done
+    exit 0
+    ;;
   run) exit "${MOCK_RUN_STATUS:-0}" ;;
 esac
 MOCK
@@ -95,6 +103,39 @@ assert_run_has() {
   run "$checkout/tools/build-env.sh" true
   [ "$status" -eq 0 ]
   assert_run_has SSTATE_MIRRORS BB_HASHSERVE BENCH_MACHINE
+}
+
+@test "the job-count overrides are handed on" {
+  run "$checkout/tools/build-env.sh" true
+  [ "$status" -eq 0 ]
+  assert_run_has BB_NUMBER_THREADS PARALLEL_MAKE
+}
+
+@test "the container runs the image this build wrote, not a tag another build could have moved" {
+  run "$checkout/tools/build-env.sh" some-command
+  [ "$status" -eq 0 ]
+  [ "$(tail -n 2 "$CALLS/run" | head -n 1)" = "$MOCK_IMAGE_ID" ]
+}
+
+# the number of bind mounts of the checkout, home, SSTATE_DIR and DL_DIR, which every call has
+@test "in an ordinary clone nothing beyond the checkout and the caches is mounted" {
+  run "$checkout/tools/build-env.sh" true
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^type=bind' "$CALLS/run")" -eq 4 ]
+}
+
+@test "in a linked worktree the clone's own git directory is mounted too, at its own path" {
+  local main=$scratch/main
+  git init -q "$main"
+  git -C "$main" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+  git -C "$main" worktree add -q "$scratch/linked"
+  mkdir -p "$scratch/linked/tools" "$scratch/linked/build-env"
+  cp "$checkout/tools/build-env.sh" "$scratch/linked/tools/"
+  run "$scratch/linked/tools/build-env.sh" true
+  [ "$status" -eq 0 ]
+  local common
+  common=$(git -C "$scratch/linked" rev-parse --path-format=absolute --git-common-dir)
+  grep -qE "^type=bind,src=$common,dst=$common(,|$)" "$CALLS/run"
 }
 
 @test "the container is given no Docker socket" {
