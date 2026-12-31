@@ -12,6 +12,6 @@ fi
 
 if ! diff -ru "$BUILD_ENV_DEFINITION" build-env >&2; then
   echo "tools/check-build-env.sh: this build environment is not the one the checkout's build-env/ describes;" \
-    "a Jenkins agent is redeployed from the commit (docs/testing.md, \"Running it\")" >&2
+    "a Jenkins agent is redeployed from the commit (docs/testing.md, \"Changing the build environment\")" >&2
   exit 1
 fi
