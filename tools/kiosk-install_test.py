@@ -1,9 +1,11 @@
-"""Unit test for kiosk-install.py: an install to a place, end to end against a mock board.
+"""Unit test for kiosk-install.py: an install to a board, end to end against a mock board.
 
 The mock board is a `kiosk-ssh.sh` beside the tool, called as `kiosk-ssh.sh <place> <command>`: it answers the
-reads and leaves the streaming commands sleeping. `docker`, `curl` and the reproducibility gate are mocks too, and
-each mock records its calls in a log the cases read. A `flock`, an `ssh` and a `getent` on `PATH` record their
-calls, since an install takes no host lock and resolves no address: the place the bench holds serialises installs.
+reads and leaves the streaming commands sleeping. `nginx` and `curl` are mocks too: the nginx mock records the port
+and the files its configuration serves, writes its pid file as nginx does once it holds the port, and stays up until it
+is stopped; the curl mock always gets an answer. Each mock records its calls in a log the cases read. A `flock`, an
+`ssh` and a `getent` on `PATH` record their calls, since an install takes no host lock and resolves no address: the
+board's one CI runner serialises installs.
 """
 
 import importlib.util
@@ -63,13 +65,13 @@ case "$cmd" in
 esac
 """
 
-DOCKER_MOCK = """#!/bin/sh
-case "$1" in
-    run) echo cid ;;
-    port) printf '0.0.0.0:5555\\n' ;;
-    exec) cat > /dev/null ;;
-esac
-exit 0
+NGINX_MOCK = """#!/bin/sh
+root=$(sed -n 's/.*root \\([^;]*\\);.*/\\1/p' "$2")
+echo "nginx port=$(sed -n 's/.*listen \\([0-9]*\\);.*/\\1/p' "$2") served=$(ls "$root")" >> "$MOCK_LOG"
+echo $$ >> "$MOCK_STATE/nginx"
+[ -z "$MOCK_PORT_TAKEN" ] || exit 1
+echo $$ > "$(sed -n 's/^pid \\([^;]*\\);/\\1/p' "$2")"
+exec sleep 600
 """
 
 SUCCESS_MOCK = """#!/bin/sh
@@ -116,8 +118,7 @@ class Rig:
         self.bundle.touch()
         scripts = {
             tools / "kiosk-ssh.sh": BOARD_MOCK,
-            tools / "reproducibility-gate.py": SUCCESS_MOCK,
-            root / "bin" / "docker": DOCKER_MOCK,
+            root / "bin" / "nginx": NGINX_MOCK,
             root / "bin" / "curl": SUCCESS_MOCK,
         }
         scripts.update({root / "bin" / name: BANNED_MOCK for name in ("ssh", "flock", "getent")})
@@ -128,6 +129,8 @@ class Rig:
         monkeypatch.setenv("MOCK_LOG", str(self.log))
         monkeypatch.setenv("MOCK_BANNED", str(self.banned))
         monkeypatch.setenv("MOCK_STATE", str(self.state))
+        monkeypatch.setenv("MOCK_PORT_TAKEN", "")
+        monkeypatch.delenv("KIOSK_SERVE_PORT", raising=False)
         monkeypatch.setattr(kiosk_install, "TOOLS", tools)
         monkeypatch.setattr(kiosk_install, "sleep", lambda _seconds: None)
         monkeypatch.chdir(root)
@@ -148,13 +151,16 @@ class Rig:
         """
         return self.log.read_text().splitlines()
 
-    def streams(self) -> list[int]:
-        """Read the pids of the streaming commands the mock board started.
+    def pids(self, name: str) -> list[int]:
+        """Read the pids a mock recorded.
+
+        Args:
+            name: `streams` for the mock board's streaming commands, `nginx` for the bundle server.
 
         Returns:
             The pids.
         """
-        path = self.state / "streams"
+        path = self.state / name
         return [int(word) for word in path.read_text().split()] if path.exists() else []
 
 
@@ -175,7 +181,7 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
 
 
 class TestInstall:
-    """An install to a place, from the gate to the slot check."""
+    """An install to a board, up to the slot check."""
 
     def test_the_call_ends_normally(self, rig: Rig) -> None:
         """A good install exits 0.
@@ -185,8 +191,8 @@ class TestInstall:
         """
         assert rig.install() == 0
 
-    def test_every_call_to_the_board_names_the_place(self, rig: Rig) -> None:
-        """No command reaches a board but the place it was given.
+    def test_every_call_to_the_board_names_it(self, rig: Rig) -> None:
+        """No command reaches a board but the one it was given.
 
         Args:
             rig: the mocks.
@@ -232,13 +238,59 @@ class TestInstall:
         """
         rig.install()
 
-        assert rig.streams()
-        for pid in rig.streams():
+        assert rig.pids("streams")
+        for pid in rig.pids("streams"):
             with pytest.raises(ProcessLookupError):
                 os.kill(pid, 0)
 
+    @pytest.mark.parametrize(("chosen", "port"), [(None, "8099"), ("9123", "9123")])
+    def test_the_board_installs_the_bundle_nginx_serves_alone(
+        self, rig: Rig, monkeypatch: pytest.MonkeyPatch, chosen: str | None, port: str
+    ) -> None:
+        """The board fetches from the port nginx serves on, at the address its ssh session comes from.
+
+        Args:
+            rig: the mocks.
+            monkeypatch: sets the port.
+            chosen: `KIOSK_SERVE_PORT`, or None to leave it unset.
+            port: the port expected.
+        """
+        if chosen:
+            monkeypatch.setenv("KIOSK_SERVE_PORT", chosen)
+
+        rig.install()
+
+        assert f"nginx port={port} served=bundle.raucb" in rig.calls()
+        assert f"kiosk-ssh {PLACE} rauc install http://local:{port}/bundle.raucb" in rig.calls()
+
+    def test_no_nginx_is_left_after_it_ends(self, rig: Rig) -> None:
+        """The bundle server is gone once the install ends.
+
+        Args:
+            rig: the mocks.
+        """
+        rig.install()
+
+        (pid,) = rig.pids("nginx")
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_nothing_is_installed_when_another_server_holds_the_port(
+        self, rig: Rig, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An answer on the port from a server the install did not start is not taken for its own.
+
+        Args:
+            rig: the mocks.
+            monkeypatch: makes nginx end without the port, while the curl mock still gets an answer.
+        """
+        monkeypatch.setenv("MOCK_PORT_TAKEN", "1")
+
+        assert rig.install() == 1
+        assert not any("rauc install" in line for line in rig.calls())
+
     def test_it_takes_no_host_lock(self, rig: Rig) -> None:
-        """No `flock` is called: the place the bench holds serialises installs.
+        """No `flock` is called.
 
         Args:
             rig: the mocks.

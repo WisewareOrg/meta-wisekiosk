@@ -25,12 +25,7 @@
       "enabled": false
     },
     {
-      "description": "nginx's stable releases have even minor versions; the odd ones are mainline.",
-      "matchPackageNames": ["nginx"],
-      "allowedVersions": "/^1\\.\\d*[02468]\\.\\d+-alpine$/"
-    },
-    {
-      "description": "Neither registry returns a release timestamp, so the preset's release-age wait would hold these forever.",
+      "description": "The registry returns no release timestamp, so the preset's release-age wait would hold these forever.",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["docker"],
       "minimumReleaseAge": null
@@ -86,13 +81,6 @@
       "managerFilePatterns": ["/^\\.github/workflows/guards\\.yml$/"],
       "matchStrings": ["lycheeverse/lychee:(?<currentValue>[0-9.]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "depNameTemplate": "lycheeverse/lychee",
-      "datasourceTemplate": "docker"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^tools/kiosk-install\\.py$/"],
-      "matchStrings": ["\"(?<depName>nginx):(?<currentValue>[^\"@]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""],
-      "autoReplaceStringTemplate": "\"{{depName}}:{{newValue}}@{{newDigest}}\"",
       "datasourceTemplate": "docker"
     },
     {

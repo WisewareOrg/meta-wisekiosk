@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
 """Install a RAUC bundle on a board and show slot state, without rebooting.
 
-Inspect `rauc status` first, then
-`uv run --locked bench exec <place> -- tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
+Inspect `rauc status` first, then `tools/kiosk-ssh.sh <place> 'systemctl reboot'`.
 
   tools/kiosk-install.py <place> <bundle>
 
-Run it under `bench exec <place> --`: the hold on the place is what keeps a second install, or a job,
-off the board. <bundle> is an absolute path when the caller is not in the tree the script runs in.
+<place> is the board's name on the network. Nothing here keeps a second install off the board: the
+board's one Jenkins agent does for a pipeline run, and a hand install is the caller's to keep apart.
 
-The board streams BUNDLE: for the length of the install, a pinned nginx container on a port
-docker chooses serves it, holding only BUNDLE, in memory, and the board runs `rauc install` on
-its URL at the address its own ssh session comes from (SSH_CLIENT).
+The board streams BUNDLE: for the length of the install, nginx serves it, and only it, on
+KIOSK_SERVE_PORT (default 8099), and the board runs `rauc install` on its URL at the address its own
+ssh session comes from (SSH_CLIENT). In a container, that port is published under the same number.
 
-Checks, in order: the reproducibility gate (--tree) against the tree containing this script; the
-device clock's skew from the host (reported, never set); and, after `rauc install`, that
-BOOT_ORDER leads with the slot that was NOT booted before and that slot's *_LEFT counter is
-above 0 (target_activated).
+Checks, in order: the device clock's skew from the host (reported, never set); and, after
+`rauc install`, that BOOT_ORDER leads with the slot that was NOT booted before and that slot's
+*_LEFT counter is above 0 (target_activated).
 
 Before `rauc install` it deletes any dmesg and ftrace records already in
 pstore, so a read-back after a reset holds only that install's. During it, it
@@ -36,6 +34,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 from collections.abc import Iterable
 from datetime import datetime
@@ -45,8 +44,24 @@ from time import monotonic, sleep, time
 import toolkit
 from toolkit import RefusalError
 
-NGINX_IMAGE = "nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce"
 TOOLS = Path(__file__).resolve().parent
+DEFAULT_SERVE_PORT = "8099"
+# nginx's own paths all sit in the scratch directory, so it runs as the caller.
+NGINX_CONFIG = """\
+daemon off;
+pid {scratch}/pid;
+error_log stderr;
+events {{}}
+http {{
+    access_log off;
+    client_body_temp_path {scratch}/body;
+    proxy_temp_path {scratch}/proxy;
+    fastcgi_temp_path {scratch}/fastcgi;
+    uwsgi_temp_path {scratch}/uwsgi;
+    scgi_temp_path {scratch}/scgi;
+    server {{ listen {port}; root {scratch}/html; }}
+}}
+"""
 
 SLOT_STATE_COMMAND = (
     'fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT; rauc status 2>&1 | grep -E "Booted|Activated|boot status"'
@@ -185,30 +200,28 @@ def target_activated(before: str, after: str) -> bool:
 
 
 class Install:
-    """One install on one place: the board's commands, the bundle server and the capture.
+    """One install on one board: the board's commands, the bundle server and the capture.
 
     Attributes:
-        place: the bench place.
-        server: the bundle server container's id; empty until one is started.
+        place: the board's name on the network.
         url: where the board fetches the bundle.
     """
 
     place: str
-    server: str
     url: str
 
     def __init__(self, ssh: Path, place: str) -> None:
-        """Name the place and the command that reaches it.
+        """Name the board and the command that reaches it.
 
         Args:
             ssh: `kiosk-ssh.sh`.
-            place: the bench place.
+            place: the board's name on the network.
         """
         self._ssh = [str(ssh), place]
         self.place = place
-        self.server = ""
         self.url = ""
-        self._served = False
+        self._scratch = tempfile.TemporaryDirectory(prefix="kiosk-install-")
+        self._server: subprocess.Popen[bytes] | None = None
         self._capturing = False
         self._captures: list[tuple[subprocess.Popen[bytes], threading.Thread]] = []
 
@@ -280,7 +293,7 @@ class Install:
         self._captures = []
 
     def serve(self, bundle: Path) -> None:
-        """Serve the bundle on a port docker chooses, and set `url` to it at the address the board's ssh comes from.
+        """Serve the bundle, and only it, and set `url` to it at the address the board's ssh comes from.
 
         Args:
             bundle: the bundle on this host.
@@ -289,42 +302,24 @@ class Install:
             RefusalError: a step failed.
         """
         address = self._board_address()
-        self._remove_dead_servers()
-        if not self._muted("docker", "image", "inspect", NGINX_IMAGE) and not self._docker_pulled():
-            raise RefusalError([f"could not pull {NGINX_IMAGE}"])
-        started = subprocess.run(
-            ["docker", "run", "-d", "--rm", "--label", f"kiosk-install.pid={os.getpid()}", "-p", "80"]
-            + ["--tmpfs", "/usr/share/nginx/html", NGINX_IMAGE],
-            stdout=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
-        if started.returncode != 0:
-            raise RefusalError(["could not start the bundle server"])
-        self.server = started.stdout.rstrip("\n")
-        self._served = True
-        port = self._server_port()
-        name = bundle.name
-        with bundle.open("rb") as source:
-            copied = subprocess.run(
-                ["docker", "exec", "-i", self.server, "sh", "-c", 'cat > "/usr/share/nginx/html/$1"', "sh", name],
-                stdin=source,
-                check=False,
-            )
-        if copied.returncode != 0:
-            raise RefusalError(["could not copy the bundle into the server"])
-        self._wait_for_server(f"http://127.0.0.1:{port}/{name}")
-        self.url = f"http://{address}:{port}/{name}"
+        port = os.environ.get("KIOSK_SERVE_PORT") or DEFAULT_SERVE_PORT
+        scratch = Path(self._scratch.name)
+        (scratch / "html").mkdir()
+        (scratch / "html" / bundle.name).symlink_to(bundle)
+        config = scratch / "nginx.conf"
+        config.write_text(NGINX_CONFIG.format(scratch=scratch, port=port))
+        self._server = subprocess.Popen(["nginx", "-c", config])
+        self._wait_for_server(self._server, scratch / "pid", port, bundle.name)
+        self.url = f"http://{address}:{port}/{bundle.name}"
         out(f"== serving {bundle} at {self.url}")
 
     def stop_server(self) -> None:
         """Stop the bundle server; safe to call again."""
-        if not self._served:
-            return
-        self._served = False
-        subprocess.run(
-            ["docker", "stop", self.server], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
-        )
+        if self._server is not None:
+            self._server.terminate()
+            self._server.wait()
+            self._server = None
+        self._scratch.cleanup()
 
     def cleanup(self) -> None:
         """Stop the server, then the capture."""
@@ -353,12 +348,11 @@ class Install:
         err(f"== board reset during install (boot_id {boot_id} -> {now}); its pstore follows")
         self._run_stamped("pstore", PSTORE_COMMAND)
 
-    def install(self, bundle: Path, tools: Path) -> int:
+    def install(self, bundle: Path) -> int:
         """Run the install.
 
         Args:
             bundle: the bundle on this host.
-            tools: the directory holding `reproducibility-gate.py`.
 
         Returns:
             The exit status.
@@ -366,8 +360,6 @@ class Install:
         Raises:
             RefusalError: a step failed.
         """
-        if subprocess.run([str(tools / "reproducibility-gate.py"), "--tree"], check=False).returncode != 0:
-            return 1
         out("== before")
         before = self.read(SLOT_STATE_COMMAND)
         out(before)
@@ -395,8 +387,7 @@ class Install:
         out(after)
         if not target_activated(before, after):
             raise RefusalError(["REFUSING: install did not activate the target slot"])
-        reboot = f"uv run --locked bench exec {self.place} -- tools/kiosk-ssh.sh {self.place} 'systemctl reboot'"
-        out(f"Now: {reboot}   (fallback slot stays bootable if it fails)")
+        out(f"Now: tools/kiosk-ssh.sh {self.place} 'systemctl reboot'   (fallback slot stays bootable if it fails)")
         return 0
 
     def _run_stamped(self, tag: str, command: str) -> None:
@@ -426,75 +417,28 @@ class Install:
         return address
 
     @staticmethod
-    def _remove_dead_servers() -> None:
-        """Remove a bundle server whose owner pid `ps` cannot see, in one listing, so a failed read removes nothing.
+    def _wait_for_server(server: "subprocess.Popen[bytes]", pid_file: Path, port: str, name: str) -> None:
+        """Wait until the server started here answers a one-byte read of its bundle.
 
-        One is left by an install killed before its cleanup ran, or is a live install's whose pid this
-        process cannot see (another pid namespace).
-        """
-        listing = subprocess.run(
-            ["docker", "ps", "-a", "--filter", "label=kiosk-install.pid"]
-            + ["--format", '{{.ID}} {{.Label "kiosk-install.pid"}}'],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            check=False,
-        )
-        for line in listing.stdout.splitlines():
-            existing, _, owner = line.strip().partition(" ")
-            if not Install._muted("ps", "-p", owner.strip()):
-                Install._muted("docker", "rm", "-f", existing)
-
-    @staticmethod
-    def _muted(*command: str) -> bool:
-        """Run a command with its output muted.
+        nginx writes its pid file once it holds the port, so an answer before that is another server's.
 
         Args:
-            *command: the command and its arguments.
-
-        Returns:
-            Whether it succeeded.
-        """
-        done = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        return done.returncode == 0
-
-    @staticmethod
-    def _docker_pulled() -> bool:
-        """Pull the nginx image, its standard output muted.
-
-        Returns:
-            Whether it succeeded.
-        """
-        done = subprocess.run(["docker", "pull", "-q", NGINX_IMAGE], stdout=subprocess.DEVNULL, check=False)
-        return done.returncode == 0
-
-    def _server_port(self) -> str:
-        """Ask docker for the bundle server's port.
-
-        Returns:
-            The port.
+            server: the nginx started here.
+            pid_file: the pid file it writes.
+            port: the port it serves on.
+            name: the bundle's file name.
 
         Raises:
-            RefusalError: docker reported none.
-        """
-        done = subprocess.run(["docker", "port", self.server, "80/tcp"], stdout=subprocess.PIPE, text=True, check=False)
-        port = done.stdout.partition("\n")[0].rpartition(":")[2]
-        if not port:
-            raise RefusalError(["docker did not report the bundle server's port"])
-        return port
-
-    @staticmethod
-    def _wait_for_server(url: str) -> None:
-        """Wait until the bundle server answers a one-byte read of its bundle.
-
-        Args:
-            url: the bundle's URL on this host.
-
-        Raises:
-            RefusalError: the server did not answer in time.
+            RefusalError: the server ended, or did not answer in time.
         """
         started = monotonic()
-        while subprocess.run(["curl", "-sf", "-o", "/dev/null", "-r", "0-0", url], check=False).returncode != 0:
+        read = ["curl", "-sf", "-o", "/dev/null", "-r", "0-0", f"http://127.0.0.1:{port}/{name}"]
+        while True:
+            if server.poll() is not None:
+                raise RefusalError([f"nginx did not start on port {port}"])
+            holds_port = pid_file.exists() and pid_file.stat().st_size > 0
+            if holds_port and subprocess.run(read, check=False).returncode == 0:
+                return
             if monotonic() - started >= SERVER_ANSWER_SECONDS:
                 raise RefusalError([f"the bundle server did not answer within {SERVER_ANSWER_SECONDS}s"])
             sleep(1)
@@ -510,7 +454,7 @@ def usage() -> str:
 
 
 def main(argv: list[str]) -> int:
-    """Install the bundle on the place.
+    """Install the bundle on the board.
 
     Args:
         argv: the place and the bundle, after the program name.
@@ -530,12 +474,9 @@ def main(argv: list[str]) -> int:
         return 1
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, toolkit.terminate)
-    resolved = Path(bundle).resolve()
-    tools = TOOLS
-    os.chdir(tools.parent)
-    install = Install(tools / "kiosk-ssh.sh", place)
+    install = Install(TOOLS / "kiosk-ssh.sh", place)
     try:
-        return install.install(resolved, tools)
+        return install.install(Path(bundle).resolve())
     except RefusalError as refusal:
         return refusal.emit()
     except OSError as error:
