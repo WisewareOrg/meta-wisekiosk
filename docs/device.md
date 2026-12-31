@@ -31,12 +31,17 @@ JENKINS_FOLDER_URL=https://jenkins.example.com/job/<folder>   # the folder that 
 JENKINS_LOGIN='<user>:<password or API token>'
 ```
 
-[`bmaptool`](https://github.com/yoctoproject/bmaptool) does the writing, as root through one `sudo` prompt. It checks what it
+[`bmaptool`](https://github.com/yoctoproject/bmaptool) does the writing, as root through `sudo`. It checks what it
 writes against the checksums in the image's block map, and does not read the card back. It refuses a device that is in
 use, and one whose sysfs `removable` is not 1, so a built-in card slot that reports 0 cannot be written; use a USB card
 reader. An image from your own build is written with the same command, given the `.wic.bz2` in the build's
 `deploy/images/<machine>`:
 `sudo .venv/bin/python -B -m bmaptool copy --removable-device <image> /dev/sdX`.
+
+`bmaptool` writes only the blocks the image uses, and leaves the rest of a used card as it was. So `just flash` then clears the
+boot script's backup sector, whose old settings would otherwise choose the new card's first slot
+([`recipes-bsp/u-boot`](../meta-wisekiosk/recipes-bsp/u-boot/README.md) §"The backup sector"). On a used card written by
+hand, clear it by hand: `sudo dd if=/dev/zero of=/dev/sdX bs=512 seek=2048 count=1 conv=fsync`.
 
 At boot, [`kiosk-provision`](../meta-wisekiosk/recipes-core/kiosk-provision/README.md) logs which of the
 files are missing, makes cleaned copies of the four files in `/run/kiosk`, applies the hostname from the copy, keeps the machine-id on `/data`, and

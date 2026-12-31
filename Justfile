@@ -80,6 +80,7 @@ flash commit device:
     rm -rf build/card
     {{jenkins-get}} --fail-early --create-dirs --output-dir build/card --remote-name "${run%</run>}artifact/build/out/$image.{bz2,bmap}"
     sudo ${SUDO_ASKPASS:+-A} .venv/bin/python -B -m bmaptool copy --removable-device "build/card/$image.bz2" "{{device}}"
+    sudo ${SUDO_ASKPASS:+-A} dd if=/dev/zero of="{{device}}" bs=512 seek=2048 count=1 conv=fsync status=none
 
 [group('board')]
 [doc("Stream a bundle to the board, install it and show slot state, without rebooting")]
