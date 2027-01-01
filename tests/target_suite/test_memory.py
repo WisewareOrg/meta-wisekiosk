@@ -48,7 +48,7 @@ class TestMemory(BoardTest):
         )
         assert not use.kills, f"a process was killed for memory at uptime {use.kills[0]:.0f} s"
         peak_use = use.confirm_readable()
-        assert peak_use < USE_LIMIT, f"memory in use reached {peak_use:.1%} of usable; TST014's bound is {USE_LIMIT:.0%}"
+        assert peak_use < USE_LIMIT, f"memory in use reached {peak_use:.1%} of usable; TST014's bound is 80%"
         growth_mb = use.confirm_steady(replay)
         assert growth_mb <= growth_limit_mb, (
             f"memory in use grew {growth_mb:.0f} MB over the run; TST014's bound is {growth_limit_mb} MB"
