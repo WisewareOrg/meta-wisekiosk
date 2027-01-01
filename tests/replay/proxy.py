@@ -61,7 +61,7 @@ class Proxy:
             "upstream_cert=false",
         )
         command = [_mitmdump(), "--listen-host", "127.0.0.1", "--listen-port", str(self.port)]
-        command += ["--server-replay", self.har, "--save-stream-file", str(self._saved_flows)]
+        command += ["--save-stream-file", str(self._saved_flows)]
         command += [argument for option in options for argument in ("--set", option)]
         with self.log.open("w") as log:
             self._process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
