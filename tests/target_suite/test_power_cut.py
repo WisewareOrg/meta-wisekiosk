@@ -10,6 +10,7 @@ from board_base import NEEDS_POWER_SWITCH, BoardTest, case
 # counted, the sixth would use up a good image's tries. Each is cut after the boot script has counted the start and
 # before the image is marked good, which gives it its tries back.
 STARTS_CUT_SHORT = (8, 10, 12, 14, 16)
+BACK_WITHIN_SECONDS = 60
 
 
 class TestPowerCut(BoardTest):
@@ -48,7 +49,9 @@ class TestPowerCut(BoardTest):
         back_s = self.board.seconds_until(self.board.opens_a_shell, since=power_returned)
         runs = self.board.updates.rauc_status()["booted"]
 
-        self.record(back_s=back_s, runs=runs)
-        assert back_s <= 60, f"a remote shell opened after {back_s} s; {requirement}'s bound is 60 s"
+        self.record(back_s=back_s, back_s_max=BACK_WITHIN_SECONDS, runs=runs)
+        assert back_s <= BACK_WITHIN_SECONDS, (
+            f"a remote shell opened after {back_s} s; {requirement}'s bound is {BACK_WITHIN_SECONDS} s"
+        )
         assert runs == "B", f"the board runs slot {runs}, not B, which it ran before the power was cut"
         self.record(marked_good_after_s=self.board.updates.confirm_marked_good_after(longest_short_start_s))

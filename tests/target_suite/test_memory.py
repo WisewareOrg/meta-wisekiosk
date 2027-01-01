@@ -38,7 +38,14 @@ class TestMemory(BoardTest):
 
         use = self.board.system.memory.use_over(period_s)
 
-        self.record(period_s=period_s, peak_use=use.peak_use, growth_mb=use.growth_mb, memory_kills=use.kills)
+        self.record(
+            period_s=period_s,
+            peak_use=use.peak_use,
+            peak_use_max=USE_LIMIT,
+            growth_mb=use.growth_mb,
+            growth_mb_max=growth_limit_mb,
+            memory_kills=use.kills,
+        )
         assert not use.kills, f"a process was killed for memory at uptime {use.kills[0]:.0f} s"
         peak_use = use.confirm_readable()
         assert peak_use < USE_LIMIT, f"memory in use reached {peak_use:.1%} of usable; TST014's bound is 80%"

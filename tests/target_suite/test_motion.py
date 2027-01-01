@@ -4,6 +4,8 @@ from board.app import STALL_CUTOFF_MS
 from board_base import BoardTest
 from replay import CARDS4_LIVE, replaying
 
+MOST_STALLS = 24
+
 
 class TestMotion(BoardTest):
     """The replayed page's motion stays within a bound of frame stalls."""
@@ -16,5 +18,7 @@ class TestMotion(BoardTest):
 
         stalls = self.board.app.motion_window_stalls()
 
-        self.record(stalls=stalls)
-        assert stalls <= 24, f"{stalls} frame intervals of {STALL_CUTOFF_MS} ms or longer; TST009's bound is 24"
+        self.record(stalls=stalls, stalls_max=MOST_STALLS)
+        assert stalls <= MOST_STALLS, (
+            f"{stalls} frame intervals of {STALL_CUTOFF_MS} ms or longer; TST009's bound is {MOST_STALLS}"
+        )

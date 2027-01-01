@@ -18,6 +18,7 @@ CLOCK_WITH_SECONDS = Path(__file__).resolve().parent / "clock-seconds.json"
 SENDS_UPDATE = [pytest.mark.sends_update]
 # how long after any stop the panel has to be back: TST008 Sustained network load
 BACK_WITHIN_SECONDS = 60
+NEW_BUILD_BACK_WITHIN_SECONDS = 160
 
 
 class TestBackOnThePanel(BoardTest):
@@ -79,7 +80,7 @@ class TestBackOnThePanel(BoardTest):
         self.record(**stimulus_properties)
         back_s = self.board.seconds_until(back(self.board), since=since)
 
-        self.record(back_s=back_s)
+        self.record(back_s=back_s, back_s_max=bound_s)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
 
     def test_comes_up_on_default_config(self) -> None:
@@ -95,8 +96,13 @@ class TestBackOnThePanel(BoardTest):
         back_s = self.board.seconds_until(self.board.app.is_up, since=config.boot_without_config())
         served, default = self.board.app.served_config_sha256(), config.default_sha256()
 
-        self.record(back_s=back_s, config_sha256_served=served, config_sha256_default=default)
-        assert back_s <= 60, f"up after {back_s} s; TST036's bound is 60 s"
+        self.record(
+            back_s=back_s,
+            back_s_max=BACK_WITHIN_SECONDS,
+            config_sha256_served=served,
+            config_sha256_default=default,
+        )
+        assert back_s <= BACK_WITHIN_SECONDS, f"up after {back_s} s; TST036's bound is {BACK_WITHIN_SECONDS} s"
         assert served is not None, "the board served no config"
         assert served == default, f"the board serves config {served}, not the image default {default}"
 
@@ -121,8 +127,10 @@ class TestBackOnThePanel(BoardTest):
 
         back_s = self.board.seconds_until(self.board.app.on_panel, since=update.restarted_at)
 
-        self.record(back_s=back_s)
-        assert back_s <= 160, f"on the panel after {back_s} s; TST006's bound is 160 s"
+        self.record(back_s=back_s, back_s_max=NEW_BUILD_BACK_WITHIN_SECONDS)
+        assert back_s <= NEW_BUILD_BACK_WITHIN_SECONDS, (
+            f"on the panel after {back_s} s; TST006's bound is {NEW_BUILD_BACK_WITHIN_SECONDS} s"
+        )
 
     def test_frozen_page_recovered(self) -> None:
         """TST005: freeze the page showing a clock with seconds, then time until the panel is changing again.
@@ -137,8 +145,10 @@ class TestBackOnThePanel(BoardTest):
         since = self.board.app.freeze_page()
         back_s = self.board.seconds_until(self.board.screen.is_changing, since=since, reads=3)
 
-        self.record(back_s=back_s)
-        assert back_s <= 60, f"changing again after {back_s} s; TST005's bound is 60 s"
+        self.record(back_s=back_s, back_s_max=BACK_WITHIN_SECONDS)
+        assert back_s <= BACK_WITHIN_SECONDS, (
+            f"changing again after {back_s} s; TST005's bound is {BACK_WITHIN_SECONDS} s"
+        )
 
         picture_changes = self.board.screen.picture_changes()
 
@@ -164,7 +174,7 @@ class TestBackOnThePanel(BoardTest):
                 self.board.app.on_panel, over=SUSTAINED_LOAD_SECONDS + BACK_WITHIN_SECONDS
             )
 
-        self.record(longest_off_s=longest_off_s, load_mb_s=round(load.mb_s, 2))
+        self.record(longest_off_s=longest_off_s, longest_off_s_max=BACK_WITHIN_SECONDS, load_mb_s=round(load.mb_s, 2))
         assert longest_off_s <= BACK_WITHIN_SECONDS, (
             f"off the panel for {longest_off_s} s; TST008 allows {BACK_WITHIN_SECONDS} s"
         )
