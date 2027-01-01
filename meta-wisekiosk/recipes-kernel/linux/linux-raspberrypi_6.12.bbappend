@@ -1,6 +1,6 @@
 # Renovate rewrites these two lines by pattern (renovate.json): keep their spelling.
-LINUX_VERSION = "6.12.123"
-SRCREV_machine = "73f9ff1d14b6117a23b9e089aa1481598ac8eb66"
+LINUX_VERSION = "6.12.124"
+SRCREV_machine = "7c387778acd35e69b71d020d996cd8ddd3c8cdf6"
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
