@@ -292,6 +292,9 @@ cannot. A check the item does not ask for is not in the test.
 **A measured value is recorded with its limit,** in the same call and under the same name with `_max` behind it:
 `self.record(back_s=back_s, back_s_max=bound_s)`. WiseBenchManager's web view takes a value as measured because its
 limit stands beside it; the unit is the name's ending, `_s` or `_mb`, where it has one.
+A check that only passes or fails records no limit, because the distance to it would say nothing: a fixed setting, such
+as the display's resolution; a count that always ends at a limit this project sets, such as the failed starts of an
+image before the board falls back; and a limit of zero.
 
 **Every test reads arrange, act, assert,** three blocks separated by single blank lines, against
 `self.board` and `self.record`. A test method takes only `self` and its parametrized values: before
