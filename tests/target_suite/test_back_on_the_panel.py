@@ -16,8 +16,9 @@ UP = operator.attrgetter("app.is_up")
 LOADED = operator.attrgetter("app.loaded_the_instance")
 CLOCK_WITH_SECONDS = Path(__file__).resolve().parent / "clock-seconds.json"
 SENDS_UPDATE = [pytest.mark.sends_update]
-# how long after any stop the panel has to be back: TST008 Sustained network load
+# the seconds the panel has to be back within: the limit of TST005, TST008 and TST036
 BACK_WITHIN_SECONDS = 60
+# the most seconds on the panel after restarting into a new build: TST006
 NEW_BUILD_BACK_WITHIN_SECONDS = 160
 
 

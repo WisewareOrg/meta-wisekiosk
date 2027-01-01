@@ -14,13 +14,13 @@ ref: ''
 references:
 - keyword: def test_motion_stutter
   path: tests/target_suite/test_motion.py
-  sha: 0dd43aec73e3d4fb21ad15aa15b76c1baeadbe2c124dfbb4a3c9107a8b36765a
+  sha: be5026c718342b35434789dcbd93c752eac513dc3e36ff7a4a99a3e7c628d764
   type: file
 - keyword: EDGES
   path: tests/target_suite/probe.js
   sha: 3ebff6b1b9018e60d17174067e38ed98f8085ab3f01a4d9e1aaa47503d7665ac
   type: file
-reviewed: zNIex-Poi8NnDLERJPW2j2RzL424hi3EHJdPY40Ndm8=
+reviewed: tQioAgIB5CKfv5VHZc-gEzlJq5kKQIXT_eYEwwY5hQ4=
 status: proposed
 text: |
   With the WiseKiosk instance showing the replayed page, four park cards live, ride names scrolling,

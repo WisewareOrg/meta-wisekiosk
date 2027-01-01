@@ -4,6 +4,7 @@ from board.app import STALL_CUTOFF_MS
 from board_base import BoardTest
 from replay import CARDS4_LIVE, replaying
 
+# the most frame intervals of STALL_CUTOFF_MS or longer in the window: TST009
 MOST_STALLS = 24
 
 
