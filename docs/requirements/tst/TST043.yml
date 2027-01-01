@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_keeps_its_image
   path: tests/target_suite/test_power_cut.py
-  sha: 001fede1fbb47cc265898b7605d42b791811787c3f4b7ef4245b07b5b4b91f6b
+  sha: 4613d4090df76f17de94a554b317f9d4d98166ea385a8770177bda697c2510e9
   type: file
-reviewed: XXRWcp-iSV1q29LiZgOhZq-gp3yDrPhd_02ygCHT9TE=
+reviewed: 7VljNkyMmkqYhwdbG4lQgUyf97tWe0D3LlvZcP-BFyQ=
 status: accepted
 text: |
   With nobody at the panel and the appliance on an image that has started successfully, in the

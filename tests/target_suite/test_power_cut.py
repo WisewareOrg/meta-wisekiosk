@@ -10,6 +10,7 @@ from board_base import NEEDS_POWER_SWITCH, BoardTest, case
 # counted, the sixth would use up a good image's tries. Each is cut after the boot script has counted the start and
 # before the image is marked good, which gives it its tries back.
 STARTS_CUT_SHORT = (8, 10, 12, 14, 16)
+# the seconds the appliance has to be back within: the limit of TST043 and TST047
 BACK_WITHIN_SECONDS = 60
 
 
