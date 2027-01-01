@@ -89,11 +89,11 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 Each suite publishes its results as a JUnit record, `records/suite.xml`, in its stage. Jenkins keeps the properties
 each test recorded.
 
-A run prints one line, `bench-plan`, before it starts, because Jenkins says nothing of a stage before it
+A run prints one line, `souschef-plan`, before it starts, because Jenkins says nothing of a stage before it
 starts. WiseBenchManager's web view of the runs (`souschef`) reads it to show the steps still to come. It is made
 from the same list the run is made from:
 
-`bench-plan {"v":2,"lanes":[{"lane":...,"steps":[{"id":...,"kind":...,"label":...,"runs_on":...,"makes":[{"name":...,"image":...,"files":[...]}]}]}]}`
+`souschef-plan {"v":2,"lanes":[{"lane":...,"steps":[{"id":...,"kind":...,"label":...,"runs_on":...,"makes":[{"name":...,"image":...,"files":[...]}]}]}]}`
 
 - `lane`: the parallel branch's name, here the board type.
 - `steps`: in running order; each follows the one before it.
