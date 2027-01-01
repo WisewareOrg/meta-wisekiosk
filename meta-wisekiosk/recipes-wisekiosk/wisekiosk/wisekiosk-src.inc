@@ -4,7 +4,7 @@ HOMEPAGE = "https://github.com/WisewareOrg/WiseKiosk"
 LICENSE = "MIT"
 
 SRC_URI = "git://github.com/WisewareOrg/WiseKiosk.git;protocol=https;branch=main"
-SRCREV = "25d5b9484d2c167c30b18645a46d23188d780db6"
+SRCREV = "b3a053b21924b992827e1099c617de450f3487cd"
 
 # The app carries no release version; `+git` is poky's spelling.
 PV = "0.0+git"
