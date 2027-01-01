@@ -16,7 +16,8 @@ def rows(path: Path, *, growing: bool) -> Iterator[dict[str, str | None]]:
 
     Args:
         path: the file.
-        growing: leave out a last flow that is incomplete, because mitmdump is still writing it.
+        growing: mitmdump may still be writing the file. An error with every byte read is then a last flow that is
+            incomplete, and is left out; an error before that is still raised.
 
     Yields:
         dict[str, str | None]: each flow's `method`, `url` and `is_replay`, in the file's order. A flow
@@ -26,16 +27,16 @@ def rows(path: Path, *, growing: bool) -> Iterator[dict[str, str | None]]:
     reader = importlib.import_module("mitmproxy.io").FlowReader
     read_error = importlib.import_module("mitmproxy.exceptions").FlowReadException
     data = path.read_bytes()
-    unread = io.BytesIO(data)
+    buffer = io.BytesIO(data)
     try:
-        for flow in reader(unread).stream():
+        for flow in reader(buffer).stream():
             if flow.type == "http":
                 yield {"method": flow.request.method, "url": flow.request.url, "is_replay": flow.is_replay}
             else:
                 host, port = flow.server_conn.address
                 yield {"method": None, "url": f"tcp://{host}:{port}", "is_replay": flow.is_replay}
     except read_error:
-        if not growing or unread.tell() < len(data):
+        if not growing or buffer.tell() < len(data):
             raise
 
 

@@ -31,7 +31,8 @@ class Flow(NamedTuple):
 class Proxy:
     """One mitmdump that replays one recording, on a free loopback port.
 
-    `served` and `killed` read the flows mitmdump saves, and work while it runs.
+    `start` comes before every other method. `served` and `killed` read the flows mitmdump saves, and work while it
+    runs and after `stop`.
     """
 
     def __init__(self, har: str, directory: Path) -> None:
