@@ -330,7 +330,7 @@ bundle, and adds three files to the archive `records/<machine>.tar.gz`:
 | File | What it holds |
 |---|---|
 | `signatures.txt` | The path of each signature file, one a line. The path names the recipe, which the signature does not. |
-| `signatures.zst` | The JSON of those files, one after the other in the order of `signatures.txt`. Packed together they are a twentieth of their size packed one by one. |
+| `signatures.zst` | The JSON of those files, one after the other in the order of `signatures.txt`. They are packed together because each is nearly the same as the next. |
 | `signatures.log` | BitBake's output. It is kept out of the run's log, where it would count as part of the build. |
 
 WiseBenchManager's web view of the runs (`souschef`) reads the first two, and its README states their form.
