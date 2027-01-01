@@ -13,9 +13,9 @@ from labgrid import Target
 def pytest_collection_finish(session: pytest.Session) -> None:
     """Refuse a session handed a build.
 
-    Runs once collection ends and before any fixture, so it comes ahead of the target suite's install,
-    which its autouse fixture puts first. Reads the option with no default, so a renamed option raises instead of
-    reading as "no build".
+    Runs once collection ends and before any fixture, so it comes ahead of `install_candidate`
+    (`tests/conftest.py`), which the target suite runs first. Reads the option with no default, so a renamed
+    option raises instead of reading as "no build".
 
     Args:
         session: the pytest session.

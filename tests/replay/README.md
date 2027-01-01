@@ -37,11 +37,11 @@ mitmproxy writes its CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first start.
 
 The URLs to record are the ones the instance itself requested in a run of the set's test, served
 and killed alike — after an app change, the failing run. That run's flow file,
-`<test><n>/proxy.flows` under pytest's temporary folder on the board's agent,
-holds every one of them, and mitmproxy lists them with full URLs:
+`proxy.flows` in the directory the `proxy` fixture makes for the test, under pytest's temporary folder on the
+board's agent, holds every one of them, and mitmproxy lists them with full URLs:
 
 ```sh
-mise exec -- mitmdump -nr <run dir>/<test><n>/proxy.flows --flow-detail 2
+mise exec -- mitmdump -nr <the test's directory>/proxy.flows --flow-detail 2
 ```
 
 Each flow starts with a `<client>: <METHOD> <URL> HTTP/<version>` line; a served one continues
