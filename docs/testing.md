@@ -83,8 +83,8 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 - **Board tests** run on an agent labelled `board-<machine>`, which holds that board's labgrid
   `env.yaml` at `/board/env.yaml`. It unstashes the bundle and runs
   `pytest tests/target_suite --lg-env /board/env.yaml --bench-candidate <HEAD> --bench-image <bundle>`
-  followed by the run's `PYTEST_ARGS`. Both options come from the `wisebench` pytest plugin in the dev
-  dependency group; the candidate is the commit the agent checked out.
+  followed by the run's `PYTEST_ARGS`. [`tests/conftest.py`](../tests/conftest.py) adds both
+  options; the candidate is the commit the agent checked out.
 
 Each suite publishes its results as a JUnit record, `records/suite.xml`, in its stage. Jenkins keeps the properties
 each test recorded.
@@ -266,7 +266,7 @@ update has no kernel, marked `needs_driver`) are skipped before setup. Each skip
 run's JUnit record, with the case's id in its name and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the pipeline syncs with `uv sync --locked`; what
-the test helpers import is in `pyproject.toml`'s `dev` group, `wisebench` among it. `kasa` is not imported:
+the test helpers import is in `pyproject.toml`'s `dev` group. `kasa` is not imported:
 labgrid runs it as the plug's command.
 
 ## What no test does

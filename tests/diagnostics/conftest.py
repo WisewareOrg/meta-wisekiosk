@@ -14,14 +14,14 @@ def pytest_collection_finish(session: pytest.Session) -> None:
     """Refuse a session handed a build.
 
     Runs once collection ends and before any fixture, so it comes ahead of the target suite's install,
-    which the plugin puts first. Reads the option with no default, so a renamed option raises instead of
+    which its autouse fixture puts first. Reads the option with no default, so a renamed option raises instead of
     reading as "no build".
 
     Args:
         session: the pytest session.
 
     Raises:
-        pytest.UsageError: the plugin handed this session a candidate build.
+        pytest.UsageError: this session was handed a candidate build.
     """
     if session.config.getoption("--bench-candidate") is not None:
         raise pytest.UsageError(

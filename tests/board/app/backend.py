@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from board.unit import Unit
 
 if TYPE_CHECKING:
-    from wisebench.fixtures.proxy import Proxy
+    from replay.proxy import Proxy
 
 
 # the CA the replay proxy signs its answers with, as mitmproxy writes it on the test host

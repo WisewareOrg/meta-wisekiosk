@@ -19,7 +19,7 @@ agent and for the commit hook, and are not indexed.
 | [`departures.md`](departures.md) | Each rule of the organization's standards this repository does not apply, to what, why, and its acceptance | What a check does (`../README.md`); what each tier proves (`testing.md`); a trade study (`decisions/`) |
 | [`testing.md`](testing.md) | What each testing tier proves, how the Jenkins pipeline runs it, and how a test is written | What the appliance owes (`requirements/README.md`); how the image is built (`image.md`) |
 | [`requirements/README.md`](requirements/README.md) | What the appliance owes its viewer and operator, and which check verifies each | How each tier is run (`testing.md`); a trade study (`decisions/`) |
-| [`../tests/replay/README.md`](../tests/replay/README.md) | What a replay set holds, and how one is re-recorded | What each tier proves (`testing.md`); the proxy fixture itself (WiseBenchManager) |
+| [`../tests/replay/README.md`](../tests/replay/README.md) | What a replay set holds, and how one is re-recorded | What each tier proves (`testing.md`) |
 | [`../meta-wisekiosk/classes/`](../meta-wisekiosk/classes/README.md) | The build stamp's cache-safety class and the static `/etc/resolv.conf` | Another recipe or layer part; how the image is built (`image.md`) |
 | [`../meta-wisekiosk/lib/wisekiosk/`](../meta-wisekiosk/lib/wisekiosk/README.md) | How many compile jobs WebKit runs, from the build host's cores and memory | Another recipe or layer part; how the image is built (`image.md`) |
 | [`../meta-wisekiosk/recipes-browser/wpewebkit/`](../meta-wisekiosk/recipes-browser/wpewebkit/README.md) | The engine's CVE names, for the vulnerability scan | Another recipe or layer part; how the image is built (`image.md`) |

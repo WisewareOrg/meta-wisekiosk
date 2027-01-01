@@ -1,8 +1,8 @@
 # Replay sets
 
 A replay set is two files under `tests/replay/sets/<name>/`, read by a test that
-parametrizes [WiseBenchManager](https://github.com/WisewareOrg/WiseBenchManager)'s `proxy` fixture
-(its README, "What a layer provides") with the set's HAR:
+`@replaying(<set>)` marks ([`__init__.py`](__init__.py)). The mark gives the set's HAR to the `proxy` fixture
+([`conftest.py`](../conftest.py)), which answers from it with a mitmdump on the test host ([`proxy.py`](proxy.py)):
 
 ```
 sets/<name>/
@@ -25,7 +25,7 @@ This set is recorded while all four configured parks are open.
 
 ## Re-recording an existing set by hand
 
-There is no recording command in the plugin or this layer — mitmproxy's own `mitmdump` is the
+There is no recording command in this layer — mitmproxy's own `mitmdump` is the
 whole tool, the version `mise.toml` pins. After a one-time `mise trust` in the checkout, point it at a
 scratch HAR path:
 
@@ -37,11 +37,11 @@ mitmproxy writes its CA at `~/.mitmproxy/mitmproxy-ca-cert.pem` on first start.
 
 The URLs to record are the ones the instance itself requested in a run of the set's test, served
 and killed alike — after an app change, the failing run. That run's flow file,
-`proxy-<test>-<n>.flows` under pytest's temporary folder on the board's agent,
+`<test><n>/proxy.flows` under pytest's temporary folder on the board's agent,
 holds every one of them, and mitmproxy lists them with full URLs:
 
 ```sh
-mise exec -- mitmdump -nr <run dir>/proxy-<test>-<n>.flows --flow-detail 2
+mise exec -- mitmdump -nr <run dir>/<test><n>/proxy.flows --flow-detail 2
 ```
 
 Each flow starts with a `<client>: <METHOD> <URL> HTTP/<version>` line; a served one continues
