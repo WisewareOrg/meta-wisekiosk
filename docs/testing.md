@@ -266,8 +266,9 @@ update has no kernel, marked `needs_driver`) are skipped before setup. Each skip
 run's JUnit record, with the case's id in its name and the missing driver in its reason.
 
 The suites run in the project's own locked environment, which the pipeline syncs with `uv sync --locked`; what
-the test helpers import is in `pyproject.toml`'s `dev` group. `kasa` is not imported:
-labgrid runs it as the plug's command.
+the test helpers import is in `pyproject.toml`'s `dev` group, except mitmproxy: it comes from `mise.toml`, and
+`tests/replay/flows.py`, which imports it, runs in its Python. `kasa` is not imported: labgrid runs it as the
+plug's command.
 
 ## What no test does
 

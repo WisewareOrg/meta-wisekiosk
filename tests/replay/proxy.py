@@ -134,6 +134,9 @@ def _mitmdump() -> str:
 def _flows(path: str | Path, *, growing: bool = False) -> list[Flow]:
     """Read the flows of a file with `flows.py`, in the Python beside mitmdump, which has mitmproxy.
 
+    The mitmdump on `PATH` must not be one of mise's shims: a shim resolves to the mise binary, which has no such
+    Python beside it.
+
     Args:
         path: a recording, or the flows mitmdump saved.
         growing: mitmdump may still be writing the file, so its last flow may be incomplete and is left out.
