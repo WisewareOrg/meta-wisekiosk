@@ -319,3 +319,24 @@ its append lands after `image.bbclass`'s on the same flag; `bitbake-dumpsig` on 
 The stamp is a record: the class never fails a build, and writes `<unknown>` when git errors. The host suite checks
 that the rootfs names the commit Jenkins checked out ([`testing.md`](testing.md)). A bundle installed by hand from someone's own checkout is on that person to have
 committed and pushed.
+
+## What a build was made from
+
+BitBake gives every task a signature: a hash over each variable, file and other task it is made from. Two builds'
+signatures, compared, say why a task ran again. After each Build step, passed or failed, the
+[`Jenkinsfile`](../Jenkinsfile) has `bitbake -S none` write a signature file for every task of the image and the update
+bundle, and adds three files to the archive `records/<machine>.tar.gz`:
+
+| File | What it holds |
+|---|---|
+| `signatures.txt` | The path of each signature file, one a line. The path names the recipe, which the signature does not. |
+| `signatures.zst` | The JSON of those files, one after the other in the order of `signatures.txt`. Packed together they are a twentieth of their size packed one by one. |
+| `signatures.log` | BitBake's output. It is kept out of the run's log, where it would count as part of the build. |
+
+WiseBenchManager's web view of the runs (`souschef`) reads the first two, and its README states their form.
+
+- **Two kinds of old files are deleted first.** BitBake never removes a signature file, and nothing in the names of two
+  for one task tells the newer. `-S` also keeps a cache of the recipes, `bb_cache_SiggenRecipeInfo.dat`, whose age
+  BitBake does not check.
+- **It runs after the build,** because a task's unified hash is settled only once the task has run.
+- **It names both targets,** because the bundle does not need all of the image's closing tasks.

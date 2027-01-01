@@ -18,7 +18,9 @@ def hours = pytestArgs.contains('--soak') ? 30 : 5
 // so is the plan it prints.
 def turns(String machine, boolean build, String pytestArgs) {
     def image = [runs_on: 'yocto', steps: [
-        [id: 'build', kind: 'build', label: 'Build', action: { buildImage(machine) }],
+        [id: 'build', kind: 'build', label: 'Build', action: { buildImage(machine) },
+            makes: [[name: 'core-image-base', image: true, files: ['build/out/*.wic.bz2']],
+                    [name: 'update-bundle', image: false, files: ['build/out/*.raucb']]]],
         [id: 'host', kind: 'test', label: 'Host tests', action: { hostTests() }]
     ]]
     def board = [runs_on: "board-${machine}".toString(), steps: [
@@ -44,13 +46,30 @@ def buildImage(String machine) {
     stash name: "bundle-${machine}", includes: 'build/out/*.raucb'
 }
 
-// Archives what Yocto wrote about the build. Its own failure is logged and changes no result.
+// Has BitBake write the signature files of every task, and packs them: docs/image.md, "What a build was made from".
+def packSignatures() {
+    sh '''
+        rm -f build/signatures.* "build/tmp-$BENCH_MACHINE"/cache/bb_cache_SiggenRecipeInfo.dat*
+        find "build/tmp-$BENCH_MACHINE/stamps" -name '*.sigdata.*' -delete
+        mise exec -- uv run --locked kas shell "kiosk-$BENCH_MACHINE.yaml" \\
+            -c 'bitbake -S none core-image-base update-bundle' > build/signatures.log 2>&1
+        cd build
+        find "tmp-$BENCH_MACHINE/stamps" -name '*.sigdata.*' | sort > signatures.txt
+        xargs zstd -dqc < signatures.txt | zstd -q --long=25 > signatures.zst
+    '''
+}
+
+// Archives what Yocto wrote about the build, and what it was made from. A failure of either is logged and changes no
+// result.
 def keepRecords(String machine) {
+    catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', catchInterruptions: false) { packSignatures() }
     catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', catchInterruptions: false) {
         sh '''
             mkdir -p records
             cd build
-            { ls -d "tmp-$BENCH_MACHINE/buildstats" buildhistory/images || true; find buildhistory/packages -name latest; } |
+            { ls -d "tmp-$BENCH_MACHINE/buildstats" buildhistory/images \\
+                signatures.txt signatures.zst signatures.log || true
+              find buildhistory/packages -name latest; } |
                 tar czf "../records/$BENCH_MACHINE.tar.gz" -T -
         '''
         archiveArtifacts artifacts: "records/${machine}.tar.gz", allowEmptyArchive: true
@@ -77,7 +96,7 @@ def suite(String path, String arguments) {
     try {
         sh "mise exec -- uv run --locked pytest ${path} -v --capture=tee-sys --junitxml=records/suite.xml ${arguments}"
     } finally {
-        junit testResults: 'records/suite.xml', allowEmptyResults: true
+        junit testResults: 'records/suite.xml', allowEmptyResults: true, keepProperties: true
     }
 }
 
@@ -103,7 +122,9 @@ def lanes = machines.collectEntries { machine -> [(machine): turns(machine, buil
 // Jenkins says nothing of a stage before it starts. docs/testing.md, "Running it", gives the fields.
 echo 'bench-plan ' + groovy.json.JsonOutput.toJson([v: 2, lanes: lanes.collect { machine, turns ->
     [lane: machine, steps: turns.collectMany { turn ->
-        turn.steps.collect { [id: it.id, kind: it.kind, label: it.label, runs_on: turn.runs_on] }
+        turn.steps.collect {
+            [id: it.id, kind: it.kind, label: it.label, runs_on: turn.runs_on] + (it.makes ? [makes: it.makes] : [:])
+        }
     }]
 }])
 

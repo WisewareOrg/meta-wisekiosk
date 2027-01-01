@@ -74,7 +74,9 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
 - An agent must hold what the build container holds ([`image.md`](image.md) §"Setting up a build host"): no step
   starts one. Anything else a run needs it installs from its own commit, with mise and `uv sync`.
 - **Build** and **Host tests** run on an agent labelled `yocto`. Build archives what Yocto recorded about the
-  build, its times and the contents of its packages and image, whether it passed or not. It stashes the bundle for the
+  build, its times and the contents of its packages and image, and what the build was made from
+  ([`image.md`](image.md) §"What a build was made from"), whether it passed or not. A failure to keep any of it is logged
+  and changes no result. It stashes the bundle for the
   board, and Host tests archive the bundle and the card image once they pass, so an image that failed them is never offered. A card image is named `<machine>-<commit>.wic.bz2`, which `just flash` looks up
   ([`device.md`](device.md) §"Configuring a card"). `tools/cache-push.sh` uploads the build's sstate and downloads to the cache server
   ([`image.md`](image.md) §"Setting up a build host").
@@ -84,7 +86,8 @@ Steps on one agent share one turn on it. The steps are in the [`Jenkinsfile`](..
   followed by the run's `PYTEST_ARGS`. Both options come from the `wisebench` pytest plugin in the dev
   dependency group; the candidate is the commit the agent checked out.
 
-Each suite publishes its results as a JUnit record, `records/suite.xml`, in its stage.
+Each suite publishes its results as a JUnit record, `records/suite.xml`, in its stage. Jenkins keeps the properties
+each test recorded.
 
 A run prints one line, `bench-plan`, before it starts, because Jenkins says nothing of a stage before it
 starts. WiseBenchManager's web view of the runs (`souschef`) reads it to show the steps still to come. It is made
@@ -98,6 +101,8 @@ from the same list the run is made from:
 - `kind`: `build` or `test`.
 - `label`: what a view calls the step.
 - `runs_on`: the label of the agent it needs.
+- `makes`, on a build step only: its products. Each has its `name`; `image`, whether Yocto records its contents; and
+  `files`, the archived files that are it, where `*` stands for any part of a file name.
 
 **A merge-queue entry** (a branch named `gh-readonly-queue/…`) runs both board types in parallel, always
 with the Build and Host tests steps. Each posts a `bench-pipeline (<machine>)` check on the entry's commit: in progress
@@ -282,6 +287,10 @@ and invalid conditions. Nothing else is part of the contract. A test records `re
 values its item judges, under the same names as every test of its kind (a recovery records
 `back_s`), and what tells its case or its stimulus apart, or explains a failure the judged values
 cannot. A check the item does not ask for is not in the test.
+
+**A measured value is recorded with its limit,** in the same call and under the same name with `_max` behind it, or
+`_min` for a least value: `self.record(back_s=back_s, back_s_max=bound_s)`. WiseBenchManager's web view takes a value
+as measured because its limit stands beside it; the unit is the name's ending, `_s` or `_mb`, where it has one.
 
 **Every test reads arrange, act, assert,** three blocks separated by single blank lines, against
 `self.board` and `self.record`. A test method takes only `self` and its parametrized values: before
