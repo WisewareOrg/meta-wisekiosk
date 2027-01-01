@@ -42,5 +42,5 @@ class TestSystemBack(BoardTest):
         since = fault(self.board)
         back_s = self.board.seconds_until(back(self.board), since=since)
 
-        self.record(back_s=back_s)
+        self.record(back_s=back_s, back_s_max=bound_s)
         assert back_s <= bound_s, f"back after {back_s} s; {requirement}'s bound is {bound_s} s"
