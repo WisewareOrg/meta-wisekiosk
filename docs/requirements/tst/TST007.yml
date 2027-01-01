@@ -13,9 +13,9 @@ ref: ''
 references:
 - keyword: def test_display_blanking_disabled
   path: tests/target_suite/test_back_on_the_panel.py
-  sha: dc3fa0fa95d8aac4de293aa6460905cf267076846ebd9069a3e0a81af166488c
+  sha: a1b5b5ab954bccceff80cb7a46fd1b903b5150ae23cf7cd09af388340722ef07
   type: file
-reviewed: 5smD2C0so9BaP6PVlq2ZOX7YFtyIzMisbMg4B-Xy90k=
+reviewed: ei2_-2Eh7eRUVBHtXNqmHb4Pvzpg9qDGhCJiGQF8qsc=
 status: proposed
 text: |
   Read whether anything blanks the panel. Pass if the panel is powered and nothing is set to blank

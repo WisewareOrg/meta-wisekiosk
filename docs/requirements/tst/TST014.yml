@@ -14,9 +14,9 @@ ref: ''
 references:
 - keyword: def test_memory_over_a_long_run
   path: tests/target_suite/test_memory.py
-  sha: d911d0a8df66b63d9fc6fdd416ef11a9553a2ed2102ee0426c082c8c58689599
+  sha: 586a84f5919b5eeaf6e68fe07dac385306966efa6d55ecfc3e9e37cae091e0ba
   type: file
-reviewed: 6YkujVCSennYLgmQY2dM0CNcMOfuktBTi33fJSMiF_s=
+reviewed: wR3JfW6OtMJOrs8RPn8JdxiBzZp8_OpGEg28AIwfzy4=
 status: proposed
 text: |
   With the WiseKiosk instance on the panel, run the appliance for 60 minutes, sampling its memory
