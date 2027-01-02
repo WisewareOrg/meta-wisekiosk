@@ -9,7 +9,7 @@ CARDS4_LIVE = Path(__file__).resolve().parent / "sets" / "cards4-live"
 
 
 def replaying(recording: Path) -> Callable[[Callable], Callable]:
-    """Mark a test to replay `recording` through wisebench's `proxy` fixture, which its board reaches on demand.
+    """Mark a test to replay `recording` through the `proxy` fixture, which its board reaches on demand.
 
     Args:
         recording: the replay set's directory, holding `flows.har` and `config.json`.

@@ -120,7 +120,7 @@ def source(Map run) {
 def lanes = machines.collectEntries { machine -> [(machine): turns(machine, build, pytestArgs)] }
 
 // Jenkins says nothing of a stage before it starts. docs/testing.md, "Running it", gives the fields.
-echo 'bench-plan ' + groovy.json.JsonOutput.toJson([v: 2, lanes: lanes.collect { machine, turns ->
+echo 'souschef-plan ' + groovy.json.JsonOutput.toJson([v: 2, lanes: lanes.collect { machine, turns ->
     [lane: machine, steps: turns.collectMany { turn ->
         turn.steps.collect {
             [id: it.id, kind: it.kind, label: it.label, runs_on: turn.runs_on] + (it.makes ? [makes: it.makes] : [:])

@@ -1,13 +1,74 @@
-"""Shared setup: getting the board onto `bench_candidate` at the start of a run."""
+"""Shared setup: the build under test, getting the board onto it at the start of a run, and the replay proxy."""
 
 import contextlib
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from board import Board
 from board.updates import Installed
 from labgrid import Target
+from replay.proxy import Proxy
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Add `--bench-candidate` and `--bench-image`, which name the build under test.
+
+    Args:
+        parser: pytest's option parser.
+    """
+    parser.addoption("--bench-candidate", help="the commit the build under test was made from")
+    parser.addoption("--bench-image", type=Path, help="the update bundle of that build")
+
+
+@pytest.fixture(scope="session")
+def bench_candidate(request: pytest.FixtureRequest) -> str | None:
+    """The commit under test, which `--bench-candidate` names.
+
+    Args:
+        request: the run's request, which reaches its options.
+
+    Returns:
+        The commit; None outside a build.
+    """
+    return request.config.getoption("--bench-candidate")
+
+
+@pytest.fixture(scope="session")
+def bench_image(request: pytest.FixtureRequest) -> Path | None:
+    """The candidate image, which `--bench-image` names.
+
+    Args:
+        request: the run's request, which reaches its options.
+
+    Returns:
+        The image's update bundle; None outside a build.
+    """
+    return request.config.getoption("--bench-image")
+
+
+@pytest.fixture
+def proxy(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Proxy]:
+    """Run the replay proxy on the recording `@replaying` names, until the test ends.
+
+    The run exits if the proxy does not start.
+
+    Args:
+        request: the test's request, whose `param` is the recording.
+        tmp_path_factory: makes the directory the proxy writes in, named for the test.
+
+    Yields:
+        Proxy: the running proxy.
+    """
+    proxy = Proxy(request.param, tmp_path_factory.mktemp(request.node.originalname))
+    try:
+        proxy.start()
+    except OSError as error:
+        log = proxy.log.read_text() if proxy.log.exists() else ""
+        pytest.exit(f"the replay proxy did not start: {error}\n{log}", returncode=2)
+    yield proxy
+    proxy.stop()
 
 
 @pytest.fixture(scope="session")

@@ -14,7 +14,7 @@ from board.process import Process
 from board.unit import Unit
 
 if TYPE_CHECKING:
-    from wisebench.fixtures.proxy import Proxy
+    from replay.proxy import Proxy
 
     from board import Board
 

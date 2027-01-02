@@ -10,7 +10,7 @@ from tenacity import RetryCallState, Retrying, retry_if_result, stop_after_delay
 from board.part import Part, invalid_if
 
 if TYPE_CHECKING:
-    from wisebench.fixtures.proxy import Proxy
+    from replay.proxy import Proxy
 
 _OOM = re.compile(r"^\[\s*(\d+\.\d+)\].*(?:Out of memory|deadlocked on memory)")
 _SOAK_LOG = "/data/kiosk-soak.log"
