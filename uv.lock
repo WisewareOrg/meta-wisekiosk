@@ -1057,7 +1057,7 @@ dev = [
     { name = "sbom-cve-check", specifier = ">=1.4,<1.5" },
     { name = "tenacity" },
     { name = "websocket-client", specifier = ">=1.9.2" },
-    { name = "wise-ci", git = "https://github.com/WisewareOrg/wise-ci?rev=db3acde30f4b0fc185ed5c9655edb77f476b8680" },
+    { name = "wise-ci", git = "https://github.com/WisewareOrg/wise-ci?rev=43fae3d2e7f5391f6c0b2df1d1bfdf706c8e1217" },
 ]
 
 [[package]]
@@ -1949,7 +1949,7 @@ wheels = [
 [[package]]
 name = "wise-ci"
 version = "0"
-source = { git = "https://github.com/WisewareOrg/wise-ci?rev=db3acde30f4b0fc185ed5c9655edb77f476b8680#db3acde30f4b0fc185ed5c9655edb77f476b8680" }
+source = { git = "https://github.com/WisewareOrg/wise-ci?rev=43fae3d2e7f5391f6c0b2df1d1bfdf706c8e1217#43fae3d2e7f5391f6c0b2df1d1bfdf706c8e1217" }
 dependencies = [
     { name = "doorstop" },
     { name = "interrogate" },
